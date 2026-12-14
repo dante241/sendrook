@@ -16,9 +16,9 @@ use sendrook_engine::{
     Engine, EngineError, EngineShared, OsTrash, SharedOptions, TrashBin, WorkspaceRegistry,
 };
 use sendrook_model::{
-    ConsoleChanged, ErrorInfo, HistoryChanged, LoadProgress, LoadTestOpen, MonitorFailed,
-    MonitorRan, PromptField, ResponseEvent, RunProgress, SessionEvent, SettingsSnapshot,
-    TabDetached, UntrustedScripts, UserSettings, WorkspaceEvent,
+    ApiDesignOpen, ConsoleChanged, ErrorInfo, HistoryChanged, LoadProgress, LoadTestOpen,
+    MonitorFailed, MonitorRan, PromptField, ResponseEvent, RunProgress, SessionEvent,
+    SettingsSnapshot, SpecChanged, TabDetached, UntrustedScripts, UserSettings, WorkspaceEvent,
 };
 use tauri::{AppHandle, Manager, Runtime};
 use tokio::sync::broadcast;
@@ -128,8 +128,8 @@ pub(crate) fn check_tab(tab: &str) -> Result<(), ErrorInfo> {
 pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
     use commands::{
         app, auth, collection, console, cookie, env, example, grpc, history, import, item, load,
-        mcp, menu, monitor, request, response, run, secret, session, settings, soap, trust, window,
-        workspace, workspaces,
+        mcp, menu, monitor, request, response, run, secret, session, settings, soap, spec, trust,
+        window, workspace, workspaces,
     };
     tauri_specta::Builder::new()
         .commands(tauri_specta::collect_commands![
@@ -315,6 +315,18 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
             session::session_unsubscribe::<tauri::Wry>,
             soap::soap_operations::<tauri::Wry>,
             soap::soap_envelope::<tauri::Wry>,
+            spec::spec_list::<tauri::Wry>,
+            spec::spec_read::<tauri::Wry>,
+            spec::spec_save::<tauri::Wry>,
+            spec::spec_create::<tauri::Wry>,
+            spec::spec_rename::<tauri::Wry>,
+            spec::spec_delete::<tauri::Wry>,
+            spec::spec_lint::<tauri::Wry>,
+            spec::spec_doc::<tauri::Wry>,
+            spec::spec_sync_preview::<tauri::Wry>,
+            spec::spec_sync_commit::<tauri::Wry>,
+            spec::spec_sync_undo::<tauri::Wry>,
+            window::window_open_api_design::<tauri::Wry>,
         ])
         .typ::<ErrorInfo>()
         .typ::<appearance::Appearance>()
@@ -340,6 +352,9 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
         .typ::<MonitorRan>()
         // Payload of `session://<tab_id>`.
         .typ::<SessionEvent>()
+        // Payloads of `spec://changed` and `apidesign://open`.
+        .typ::<SpecChanged>()
+        .typ::<ApiDesignOpen>()
         .dangerously_cast_bigints_to_number()
 }
 

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-spec-list"
+description = "Enables the spec_list command without any pre-configured scope."
+commands.allow = ["spec_list"]
+
+[[permission]]
+identifier = "deny-spec-list"
+description = "Denies the spec_list command without any pre-configured scope."
+commands.deny = ["spec_list"]

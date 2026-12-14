@@ -10,9 +10,9 @@ use std::time::{Duration, Instant};
 
 use sendrook_engine::{CancellationToken, Engine, EngineError, EngineEvent, SessionHandle};
 use sendrook_model::{
-    ErrorInfo, Id, LoadReport, LoadTestOpen, LoadTestSection, ResponseView, RunReport, RunTarget,
-    SendContext, SessionEvent, TabDetached, TabTransfer, WindowBootstrap, WindowLocalState,
-    WindowReceipt, WindowTab, WindowTarget,
+    ApiDesignOpen, ErrorInfo, Id, LoadReport, LoadTestOpen, LoadTestSection, ResponseView,
+    RunReport, RunTarget, SendContext, SessionEvent, TabDetached, TabTransfer, WindowBootstrap,
+    WindowLocalState, WindowReceipt, WindowTab, WindowTarget,
 };
 use tauri::{AppHandle, Emitter, EventTarget, Manager, Runtime, WebviewWindow};
 use tokio::sync::broadcast::error::RecvError;
@@ -24,6 +24,10 @@ use crate::{
 
 /// How long a detached tab waits for its new window to call `window_ready`.
 pub const TRANSFER_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// How long an API Design window closing with the last main window of its engine has to
+/// flush its editor (its `window_close`) before it is destroyed.
+pub const FLUSH_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// Label and `local.yaml` key of the window declared in `tauri.conf.json`.
 pub(crate) const MAIN: &str = "main";
@@ -70,8 +74,9 @@ pub(crate) const SETTINGS: &str = "settings";
 pub(crate) const WORKSPACES: &str = "workspaces";
 
 /// What a window is for: a workspace window (sidebar vibrancy, overlaid title bar), the
-/// settings window (native title bar), the workspaces window, the runner window or the
-/// load test window (all three shaped like a workspace window).
+/// settings window (native title bar), the workspaces window, the runner window, the
+/// load test window or the API Design window (the last four shaped like a workspace
+/// window).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WindowKind {
     Main,
@@ -79,6 +84,7 @@ pub enum WindowKind {
     Workspaces,
     Runner,
     LoadTest,
+    ApiDesign,
 }
 
 /// Label, page (relative to the app's own pages), sizes and kind of a window.
@@ -190,6 +196,23 @@ impl WindowSpec {
             size: (1280.0, 800.0),
             min_size: (900.0, 560.0),
             kind: WindowKind::LoadTest,
+            traffic_light: Some(TRAFFIC_LIGHT),
+        }
+    }
+
+    /// The API Design window `label` on `open`: `index.html?view=apidesign[&spec=…]`.
+    pub fn api_design(label: &str, open: &ApiDesignOpen) -> WindowSpec {
+        let mut url = String::from("index.html?view=apidesign");
+        if let Some(spec) = &open.spec {
+            url.push_str("&spec=");
+            url.push_str(&encode_uri_component(spec));
+        }
+        WindowSpec {
+            label: label.to_owned(),
+            url,
+            size: (1280.0, 800.0),
+            min_size: (900.0, 560.0),
+            kind: WindowKind::ApiDesign,
             traffic_light: Some(TRAFFIC_LIGHT),
         }
     }
@@ -349,6 +372,14 @@ pub(crate) const LOADTEST_PREFIX: &str = "loadtest-";
 /// Whether `label` names a load test window.
 pub(crate) fn is_load_test(label: &str) -> bool {
     label.starts_with(LOADTEST_PREFIX)
+}
+
+/// Label prefix of the API Design windows.
+const APIDESIGN_PREFIX: &str = "apidesign-";
+
+/// Whether `label` names an API Design window.
+fn is_api_design(label: &str) -> bool {
+    label.starts_with(APIDESIGN_PREFIX)
 }
 
 /// Labels of the open main windows.
@@ -594,8 +625,8 @@ impl AppState {
         labels
     }
 
-    /// The runner and load test windows that must close with main window `label`: those
-    /// of its engine when no other main window shows that engine.
+    /// The runner, load test and API Design windows that must close with main window
+    /// `label`: those of its engine when no other main window shows that engine.
     fn companions_left_by(&self, label: &str) -> Vec<String> {
         if !is_main(label) {
             return Vec::new();
@@ -612,7 +643,7 @@ impl AppState {
         }
         labels
             .into_iter()
-            .filter(|l| is_runner(l) || is_load_test(l))
+            .filter(|l| is_runner(l) || is_load_test(l) || is_api_design(l))
             .collect()
     }
 
@@ -624,6 +655,7 @@ impl AppState {
         }
         forwarded.push(Arc::downgrade(engine));
         self.forward_cookie_events(app, engine);
+        self.forward_spec_events(app, engine);
         let (mut events, weak, app) = (engine.subscribe(), Arc::downgrade(engine), app.clone());
         tauri::async_runtime::spawn(async move {
             loop {
@@ -657,6 +689,28 @@ impl AppState {
                         }
                     }
                     Ok(_) | Err(RecvError::Lagged(_)) => {}
+                    Err(RecvError::Closed) => break,
+                }
+            }
+        });
+    }
+
+    /// Sends every spec file change of `engine` as `spec://changed` to each API Design
+    /// window bound to it.
+    fn forward_spec_events<R: Runtime>(&self, app: &AppHandle<R>, engine: &Arc<Engine>) {
+        let (mut events, weak) = (engine.subscribe_specs(), Arc::downgrade(engine));
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            loop {
+                match events.recv().await {
+                    Ok(changed) => {
+                        let Some(engine) = weak.upgrade() else { break };
+                        let labels = app.state::<AppState>().labels_of(&engine);
+                        for label in labels.iter().filter(|l| is_api_design(l)) {
+                            let _ = emit_to(&app, label, "spec://changed", changed.clone());
+                        }
+                    }
+                    Err(RecvError::Lagged(_)) => {}
                     Err(RecvError::Closed) => break,
                 }
             }
@@ -1321,6 +1375,45 @@ pub(crate) fn open_load_test<R: Runtime>(
     }
 }
 
+/// Opens the API Design window of `engine` on `open` and returns its label; when that
+/// engine has one already, focuses it and sends it `apidesign://open`. An engine without
+/// a workspace gets `engine.no_workspace`.
+pub(crate) fn open_api_design<R: Runtime>(
+    app: &AppHandle<R>,
+    engine: Arc<Engine>,
+    open: ApiDesignOpen,
+) -> Result<String, ErrorInfo> {
+    let state = app.state::<AppState>();
+    if Arc::ptr_eq(&engine, &state.idle) {
+        return Err(error_info(EngineError::NoWorkspace));
+    }
+    let shown = state
+        .labels_of(&engine)
+        .into_iter()
+        .filter(|l| is_api_design(l))
+        .find_map(|l| app.get_webview_window(&l));
+    if let Some(window) = shown {
+        emit_to(app, window.label(), "apidesign://open", open).map_err(internal)?;
+        window.set_focus().map_err(internal)?;
+        return Ok(window.label().to_owned());
+    }
+    let id = Id::new();
+    let (label, key) = (format!("{APIDESIGN_PREFIX}{id}"), format!("a-{id}"));
+    state.forward_workspace_events(app, &engine);
+    lock(&state.windows.bound).insert(label.clone(), binding(engine, key));
+    match build_window(app, WindowSpec::api_design(&label, &open)) {
+        Ok(window) => {
+            let theme = state.idle.user_settings().theme;
+            let _ = window.set_theme(appearance::native_theme(&theme));
+            Ok(label)
+        }
+        Err(e) => {
+            lock(&state.windows.bound).remove(&label);
+            Err(internal(e))
+        }
+    }
+}
+
 /// Shows `open` in the load test window of `engine`: an open one gets it as
 /// `loadtest://open` and the focus; a new one also gets it as `loadtest://open`.
 pub(crate) fn show_in_load_test<R: Runtime>(
@@ -1500,14 +1593,30 @@ pub(crate) async fn detach<R: Runtime>(
     })
 }
 
-/// Releases window `label` and destroys it, with the runner and load test windows it
-/// leaves alone.
+/// Releases window `label` and destroys it, with the companion windows it leaves alone.
 async fn discard<R: Runtime>(app: AppHandle<R>, label: String) {
-    let runners = app.state::<AppState>().companions_left_by(&label);
+    let companions = app.state::<AppState>().companions_left_by(&label);
     destroy(&app, &label).await;
-    for runner in runners {
-        destroy(&app, &runner).await;
+    for companion in companions {
+        close_companion(&app, companion).await;
     }
+}
+
+/// Closes window `label` left alone by the last main window of its engine: an API
+/// Design window is asked first (`window://close-requested`, so its UI flushes and calls
+/// `window_close`) and destroyed after [`FLUSH_TIMEOUT`] at the latest; any other closes
+/// at once.
+async fn close_companion<R: Runtime>(app: &AppHandle<R>, label: String) {
+    if !is_api_design(&label) {
+        destroy(app, &label).await;
+        return;
+    }
+    let _ = emit_to(app, &label, "window://close-requested", Vec::<Id>::new());
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(FLUSH_TIMEOUT).await;
+        destroy(&app, &label).await;
+    });
 }
 
 /// Releases window `label` (cancelling its work) and destroys it.
@@ -1591,11 +1700,11 @@ pub(crate) fn ready<R: Runtime>(
 /// and destroys it.
 pub(crate) async fn close<R: Runtime>(window: &WebviewWindow<R>) -> Result<(), ErrorInfo> {
     let state = window.state::<AppState>();
-    let runners = state.companions_left_by(window.label());
+    let companions = state.companions_left_by(window.label());
     let released = state.release(window.label()).await;
     window.destroy().map_err(internal)?;
-    for runner in runners {
-        destroy(window.app_handle(), &runner).await;
+    for companion in companions {
+        close_companion(window.app_handle(), companion).await;
     }
     released
 }
@@ -1636,10 +1745,16 @@ pub(crate) fn on_window_event<R: Runtime>(window: &tauri::Window<R>, event: &tau
     }
 }
 
-/// Answers a close request of window `label`: when it shows unsaved requests no other
-/// window shows and its UI is loaded, the UI gets them as `window://close-requested`;
-/// otherwise the window closes at once and every draft stays.
+/// Answers a close request of window `label`: an API Design window always gets
+/// `window://close-requested` (no requests) and closes on its `window_close`, once its
+/// editor is flushed; another window that shows unsaved requests no other window shows,
+/// with its UI loaded, gets them as `window://close-requested`; otherwise the window
+/// closes at once and every draft stays.
 pub async fn close_requested<R: Runtime>(app: AppHandle<R>, label: String) {
+    if is_api_design(&label) {
+        let _ = emit_to(&app, &label, "window://close-requested", Vec::<Id>::new());
+        return;
+    }
     let unsaved = app.state::<AppState>().unsaved_only_in(&label).await;
     if unsaved.is_empty() {
         discard(app, label).await;

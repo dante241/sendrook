@@ -179,6 +179,7 @@
     "allow-session-subscribe",
     "allow-session-unsubscribe",
     "allow-soap-operations",
-    "allow-soap-envelope"
+    "allow-soap-envelope",
+    "allow-window-open-api-design"
   ]
 }

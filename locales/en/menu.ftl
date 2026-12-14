@@ -38,5 +38,6 @@ menu-window-minimize = Minimize
 menu-window-zoom = Zoom
 menu-window-detach-tab = Move Tab to New Window
 menu-window-new = New Window
+menu-window-api-design = API Design…
 menu-help = Help
 menu-help-shortcuts = Keyboard Shortcuts

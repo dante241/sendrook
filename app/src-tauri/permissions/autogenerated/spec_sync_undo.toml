@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-spec-sync-undo"
+description = "Enables the spec_sync_undo command without any pre-configured scope."
+commands.allow = ["spec_sync_undo"]
+
+[[permission]]
+identifier = "deny-spec-sync-undo"
+description = "Denies the spec_sync_undo command without any pre-configured scope."
+commands.deny = ["spec_sync_undo"]

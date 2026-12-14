@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-spec-read"
+description = "Enables the spec_read command without any pre-configured scope."
+commands.allow = ["spec_read"]
+
+[[permission]]
+identifier = "deny-spec-read"
+description = "Denies the spec_read command without any pre-configured scope."
+commands.deny = ["spec_read"]

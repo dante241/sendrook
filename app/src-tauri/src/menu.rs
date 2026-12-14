@@ -179,6 +179,7 @@ const BAR: &[Bar] = &[
             Separator,
             Command("detach-tab", "menu-window-detach-tab"),
             Command("open-window", "menu-window-new"),
+            Command("api-design", "menu-window-api-design"),
         ],
     },
     Bar {

@@ -419,9 +419,55 @@ export const commands = {
 	 *  applied to the engine draft first, `None` uses the engine draft.
 	 */
 	soapEnvelope: (id: Id, service: string, port: string, operation: string, draft: Request_Deserialize | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("soap_envelope", { id, service, port, operation, draft }, options),
+	/**  Spec files under `specs/`, sorted by path, with their lint counts and links. */
+	specList: (options?: InvokeOptions) => __TAURI_INVOKE<SpecEntry_Serialize[]>("spec_list", undefined, options),
+	/**  Text and revision of the spec at `path`. */
+	specRead: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<SpecText>("spec_read", { path }, options),
+	/**
+	 *  Writes `text` to the spec at `path` when it still has `expected_revision` (`None`
+	 *  overwrites); the new revision.
+	 */
+	specSave: (path: string, text: string, expectedRevision: string | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("spec_save", { path, text, expectedRevision }, options),
+	/**  Creates `specs/<slug of name>.yaml` from the starter text. */
+	specCreate: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<SpecText>("spec_create", { name }, options),
+	/**  Renames the spec at `path` to `name`; the new path. */
+	specRename: (path: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("spec_rename", { path, name }, options),
+	/**  Moves the spec at `path` to the trash. */
+	specDelete: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("spec_delete", { path }, options),
+	/**  Lint of `text` (the editor buffer, saved or not). */
+	specLint: (text: string, options?: InvokeOptions) => __TAURI_INVOKE<SpecLint_Serialize>("spec_lint", { text }, options),
+	/**  Docs preview of `text`. */
+	specDoc: (text: string, options?: InvokeOptions) => __TAURI_INVOKE<SpecDoc_Serialize>("spec_doc", { text }, options),
+	/**  Sync plan of the spec at `path` into `collection` (`None` = a new collection). */
+	specSyncPreview: (path: string, collection: Id | null, options?: InvokeOptions) => __TAURI_INVOKE<SyncPlan_Serialize>("spec_sync_preview", { path, collection }, options),
+	/**
+	 *  Applies the preview `id` with the selected `include` keys and `theirs` conflicts; the
+	 *  tree change reaches every window of the workspace as `workspace://changed`.
+	 */
+	specSyncCommit: (id: Id, include: string[], theirs: string[], expectedVarsRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<SyncReport_Serialize>("spec_sync_commit", { id, include, theirs, expectedVarsRevision }, options),
+	/**  Undoes the sync recorded as `undo`, with the deletions of the same commit. */
+	specSyncUndo: (undo: number, options?: InvokeOptions) => __TAURI_INVOKE<SyncUndone_Serialize>("spec_sync_undo", { undo }, options),
+	/**
+	 *  Opens the API Design window of the caller's workspace on `open` (or shows `open` in
+	 *  the one already open) and returns its label.
+	 */
+	windowOpenApiDesign: (open: ApiDesignOpen_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<string>("window_open_api_design", { open }, options),
 };
 
 /* Types */
+/**  What an API Design window opens with. */
+export type ApiDesignOpen = ApiDesignOpen_Serialize | ApiDesignOpen_Deserialize;
+
+/**  What an API Design window opens with. */
+export type ApiDesignOpen_Deserialize = {
+	spec?: string | null,
+};
+
+/**  What an API Design window opens with. */
+export type ApiDesignOpen_Serialize = {
+	spec: string | null,
+};
+
 export type ApiKeyAuth = {
 	key: string,
 	value: string,
@@ -1132,6 +1178,76 @@ export type DigestAuth_Serialize = {
 	algorithm?: DigestAlgorithm,
 	qop?: string,
 } & { [key in string]: Value };
+
+/**  `example` is pretty JSON (2 spaces), empty when there is none. */
+export type DocBody = {
+	media: string,
+	example: string,
+};
+
+export type DocOperation = DocOperation_Serialize | DocOperation_Deserialize;
+
+export type DocOperation_Deserialize = {
+	key: string,
+	method: string,
+	path: string,
+	summary: string,
+	description: string,
+	operation_id: string,
+	deprecated: boolean,
+	line: number,
+	params: DocParam[],
+	body?: DocBody | null,
+	responses: DocResponse[],
+};
+
+export type DocOperation_Serialize = {
+	key: string,
+	method: string,
+	path: string,
+	summary: string,
+	description: string,
+	operation_id: string,
+	deprecated: boolean,
+	line: number,
+	params: DocParam[],
+	body: DocBody | null,
+	responses: DocResponse[],
+};
+
+export type DocParam = {
+	name: string,
+	location: string,
+	required: boolean,
+	schema: string,
+	description: string,
+};
+
+export type DocResponse = {
+	status: string,
+	description: string,
+	media: string,
+	example: string,
+};
+
+export type DocServer = {
+	url: string,
+	description: string,
+};
+
+export type DocTag = DocTag_Serialize | DocTag_Deserialize;
+
+export type DocTag_Deserialize = {
+	name: string,
+	description: string,
+	operations: DocOperation_Deserialize[],
+};
+
+export type DocTag_Serialize = {
+	name: string,
+	description: string,
+	operations: DocOperation_Serialize[],
+};
 
 /**  One node of a collection in tree order; `method`/`url` for requests only. */
 export type DocsEntry = DocsEntry_Serialize | DocsEntry_Deserialize;
@@ -4090,6 +4206,283 @@ export type SocketioSpec_Serialize = {
 	/**  `None` = reconnect on. */
 	reconnect?: boolean,
 } & { [key in string]: Value };
+
+/**  A spec file changed on disk; `revision` is `None` when it was removed. */
+export type SpecChanged = SpecChanged_Serialize | SpecChanged_Deserialize;
+
+/**  A spec file changed on disk; `revision` is `None` when it was removed. */
+export type SpecChanged_Deserialize = {
+	path: string,
+	revision?: string | null,
+};
+
+/**  A spec file changed on disk; `revision` is `None` when it was removed. */
+export type SpecChanged_Serialize = {
+	path: string,
+	revision: string | null,
+};
+
+/**  Docs preview of a spec. */
+export type SpecDoc = SpecDoc_Serialize | SpecDoc_Deserialize;
+
+/**  Docs preview of a spec. */
+export type SpecDoc_Deserialize = {
+	title: string,
+	version: string,
+	description: string,
+	servers: DocServer[],
+	tags: DocTag_Deserialize[],
+};
+
+/**  Docs preview of a spec. */
+export type SpecDoc_Serialize = {
+	title: string,
+	version: string,
+	description: string,
+	servers: DocServer[],
+	tags: DocTag_Serialize[],
+};
+
+/**  A spec file of the workspace as the sidebar lists it. */
+export type SpecEntry = SpecEntry_Serialize | SpecEntry_Deserialize;
+
+/**  A spec file of the workspace as the sidebar lists it. */
+export type SpecEntry_Deserialize = {
+	path: string,
+	name: string,
+	version?: string | null,
+	errors: number,
+	warnings: number,
+	revision: string,
+	collections: SpecLink[],
+};
+
+/**  A spec file of the workspace as the sidebar lists it. */
+export type SpecEntry_Serialize = {
+	path: string,
+	name: string,
+	version: string | null,
+	errors: number,
+	warnings: number,
+	revision: string,
+	collections: SpecLink[],
+};
+
+/**  A collection linked to a spec; `stale` when the spec changed since its last sync. */
+export type SpecLink = {
+	collection: Id,
+	name: string,
+	stale: boolean,
+};
+
+/**
+ *  Lint of one spec text; `problems` sorted by (`line`, `column`, `rule`), `version` the
+ *  `openapi`/`swagger` value when present.
+ */
+export type SpecLint = SpecLint_Serialize | SpecLint_Deserialize;
+
+/**
+ *  Lint of one spec text; `problems` sorted by (`line`, `column`, `rule`), `version` the
+ *  `openapi`/`swagger` value when present.
+ */
+export type SpecLint_Deserialize = {
+	version?: string | null,
+	paths: number,
+	operations: number,
+	errors: number,
+	warnings: number,
+	hints: number,
+	problems: SpecProblem[],
+};
+
+/**
+ *  Lint of one spec text; `problems` sorted by (`line`, `column`, `rule`), `version` the
+ *  `openapi`/`swagger` value when present.
+ */
+export type SpecLint_Serialize = {
+	version: string | null,
+	paths: number,
+	operations: number,
+	errors: number,
+	warnings: number,
+	hints: number,
+	problems: SpecProblem[],
+};
+
+/**
+ *  One lint finding. `path` = unescaped JSON pointer segments; positions are 1-based,
+ *  `column` counts Unicode chars; `end_*` is right after the key token; `message` is
+ *  the English fallback for CLI and logs.
+ */
+export type SpecProblem = {
+	rule: string,
+	code: string,
+	severity: SpecSeverity,
+	path: string[],
+	line: number,
+	column: number,
+	end_line: number,
+	end_column: number,
+	args: { [key in string]: string },
+	message: string,
+};
+
+export type SpecSeverity = "error" | "warning" | "hint";
+
+export type SpecText = {
+	path: string,
+	text: string,
+	revision: string,
+};
+
+export type SyncAdd = SyncAdd_Serialize | SyncAdd_Deserialize;
+
+export type SyncAdd_Deserialize = {
+	key: string,
+	operation: string,
+	name: string,
+	folder?: string | null,
+};
+
+export type SyncAdd_Serialize = {
+	key: string,
+	operation: string,
+	name: string,
+	folder: string | null,
+};
+
+/**  `ours`/`theirs` are previews of at most 200 chars. */
+export type SyncConflict = SyncConflict_Serialize | SyncConflict_Deserialize;
+
+/**  `ours`/`theirs` are previews of at most 200 chars. */
+export type SyncConflict_Deserialize = {
+	key: string,
+	request?: Id | null,
+	name: string,
+	group: SyncGroup,
+	ours: string,
+	theirs: string,
+};
+
+/**  `ours`/`theirs` are previews of at most 200 chars. */
+export type SyncConflict_Serialize = {
+	key: string,
+	request: Id | null,
+	name: string,
+	group: SyncGroup,
+	ours: string,
+	theirs: string,
+};
+
+/**  A field group kept in sync with the spec; declaration order is the canonical order. */
+export type SyncGroup = "name" | "url" | "params" | "headers" | "body" | "auth" | "description" | "base_url";
+
+export type SyncMove = {
+	key: string,
+	request: Id,
+	name: string,
+	from: string,
+	to: string,
+};
+
+export type SyncOrphan = {
+	key: string,
+	request: Id,
+	name: string,
+	operation: string,
+};
+
+/**  Preview of a sync from a spec into a collection (`collection: None` = a new one). */
+export type SyncPlan = SyncPlan_Serialize | SyncPlan_Deserialize;
+
+/**  Preview of a sync from a spec into a collection (`collection: None` = a new one). */
+export type SyncPlan_Deserialize = {
+	id: Id,
+	spec: string,
+	spec_revision: string,
+	collection?: Id | null,
+	collection_name: string,
+	added: SyncAdd_Deserialize[],
+	updated: SyncUpdate_Deserialize[],
+	conflicts: SyncConflict_Deserialize[],
+	moved: SyncMove[],
+	orphaned: SyncOrphan[],
+	unchanged: number,
+	relink: boolean,
+	warnings: Diagnostic_Deserialize[],
+};
+
+/**  Preview of a sync from a spec into a collection (`collection: None` = a new one). */
+export type SyncPlan_Serialize = {
+	id: Id,
+	spec: string,
+	spec_revision: string,
+	collection: Id | null,
+	collection_name: string,
+	added: SyncAdd_Serialize[],
+	updated: SyncUpdate_Serialize[],
+	conflicts: SyncConflict_Serialize[],
+	moved: SyncMove[],
+	orphaned: SyncOrphan[],
+	unchanged: number,
+	relink: boolean,
+	warnings: Diagnostic_Serialize[],
+};
+
+export type SyncReport = SyncReport_Serialize | SyncReport_Deserialize;
+
+export type SyncReport_Deserialize = {
+	collection: Id,
+	created: Id[],
+	updated: Id[],
+	deleted: Id[],
+	undo: number,
+	delete_undo?: number | null,
+	tree: WorkspaceTree_Deserialize,
+	warnings: Diagnostic_Deserialize[],
+};
+
+export type SyncReport_Serialize = {
+	collection: Id,
+	created: Id[],
+	updated: Id[],
+	deleted: Id[],
+	undo: number,
+	delete_undo: number | null,
+	tree: WorkspaceTree_Serialize,
+	warnings: Diagnostic_Serialize[],
+};
+
+export type SyncUndone = SyncUndone_Serialize | SyncUndone_Deserialize;
+
+export type SyncUndone_Deserialize = {
+	tree: WorkspaceTree_Deserialize,
+	warnings: Diagnostic_Deserialize[],
+};
+
+export type SyncUndone_Serialize = {
+	tree: WorkspaceTree_Serialize,
+	warnings: Diagnostic_Serialize[],
+};
+
+/**  `request: None` = the collection. */
+export type SyncUpdate = SyncUpdate_Serialize | SyncUpdate_Deserialize;
+
+/**  `request: None` = the collection. */
+export type SyncUpdate_Deserialize = {
+	key: string,
+	request?: Id | null,
+	name: string,
+	groups: SyncGroup[],
+};
+
+/**  `request: None` = the collection. */
+export type SyncUpdate_Serialize = {
+	key: string,
+	request: Id | null,
+	name: string,
+	groups: SyncGroup[],
+};
 
 export type TabDetached = {
 	tab_id: string,

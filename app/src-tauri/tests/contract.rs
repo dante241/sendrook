@@ -138,6 +138,102 @@ fn ac15_g_m8b_commands_have_the_contract_ts_signature_and_are_wired() {
     assert_wired_into_invoke_handler(M8B_SIGNATURES);
 }
 
+/// Spec commands of the API Design window and the command opening it.
+const M9A_COMMANDS: &[&str] = &[
+    "spec_list",
+    "spec_read",
+    "spec_save",
+    "spec_create",
+    "spec_rename",
+    "spec_delete",
+    "spec_lint",
+    "spec_doc",
+    "spec_sync_preview",
+    "spec_sync_commit",
+    "spec_sync_undo",
+    "window_open_api_design",
+];
+
+/// Same shape as `M2_SIGNATURES`, for every spec command (› IPC).
+#[rustfmt::skip]
+const M9A_SIGNATURES: &[(&str, &str, &str)] = &[
+    ("spec_list", "SpecEntry[]", "undefined"),
+    ("spec_read", "SpecText", "{ path }"),
+    ("spec_save", "string", "{ path, text, expectedRevision }"),
+    ("spec_create", "SpecText", "{ name }"),
+    ("spec_rename", "string", "{ path, name }"),
+    ("spec_delete", "null", "{ path }"),
+    ("spec_lint", "SpecLint", "{ text }"),
+    ("spec_doc", "SpecDoc", "{ text }"),
+    ("spec_sync_preview", "SyncPlan", "{ path, collection }"),
+    ("spec_sync_commit", "SyncReport", "{ id, include, theirs, expectedVarsRevision }"),
+    ("spec_sync_undo", "SyncUndone", "{ undo }"),
+    ("window_open_api_design", "string", "{ open }"),
+];
+
+/// Spec commands the main windows may call: only opening the API Design window.
+const M9A_MAIN_COMMANDS: &[&str] = &["window_open_api_design"];
+
+/// Commands the `apidesign-*` windows may call (› IPC).
+const APIDESIGN_COMMANDS: &[&str] = &[
+    "app_info",
+    "settings_get",
+    "env_list",
+    "workspace_tree",
+    "workspace_relative_path",
+    "spec_list",
+    "spec_read",
+    "spec_save",
+    "spec_create",
+    "spec_rename",
+    "spec_delete",
+    "spec_lint",
+    "spec_doc",
+    "spec_sync_preview",
+    "spec_sync_commit",
+    "spec_sync_undo",
+    "window_open",
+    "window_run_command",
+    "window_close",
+];
+
+#[test]
+fn ac22_a_spec_commands_have_the_contract_ts_signature_and_are_wired() {
+    assert_ts_signatures(M9A_SIGNATURES);
+    assert_wired_into_invoke_handler(M9A_SIGNATURES);
+    let ts = generated_bindings();
+    for ty in ["SpecChanged", "ApiDesignOpen"] {
+        assert!(
+            ts.contains(&format!("export type {ty} ")),
+            "{ty} not exported"
+        );
+    }
+}
+
+#[test]
+fn ac22_c_apidesign_capability_is_only_apidesign_windows_with_exactly_the_pinned_permissions() {
+    let perms = capability("apidesign", &["apidesign-*"]);
+    assert_permissions("apidesign", &perms, APIDESIGN_COMMANDS, CORE_PERMISSIONS);
+    for plugin in ["fs:", "shell:", "opener:", "notification:"] {
+        assert!(perms.iter().all(|p| !p.starts_with(plugin)), "{perms:?}");
+    }
+}
+
+#[test]
+fn ac22_d_default_capability_does_not_match_apidesign_windows() {
+    let cap = read_json("capabilities/default.json");
+    let label = "apidesign-01ARZ3NDEKTSV4RRFFQ69G5FAV";
+    for pattern in cap["windows"].as_array().unwrap() {
+        let pattern = pattern.as_str().unwrap();
+        assert!(!window_matches(pattern, label), "default.json: {pattern}");
+    }
+    assert_eq!(
+        cap["permissions"].as_array().unwrap().len(),
+        174,
+        "default.json permission count"
+    );
+}
+
 /// Same shape as `M2_SIGNATURES`, for every command new in M6B.
 const M6B_SIGNATURES: &[(&str, &str, &str)] = &[
     ("load_check", "LoadPlan", "{ target, spec }"),
@@ -357,12 +453,13 @@ fn ac16_d_default_capability_does_not_match_runner_windows() {
 }
 
 #[test]
-fn ac07_d_capability_files_are_default_settings_workspaces_runner_and_loadtest() {
+fn ac07_d_capability_files_are_default_settings_workspaces_runner_loadtest_and_apidesign() {
     let files: BTreeSet<String> = std::fs::read_dir(crate_dir().join("capabilities"))
         .unwrap()
         .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
         .collect();
     let want = [
+        "apidesign.json",
         "default.json",
         "loadtest.json",
         "runner.json",
@@ -856,15 +953,18 @@ fn all_commands() -> BTreeSet<&'static str> {
         .chain(M7B_COMMANDS)
         .chain(M8A_COMMANDS)
         .chain(M8B_COMMANDS)
+        .chain(M9A_COMMANDS)
         .copied()
         .collect()
 }
 
-/// Commands the main windows may call: all but the M6B ones only the LoadTest window uses.
+/// Commands the main windows may call: all but the M6B and spec ones only the LoadTest
+/// and API Design windows use.
 fn main_window_commands() -> Vec<&'static str> {
     all_commands()
         .into_iter()
         .filter(|c| !M6B_COMMANDS.contains(c) || M6B_MAIN_COMMANDS.contains(c))
+        .filter(|c| !M9A_COMMANDS.contains(c) || M9A_MAIN_COMMANDS.contains(c))
         .collect()
 }
 

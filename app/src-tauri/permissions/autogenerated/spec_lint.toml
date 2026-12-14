@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-spec-lint"
+description = "Enables the spec_lint command without any pre-configured scope."
+commands.allow = ["spec_lint"]
+
+[[permission]]
+identifier = "deny-spec-lint"
+description = "Denies the spec_lint command without any pre-configured scope."
+commands.deny = ["spec_lint"]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-spec-rename"
+description = "Enables the spec_rename command without any pre-configured scope."
+commands.allow = ["spec_rename"]
+
+[[permission]]
+identifier = "deny-spec-rename"
+description = "Denies the spec_rename command without any pre-configured scope."
+commands.deny = ["spec_rename"]

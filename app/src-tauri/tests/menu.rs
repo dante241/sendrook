@@ -52,6 +52,7 @@ const COMMAND_IDS: &[&str] = &[
     "open-settings",
     "detach-tab",
     "open-window",
+    "api-design",
     "undo",
     "run-collection",
     "load-test",
@@ -338,7 +339,13 @@ fn ac12_a_each_menu_has_its_items_in_order() {
             "compare-previous",
             "run-collection",
         ],
-        vec!["native", "native", "detach-tab", "open-window"],
+        vec![
+            "native",
+            "native",
+            "detach-tab",
+            "open-window",
+            "api-design",
+        ],
         vec!["cheatsheet"],
     ];
     assert_eq!(items, want);

@@ -183,6 +183,18 @@ const COMMANDS: &[&str] = &[
     "session_unsubscribe",
     "soap_operations",
     "soap_envelope",
+    "spec_list",
+    "spec_read",
+    "spec_save",
+    "spec_create",
+    "spec_rename",
+    "spec_delete",
+    "spec_lint",
+    "spec_doc",
+    "spec_sync_preview",
+    "spec_sync_commit",
+    "spec_sync_undo",
+    "window_open_api_design",
 ];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {

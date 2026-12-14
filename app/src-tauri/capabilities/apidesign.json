@@ -1,0 +1,33 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "apidesign",
+  "description": "Permissions of the API Design windows: only the commands they use",
+  "windows": [
+    "apidesign-*"
+  ],
+  "permissions": [
+    "core:default",
+    "core:event:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-show",
+    "allow-app-info",
+    "allow-settings-get",
+    "allow-env-list",
+    "allow-workspace-tree",
+    "allow-workspace-relative-path",
+    "allow-spec-list",
+    "allow-spec-read",
+    "allow-spec-save",
+    "allow-spec-create",
+    "allow-spec-rename",
+    "allow-spec-delete",
+    "allow-spec-lint",
+    "allow-spec-doc",
+    "allow-spec-sync-preview",
+    "allow-spec-sync-commit",
+    "allow-spec-sync-undo",
+    "allow-window-open",
+    "allow-window-run-command",
+    "allow-window-close"
+  ]
+}
