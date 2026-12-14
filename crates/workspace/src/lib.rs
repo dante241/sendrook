@@ -46,6 +46,9 @@ const ASSERTIONS_FORMAT_VERSION: u32 = 6;
 /// Manifest format version a workspace with a non-HTTP request or a GraphQL
 /// body needs.
 pub const PROTOCOLS_FORMAT_VERSION: u32 = 7;
+/// Manifest format version a workspace with a gRPC or MCP request needs
+/// (the `min_format_version` of those kinds).
+pub const RPC_FORMAT_VERSION: u32 = 8;
 /// Directory of `<slug>.env.yaml` environment files, under the root.
 pub const ENVIRONMENTS_DIR: &str = "environments";
 pub const ENV_EXT: &str = ".env.yaml";
@@ -397,6 +400,9 @@ pub fn save_with(
     }
     if uses_protocols(ws) {
         format_version = format_version.max(PROTOCOLS_FORMAT_VERSION);
+    }
+    if let Some(v) = kinds_format_version(ws) {
+        format_version = format_version.max(v);
     }
     let manifest = ManifestFile {
         id: ws.id,
@@ -1505,6 +1511,20 @@ pub fn uses_protocols(ws: &Workspace) -> bool {
         })
     }
     ws.collections.iter().any(|c| nested(&c.items))
+}
+
+/// Highest `min_format_version` of any request's `kind`.
+fn kinds_format_version(ws: &Workspace) -> Option<u32> {
+    fn nested(items: &[Item]) -> Option<u32> {
+        items
+            .iter()
+            .filter_map(|i| match i {
+                Item::Folder(f) => nested(&f.items),
+                Item::Request(r) => r.kind.min_format_version(),
+            })
+            .max()
+    }
+    ws.collections.iter().filter_map(|c| nested(&c.items)).max()
 }
 
 /// Some request has at least one assertion row (format 6).
