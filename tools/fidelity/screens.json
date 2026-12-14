@@ -55776,20 +55776,36 @@
     "reason": "header strip, masked (M7B-D42): the app toolbar is the 40 px tab row (D62)"
    },
    {
-    "name": "request line",
+    "name": "request line URL",
     "app": [
-     241,
+     287,
      40,
-     1175,
+     560,
      49
     ],
     "ref": [
-     241,
+     331,
      44,
-     1175,
+     560,
      49
     ],
-    "reason": "4 px higher in the app: its toolbar row is 40 px, the mockup's 44 px (D62)"
+    "reason": "URL field, its own boxes (D64): 44 px further left in the app, after the GRPC kind badge (AC-22.d) where the mockup draws a kind pop-up; 4 px higher (D62)"
+   },
+   {
+    "name": "request line method and Invoke",
+    "app": [
+     862,
+     40,
+     361,
+     49
+    ],
+    "ref": [
+     1044,
+     44,
+     361,
+     49
+    ],
+    "reason": "method pop-up and Invoke, their own boxes (D64): 182 px further left in the app, the Reflection / .proto files switch follows them on its line (M7B-D42)"
    },
    {
     "name": "services",
@@ -55808,20 +55824,36 @@
     "reason": "Services aside, 4 px higher in the app (D62)"
    },
    {
-    "name": "message",
+    "name": "message tabs",
     "app": [
      481,
      89,
      467,
-     705
+     36
     ],
     "ref": [
      481,
      93,
      467,
-     705
+     36
     ],
-    "reason": "Message / Metadata / Auth tabs and the message editor, 4 px higher in the app (D62)"
+    "reason": "Message / Metadata / Auth tabs, 4 px higher in the app (D62)"
+   },
+   {
+    "name": "message editor",
+    "app": [
+     481,
+     125,
+     467,
+     669
+    ],
+    "ref": [
+     481,
+     127,
+     467,
+     669
+    ],
+    "reason": "message editor, its own boxes (D64): 4 px higher (D62) and its first line 2 px nearer the tabs, the CodeMirror content padding (4 px) shared with the HTTP body editors against the mockup's 6 px"
    },
    {
     "name": "message foot",
@@ -55840,20 +55872,116 @@
     "reason": "message type and Fill with example, pinned to the bottom of the pane (above the app status bar)"
    },
    {
-    "name": "results",
+    "name": "results tabs",
     "app": [
      948,
      89,
      468,
-     733
+     36
     ],
     "ref": [
      948,
      93,
      468,
-     733
+     36
     ],
-    "reason": "Messages / Trailers / Timeline tabs, status and the message table, 4 px higher in the app (D62)"
+    "reason": "Messages / Trailers / Timeline tabs and the status, 4 px higher in the app (D62)"
+   },
+   {
+    "name": "results head",
+    "app": [
+     948,
+     125,
+     468,
+     24
+    ],
+    "ref": [
+     948,
+     129,
+     468,
+     24
+    ],
+    "reason": "message table head, 4 px higher in the app (D62)"
+   },
+   {
+    "name": "results row 1",
+    "app": [
+     948,
+     151,
+     468,
+     26
+    ],
+    "ref": [
+     948,
+     153,
+     468,
+     26
+    ],
+    "reason": "message row 1, its own box (D64): the app's rows are 28 px (the --row-h-log token, M7A-D53), the mockup's 26"
+   },
+   {
+    "name": "results row 2",
+    "app": [
+     948,
+     179,
+     468,
+     26
+    ],
+    "ref": [
+     948,
+     179,
+     468,
+     26
+    ],
+    "reason": "message row 2, its own box (D64): the app's rows are 28 px (the --row-h-log token, M7A-D53), the mockup's 26"
+   },
+   {
+    "name": "results row 3",
+    "app": [
+     948,
+     207,
+     468,
+     26
+    ],
+    "ref": [
+     948,
+     205,
+     468,
+     26
+    ],
+    "reason": "message row 3, its own box (D64): the app's rows are 28 px (the --row-h-log token, M7A-D53), the mockup's 26"
+   },
+   {
+    "name": "results row 4",
+    "app": [
+     948,
+     235,
+     468,
+     26
+    ],
+    "ref": [
+     948,
+     231,
+     468,
+     26
+    ],
+    "reason": "message row 4, its own box (D64): the app's rows are 28 px (the --row-h-log token, M7A-D53), the mockup's 26"
+   },
+   {
+    "name": "results rest",
+    "app": [
+     948,
+     262,
+     468,
+     560
+    ],
+    "ref": [
+     948,
+     257,
+     468,
+     560
+    ],
+    "reason": "empty message table under the rows, its own box (D64)"
    }
   ],
   "exempt": [
@@ -55928,6 +56056,122 @@
      ]
     ],
     "reason": "the mockup pane rows level with the app status bar (the empty foot of the aside and results, the editor rows above its foot)"
+   },
+   {
+    "name": "kind badge",
+    "app": [
+     [
+      241,
+      40,
+      46,
+      49
+     ]
+    ],
+    "ref": [
+     [
+      241,
+      44,
+      90,
+      49
+     ]
+    ],
+    "reason": "kind on the request line: the app shows the GRPC kind badge with its tooltip (AC-22.d), the mockup a gRPC kind pop-up"
+   },
+   {
+    "name": "URL tail",
+    "app": [
+     [
+      847,
+      40,
+      15,
+      49
+     ]
+    ],
+    "ref": [
+     [
+      891,
+      44,
+      153,
+      49
+     ]
+    ],
+    "reason": "URL field tail: the field is shorter in the app (the Reflection / .proto files switch shares its line, M7B-D42), so its end and the gap before the method have no counterpart"
+   },
+   {
+    "name": "source switch",
+    "app": [
+     [
+      1223,
+      40,
+      193,
+      49
+     ]
+    ],
+    "ref": [
+     [
+      1405,
+      44,
+      11,
+      49
+     ]
+    ],
+    "reason": "Reflection / .proto files switch on the app request line, from the mockup header (M7B-D42); the mockup line ends after Invoke"
+   },
+   {
+    "name": "message table rows",
+    "app": [
+     [
+      948,
+      149,
+      468,
+      2
+     ],
+     [
+      948,
+      177,
+      468,
+      2
+     ],
+     [
+      948,
+      205,
+      468,
+      2
+     ],
+     [
+      948,
+      233,
+      468,
+      2
+     ],
+     [
+      948,
+      261,
+      468,
+      1
+     ]
+    ],
+    "ref": [
+     [
+      948,
+      817,
+      468,
+      9
+     ]
+    ],
+    "reason": "message table: the app's head is 25 px (24 px and its hairline) and its rows 28 px (the --row-h-log token, M7A-D53), the mockup's 24 and 26, so 2 px of each app row and the mockup's last 9 px of empty table have no counterpart"
+   },
+   {
+    "name": "message editor foot",
+    "ref": [
+     [
+      481,
+      796,
+      467,
+      2
+     ]
+    ],
+    "reason": "message editor: its first line sits 2 px nearer the tabs in the app (CodeMirror's 4 px content padding against the mockup's 6 px), so the mockup editor's last 2 px have no counterpart"
    }
   ],
   "masks": [
@@ -56589,7 +56833,7 @@
    },
    {
     "x": 8,
-    "y": 312,
+    "y": 492,
     "w": 224,
     "h": 34,
     "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
@@ -56597,7 +56841,7 @@
    },
    {
     "x": 8,
-    "y": 215,
+    "y": 300,
     "w": 224,
     "h": 32,
     "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
@@ -56678,20 +56922,36 @@
     "reason": "header strip, masked (M7B-D42): the app toolbar is the 40 px tab row (D62)"
    },
    {
-    "name": "request line",
+    "name": "request line transport and command",
     "app": [
      241,
      40,
-     1175,
+     455,
      49
     ],
     "ref": [
      241,
      44,
-     1175,
+     455,
      49
     ],
-    "reason": "4 px higher in the app: its toolbar row is 40 px, the mockup's 44 px (D62)"
+    "reason": "transport switch and the start of the command field, 4 px higher in the app (D62); the field is shorter in the app, so its text ends earlier in `…`"
+   },
+   {
+    "name": "request line Restart",
+    "app": [
+     736,
+     40,
+     79,
+     49
+    ],
+    "ref": [
+     1328,
+     44,
+     79,
+     49
+    ],
+    "reason": "Restart, its own box (D64): 592 px further left in the app, where the command field is shorter: Disconnect (M7B-D74), the status pill and the Tools / Resources / Prompts switch (M7B-D42) follow it on its line"
    },
    {
     "name": "tools",
@@ -56710,36 +56970,196 @@
     "reason": "tool filter and list, 4 px higher in the app (D62)"
    },
    {
-    "name": "call",
+    "name": "call bar",
     "app": [
      491,
      89,
      482,
-     733
+     36
     ],
     "ref": [
      491,
      93,
      482,
-     733
+     36
     ],
-    "reason": "call bar, the argument form and the Result, 4 px higher in the app (D62)"
+    "reason": "tool name and Call Tool, 4 px higher in the app (D62)"
    },
    {
-    "name": "log",
+    "name": "call form",
+    "app": [
+     491,
+     125,
+     482,
+     169
+    ],
+    "ref": [
+     491,
+     129,
+     482,
+     169
+    ],
+    "reason": "argument form, 4 px higher in the app (D62)"
+   },
+   {
+    "name": "call result head",
+    "app": [
+     491,
+     294,
+     482,
+     37
+    ],
+    "ref": [
+     491,
+     299,
+     482,
+     37
+    ],
+    "reason": "Result heading and the top of its box, its own boxes (D64): 5 px higher in the app, its form 1 px shorter (no rule above the first row)"
+   },
+   {
+    "name": "call result rest",
+    "app": [
+     491,
+     529,
+     482,
+     293
+    ],
+    "ref": [
+     491,
+     401,
+     482,
+     293
+    ],
+    "reason": "empty call pane under the result box, its own boxes (D64): the box ends 128 px lower in the app (its 9 result lines against the mockup's 3)"
+   },
+   {
+    "name": "log bar",
     "app": [
      973,
      89,
      443,
-     733
+     36
     ],
     "ref": [
      973,
      93,
      443,
-     733
+     36
     ],
-    "reason": "JSON-RPC log, 4 px higher in the app (D62)"
+    "reason": "JSON-RPC title and message count, 4 px higher in the app (D62)"
+   },
+   {
+    "name": "log head",
+    "app": [
+     973,
+     125,
+     443,
+     24
+    ],
+    "ref": [
+     973,
+     129,
+     443,
+     24
+    ],
+    "reason": "log table head, 4 px higher in the app (D62)"
+   },
+   {
+    "name": "log row 1",
+    "app": [
+     973,
+     151,
+     443,
+     26
+    ],
+    "ref": [
+     973,
+     153,
+     443,
+     26
+    ],
+    "reason": "log row 1, its own box (D64): the app's rows are 28 px (the --row-h-log token, M7A-D53), the mockup's 26"
+   },
+   {
+    "name": "log row 2",
+    "app": [
+     973,
+     179,
+     443,
+     26
+    ],
+    "ref": [
+     973,
+     179,
+     443,
+     26
+    ],
+    "reason": "log row 2, its own box (D64): the app's rows are 28 px (the --row-h-log token, M7A-D53), the mockup's 26"
+   },
+   {
+    "name": "log row 3",
+    "app": [
+     973,
+     207,
+     443,
+     26
+    ],
+    "ref": [
+     973,
+     205,
+     443,
+     26
+    ],
+    "reason": "log row 3, its own box (D64): the app's rows are 28 px (the --row-h-log token, M7A-D53), the mockup's 26"
+   },
+   {
+    "name": "log row 4",
+    "app": [
+     973,
+     235,
+     443,
+     26
+    ],
+    "ref": [
+     973,
+     231,
+     443,
+     26
+    ],
+    "reason": "log row 4, its own box (D64): the app's rows are 28 px (the --row-h-log token, M7A-D53), the mockup's 26"
+   },
+   {
+    "name": "log row 5",
+    "app": [
+     973,
+     263,
+     443,
+     26
+    ],
+    "ref": [
+     973,
+     257,
+     443,
+     26
+    ],
+    "reason": "log row 5, its own box (D64): the app's rows are 28 px (the --row-h-log token, M7A-D53), the mockup's 26"
+   },
+   {
+    "name": "log rest",
+    "app": [
+     973,
+     290,
+     443,
+     532
+    ],
+    "ref": [
+     973,
+     283,
+     443,
+     532
+    ],
+    "reason": "empty log under the rows, its own box (D64)"
    }
   ],
   "exempt": [
@@ -56790,6 +57210,152 @@
      ]
     ],
     "reason": "the empty mockup pane rows level with the app status bar"
+   },
+   {
+    "name": "command field tail",
+    "app": [
+     [
+      696,
+      40,
+      40,
+      49
+     ]
+    ],
+    "ref": [
+     [
+      696,
+      44,
+      632,
+      49
+     ]
+    ],
+    "reason": "command field: shorter in the app (Disconnect, the status pill and the capability switch share its line, M7B-D74, M7B-D42), so the command ends in `…` there (its title holds it whole, AC-24.b) and its tail and the gap before Restart have no counterpart"
+   },
+   {
+    "name": "Disconnect",
+    "app": [
+     [
+      815,
+      40,
+      105,
+      49
+     ]
+    ],
+    "reason": "Disconnect beside Restart while connected, not on the mockup (M7B-D74)"
+   },
+   {
+    "name": "status and capability switch",
+    "app": [
+     [
+      920,
+      40,
+      496,
+      49
+     ]
+    ],
+    "ref": [
+     [
+      1407,
+      44,
+      9,
+      49
+     ]
+    ],
+    "reason": "status pill and Tools / Resources / Prompts switch on the app request line, from the mockup header (M7B-D42); the mockup line ends after Restart"
+   },
+   {
+    "name": "form foot",
+    "ref": [
+     [
+      491,
+      298,
+      482,
+      1
+     ]
+    ],
+    "reason": "the mockup form is 1 px taller (a rule above its first row), so its last row of pixels has no counterpart"
+   },
+   {
+    "name": "log rows",
+    "app": [
+     [
+      973,
+      149,
+      443,
+      2
+     ],
+     [
+      973,
+      177,
+      443,
+      2
+     ],
+     [
+      973,
+      205,
+      443,
+      2
+     ],
+     [
+      973,
+      233,
+      443,
+      2
+     ],
+     [
+      973,
+      261,
+      443,
+      2
+     ],
+     [
+      973,
+      289,
+      443,
+      1
+     ]
+    ],
+    "ref": [
+     [
+      973,
+      815,
+      443,
+      11
+     ]
+    ],
+    "reason": "log table: the app's head is 25 px (24 px and its hairline) and its rows 28 px (the --row-h-log token, M7A-D53), the mockup's 24 and 26, so 2 px of each app row and the mockup's last 11 px of empty log have no counterpart"
+   },
+   {
+    "name": "result body",
+    "app": [
+     [
+      491,
+      331,
+      482,
+      198
+     ]
+    ],
+    "ref": [
+     [
+      491,
+      336,
+      482,
+      65
+     ]
+    ],
+    "reason": "result body: the tool's answer as the engine returns it, pretty-printed JSON on 9 lines (serde_json::to_string_pretty); the mockup hand-wraps the same answer on 3 lines, so the lines have no line-for-line counterpart"
+   },
+   {
+    "name": "call pane foot",
+    "ref": [
+     [
+      491,
+      694,
+      482,
+      132
+     ]
+    ],
+    "reason": "the mockup call pane under its shorter result box: the app box ends 128 px lower, so these empty rows have no counterpart"
    }
   ],
   "masks": [
@@ -57451,7 +58017,7 @@
    },
    {
     "x": 8,
-    "y": 312,
+    "y": 522,
     "w": 224,
     "h": 34,
     "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
@@ -57459,7 +58025,7 @@
    },
    {
     "x": 8,
-    "y": 215,
+    "y": 328,
     "w": 224,
     "h": 32,
     "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",

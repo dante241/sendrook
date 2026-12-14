@@ -121,7 +121,8 @@
   {#each fields as f (f.name)}
     {@const invalid = f.name in errors}
     {@const value = values[f.name]}
-    <label class="prop">
+    <!-- `mcp-field-<name>`: the whole field, its name, type line and control. -->
+    <label class="prop" data-testid="mcp-field-{f.name}">
       <span class="head">
         <span class="name mono">{f.name}</span>
         <span class="type">{label(f)}</span>
@@ -131,14 +132,12 @@
           <Switch
             checked={value === true}
             label={f.name}
-            testid="mcp-field-{f.name}"
             aria-invalid={invalid ? 'true' : undefined}
             onchange={(e) => set(f.name, e.currentTarget.checked)}
           />
         {:else if f.kind === 'enum'}
           <span class="pick">
             <PopUp
-              testid="mcp-field-{f.name}"
               aria-invalid={invalid ? 'true' : undefined}
               value={typeof value === 'string' ? value : ''}
               options={[{ value: '', label: f.placeholder }, ...f.options.map((o) => ({ value: textOf(o), label: textOf(o) }))]}
@@ -148,7 +147,6 @@
         {:else if f.kind === 'json'}
           <textarea
             class={['input json mono', invalid && 'err']}
-            data-testid="mcp-field-{f.name}"
             aria-invalid={invalid ? 'true' : undefined}
             placeholder={f.placeholder}
             spellcheck="false"
@@ -159,7 +157,6 @@
         {:else}
           <span class={['text', f.kind !== 'string' && 'num']}>
             <TextField
-              testid="mcp-field-{f.name}"
               mono
               type={f.kind === 'string' ? 'text' : 'number'}
               step={f.kind === 'integer' ? '1' : 'any'}
@@ -182,7 +179,7 @@
   .form {
     display: flex;
     flex-direction: column;
-    padding: var(--s1) var(--s3);
+    padding: 0 var(--s4);
     border-radius: var(--r-md);
     background: var(--bg-2);
   }
@@ -191,7 +188,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--s1) var(--s3);
+    gap: var(--s1) calc(var(--s1) * 2.5);
     padding-block: var(--s2);
   }
   .prop + .prop {
@@ -199,7 +196,7 @@
   }
   .head {
     display: flex;
-    flex: 1 1 calc(var(--s5) * 5);
+    flex: 0 1 calc(var(--s5) * 6);
     flex-direction: column;
     min-inline-size: 0;
   }
@@ -214,7 +211,7 @@
   }
   .control {
     display: flex;
-    flex: 2 1 calc(var(--s5) * 8);
+    flex: 1 1 calc(var(--s5) * 8);
     flex-direction: column;
     align-items: flex-end;
     gap: var(--s1);

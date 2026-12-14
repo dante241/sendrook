@@ -44,6 +44,7 @@
   import ItemConfigDialog from '../config/ItemConfigDialog.svelte';
   import { holdEdits } from '../editor/pending';
   import KvTable from '../kv/KvTable.svelte';
+  import TemplateOverlay from '../template/TemplateOverlay.svelte';
   import GrpcServices from './GrpcServices.svelte';
   import MessageLog from './MessageLog.svelte';
   import { prettyBody } from './message-log';
@@ -65,6 +66,8 @@
   let section = $state<Section>('message');
   let result = $state<Result>('messages');
   let urlEl = $state<HTMLInputElement>();
+  /** The URL as typed and not yet committed, drawn by the template overlay. */
+  let typedUrl = $state<string | null>(null);
   let host = $state<HTMLDivElement>();
   let view: EditorView | null = null;
   let loading = $state(false);
@@ -145,7 +148,10 @@
   function apply(draft: RequestDraft_Serialize, loaded = false) {
     request = draft.request;
     if (draft.dirty || !loaded) tabs.markDirty(id, draft.dirty);
-    if (urlEl && document.activeElement !== urlEl) urlEl.value = draft.request.url;
+    if (urlEl && document.activeElement !== urlEl) {
+      urlEl.value = draft.request.url;
+      typedUrl = null;
+    }
   }
 
   /** Replaces the text of the message editor (a load or Fill with example). */
@@ -344,6 +350,7 @@
     <span class="fld lg url-field">
       <input
         class="url"
+        class:drawn={!!context}
         bind:this={urlEl}
         data-testid="grpc-url"
         title={request?.url ?? ''}
@@ -353,8 +360,10 @@
         autocomplete="off"
         value={request?.url ?? ''}
         readonly={!request}
+        oninput={(e) => (typedUrl = e.currentTarget.value)}
         onchange={commitUrl}
       />
+      {#if context}<TemplateOverlay value={typedUrl ?? request?.url ?? ''} {context} field={{ type: 'url' }} draw />{/if}
     </span>
     <span class="method">
       <PopUp size="lg" testid="grpc-method" value={method} options={methodOptions} aria-label={t('grpc-services')} onchange={pickMethod} />
@@ -505,9 +514,11 @@
     border-bottom: var(--hairline) solid var(--sep);
   }
   .url-field {
+    position: relative;
     flex: 1 1 calc(var(--s8) * 6);
     min-inline-size: 0;
     padding: 0;
+    overflow: visible;
     font-family: var(--mono);
     font-size: var(--fs-url);
   }
@@ -521,11 +532,18 @@
     font: inherit;
     text-overflow: ellipsis;
   }
+  .url.drawn {
+    color: transparent;
+    caret-color: var(--fg);
+  }
+  /* As wide as the artboard's method pop-up; it gives way first when the line is short. */
   .method {
     display: grid;
-    flex: 0 1 calc(var(--s8) * 4);
+    grid-template-columns: minmax(0, 1fr);
+    flex: 0 1 calc(var(--s5) * 14.25);
     min-inline-size: 0;
     font-family: var(--mono);
+    font-size: var(--fs-mono);
   }
   .aside-toggle {
     display: none;
@@ -552,9 +570,10 @@
   .aside > :global(*) {
     flex: 1;
   }
+  /* Two equal halves, the separator inside the first (a zero basis would add it to that half). */
   .pane {
     display: flex;
-    flex: 1 1 0;
+    flex: 1 1 50%;
     flex-direction: column;
     min-inline-size: 0;
   }
@@ -573,13 +592,15 @@
     min-block-size: 0;
     overflow: auto;
   }
+  /* The kit's foot bar (`.bar.bot`): one 28 px line. */
   .foot {
     display: flex;
     flex: none;
     align-items: center;
     justify-content: space-between;
     gap: var(--s2);
-    padding: var(--s1) var(--s3);
+    min-block-size: var(--h-lg);
+    padding: 0 var(--s3);
     border-block-start: var(--hairline) solid var(--sep);
     background: var(--bg-2);
     color: var(--fg-2);
@@ -606,7 +627,7 @@
   .status-line > span:first-child {
     display: inline-flex;
     align-items: center;
-    gap: var(--s2);
+    gap: var(--s3);
     flex: none;
   }
   .duration {

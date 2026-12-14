@@ -13,8 +13,8 @@
     value: T;
     /** `nav` stretches the control across its container (sidebar switcher). */
     variant?: 'default' | 'nav';
-    /** `sm` fits a compact bar (console). */
-    size?: 'sm' | 'md';
+    /** `sm` fits a compact bar (console); `lg` stands beside large fields (a request line). */
+    size?: 'sm' | 'md' | 'lg';
     /** Accessible name of the group, already translated. */
     label?: string;
     testid?: string;
@@ -60,7 +60,7 @@
   const stop = $derived(Math.max(0, options.findIndex((o) => o.value === value)));
 </script>
 
-<div class={['seg', variant === 'nav' && 'nav', size === 'sm' && 'sm']} role="group" aria-label={label} data-testid={testid} bind:this={group}>
+<div class={['seg', variant === 'nav' && 'nav', size !== 'md' && size]} role="group" aria-label={label} data-testid={testid} bind:this={group}>
   {#each options as o, i (o.value)}
     <button
       type="button"

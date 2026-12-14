@@ -296,12 +296,12 @@
   /* `grpc`: `#`, message, `+ms`. */
   .grpc .head,
   .grpc .row {
-    grid-template-columns: calc(var(--s1) * 17) minmax(0, 1fr) calc(var(--s5) * 3);
+    grid-template-columns: calc(var(--s1) * 17.5) minmax(0, 1fr) calc(var(--s1) * 17.5);
   }
   /* `jsonrpc`: direction, method or summary, id, ms. */
   .jsonrpc .head,
   .jsonrpc .row {
-    grid-template-columns: calc(var(--s1) * 8.5) minmax(0, 1fr) calc(var(--s5) * 2) calc(var(--s5) * 2);
+    grid-template-columns: calc(var(--s1) * 8.5) minmax(0, 1fr) calc(var(--s5) * 3) calc(var(--s5) * 3);
   }
   .id {
     overflow: hidden;

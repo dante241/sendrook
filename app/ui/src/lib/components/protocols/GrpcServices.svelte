@@ -91,7 +91,7 @@
   h3 {
     margin: 0;
     font-size: var(--fs-note);
-    font-weight: var(--fw-semibold);
+    font-weight: var(--fw-bold);
   }
   ul {
     margin: 0;
@@ -99,7 +99,7 @@
     list-style: none;
   }
   .tree {
-    padding: var(--s1) var(--s2);
+    padding: calc(var(--s1) * 1.5) var(--s2);
   }
   .service,
   .method {
@@ -108,8 +108,8 @@
     gap: var(--s2);
     inline-size: 100%;
     min-inline-size: 0;
-    block-size: var(--row-tree);
-    padding-inline: var(--s2);
+    block-size: calc(var(--s1) * 7.5);
+    padding-inline: calc(var(--s1) * 2.5);
     border: 0;
     border-radius: var(--r-row);
     background: none;
@@ -118,7 +118,7 @@
     text-align: start;
   }
   .service {
-    gap: var(--s1);
+    gap: var(--s2);
     color: var(--fg-2);
     font-weight: var(--fw-semibold);
   }
@@ -135,12 +135,12 @@
   }
   .kind {
     flex: none;
-    padding: 0 var(--s1);
+    padding: 0 calc(var(--s1) * 1.25);
     border-radius: var(--r-xs);
     background: var(--badge-bg);
     color: var(--badge-fg);
     font-size: var(--fs-micro);
-    font-weight: var(--fw-medium);
+    font-weight: var(--fw-semibold);
     line-height: var(--lh-tag);
   }
   /* The selected method: the selection tint, its text and tag in the selected colour, and the mark. */

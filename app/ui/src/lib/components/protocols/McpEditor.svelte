@@ -237,7 +237,7 @@
 
 <section class="mcp" data-testid="mcp-editor" data-request-id={id} aria-label={t('request-kind-mcp')}>
   <div class="bar-row">
-    <Segmented options={TRANSPORTS} value={transport.type} label={t('request-kind-mcp')} testid="mcp-transport" onchange={pickTransport} />
+    <Segmented options={TRANSPORTS} value={transport.type} size="lg" label={t('request-kind-mcp')} testid="mcp-transport" onchange={pickTransport} />
     <span class="fld lg target">
       {#if transport.type === 'stdio'}
         <input
@@ -430,20 +430,21 @@
   }
   .list {
     display: flex;
-    flex: 0 0 calc(var(--s5) * 12);
+    flex: 0 0 calc(var(--s5) * 12.5);
     flex-direction: column;
     min-inline-size: 0;
     overflow-y: auto;
     border-inline-end: var(--hairline) solid var(--sep);
     background: var(--bg-2);
   }
+  /* The artboard's 36 px filter bar, then its list padding. */
   .filter {
     display: grid;
-    padding: var(--s2);
+    padding: calc(var(--s1) * 0.75) var(--s3);
   }
   ul {
     margin: 0;
-    padding: 0 var(--s2) var(--s2);
+    padding: calc(var(--s1) * 1.5) var(--s2) var(--s2);
     list-style: none;
   }
   .entry {
@@ -452,7 +453,7 @@
     align-items: stretch;
     inline-size: 100%;
     min-inline-size: 0;
-    padding: var(--s1) var(--s2);
+    padding: var(--s1) calc(var(--s1) * 2.5);
     border: 0;
     border-radius: var(--r-row);
     background: none;
@@ -495,7 +496,7 @@
     margin: 0;
     overflow: hidden;
     font-size: var(--fs-note);
-    font-weight: var(--fw-semibold);
+    font-weight: var(--fw-bold);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -518,7 +519,7 @@
   .result {
     display: flex;
     flex-direction: column;
-    gap: var(--s2);
+    gap: var(--s3);
   }
   .result-head {
     display: flex;
@@ -554,7 +555,7 @@
     content: counter(line);
   }
   .log {
-    flex: 0 1 calc(var(--s5) * 22);
+    flex: 0 1 calc(var(--s1) * 110.75);
   }
   .log > :global(:last-child) {
     flex: 1;

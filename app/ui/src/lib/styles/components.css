@@ -1999,6 +1999,9 @@ svg.fold {
 .search.sm {
   height: var(--h-sm);
 }
+.seg.lg {
+  height: var(--h-lg);
+}
 
 /* Form row whose control takes the room right of the label; a narrow row wraps it under. */
 .frow.grow > :not(.l) {

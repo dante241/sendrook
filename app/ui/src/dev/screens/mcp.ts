@@ -4,7 +4,7 @@
 // the saved arguments, its result shown and the `tools/call` line selected in the log.
 import { tick } from 'svelte';
 import App from '../../App.svelte';
-import { emitEvent } from '../../test/ipc-mock';
+import { calls, emitEvent } from '../../test/ipc-mock';
 import { protocolWindow } from '../fixture-data';
 import { shown } from '../main-window';
 import type { FixtureScreenModule } from '../fixture';
@@ -22,6 +22,8 @@ export default {
     await shown('[data-testid="mcp-editor"]');
     // Connect listens on `session://<tab>` before `session_open`; the events follow it.
     control('[data-testid="mcp-connect"]')?.click();
+    // Connect starts listening before `session_open`: the events wait for that call.
+    for (let i = 0; i < 60 && calls('session_open').length === 0; i++) await new Promise((r) => setTimeout(r, 10));
     await tick();
     const event = `session://${tools}`;
     const [initialize, initialized, list, call, result] = log;

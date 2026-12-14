@@ -4,7 +4,7 @@
 // 1.2 s in all.
 import { tick } from 'svelte';
 import App from '../../App.svelte';
-import { emitEvent } from '../../test/ipc-mock';
+import { calls, emitEvent } from '../../test/ipc-mock';
 import { protocolWindow } from '../fixture-data';
 import { shown } from '../main-window';
 import type { FixtureScreenModule } from '../fixture';
@@ -25,6 +25,8 @@ export default {
       await shown('[data-testid="grpc-method-row"]');
       (await shown('[data-testid="grpc-invoke"]:not(:disabled)'))?.click();
     }
+    // Invoke flushes the message and starts listening before `session_open`: the events wait for that call.
+    for (let i = 0; i < 60 && calls('session_open').length === 0; i++) await new Promise((r) => setTimeout(r, 10));
     await tick();
     const event = `session://${greeter}`;
     // The handshake completed 402 ms before the first reply; the status comes 1.2 s after it.
