@@ -14,6 +14,8 @@
 
 **M8A/M8B** (tách M8 2026-12-14, auto): `phases/M8-protocols-extra/research/{scout,discuss}.md`; artboard `docs/design/sendrook-ui/screens/{Realtime,RealtimeDark,GraphQL,GraphQLDark}.png` (M8A); SOAP chưa có artboard (NEEDS-CONFIRM).
 
+**M8B** (2026-12-14, auto): `phases/M8B-mqtt-soap/research/{scout-mqtt,scout-soap,scout-kinds-ui}.md` + `phases/M8-protocols-extra/research/discuss.md` §3–§4; artboard `docs/design/sendrook-ui/screens/{Realtime,RealtimeDark,GraphQL,GraphQLDark}.png` (hàng sidebar `MQTT Sensors`, `SOAP CurrencyConverter`); không artboard composer MQTT / editor SOAP (mở rộng artboard, NEEDS-CONFIRM).
+
 **M7A/M7B** (tách M7 2026-12-13, auto): `phases/M7-protocols/research/{scout-engine,scout-ui,scout-libs,discuss}.md`; artboard `docs/design/sendrook-ui/screens/{GraphQL,GraphQLDark,Realtime,RealtimeDark}.png` (M7A), `{Grpc,McpClient}.png` (M7B).
 
 ## v1 (làm ngay)

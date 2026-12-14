@@ -26,8 +26,8 @@ See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/RO
 
 ## Current Position
 
-Phase: M7A-graphql-realtime — M0…M6B shipped (M1, M2, M3B, M4, M4R, M4B, M4C, M5A, M6A, M6B có điều kiện)
-Plan: `M7B-01-PLAN.md` — 25 AC / 23 task (T0a, T0b, T1–T20, TZ), base 63715fb; discuss `phases/M7B-grpc-mcp/research/discuss.md` (D27–D46, auto-decided via discuss); phase_gate plan exit 0
+Phase: M8B-mqtt-soap — M0…M8A shipped (M7A, M7B, M8A có điều kiện)
+Plan: `phases/M8B-mqtt-soap/M8B-01-PLAN.md` (writer đang soạn) — research `phases/M8B-mqtt-soap/research/scout-{mqtt,soap,kinds-ui}.md` (rumqttc codec + shim 3 lỗi, `stream_connect`, dialect MQTT trên `Run`; `sendrook-soap` quick-xml 0.42; IPC `session_publish/subscribe/unsubscribe`, `soap_operations`/`soap_envelope`)
 Status: planning — M8B plan --auto (M8A shipped có điều kiện 2026-12-14, 21 PASS + 4 NEEDS-CONFIRM [manual])
 Prev: M7A plan --auto (user chạy `/feature --auto` 2026-12-13 → bỏ lệnh dừng sau M6B; M7 tách M7A-graphql-realtime → M7B-grpc-mcp, auto-decided via discuss, `phases/M7-protocols/research/discuss.md`)
 Last activity: 2026-12-13 — M5C ship: 3 reviewer + 2 tester → converge 1 (T18–T21) → 32/32 PASS, phase_gate DONE
@@ -98,7 +98,8 @@ Last activity: 2026-12-13 — M5C ship: 3 reviewer + 2 tester → converge 1 (T1
 
 Stopped at: M7B shipped có điều kiện (ROADMAP [x]); tiếp M8 plan --auto. Bẫy mới: `engine_ready limit` tính cả task đang chạy; agent sửa test có thể ghi đè evidence phase cũ (`responsive.js` mặc định ghi M4R) — luôn truyền `--evidence`; `prettier --write` không có config đổi nháy đơn → kép, chỉ format dòng mình sửa.
 Chế độ (user, 2026-12-14): chạy `--all --auto` tới hết ROADMAP; điểm không tự quyết → subagent model/thinking cao hơn; vẫn không được → ghi `USER-REVIEW.md`. Chạy song song tối đa (review ship cùng lúc với gate, research phase sau sớm) để user không phải chờ.
-Next: M8 plan --auto (tách M8A/M8B theo scout) → go → ship → M8B → M9…
+Chế độ (user, 2026-12-14 trong M8B plan): xong M8B thì chạy tiếp mọi phase còn lại (`--all --auto`), không dừng hỏi.
+Next: M8B plan --auto (CONTEXT+PLAN → plan-review 4 lens → phase_gate plan) → go → ship → M9…
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
      trước khi code tiếp: `codegraph query "<symbol>"` / `xd://mcp__codebase_memory_mcp_search_graph`
