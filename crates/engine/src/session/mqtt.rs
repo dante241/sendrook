@@ -3,13 +3,20 @@
 
 mod codec;
 
+use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 
-use bytes::BytesMut;
-use sendrook_model::{CloseBy, MessageDir, MessageKind, MqttSpec};
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use bytes::{Bytes, BytesMut};
+use sendrook_model::{
+    CloseBy, MessageDir, MessageFormat, MessageKind, MqttPublish, MqttSpec, MqttSubscribe,
+    OutgoingMessage,
+};
 use serde_json::{Map, Value, json};
 
 use super::dialect::{DialectEvent, Row, Step, WsOut};
+use super::{MqttMemory, PREVIEW_BYTES, shown};
 use crate::EngineError;
 use codec::{Packet, PacketIds, QoS};
 
@@ -198,6 +205,10 @@ pub(crate) fn connack(
         ids: PacketIds::default(),
         subscriptions: connect.subscriptions.clone(),
         sid: assigned_client_id,
+        subs: Vec::new(),
+        unacked: Vec::new(),
+        aliases: HashMap::new(),
+        incoming: HashSet::new(),
     };
     Ok(Some(Answer::Accepted(Box::new(Accepted {
         state,
@@ -223,6 +234,15 @@ pub(crate) struct MqttState {
     subscriptions: Vec<(String, QoS)>,
     /// The client id the broker assigned.
     sid: Option<String>,
+    /// The filters subscribed to, kept across connections in [`MqttMemory`].
+    subs: Vec<MqttSubscribe>,
+    /// Publishes with QoS 1 or 2 the broker has not completed, by packet id; kept across
+    /// connections in [`MqttMemory`].
+    unacked: Vec<(u16, MqttPublish)>,
+    /// The topics the broker bound to topic aliases.
+    aliases: HashMap<u16, String>,
+    /// QoS 2 publishes received and not yet released by the broker's PUBREL.
+    incoming: HashSet<u16>,
 }
 
 impl MqttState {
@@ -236,26 +256,13 @@ impl MqttState {
         };
         if !self.subscriptions.is_empty() {
             let filters = std::mem::take(&mut self.subscriptions);
-            let preview: Vec<Value> = (filters.iter())
-                .map(|(filter, qos)| json!({"filter": filter, "qos": level(*qos)}))
-                .collect();
-            let pkid = self.ids.next();
-            let mut out = BytesMut::new();
-            if let Err(e) = codec::write(&Packet::Subscribe { pkid, filters }, self.v5, &mut out) {
-                return ended(e);
+            match self.subscribe(filters) {
+                Ok((out, row)) => {
+                    step.out.push(out);
+                    step.rows.push(row);
+                }
+                Err(e) => return ended(e),
             }
-            let text = Value::Array(preview).to_string();
-            step.rows.push(Row {
-                packet_id: Some(pkid),
-                ..row(
-                    MessageDir::Sent,
-                    MessageKind::Event,
-                    "SUBSCRIBE",
-                    text,
-                    out.len(),
-                )
-            });
-            step.out.push(WsOut::Binary(out.to_vec()));
         }
         let read = self.on_bytes(&[], now);
         step.out.extend(read.out);
@@ -264,18 +271,444 @@ impl MqttState {
         step
     }
 
+    /// Takes the subscriptions and pending publishes of the previous connection.
+    pub(crate) fn resume(&mut self, memory: &mut MqttMemory) {
+        self.subs = std::mem::take(&mut memory.subs);
+        self.unacked = std::mem::take(&mut memory.unacked);
+    }
+
+    /// The connection is lost: its subscriptions and pending publishes go to `memory`.
+    pub(crate) fn keep(&mut self, memory: &mut MqttMemory) {
+        memory.subs = std::mem::take(&mut self.subs);
+        memory.unacked = std::mem::take(&mut self.unacked);
+    }
+
+    /// A PUBLISH of the user: `mqtt.topic_invalid`, `mqtt.qos_invalid`, or the payload
+    /// errors of a WebSocket message; written with the next packet id when QoS > 0.
+    pub(crate) fn on_publish(
+        &mut self,
+        p: &MqttPublish,
+        _now: Instant,
+    ) -> Result<Step, EngineError> {
+        if !topic_name(&p.topic) {
+            return Err(EngineError::MqttTopicInvalid {
+                topic: p.topic.clone(),
+            });
+        }
+        let level = qos(p.qos)?;
+        let (payload, binary) = payload(&p.payload)?;
+        let pkid = match level {
+            QoS::AtMostOnce => 0,
+            _ => self.ids.next(),
+        };
+        let packet = Packet::Publish {
+            topic: p.topic.clone(),
+            payload: payload.clone(),
+            qos: level,
+            retain: p.retain,
+            dup: false,
+            pkid,
+            alias: None,
+        };
+        let mut out = BytesMut::new();
+        if let Err(e) = codec::write(&packet, self.v5, &mut out) {
+            self.ids.release(pkid);
+            return Err(e);
+        }
+        let packet_id = (pkid != 0).then_some(pkid);
+        if let Some(id) = packet_id {
+            self.unacked.push((id, p.clone()));
+        }
+        let message = Message {
+            topic: &p.topic,
+            payload: &payload,
+            qos: p.qos,
+            retain: p.retain,
+            packet_id,
+        };
+        Ok(Step {
+            rows: vec![message.row(MessageDir::Sent, binary, out.len())],
+            out: vec![WsOut::Binary(out.to_vec())],
+            event: None,
+        })
+    }
+
+    /// A SUBSCRIBE of the user: `mqtt.filter_invalid`, `mqtt.qos_invalid`.
+    pub(crate) fn on_subscribe(
+        &mut self,
+        s: &MqttSubscribe,
+        _now: Instant,
+    ) -> Result<Step, EngineError> {
+        if !topic_filter(&s.filter) {
+            return Err(EngineError::MqttFilterInvalid {
+                filter: s.filter.clone(),
+            });
+        }
+        let (out, row) = self.subscribe(vec![(s.filter.clone(), qos(s.qos)?)])?;
+        Ok(Step {
+            out: vec![out],
+            rows: vec![row],
+            event: None,
+        })
+    }
+
+    /// An UNSUBSCRIBE of the user: `mqtt.filter_invalid`.
+    pub(crate) fn on_unsubscribe(
+        &mut self,
+        filter: &str,
+        _now: Instant,
+    ) -> Result<Step, EngineError> {
+        if !topic_filter(filter) {
+            return Err(EngineError::MqttFilterInvalid {
+                filter: filter.to_owned(),
+            });
+        }
+        let pkid = self.ids.next();
+        let packet = Packet::Unsubscribe {
+            pkid,
+            filters: vec![filter.to_owned()],
+        };
+        let mut out = BytesMut::new();
+        if let Err(e) = codec::write(&packet, self.v5, &mut out) {
+            self.ids.release(pkid);
+            return Err(e);
+        }
+        self.subs.retain(|s| s.filter != filter);
+        let text = json!([filter]).to_string();
+        let row = Row {
+            packet_id: Some(pkid),
+            ..row(
+                MessageDir::Sent,
+                MessageKind::Event,
+                "UNSUBSCRIBE",
+                text,
+                out.len(),
+            )
+        };
+        Ok(Step {
+            out: vec![WsOut::Binary(out.to_vec())],
+            rows: vec![row],
+            event: None,
+        })
+    }
+
+    /// The SUBSCRIBE of `filters` with the next packet id, and its row.
+    fn subscribe(&mut self, filters: Vec<(String, QoS)>) -> Result<(WsOut, Row), EngineError> {
+        let pkid = self.ids.next();
+        let preview: Vec<Value> = (filters.iter())
+            .map(|(filter, qos)| json!({"filter": filter, "qos": level(*qos)}))
+            .collect();
+        let subs: Vec<MqttSubscribe> = (filters.iter())
+            .map(|(filter, qos)| MqttSubscribe {
+                filter: filter.clone(),
+                qos: level(*qos),
+            })
+            .collect();
+        let mut out = BytesMut::new();
+        if let Err(e) = codec::write(&Packet::Subscribe { pkid, filters }, self.v5, &mut out) {
+            self.ids.release(pkid);
+            return Err(e);
+        }
+        for sub in subs {
+            self.subs.retain(|s| s.filter != sub.filter);
+            self.subs.push(sub);
+        }
+        let text = Value::Array(preview).to_string();
+        let row = Row {
+            packet_id: Some(pkid),
+            ..row(
+                MessageDir::Sent,
+                MessageKind::Event,
+                "SUBSCRIBE",
+                text,
+                out.len(),
+            )
+        };
+        Ok((WsOut::Binary(out.to_vec()), row))
+    }
+
     /// Bytes from the broker, on a raw stream or in WebSocket binary frames.
     pub(crate) fn on_bytes(&mut self, data: &[u8], _now: Instant) -> Step {
         self.buf.extend_from_slice(data);
+        let mut step = Step::default();
         loop {
-            match codec::read(&mut self.buf, self.v5) {
-                Ok(Some(Packet::SubAck { pkid, .. })) => self.ids.release(pkid),
-                // Other packets after the CONNACK belong to publish and subscribe.
-                Ok(Some(_)) => {}
-                Ok(None) => return Step::default(),
-                Err(e) => return ended(e),
+            let before = self.buf.len();
+            let packet = match codec::read(&mut self.buf, self.v5) {
+                Ok(Some(packet)) => packet,
+                Ok(None) => return step,
+                Err(e) => {
+                    step.event = ended(e).event;
+                    return step;
+                }
+            };
+            let size = before - self.buf.len();
+            if let Err(e) = self.on_packet(packet, size, &mut step) {
+                step.event = ended(e).event;
+                return step;
             }
         }
+    }
+
+    /// One packet from the broker, `size` bytes on the wire: its rows and answers.
+    fn on_packet(
+        &mut self,
+        packet: Packet,
+        size: usize,
+        step: &mut Step,
+    ) -> Result<(), EngineError> {
+        let v5 = self.v5;
+        match packet {
+            Packet::Publish {
+                topic,
+                payload,
+                qos,
+                retain,
+                pkid,
+                alias,
+                ..
+            } => {
+                let topic = self.topic(topic, alias)?;
+                // A QoS 2 publish the broker resends before its PUBREL is logged once.
+                let fresh = qos != QoS::ExactlyOnce || self.incoming.insert(pkid);
+                if fresh {
+                    let binary = std::str::from_utf8(&payload).is_err();
+                    let message = Message {
+                        topic: &topic,
+                        payload: &payload,
+                        qos: level(qos),
+                        retain,
+                        packet_id: (qos != QoS::AtMostOnce).then_some(pkid),
+                    };
+                    step.rows
+                        .push(message.row(MessageDir::Received, binary, size));
+                }
+                match qos {
+                    QoS::AtMostOnce => {}
+                    QoS::AtLeastOnce => self.answer(Packet::PubAck { pkid, reason: 0 }, step)?,
+                    QoS::ExactlyOnce => self.answer(Packet::PubRec { pkid, reason: 0 }, step)?,
+                }
+            }
+            Packet::PubAck { pkid, reason } => {
+                self.done(pkid);
+                step.rows.push(ack_row(
+                    MessageDir::Received,
+                    "PUBACK",
+                    pkid,
+                    reason,
+                    v5,
+                    size,
+                ));
+            }
+            Packet::PubRec { pkid, reason } => {
+                step.rows.push(ack_row(
+                    MessageDir::Received,
+                    "PUBREC",
+                    pkid,
+                    reason,
+                    v5,
+                    size,
+                ));
+                match reason < 0x80 {
+                    true => self.answer(Packet::PubRel { pkid, reason: 0 }, step)?,
+                    // A refused QoS 2 publish ends with its PUBREC.
+                    false => self.done(pkid),
+                }
+            }
+            Packet::PubComp { pkid, reason } => {
+                self.done(pkid);
+                step.rows.push(ack_row(
+                    MessageDir::Received,
+                    "PUBCOMP",
+                    pkid,
+                    reason,
+                    v5,
+                    size,
+                ));
+            }
+            Packet::PubRel { pkid, reason } => {
+                self.incoming.remove(&pkid);
+                step.rows.push(ack_row(
+                    MessageDir::Received,
+                    "PUBREL",
+                    pkid,
+                    reason,
+                    v5,
+                    size,
+                ));
+                self.answer(Packet::PubComp { pkid, reason: 0 }, step)?;
+            }
+            Packet::SubAck { pkid, codes } => {
+                self.ids.release(pkid);
+                let granted: Vec<Value> = (codes.iter())
+                    .map(|&code| match code {
+                        0..=2 => code.into(),
+                        _ => ack_reason(code, v5).into(),
+                    })
+                    .collect();
+                let text = Value::Array(granted).to_string();
+                step.rows.push(Row {
+                    packet_id: Some(pkid),
+                    ..row(MessageDir::Received, MessageKind::Ack, "SUBACK", text, size)
+                });
+            }
+            Packet::UnsubAck { pkid, reasons } => {
+                self.ids.release(pkid);
+                let names: Vec<&str> = reasons.iter().map(|&r| ack_reason(r, v5)).collect();
+                let text = json!(names).to_string();
+                step.rows.push(Row {
+                    packet_id: Some(pkid),
+                    ..row(
+                        MessageDir::Received,
+                        MessageKind::Ack,
+                        "UNSUBACK",
+                        text,
+                        size,
+                    )
+                });
+            }
+            // Keep-alive and DISCONNECT belong to the session's lifecycle.
+            _ => {}
+        }
+        Ok(())
+    }
+
+    /// The topic of a received PUBLISH: a topic with an alias binds it, an empty topic
+    /// takes the topic its alias is bound to (`mqtt.packet_invalid` when none is).
+    fn topic(&mut self, topic: String, alias: Option<u16>) -> Result<String, EngineError> {
+        match alias {
+            Some(alias) if topic.is_empty() => {
+                (self.aliases.get(&alias).cloned()).ok_or_else(|| EngineError::MqttPacketInvalid {
+                    preview: format!("PUBLISH with unknown topic alias {alias}"),
+                })
+            }
+            Some(alias) => {
+                self.aliases.insert(alias, topic.clone());
+                Ok(topic)
+            }
+            None if topic.is_empty() => Err(EngineError::MqttPacketInvalid {
+                preview: "PUBLISH without a topic".to_owned(),
+            }),
+            None => Ok(topic),
+        }
+    }
+
+    /// Writes the ack `packet` of the client and logs it.
+    fn answer(&mut self, packet: Packet, step: &mut Step) -> Result<(), EngineError> {
+        let (event, pkid) = match &packet {
+            Packet::PubAck { pkid, .. } => ("PUBACK", *pkid),
+            Packet::PubRec { pkid, .. } => ("PUBREC", *pkid),
+            Packet::PubRel { pkid, .. } => ("PUBREL", *pkid),
+            Packet::PubComp { pkid, .. } => ("PUBCOMP", *pkid),
+            _ => unreachable!("only acks answer a packet"),
+        };
+        let mut out = BytesMut::new();
+        codec::write(&packet, self.v5, &mut out)?;
+        let size = out.len();
+        step.rows
+            .push(ack_row(MessageDir::Sent, event, pkid, 0, self.v5, size));
+        step.out.push(WsOut::Binary(out.to_vec()));
+        Ok(())
+    }
+
+    /// The exchange of the client's publish `pkid` completed.
+    fn done(&mut self, pkid: u16) {
+        self.ids.release(pkid);
+        self.unacked.retain(|(id, _)| *id != pkid);
+    }
+}
+
+/// A PUBLISH as a log row.
+struct Message<'a> {
+    topic: &'a str,
+    payload: &'a [u8],
+    qos: u8,
+    retain: bool,
+    packet_id: Option<u16>,
+}
+
+impl Message<'_> {
+    /// The row of the PUBLISH, `size` bytes on the wire: text when the payload is UTF-8
+    /// and not `binary`, else binary with `raw` as base64.
+    fn row(&self, dir: MessageDir, binary: bool, size: usize) -> Row {
+        let (kind, raw) = match binary {
+            true => (MessageKind::Binary, STANDARD.encode(self.payload)),
+            false => (
+                MessageKind::Text,
+                String::from_utf8_lossy(self.payload).into_owned(),
+            ),
+        };
+        Row {
+            dir,
+            kind,
+            preview: shown(binary, self.payload, PREVIEW_BYTES).0,
+            raw,
+            size: size as u64,
+            event: Some("PUBLISH".to_owned()),
+            ack_id: None,
+            op_id: None,
+            binary,
+            topic: Some(self.topic.to_owned()),
+            qos: Some(self.qos),
+            retain: Some(self.retain),
+            packet_id: self.packet_id,
+        }
+    }
+}
+
+/// The bytes of a publish payload and whether they are binary: JSON is checked and sent
+/// as written, binary is decoded from base64.
+fn payload(m: &OutgoingMessage) -> Result<(Bytes, bool), EngineError> {
+    match m.format {
+        MessageFormat::Text => Ok((Bytes::copy_from_slice(m.text.as_bytes()), false)),
+        MessageFormat::Json => {
+            serde_json::from_str::<Value>(&m.text).map_err(|e| EngineError::WsJsonInvalid {
+                line: e.line(),
+                column: e.column(),
+            })?;
+            Ok((Bytes::copy_from_slice(m.text.as_bytes()), false))
+        }
+        MessageFormat::Binary => {
+            let bytes =
+                (STANDARD.decode(m.text.trim())).map_err(|_| EngineError::WsBinaryInvalid)?;
+            Ok((Bytes::from(bytes), true))
+        }
+    }
+}
+
+/// The row of a PUBACK, PUBREC, PUBREL or PUBCOMP.
+fn ack_row(dir: MessageDir, event: &str, pkid: u16, reason: u8, v5: bool, size: usize) -> Row {
+    let text = ack_reason(reason, v5).to_owned();
+    Row {
+        packet_id: Some(pkid),
+        ..row(dir, MessageKind::Ack, event, text, size)
+    }
+}
+
+/// The snake_case name of an ack reason code: v5 reason codes of PUBACK … UNSUBACK and
+/// SUBACK failures; 3.1.1 has only `success` and the SUBACK `failure` (0x80).
+fn ack_reason(code: u8, v5: bool) -> &'static str {
+    if !v5 {
+        return match code {
+            0x80 => "failure",
+            _ => "success",
+        };
+    }
+    match code {
+        0x00 => "success",
+        0x10 => "no_matching_subscribers",
+        0x11 => "no_subscription_existed",
+        0x83 => "implementation_specific_error",
+        0x87 => "not_authorized",
+        0x8f => "topic_filter_invalid",
+        0x90 => "topic_name_invalid",
+        0x91 => "packet_identifier_in_use",
+        0x92 => "packet_identifier_not_found",
+        0x97 => "quota_exceeded",
+        0x99 => "payload_format_invalid",
+        0x9e => "shared_subscriptions_not_supported",
+        0xa1 => "subscription_identifiers_not_supported",
+        0xa2 => "wildcard_subscriptions_not_supported",
+        _ => "unspecified_error",
     }
 }
 
@@ -337,6 +770,33 @@ fn level(qos: QoS) -> u8 {
 /// A topic a message can be published to: not empty, no wildcard, no NUL.
 fn topic_name(topic: &str) -> bool {
     !topic.is_empty() && !topic.contains(['+', '#', '\0']) && topic.len() <= usize::from(u16::MAX)
+}
+
+/// A topic filter: `+` only as a whole level, `#` only as the whole last level, and a
+/// `$share/<group>/` prefix with a group without wildcards before a valid filter.
+fn topic_filter(filter: &str) -> bool {
+    let filter = match filter.strip_prefix("$share/") {
+        Some(rest) => match rest.split_once('/') {
+            Some((group, f)) if !group.is_empty() && !group.contains(['+', '#']) => f,
+            _ => return false,
+        },
+        None => filter,
+    };
+    if filter.is_empty() || filter.contains('\0') || filter.len() > usize::from(u16::MAX) {
+        return false;
+    }
+    let mut levels = filter.split('/').peekable();
+    while let Some(level) = levels.next() {
+        let ok = match level {
+            "#" => levels.peek().is_none(),
+            "+" => true,
+            _ => !level.contains(['+', '#']),
+        };
+        if !ok {
+            return false;
+        }
+    }
+    true
 }
 
 /// The snake_case name of a CONNACK 3.1.1 return code or v5 reason code.

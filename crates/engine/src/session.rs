@@ -135,6 +135,11 @@ struct MqttOpened {
 struct MqttMemory {
     /// The broker refused v5 once: every later CONNECT is 3.1.1.
     v311: AtomicBool,
+    /// The filters subscribed to, while no connection holds them.
+    subs: Vec<MqttSubscribe>,
+    /// Publishes with QoS 1 or 2 not completed, by packet id, while no connection holds
+    /// them.
+    unacked: Vec<(u16, MqttPublish)>,
 }
 
 /// Why an SSE response head opens no stream: 204 ends the session, anything but a 200
@@ -1051,6 +1056,9 @@ impl Run {
             }
             let handshake = opened.handshake;
             self.dialect = opened.dialect;
+            if let Dialect::Mqtt(m) = &mut self.dialect {
+                m.resume(&mut self.mqtt);
+            }
             self.rows(opened.rows).await;
             // A dialect opens once its own handshake completes.
             let mut pending = None;
@@ -1072,6 +1080,9 @@ impl Run {
             if matches!(end, End::Dropped) {
                 let lost = self.dialect.on_lost();
                 self.rows(lost).await;
+                if let Dialect::Mqtt(m) = &mut self.dialect {
+                    m.keep(&mut self.mqtt);
+                }
             }
             match end {
                 End::Closed(code, reason, by) => break (code, reason, by),

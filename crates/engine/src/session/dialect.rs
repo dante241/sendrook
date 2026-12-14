@@ -228,28 +228,37 @@ impl Dialect {
     /// `session.cmd_unsupported` on dialects that do not speak MQTT.
     pub(crate) fn on_publish(
         &mut self,
-        _publish: &MqttPublish,
-        _now: Instant,
+        publish: &MqttPublish,
+        now: Instant,
     ) -> Result<Step, EngineError> {
-        Err(EngineError::SessionCmdUnsupported { cmd: "publish" })
+        match self {
+            Dialect::Mqtt(m) => m.on_publish(publish, now),
+            _ => Err(EngineError::SessionCmdUnsupported { cmd: "publish" }),
+        }
     }
 
     /// `session.cmd_unsupported` on dialects that do not speak MQTT.
     pub(crate) fn on_subscribe(
         &mut self,
-        _subscribe: &MqttSubscribe,
-        _now: Instant,
+        subscribe: &MqttSubscribe,
+        now: Instant,
     ) -> Result<Step, EngineError> {
-        Err(EngineError::SessionCmdUnsupported { cmd: "subscribe" })
+        match self {
+            Dialect::Mqtt(m) => m.on_subscribe(subscribe, now),
+            _ => Err(EngineError::SessionCmdUnsupported { cmd: "subscribe" }),
+        }
     }
 
     /// `session.cmd_unsupported` on dialects that do not speak MQTT.
     pub(crate) fn on_unsubscribe(
         &mut self,
-        _filter: &str,
-        _now: Instant,
+        filter: &str,
+        now: Instant,
     ) -> Result<Step, EngineError> {
-        Err(EngineError::SessionCmdUnsupported { cmd: "unsubscribe" })
+        match self {
+            Dialect::Mqtt(m) => m.on_unsubscribe(filter, now),
+            _ => Err(EngineError::SessionCmdUnsupported { cmd: "unsubscribe" }),
+        }
     }
 
     /// The user closes the session: what the protocol says before the close frame.

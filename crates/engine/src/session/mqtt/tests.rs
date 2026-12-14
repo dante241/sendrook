@@ -1,8 +1,69 @@
 use bytes::BytesMut;
 use sendrook_model::{MqttSpec, MqttVersion, MqttWill};
 
-use super::{Answer, Connect, connack, userinfo};
+use super::{Answer, Connect, MqttState, connack, topic_filter, userinfo};
 use crate::EngineError;
+use crate::session::dialect::{DialectEvent, WsOut};
+
+/// A v5 session right after its CONNACK.
+fn open() -> MqttState {
+    let mut buf = BytesMut::from(&[0x20, 0x03, 0x00, 0x00, 0x00][..]);
+    match connack(&v5(), &mut buf).unwrap() {
+        Some(Answer::Accepted(a)) => a.state,
+        _ => panic!("not accepted"),
+    }
+}
+
+#[test]
+fn filters_take_wildcards_only_as_whole_levels() {
+    for ok in ["#", "+", "a/+/b", "a/#", "+/+", "$share/g1/sensors/#", "/a"] {
+        assert!(topic_filter(ok), "{ok:?}");
+    }
+    for bad in [
+        "",
+        "a/#/b",
+        "a#",
+        "sens+ors",
+        "$share/g1",
+        "$share//a",
+        "$share/g+/a",
+        "a\0",
+    ] {
+        assert!(!topic_filter(bad), "{bad:?}");
+    }
+}
+
+#[test]
+fn a_resent_qos2_publish_is_logged_once_and_released_by_pubrel() {
+    let mut state = open();
+    let now = std::time::Instant::now();
+    // PUBLISH QoS 2 id 7 on `t`, empty properties, payload "x".
+    let publish = [0x34, 0x07, 0x00, 0x01, b't', 0x00, 0x07, 0x00, b'x'];
+    let first = state.on_bytes(&publish, now);
+    assert_eq!(first.rows.len(), 2, "{:?}", first.rows);
+    assert_eq!(first.rows[1].event.as_deref(), Some("PUBREC"));
+    let again = state.on_bytes(&publish, now);
+    assert_eq!(again.rows.len(), 1, "{:?}", again.rows);
+    assert_eq!(again.out.len(), 1);
+    // PUBREL id 7 → PUBCOMP id 7.
+    let rel = state.on_bytes(&[0x62, 0x02, 0x00, 0x07], now);
+    assert_eq!(rel.out, [WsOut::Binary(vec![0x70, 0x02, 0x00, 0x07])]);
+}
+
+#[test]
+fn an_empty_topic_without_alias_ends_the_session() {
+    let mut state = open();
+    // PUBLISH QoS 0, empty topic, empty properties, payload "x".
+    let step = state.on_bytes(
+        &[0x30, 0x04, 0x00, 0x00, 0x00, b'x'],
+        std::time::Instant::now(),
+    );
+    let Some(DialectEvent::End { by, reconnect }) = step.event else {
+        panic!("{:?}", step.event);
+    };
+    assert!(!reconnect);
+    assert!(format!("{by:?}").contains("mqtt.packet_invalid"), "{by:?}");
+}
 
 fn v5() -> Connect {
     Connect::new(MqttSpec::default(), false, Some(("u".into(), "pw".into()))).unwrap()
