@@ -29,6 +29,8 @@ export const loadGrpcEditor = loader(() => import('./GrpcEditor.svelte'));
 
 export const loadMcpEditor = loader(() => import('./McpEditor.svelte'));
 
+export const loadSoapEditor = loader(() => import('./SoapEditor.svelte'));
+
 /** The composer of each tab, so Send (Mod+Enter) sends what it holds. */
 const composers = new Map<string, () => Promise<void>>();
 

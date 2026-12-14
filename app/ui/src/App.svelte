@@ -59,7 +59,7 @@
   import { docsTarget, treeSelection, view } from './lib/stores/view';
   import { findNode, newRequestName, requestKindOf, workspace } from './lib/stores/workspace';
   import { connect as connectSession, disconnect as disconnectSession, isSubscription, sessions } from './lib/stores/session';
-  import { loadGraphqlEditor, loadGrpcEditor, loadMcpEditor, loadRealtimeEditor, sendComposer } from './lib/components/protocols';
+  import { loadGraphqlEditor, loadGrpcEditor, loadMcpEditor, loadRealtimeEditor, loadSoapEditor, sendComposer } from './lib/components/protocols';
   import { connect as connectMcp, disconnect as disconnectMcp, mcpSessions } from './lib/stores/mcp';
   import { dropTrustQuestion, sendWithTrust, trustQuestion } from './lib/trust';
   import { listenDrop, type DropEvent } from './lib/import/drop';
@@ -902,8 +902,8 @@
         {/snippet}
         <!-- The inspector toggle hides the response pane of every request pane in the window. -->
         {@const kind = kindOf(requestId)}
-        <!-- SOAP is sent as HTTP, so it opens the HTTP editor; MQTT falls to the realtime editor. -->
-        {#if kind === 'http' || kind === 'soap'}
+        <!-- MQTT falls to the realtime editor. -->
+        {#if kind === 'http'}
           <RequestEditor
             id={requestId}
             initial={shown.draft}
@@ -911,7 +911,7 @@
             response={$inspector ? response : undefined}
           />
         {:else}
-          {#await kind === 'graphql' ? loadGraphqlEditor() : kind === 'grpc' ? loadGrpcEditor() : kind === 'mcp' ? loadMcpEditor() : loadRealtimeEditor() then Editor}
+          {#await kind === 'graphql' ? loadGraphqlEditor() : kind === 'grpc' ? loadGrpcEditor() : kind === 'mcp' ? loadMcpEditor() : kind === 'soap' ? loadSoapEditor() : loadRealtimeEditor() then Editor}
             <Editor id={requestId} tabId={tab} initial={shown.draft} response={$inspector ? response : undefined} />
           {/await}
         {/if}

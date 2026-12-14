@@ -39,6 +39,13 @@
 
   const response = $derived($responses[tabId]);
   let section = $state<Section>('body');
+  /** Whether the SOAP fault's detail is unfolded. */
+  let faultDetail = $state(false);
+  // Each response starts with the detail folded.
+  $effect.pre(() => {
+    void response;
+    faultDetail = false;
+  });
   /** Send shortcut named by the empty state; none when the user removed it. */
   const sendBinding = $derived(effectiveBindings($settings?.shortcuts ?? {}).get('send')?.[0]);
   /** The empty state's hint around the send keys, which show as key caps. */
@@ -145,11 +152,41 @@
       {/snippet}
     </SectionTabs>
 
-    {#if view.warnings.length > 0}
+    <!-- A SOAP fault reads as its own card over the body, not as one more warning line. -->
+    {@const fault = view.warnings.find((w) => w.code === 'soap.fault')}
+    {@const listed = view.warnings.filter((w) => w.code !== 'soap.fault')}
+    {#if fault}
+      <section class="fault" data-testid="soap-fault" aria-labelledby="{tabId}-fault" role="alert">
+        <h3 id="{tabId}-fault">{t('soap-fault-title')}</h3>
+        <dl>
+          <dt>{t('soap-fault-code')}</dt>
+          <dd class="mono" data-testid="soap-fault-code">{fault.args?.code ?? ''}</dd>
+          <dt>{t('soap-fault-reason')}</dt>
+          <dd data-testid="soap-fault-reason">{fault.args?.reason ?? ''}</dd>
+        </dl>
+        {#if fault.args?.detail}
+          <button
+            type="button"
+            class="detail-toggle"
+            data-testid="soap-fault-detail"
+            aria-expanded={faultDetail}
+            aria-controls="{tabId}-fault-detail"
+            onclick={() => (faultDetail = !faultDetail)}
+          >
+            <Icon name="chevron-right" size={12} />
+            {t('soap-fault-detail')}
+          </button>
+          {#if faultDetail}
+            <pre class="mono detail" id="{tabId}-fault-detail" data-selectable>{fault.args.detail}</pre>
+          {/if}
+        {/if}
+      </section>
+    {/if}
+    {#if listed.length > 0}
       <section class="warnings" data-testid="response-warnings" aria-labelledby="{tabId}-warnings">
         <h3 id="{tabId}-warnings">{t('viewer-warnings')}</h3>
         <ul>
-          {#each view.warnings as w, i (i)}
+          {#each listed as w, i (i)}
             <li data-testid="response-warning" data-code={w.code}>
               {tCode(w.code, w.args)}
               {#if w.args?.field}<span class="field" data-field={w.args.field}
@@ -269,6 +306,69 @@
   .warnings .field {
     margin-inline-start: var(--s1);
     color: var(--fg-2);
+  }
+  /* A SOAP fault the server answered with: code, reason and the detail folded under them. */
+  .fault {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: var(--s1);
+    padding: var(--s15) var(--s2);
+    border-block-end: var(--hairline) solid var(--sep);
+    border-inline-start: calc(var(--hairline) * 2) solid var(--err);
+    background: var(--bg-3);
+    color: var(--fg);
+    font-size: var(--fs-chrome);
+  }
+  .fault h3 {
+    margin: 0;
+    font-size: inherit;
+    font-weight: var(--fw-semibold);
+  }
+  .fault dl {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: var(--s05) var(--s3);
+    margin: 0;
+  }
+  .fault dt {
+    color: var(--fg-2);
+  }
+  .fault dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .mono {
+    font-family: var(--mono);
+    font-size: var(--fs-mono);
+  }
+  .detail-toggle {
+    display: inline-flex;
+    align-self: flex-start;
+    gap: var(--s1);
+    align-items: center;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--fg-2);
+    font: inherit;
+    transition: color var(--fast) var(--ease);
+  }
+  .detail-toggle:hover {
+    color: var(--fg);
+  }
+  .detail-toggle :global(svg) {
+    transition: transform var(--fast) var(--ease);
+  }
+  .detail-toggle[aria-expanded='true'] :global(svg) {
+    transform: rotate(90deg);
+  }
+  .detail {
+    max-block-size: calc(var(--s5) * 6);
+    margin: 0;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
   }
   .panel {
     flex: 1;
