@@ -366,6 +366,7 @@ fn ac18_d_nested_rate_stops_at_depth_three() {
     let empty = rate.find("<tns:Parent/>").expect("empty Parent");
     assert!(parent < empty);
     assert_eq!(xml.matches("<tns:Parent/>").count(), 1);
+    assert_eq!(xml.matches("<tns:Parent>").count(), 1, "{xml}");
 }
 
 #[test]

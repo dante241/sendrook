@@ -159,6 +159,7 @@ fn ac18_d_nested_type_stops_empty_at_depth_three() {
     let parent = inside(&xml, "<tns:Parent>", "</tns:Parent>");
     assert!(parent.contains(&"<tns:Parent/>"), "{xml}");
     assert_eq!(xml.matches("<tns:Parent/>").count(), 1, "{xml}");
+    assert_eq!(xml.matches("<tns:Parent>").count(), 1, "{xml}");
 }
 
 #[test]
