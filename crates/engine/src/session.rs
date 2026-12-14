@@ -9,7 +9,7 @@ mod mqtt;
 mod socketio;
 
 use std::collections::{HashMap, VecDeque};
-use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -18,20 +18,22 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use futures_util::{SinkExt, StreamExt};
 use sendrook_http::sse::{MAX_EVENT_BYTES, Parser, SseEvent};
-use sendrook_http::{HttpError, Io, ws};
+use sendrook_http::{HttpError, Io, ResponseHead, ws};
 use sendrook_model::{
-    CloseBy, Diagnostic, ErrorInfo, GraphqlWsProtocol, HeaderOrigin, Id, MessageBody, MessageDir,
-    MessageFormat, MessageKind, MqttPublish, MqttSubscribe, OutgoingMessage, RequestKind,
-    ResolvedHeader, Response, ResponseBody, SendContext, SessionCmd, SessionEvent,
-    SessionHandshake, SessionMessage, SioEmit, Size,
+    Auth, CloseBy, Diagnostic, ErrorInfo, GraphqlWsProtocol, HeaderOrigin, HeaderOriginKind,
+    HttpVersion, Id, MessageBody, MessageDir, MessageFormat, MessageKind, MqttPublish,
+    MqttSubscribe, OutgoingMessage, RequestKind, ResolvedHeader, Response, ResponseBody,
+    SendContext, SentRequest, SessionCmd, SessionEvent, SessionHandshake, SessionMessage, SioEmit,
+    Size, Timing, TlsInfo, WireAuth,
 };
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::sync::{mpsc, oneshot};
 use tokio_tungstenite::WebSocketStream;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::error::{CapacityError, Error as WsError};
 use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 use tokio_tungstenite::tungstenite::protocol::{CloseFrame, Role, WebSocketConfig};
-use tokio_util::bytes::Bytes;
+use tokio_util::bytes::{Bytes, BytesMut};
 use tokio_util::sync::CancellationToken;
 
 use crate::chain::{self, Parsed};
@@ -61,6 +63,8 @@ pub const MESSAGE_MAX_BYTES: usize = 2 * 1024 * 1024;
 pub const SSE_DEFAULT_RETRY_MS: u64 = 3_000;
 /// Waits between WebSocket reconnect attempts, in seconds; the last one repeats.
 const BACKOFF_S: [u64; 6] = [1, 2, 4, 8, 16, 30];
+/// How long an MQTT CONNECT waits for its CONNACK when the request sets no timeout.
+const MQTT_DEFAULT_CONNACK_WAIT: Duration = Duration::from_secs(20);
 
 type Ws = WebSocketStream<Box<dyn Io>>;
 /// A command of a session handle and where its outcome goes.
@@ -79,6 +83,14 @@ enum Conn {
     Ws(Box<Ws>),
     /// The body of an event stream.
     Sse(Chunks),
+    /// A raw byte stream (MQTT over TCP or TLS).
+    Stream(Box<dyn Io>),
+}
+
+/// Where a dialect step writes: a WebSocket or a raw stream.
+enum Link<'a> {
+    Ws(&'a mut Ws),
+    Stream(&'a mut Box<dyn Io>),
 }
 
 /// What a handshake opened.
@@ -89,6 +101,9 @@ struct Opened {
     handshake: SessionHandshake,
     /// The session's history entry, when this send records one.
     entry: Option<history::Entry>,
+    /// Rows the protocol handshake logged before the session opens (MQTT CONNECT,
+    /// CONNACK).
+    rows: Vec<Row>,
 }
 
 /// How a handshake that got a response ended.
@@ -100,8 +115,26 @@ enum Connected {
 
 /// What the transport handed over after the head.
 enum Transport {
-    Ws(Box<dyn Io>, Bytes),
+    Ws(Box<dyn Io>, Bytes, WsSetup),
     Sse(Chunks),
+    /// MQTT after its CONNACK.
+    Mqtt(Box<MqttOpened>),
+}
+
+/// An MQTT connection past its CONNACK.
+struct MqttOpened {
+    conn: Conn,
+    state: mqtt::MqttState,
+    subprotocol: Option<String>,
+    /// CONNECT, any version fallback, CONNACK.
+    rows: Vec<Row>,
+}
+
+/// What an MQTT session remembers across its connections.
+#[derive(Default)]
+struct MqttMemory {
+    /// The broker refused v5 once: every later CONNECT is 3.1.1.
+    v311: AtomicBool,
 }
 
 /// Why an SSE response head opens no stream: 204 ends the session, anything but a 200
@@ -376,6 +409,11 @@ fn frame(m: OutgoingMessage) -> Result<Message, EngineError> {
     Ok(message)
 }
 
+/// Writes `data` to a raw stream; `false` when the connection is lost.
+async fn write_all(io: &mut Box<dyn Io>, data: &[u8]) -> bool {
+    io.write_all(data).await.is_ok() && io.flush().await.is_ok()
+}
+
 fn info(e: &EngineError) -> ErrorInfo {
     ErrorInfo {
         code: e.code().into(),
@@ -409,8 +447,20 @@ fn shown(binary: bool, data: &[u8], max: usize) -> (String, usize) {
     }
 }
 
-/// What a dialect starts with, known before the upgrade.
+/// What a dialect starts with, known before the network.
 enum Setup {
+    /// A protocol over the frames of a WebSocket that opens with the upgrade.
+    Ws(WsSetup),
+    /// MQTT, opened by its CONNACK.
+    Mqtt {
+        connect: Box<mqtt::Connect>,
+        /// Over a WebSocket (`ws`/`wss`), else a raw stream (`mqtt`/`mqtts`).
+        ws: bool,
+    },
+}
+
+/// What a WebSocket dialect starts with, known before the upgrade.
+enum WsSetup {
     Plain,
     GraphqlWs {
         protocol: GraphqlWsProtocol,
@@ -426,14 +476,74 @@ enum Setup {
 
 /// Points the prepared request of a dialect session at its WebSocket (URL and
 /// `Sec-WebSocket-Protocol`) and checks the dialect's JSON objects, before the network.
-fn dialect_setup(p: &mut Prepared, kind: Kind) -> Result<Setup, EngineError> {
+/// `auth` is the request's effective auth; `v311` that its MQTT broker fell back.
+fn dialect_setup(
+    p: &mut Prepared,
+    kind: Kind,
+    auth: &Auth,
+    v311: bool,
+) -> Result<Setup, EngineError> {
     let request = &mut p.request;
     let protocol = |h: &ResolvedHeader| h.name.eq_ignore_ascii_case("sec-websocket-protocol");
     match kind {
-        Kind::Plain => Ok(Setup::Plain),
-        Kind::Mqtt => Err(EngineError::SendKindUnsupported {
-            kind: RequestKind::Mqtt,
-        }),
+        Kind::Plain => Ok(Setup::Ws(WsSetup::Plain)),
+        Kind::Mqtt => {
+            // The login: Basic auth as interpolated, else the URL's userinfo. Neither
+            // goes out as HTTP auth, not even in a WebSocket handshake.
+            let is_auth = |h: &ResolvedHeader| h.origin.kind == HeaderOriginKind::Auth;
+            let basic = match auth {
+                Auth::Basic(_) => (request.headers.iter())
+                    .filter(|h| is_auth(h) && h.name.eq_ignore_ascii_case("authorization"))
+                    .find_map(|h| h.value.strip_prefix("Basic "))
+                    .and_then(|c| STANDARD.decode(c).ok())
+                    .and_then(|b| String::from_utf8(b).ok())
+                    .and_then(|s| s.split_once(':').map(|(u, p)| (u.to_owned(), p.to_owned()))),
+                _ => None,
+            };
+            if !matches!(auth, Auth::Inherit | Auth::None | Auth::Basic(_)) {
+                let name = serde_json::to_value(auth)
+                    .ok()
+                    .and_then(|v| v["type"].as_str().map(str::to_owned))
+                    .unwrap_or_default();
+                p.warnings.push(
+                    Diagnostic::new(
+                        "mqtt.auth_unsupported",
+                        "MQTT logs in with Basic auth only; this auth is not sent",
+                    )
+                    .arg("auth", name),
+                );
+            }
+            let mut userinfo = None;
+            if let Ok(mut url) = url::Url::parse(&request.url)
+                && !url.username().is_empty()
+            {
+                let password = mqtt::userinfo(url.password().unwrap_or_default());
+                userinfo = Some((mqtt::userinfo(url.username()), password.clone()));
+                p.secrets.push(password);
+                let _ = url.set_username("");
+                let _ = url.set_password(None);
+                request.url = url.to_string();
+            }
+            request.headers.retain(|h| !is_auth(h));
+            request.auth = WireAuth::None;
+            let spec = p.mqtt.take().unwrap_or_default();
+            let connect = mqtt::Connect::new(spec, v311, basic.or(userinfo))?;
+            let ws = ["ws:", "wss:"]
+                .iter()
+                .any(|s| (request.url.get(..s.len())).is_some_and(|u| u.eq_ignore_ascii_case(s)));
+            if ws {
+                request.headers.retain(|h| !protocol(h));
+                request.headers.push(ResolvedHeader {
+                    name: "Sec-WebSocket-Protocol".into(),
+                    value: "mqtt".into(),
+                    origin: HeaderOrigin::auto(),
+                });
+            }
+            Ok(Setup::Mqtt {
+                connect: Box::new(connect),
+                ws,
+            })
+        }
         Kind::GraphqlWs => {
             let spec = p.graphql_ws.take().unwrap_or_default();
             let init_payload =
@@ -456,11 +566,11 @@ fn dialect_setup(p: &mut Prepared, kind: Kind) -> Result<Setup, EngineError> {
                 value: dialect::offered(spec.protocol).into(),
                 origin: HeaderOrigin::auto(),
             });
-            Ok(Setup::GraphqlWs {
+            Ok(Setup::Ws(WsSetup::GraphqlWs {
                 protocol: spec.protocol,
                 init_payload,
                 payload,
-            })
+            }))
         }
         Kind::Socketio => {
             let spec = p.socketio.take().unwrap_or_default();
@@ -477,11 +587,205 @@ fn dialect_setup(p: &mut Prepared, kind: Kind) -> Result<Setup, EngineError> {
                 .params
                 .push(("transport".into(), "websocket".into()));
             request.headers.retain(|h| !protocol(h));
-            Ok(Setup::Socketio {
+            Ok(Setup::Ws(WsSetup::Socketio {
                 namespace,
                 auth,
                 connect_wait: dialect::sio_connect_wait(request.settings.timeout_ms),
-            })
+            }))
+        }
+    }
+}
+
+/// The `Sec-WebSocket-Protocol` a handshake answer agreed to.
+fn agreed(headers: &[(String, String)]) -> Option<String> {
+    (headers.iter())
+        .find(|(n, _)| n.eq_ignore_ascii_case("sec-websocket-protocol"))
+        .map(|(_, v)| v.trim().to_owned())
+}
+
+/// The client side of an upgraded connection; `leftover` was read past the 101.
+async fn ws_stream(io: Box<dyn Io>, leftover: Bytes) -> Ws {
+    let config = WebSocketConfig::default()
+        .max_message_size(Some(ws::MAX_MESSAGE_BYTES))
+        .max_frame_size(Some(ws::MAX_FRAME_BYTES));
+    WebSocketStream::from_partially_read(io, leftover.to_vec(), Role::Client, Some(config)).await
+}
+
+/// The dialect of a WebSocket that opened with `subprotocol` agreed.
+fn ws_dialect(setup: WsSetup, subprotocol: Option<&str>) -> Dialect {
+    match setup {
+        WsSetup::Plain => Dialect::Plain,
+        WsSetup::GraphqlWs {
+            protocol,
+            init_payload,
+            payload,
+        } => {
+            // No subprotocol in the 101: the one asked for, graphql-transport-ws on auto.
+            let legacy = match subprotocol {
+                Some(agreed) => agreed == "graphql-ws",
+                None => protocol == GraphqlWsProtocol::Legacy,
+            };
+            Dialect::GraphqlWs(GqlState::new(legacy, init_payload, payload))
+        }
+        WsSetup::Socketio {
+            namespace,
+            auth,
+            connect_wait,
+        } => Dialect::Socketio(Box::new(SioState::new(namespace, auth, connect_wait))),
+    }
+}
+
+/// What opening a connection hands to the session.
+type Up = (
+    SentRequest,
+    ResponseHead,
+    Timing,
+    Option<TlsInfo>,
+    Transport,
+);
+
+/// Opens the MQTT connection of `p` through its CONNACK: a raw stream for
+/// `mqtt`/`mqtts`, a WebSocket offering `mqtt` for `ws`/`wss`. A v5 CONNECT the broker
+/// does not support is retried once as 3.1.1, which `memory` keeps for later connects.
+/// The CONNACK wait is the request timeout (20 s when it sets none).
+async fn mqtt_open(
+    p: &Prepared,
+    connect: &mut mqtt::Connect,
+    ws: bool,
+    cancel: &CancellationToken,
+    memory: &MqttMemory,
+) -> Result<Up, EngineError> {
+    let wait = match p.request.settings.timeout_ms {
+        0 => MQTT_DEFAULT_CONNACK_WAIT,
+        ms => Duration::from_millis(ms),
+    };
+    let mut rows = Vec::new();
+    loop {
+        let bytes = connect.bytes()?;
+        let size = bytes.len() as u64;
+        let (mut sent, mut head, timing, tls, conn, answer) = if ws {
+            let u = (sendrook_http::connect_upgrade(&p.request, &p.opts, cancel.clone()).await)
+                .map_err(|e| p.hide(e))?;
+            let mut stream = Box::new(ws_stream(u.io, u.leftover).await);
+            rows.push(connect.row(bytes.len()));
+            let answer = connack(Link::Ws(&mut stream), bytes, connect, wait, cancel).await;
+            (
+                u.sent,
+                u.head,
+                u.timing,
+                u.tls_info,
+                Conn::Ws(stream),
+                answer,
+            )
+        } else {
+            let url = url::Url::parse(&p.request.url).map_err(|e| {
+                p.hide(HttpError::InvalidUrl {
+                    url: p.request.url.clone(),
+                    reason: e.to_string(),
+                })
+            })?;
+            let settings = &p.request.settings;
+            let s = (sendrook_http::stream_connect(&url, settings, &p.opts, cancel.clone()).await)
+                .map_err(|e| p.hide(e))?;
+            let sent = SentRequest {
+                method: "CONNECT".into(),
+                url: s.origin.to_string(),
+                version: HttpVersion::Http11,
+                headers: Vec::new(),
+                body_size: 0,
+            };
+            let head = ResponseHead {
+                status: 0,
+                reason: String::new(),
+                version: HttpVersion::Http11,
+                headers: Vec::new(),
+            };
+            let mut io = s.io;
+            rows.push(connect.row(bytes.len()));
+            let answer = connack(Link::Stream(&mut io), bytes, connect, wait, cancel).await;
+            (sent, head, s.timing, s.tls_info, Conn::Stream(io), answer)
+        };
+        let accepted = match answer? {
+            mqtt::Answer::Unsupported => {
+                memory.v311.store(true, Ordering::Relaxed);
+                rows.push(connect.fall_back()?);
+                continue;
+            }
+            mqtt::Answer::Accepted(accepted) => *accepted,
+        };
+        rows.push(accepted.row);
+        let subprotocol = match ws {
+            true => agreed(&head.headers),
+            false => {
+                // The handshake of a raw stream is the CONNECT and its CONNACK.
+                sent.body_size = size;
+                head.reason = accepted.reason.to_owned();
+                head.headers = accepted.properties;
+                Some(connect.subprotocol().to_owned())
+            }
+        };
+        let opened = MqttOpened {
+            conn,
+            state: accepted.state,
+            subprotocol,
+            rows,
+        };
+        return Ok((sent, head, timing, tls, Transport::Mqtt(Box::new(opened))));
+    }
+}
+
+/// Writes the CONNECT `bytes` and reads the broker's answer, within `wait`
+/// (`mqtt.connack_timeout`).
+async fn connack(
+    link: Link<'_>,
+    bytes: Vec<u8>,
+    connect: &mqtt::Connect,
+    wait: Duration,
+    cancel: &CancellationToken,
+) -> Result<mqtt::Answer, EngineError> {
+    tokio::select! {
+        biased;
+        () = cancel.cancelled() => Err(EngineError::from(HttpError::Cancelled)),
+        answer = tokio::time::timeout(wait, exchange(link, bytes, connect)) => {
+            answer.unwrap_or(Err(EngineError::MqttConnackTimeout {
+                ms: wait.as_millis() as u64,
+            }))
+        }
+    }
+}
+
+async fn exchange(
+    mut link: Link<'_>,
+    bytes: Vec<u8>,
+    connect: &mqtt::Connect,
+) -> Result<mqtt::Answer, EngineError> {
+    let lost = || {
+        let aborted = std::io::Error::from(std::io::ErrorKind::ConnectionAborted);
+        EngineError::from(HttpError::Io(aborted))
+    };
+    let written = match &mut link {
+        Link::Ws(ws) => ws.send(Message::binary(bytes)).await.is_ok(),
+        Link::Stream(io) => write_all(io, &bytes).await,
+    };
+    if !written {
+        return Err(lost());
+    }
+    let mut buf = BytesMut::new();
+    loop {
+        if let Some(answer) = mqtt::connack(connect, &mut buf)? {
+            return Ok(answer);
+        }
+        match &mut link {
+            Link::Ws(ws) => match ws.next().await {
+                Some(Ok(Message::Binary(b))) => buf.extend_from_slice(&b),
+                Some(Ok(Message::Ping(_) | Message::Pong(_))) => {}
+                _ => return Err(lost()),
+            },
+            Link::Stream(io) => {
+                if !matches!(io.read_buf(&mut buf).await, Ok(n) if n > 0) {
+                    return Err(lost());
+                }
+            }
         }
     }
 }
@@ -533,6 +837,7 @@ struct Run {
     dialect: Dialect,
     /// Reconnect attempts since the session last opened: the back-off step.
     attempts: AtomicU32,
+    mqtt: MqttMemory,
 }
 
 impl Run {
@@ -622,7 +927,7 @@ impl Run {
     /// session ends.
     async fn answer(
         &self,
-        ws: &mut Ws,
+        link: Link<'_>,
         stepped: Result<Step, EngineError>,
         reply: oneshot::Sender<Result<(), EngineError>>,
         pending: &mut Option<SessionHandshake>,
@@ -633,7 +938,7 @@ impl Run {
                 None
             }
             Ok(step) => {
-                let end = self.step(ws, step, pending).await;
+                let end = self.step(link, step, pending).await;
                 let _ = reply.send(Ok(()));
                 end
             }
@@ -644,25 +949,31 @@ impl Run {
     /// the session ends. `pending` is the handshake `Open` waits with.
     async fn step(
         &self,
-        ws: &mut Ws,
+        mut link: Link<'_>,
         step: Step,
         pending: &mut Option<SessionHandshake>,
     ) -> Option<End> {
         let mut closed = None;
         for out in step.out {
-            let written = match out {
-                WsOut::Text(text) => ws.send(Message::text(text)).await,
-                WsOut::Binary(data) => ws.send(Message::binary(data)).await,
-                WsOut::Close(code, reason) => {
+            let written = match (&mut link, out) {
+                (Link::Ws(ws), WsOut::Text(text)) => ws.send(Message::text(text)).await.is_ok(),
+                (Link::Ws(ws), WsOut::Binary(data)) => ws.send(Message::binary(data)).await.is_ok(),
+                (Link::Ws(ws), WsOut::Close(code, reason)) => {
                     closed = Some((code, reason.clone()));
                     let close = CloseFrame {
                         code: CloseCode::from(code),
                         reason: reason.into(),
                     };
-                    ws.close(Some(close)).await
+                    (**ws).close(Some(close)).await.is_ok()
+                }
+                (Link::Stream(io), WsOut::Text(text)) => write_all(io, text.as_bytes()).await,
+                (Link::Stream(io), WsOut::Binary(data)) => write_all(io, &data).await,
+                (Link::Stream(io), WsOut::Close(code, reason)) => {
+                    closed = Some((code, reason));
+                    io.shutdown().await.is_ok()
                 }
             };
-            if written.is_err() && closed.is_none() {
+            if !written && closed.is_none() {
                 return Some(End::Dropped);
             }
         }
@@ -740,6 +1051,7 @@ impl Run {
             }
             let handshake = opened.handshake;
             self.dialect = opened.dialect;
+            self.rows(opened.rows).await;
             // A dialect opens once its own handshake completes.
             let mut pending = None;
             if self.dialect.is_plain() {
@@ -755,6 +1067,7 @@ impl Run {
             let end = match opened.conn {
                 Conn::Ws(mut ws) => self.pump(&mut ws, &mut cmds, &mut pending).await,
                 Conn::Sse(mut chunks) => self.pump_sse(&mut chunks, &mut cmds).await,
+                Conn::Stream(mut io) => self.pump_stream(&mut io, &mut cmds, &mut pending).await,
             };
             if matches!(end, End::Dropped) {
                 let lost = self.dialect.on_lost();
@@ -841,13 +1154,14 @@ impl Run {
                 }
             }
             let last_event_id = self.last_event_id().clone();
-            let opened = self.engine.connect(
+            let opened = Box::pin(self.engine.connect(
                 &self.tab,
                 self.id,
                 &self.ctx,
                 &self.stop,
                 last_event_id.as_deref(),
-            );
+                &self.mqtt,
+            ));
             match opened.await {
                 Ok(connected) => return Ok(connected),
                 Err(_) if self.stop.is_cancelled() => {
@@ -870,7 +1184,7 @@ impl Run {
         let mut pings =
             (self.ping).map(|p| tokio::time::interval_at(tokio::time::Instant::now() + p, p));
         let start = self.dialect.start(Instant::now());
-        if let Some(end) = self.step(ws, start, pending).await {
+        if let Some(end) = self.step(Link::Ws(ws), start, pending).await {
             return end;
         }
         loop {
@@ -901,7 +1215,7 @@ impl Run {
                         let goodbye = self.dialect.on_close();
                         let said = goodbye.out.iter().any(|o| matches!(o, WsOut::Close(..)));
                         let goodbye = Step { event: None, ..goodbye };
-                        let _ = self.step(ws, goodbye, pending).await;
+                        let _ = self.step(Link::Ws(ws), goodbye, pending).await;
                         let code = code.unwrap_or(1000);
                         if !said {
                             let close = CloseFrame {
@@ -917,25 +1231,25 @@ impl Run {
                     }
                     Some((SessionCmd::Emit(emit), reply)) => {
                         let stepped = self.dialect.on_emit(&emit, Instant::now());
-                        if let Some(end) = self.answer(ws, stepped, reply, pending).await {
+                        if let Some(end) = self.answer(Link::Ws(ws), stepped, reply, pending).await {
                             return end;
                         }
                     }
                     Some((SessionCmd::Publish(publish), reply)) => {
                         let stepped = self.dialect.on_publish(&publish, Instant::now());
-                        if let Some(end) = self.answer(ws, stepped, reply, pending).await {
+                        if let Some(end) = self.answer(Link::Ws(ws), stepped, reply, pending).await {
                             return end;
                         }
                     }
                     Some((SessionCmd::Subscribe(subscribe), reply)) => {
                         let stepped = self.dialect.on_subscribe(&subscribe, Instant::now());
-                        if let Some(end) = self.answer(ws, stepped, reply, pending).await {
+                        if let Some(end) = self.answer(Link::Ws(ws), stepped, reply, pending).await {
                             return end;
                         }
                     }
                     Some((SessionCmd::Unsubscribe { filter }, reply)) => {
                         let stepped = self.dialect.on_unsubscribe(&filter, Instant::now());
-                        if let Some(end) = self.answer(ws, stepped, reply, pending).await {
+                        if let Some(end) = self.answer(Link::Ws(ws), stepped, reply, pending).await {
                             return end;
                         }
                     }
@@ -979,7 +1293,7 @@ impl Run {
                 },
                 () = due => {
                     let step = self.dialect.on_tick(Instant::now());
-                    if let Some(end) = self.step(ws, step, pending).await {
+                    if let Some(end) = self.step(Link::Ws(ws), step, pending).await {
                         return end;
                     }
                 }
@@ -992,13 +1306,13 @@ impl Run {
                 read = ws.next() => match read {
                     Some(Ok(Message::Text(t))) if !self.dialect.is_plain() => {
                         let step = self.dialect.on_text(t.as_str(), Instant::now());
-                        if let Some(end) = self.step(ws, step, pending).await {
+                        if let Some(end) = self.step(Link::Ws(ws), step, pending).await {
                             return end;
                         }
                     }
                     Some(Ok(Message::Binary(b))) if !self.dialect.is_plain() => {
                         let step = self.dialect.on_binary(&b, Instant::now());
-                        if let Some(end) = self.step(ws, step, pending).await {
+                        if let Some(end) = self.step(Link::Ws(ws), step, pending).await {
                             return end;
                         }
                     }
@@ -1111,6 +1425,79 @@ impl Run {
         }
     }
 
+    /// Reads and writes a raw stream until the session closes or the connection is
+    /// lost; the dialect gets every read, command and due tick.
+    async fn pump_stream(
+        &mut self,
+        io: &mut Box<dyn Io>,
+        cmds: &mut mpsc::Receiver<Cmd>,
+        pending: &mut Option<SessionHandshake>,
+    ) -> End {
+        let start = self.dialect.start(Instant::now());
+        if let Some(end) = self.step(Link::Stream(io), start, pending).await {
+            return end;
+        }
+        let mut chunk = vec![0; 64 * 1024];
+        loop {
+            let deadline = self.dialect.deadline();
+            let due = async {
+                match deadline {
+                    Some(at) => tokio::time::sleep_until(tokio::time::Instant::from_std(at)).await,
+                    None => std::future::pending().await,
+                }
+            };
+            tokio::select! {
+                biased;
+                () = self.stop.cancelled() => return End::Closed(None, None, CloseBy::Cancelled),
+                cmd = cmds.recv() => {
+                    let (cmd, reply) = match cmd {
+                        None => return End::Closed(None, None, CloseBy::Cancelled),
+                        Some(cmd) => cmd,
+                    };
+                    let now = Instant::now();
+                    let stepped = match cmd {
+                        SessionCmd::Close { .. } => {
+                            let goodbye = self.dialect.on_close();
+                            let goodbye = Step { event: None, ..goodbye };
+                            let _ = self.step(Link::Stream(io), goodbye, pending).await;
+                            let _ = io.shutdown().await;
+                            let _ = reply.send(Ok(()));
+                            return End::Closed(None, None, CloseBy::Client);
+                        }
+                        SessionCmd::Send(_) => Err(self.refused()),
+                        SessionCmd::EndStream => Err(self.no_stream()),
+                        SessionCmd::Emit(emit) => self.dialect.on_emit(&emit, now),
+                        SessionCmd::Publish(publish) => self.dialect.on_publish(&publish, now),
+                        SessionCmd::Subscribe(subscribe) => {
+                            self.dialect.on_subscribe(&subscribe, now)
+                        }
+                        SessionCmd::Unsubscribe { filter } => {
+                            self.dialect.on_unsubscribe(&filter, now)
+                        }
+                    };
+                    if let Some(end) = self.answer(Link::Stream(io), stepped, reply, pending).await {
+                        return end;
+                    }
+                }
+                () = due => {
+                    let step = self.dialect.on_tick(Instant::now());
+                    if let Some(end) = self.step(Link::Stream(io), step, pending).await {
+                        return end;
+                    }
+                }
+                read = io.read(&mut chunk) => match read {
+                    Ok(0) | Err(_) => return End::Dropped,
+                    Ok(n) => {
+                        let step = self.dialect.on_bytes(&chunk[..n], Instant::now());
+                        if let Some(end) = self.step(Link::Stream(io), step, pending).await {
+                            return end;
+                        }
+                    }
+                },
+            }
+        }
+    }
+
     async fn sse_item(&self, item: SseEvent) {
         let received = MessageDir::Received;
         match item {
@@ -1155,7 +1542,7 @@ impl Engine {
         match kind {
             RequestKind::Websocket | RequestKind::Sse => {}
             // Checked before the network: a subscription, a named operation that exists.
-            RequestKind::Graphql | RequestKind::Socketio => {
+            RequestKind::Graphql | RequestKind::Socketio | RequestKind::Mqtt => {
                 Kind::of(&request)?;
             }
             RequestKind::Grpc => {
@@ -1164,8 +1551,8 @@ impl Engine {
             RequestKind::Mcp => {
                 return crate::mcp::open(self, tab_id, id, ctx, events, cancel).await;
             }
-            // MQTT sessions are not dialed yet; SOAP is sent like HTTP.
-            RequestKind::Http | RequestKind::Mqtt | RequestKind::Soap => {
+            // SOAP is sent like HTTP.
+            RequestKind::Http | RequestKind::Soap => {
                 return Err(EngineError::SendKindUnsupported { kind });
             }
         }
@@ -1173,6 +1560,9 @@ impl Engine {
         // Socket.IO reconnects unless turned off; a subscription never does.
         let reconnect = match kind {
             RequestKind::Socketio => (request.socketio.as_ref())
+                .and_then(|s| s.reconnect)
+                .unwrap_or(true),
+            RequestKind::Mqtt => (request.mqtt.as_ref())
                 .and_then(|s| s.reconnect)
                 .unwrap_or(true),
             RequestKind::Graphql => false,
@@ -1190,10 +1580,11 @@ impl Engine {
         let engine = self.share();
         let tab = tab_id.to_owned();
         let opening = self.handle.spawn(async move {
-            let opened = engine.connect(&tab, id, &ctx, &stop, None).await;
-            (engine, tab, ctx, stop, opened)
+            let mqtt = MqttMemory::default();
+            let opened = Box::pin(engine.connect(&tab, id, &ctx, &stop, None, &mqtt)).await;
+            (engine, tab, ctx, stop, mqtt, opened)
         });
-        let (engine, tab, ctx, stop, opened) = match opening.await {
+        let (engine, tab, ctx, stop, mqtt, opened) = match opening.await {
             Ok(done) => done,
             Err(e) => {
                 self.live_sessions.release(tab_id, generation);
@@ -1225,6 +1616,7 @@ impl Engine {
             last_event_id: Mutex::new(None),
             dialect: Dialect::Plain,
             attempts: AtomicU32::new(0),
+            mqtt,
         };
         self.handle.spawn(run.drive(connected, inbox));
         Ok(SessionHandle::new(
@@ -1236,7 +1628,8 @@ impl Engine {
 
     /// One handshake of `id`: the send pipeline up to the transport, then the WebSocket
     /// upgrade or the SSE stream head (one console entry, finished when it opens or
-    /// fails); `last_event_id` goes out as `Last-Event-ID` (SSE).
+    /// fails); `last_event_id` goes out as `Last-Event-ID` (SSE). MQTT connects through
+    /// its CONNACK, falling back to 3.1.1 once (remembered in `mqtt`).
     async fn connect(
         &self,
         tab: &str,
@@ -1244,9 +1637,10 @@ impl Engine {
         ctx: &SendContext,
         cancel: &CancellationToken,
         last_event_id: Option<&str>,
+        mqtt: &MqttMemory,
     ) -> Result<Connected, EngineError> {
         let files = self.send_files().await?;
-        let (plan, gate, assertions, kind, dialect) = {
+        let (plan, gate, assertions, kind, dialect, auth) = {
             let s = self.session().await?;
             let plan = chain::plan(&s, id, ctx, &files)?;
             if !plan.prompts.is_empty() {
@@ -1257,12 +1651,14 @@ impl Engine {
             let blocks = Blocks::of(&anc, &request).count();
             let gate = self.gate(&s, blocks, ctx.untrusted_scripts)?;
             let dialect = Kind::of(&request)?;
+            let auth = crate::auth::effective_auth(&anc, &request).0;
             (
                 plan,
                 gate,
                 !request.assertions.is_empty(),
                 request.kind,
                 dialect,
+                auth,
             )
         };
         let mut parsed = Parsed::default();
@@ -1292,6 +1688,18 @@ impl Engine {
             });
         }
         let console = &self.shared.console;
+        let prepared_warnings = p.warnings.len();
+        let v311 = mqtt.v311.load(Ordering::Relaxed);
+        let setup = match dialect_setup(&mut p, dialect, &auth, v311) {
+            Ok(setup) => setup,
+            Err(e) => {
+                console.finish(p.rec, Finish::Failed(&e));
+                return Err(e);
+            }
+        };
+        for d in &p.warnings[prepared_warnings..] {
+            console.warn(p.rec.id(), d.clone());
+        }
         let mut warnings = p.warnings.clone();
         if p.has_post_scripts() || assertions {
             let skipped = Diagnostic::new(
@@ -1301,36 +1709,37 @@ impl Engine {
             console.warn(p.rec.id(), skipped.clone());
             warnings.push(skipped);
         }
-        let setup = match dialect_setup(&mut p, dialect) {
-            Ok(setup) => setup,
-            Err(e) => {
-                console.finish(p.rec, Finish::Failed(&e));
-                return Err(e);
+        let transport = match setup {
+            Setup::Mqtt { mut connect, ws } => {
+                Box::pin(mqtt_open(&p, &mut connect, ws, cancel, mqtt)).await
             }
-        };
-        let transport = match kind {
-            RequestKind::Sse => {
-                (sendrook_http::send_streaming(&p.request, &p.opts, cancel.clone()).await)
-                    .map(|s| (s.sent, s.head, s.timing, None, Transport::Sse(s.chunks)))
+            Setup::Ws(setup) => {
+                let sio = matches!(setup, WsSetup::Socketio { .. });
+                let up = match kind {
+                    RequestKind::Sse => {
+                        (sendrook_http::send_streaming(&p.request, &p.opts, cancel.clone()).await)
+                            .map(|s| (s.sent, s.head, s.timing, None, Transport::Sse(s.chunks)))
+                    }
+                    _ => (sendrook_http::connect_upgrade(&p.request, &p.opts, cancel.clone())
+                        .await)
+                        .map(|u| {
+                            let io = Transport::Ws(u.io, u.leftover, setup);
+                            (u.sent, u.head, u.timing, u.tls_info, io)
+                        }),
+                };
+                up.map_err(|e| match (sio, e) {
+                    (true, HttpError::WsHandshake { status }) => {
+                        EngineError::SioHandshakeFailed { status }
+                    }
+                    (_, e) => p.hide(e),
+                })
             }
-            _ => (sendrook_http::connect_upgrade(&p.request, &p.opts, cancel.clone()).await).map(
-                |u| {
-                    let io = Transport::Ws(u.io, u.leftover);
-                    (u.sent, u.head, u.timing, u.tls_info, io)
-                },
-            ),
         };
         cookies::after_send(self, p.jar.as_ref()).await;
         let (sent, head, timing, tls, transport) = match transport {
             Ok(up) => up,
             Err(e) => {
-                let cancelled = matches!(e, HttpError::Cancelled);
-                let e = match (&setup, e) {
-                    (Setup::Socketio { .. }, HttpError::WsHandshake { status }) => {
-                        EngineError::SioHandshakeFailed { status }
-                    }
-                    (_, e) => p.hide(e),
-                };
+                let cancelled = matches!(e, EngineError::Http(HttpError::Cancelled));
                 match cancelled {
                     true => console.finish(p.rec, Finish::Cancelled),
                     false => console.finish(p.rec, Finish::Failed(&e)),
@@ -1361,49 +1770,29 @@ impl Engine {
         let seen = Seen::of(&p.rec);
         let keep = (sending.as_ref()).map_or(0, |s| s.body_bytes(p.rec.secrets()));
         console.finish(p.rec, finish);
-        let conn = match transport {
+        let mut subprotocol = agreed(&head.headers);
+        let (conn, dialect, rows) = match transport {
             Transport::Sse(chunks) => {
                 if let Some(by) = refusal(head.status, &head.headers) {
                     return Ok(Connected::Refused(by));
                 }
-                Conn::Sse(chunks)
+                (Conn::Sse(chunks), Dialect::Plain, Vec::new())
             }
-            Transport::Ws(io, leftover) => {
-                let config = WebSocketConfig::default()
-                    .max_message_size(Some(ws::MAX_MESSAGE_BYTES))
-                    .max_frame_size(Some(ws::MAX_FRAME_BYTES));
-                let stream = WebSocketStream::from_partially_read(
-                    io,
-                    leftover.to_vec(),
-                    Role::Client,
-                    Some(config),
-                )
-                .await;
-                Conn::Ws(Box::new(stream))
+            Transport::Ws(io, leftover, setup) => {
+                let stream = ws_stream(io, leftover).await;
+                let dialect = ws_dialect(setup, subprotocol.as_deref());
+                (Conn::Ws(Box::new(stream)), dialect, Vec::new())
             }
-        };
-        let subprotocol = (head.headers.iter())
-            .find(|(n, _)| n.eq_ignore_ascii_case("sec-websocket-protocol"))
-            .map(|(_, v)| v.trim().to_owned());
-        let dialect = match setup {
-            Setup::Plain => Dialect::Plain,
-            Setup::GraphqlWs {
-                protocol,
-                init_payload,
-                payload,
-            } => {
-                // No subprotocol in the 101: the one asked for, graphql-transport-ws on auto.
-                let legacy = match subprotocol.as_deref() {
-                    Some(agreed) => agreed == "graphql-ws",
-                    None => protocol == GraphqlWsProtocol::Legacy,
-                };
-                Dialect::GraphqlWs(GqlState::new(legacy, init_payload, payload))
+            Transport::Mqtt(opened) => {
+                let MqttOpened {
+                    conn,
+                    state,
+                    subprotocol: agreed,
+                    rows,
+                } = *opened;
+                subprotocol = agreed;
+                (conn, Dialect::Mqtt(Box::new(state)), rows)
             }
-            Setup::Socketio {
-                namespace,
-                auth,
-                connect_wait,
-            } => Dialect::Socketio(Box::new(SioState::new(namespace, auth, connect_wait))),
         };
         let entry = sending.map(|sending| {
             let head = history::Head {
@@ -1437,6 +1826,7 @@ impl Engine {
             dialect,
             handshake,
             entry,
+            rows,
         })))
     }
 

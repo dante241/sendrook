@@ -27,7 +27,6 @@ pub(crate) enum Kind {
     Plain,
     Socketio,
     GraphqlWs,
-    #[expect(dead_code, reason = "the MQTT dialect is the only caller")]
     Mqtt,
 }
 
@@ -37,9 +36,7 @@ impl Kind {
     pub(crate) fn of(request: &Request) -> Result<Kind, EngineError> {
         match request.kind {
             RequestKind::Socketio => Ok(Kind::Socketio),
-            RequestKind::Mqtt => Err(EngineError::SendKindUnsupported {
-                kind: RequestKind::Mqtt,
-            }),
+            RequestKind::Mqtt => Ok(Kind::Mqtt),
             RequestKind::Graphql => {
                 let unsupported = EngineError::SendKindUnsupported {
                     kind: RequestKind::Graphql,
@@ -138,7 +135,6 @@ pub(crate) enum Dialect {
     Plain,
     Socketio(Box<SioState>),
     GraphqlWs(GqlState),
-    #[expect(dead_code, reason = "the MQTT dialect is the only caller")]
     Mqtt(Box<MqttState>),
 }
 
@@ -155,7 +151,6 @@ pub(crate) struct Step {
 pub(crate) enum WsOut {
     Text(String),
     /// A binary frame on a WebSocket; the bytes as they are on a raw stream.
-    #[expect(dead_code, reason = "the MQTT dialect is the only caller")]
     Binary(Vec<u8>),
     Close(u16, String),
 }
@@ -192,7 +187,7 @@ impl Dialect {
             Dialect::Plain => Step::default(),
             Dialect::Socketio(s) => s.start(now),
             Dialect::GraphqlWs(g) => g.start(now),
-            Dialect::Mqtt(_) => Step::default(),
+            Dialect::Mqtt(m) => m.start(now),
         }
     }
 
@@ -210,14 +205,16 @@ impl Dialect {
             Dialect::Plain => Step::default(),
             Dialect::Socketio(s) => s.on_binary(data, now),
             Dialect::GraphqlWs(g) => g.on_binary(data, now),
-            Dialect::Mqtt(_) => Step::default(),
+            Dialect::Mqtt(m) => m.on_bytes(data, now),
         }
     }
 
     /// Bytes read from a raw stream.
-    #[expect(dead_code, reason = "the MQTT dialect is the only caller")]
-    pub(crate) fn on_bytes(&mut self, _data: &[u8], _now: Instant) -> Step {
-        Step::default()
+    pub(crate) fn on_bytes(&mut self, data: &[u8], now: Instant) -> Step {
+        match self {
+            Dialect::Mqtt(m) => m.on_bytes(data, now),
+            _ => Step::default(),
+        }
     }
 
     /// `session.cmd_unsupported` except on Socket.IO.

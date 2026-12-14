@@ -1,8 +1,4 @@
 //! MQTT 3.1.1 and 5 packets on the engine side, framed from and to bytes.
-#![cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the MQTT dialect is the only caller")
-)]
 
 use std::collections::HashSet;
 use std::fmt::Write as _;

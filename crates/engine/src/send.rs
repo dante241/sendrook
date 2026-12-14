@@ -151,10 +151,6 @@ pub(crate) struct Prepared {
     /// The interpolated Socket.IO spec (`auth`), for the dialect sessions.
     pub(crate) socketio: Option<SocketioSpec>,
     /// The interpolated MQTT spec (`client_id`, `will.topic`, `will.payload`).
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the MQTT dialect is the only caller")
-    )]
     pub(crate) mqtt: Option<MqttSpec>,
     /// The interpolated SOAP spec (`wsdl`).
     #[cfg_attr(
