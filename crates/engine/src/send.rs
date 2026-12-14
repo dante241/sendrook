@@ -158,6 +158,8 @@ pub(crate) struct Prepared {
         expect(dead_code, reason = "the WSDL loader is the only caller")
     )]
     pub(crate) soap: Option<SoapSpec>,
+    /// A SOAP request sending its envelope: a Fault response is reported.
+    envelope: bool,
 }
 
 impl Prepared {
@@ -238,6 +240,9 @@ pub(crate) struct Resolved {
     socketio: Option<SocketioSpec>,
     mqtt: Option<MqttSpec>,
     pub(crate) soap: Option<SoapSpec>,
+    /// A SOAP request sending its envelope (see [`Prepared`]); it got the SOAP auto
+    /// headers.
+    envelope: bool,
 }
 
 /// What the errors of a send name instead of the resolved values, which may hold
@@ -660,6 +665,7 @@ impl Engine {
             socketio,
             mqtt,
             soap,
+            envelope,
             ..
         } = resolved;
         // A stdio server is named by its command line (secrets masked like any URL).
@@ -774,6 +780,7 @@ impl Engine {
             socketio,
             mqtt,
             soap,
+            envelope,
         })))
     }
 
@@ -812,6 +819,7 @@ impl Engine {
             sending,
             template,
             jar,
+            envelope,
             ..
         } = match prepared {
             Prepare::Ready(p) => *p,
@@ -989,6 +997,11 @@ impl Engine {
                         )
                         .arg("encoding", coding),
                     );
+                }
+                if envelope
+                    && let Some(fault) = head.as_deref().and_then(|b| soap_fault(&response, b))
+                {
+                    warnings.push(fault);
                 }
                 let history_id = ended.as_ref().map(|(s, ..)| s.entry_id);
                 if let Some((s, seen, body)) = ended {
@@ -1430,11 +1443,30 @@ impl Engine {
         self.handle.block_on(self.execute(id, ctx, cancel))
     }
 
-    /// Headers the transport adds to request `id` (previewed: no dynamic values).
+    /// Headers the transport adds to request `id` (previewed: no dynamic values); a
+    /// SOAP request shows its own `Content-Type` (and `SOAPAction`) rows.
     pub async fn auto_headers(&self, id: Id) -> Result<Vec<AutoHeader>, EngineError> {
-        Ok(sendrook_http::auto_headers(
-            &self.preview(id, &SendContext::default()).await?.request,
-        ))
+        let resolved = self.preview(id, &SendContext::default()).await?;
+        let req = &resolved.request;
+        let mut rows = sendrook_http::auto_headers(req);
+        if let (true, Some(soap)) = (resolved.envelope, &resolved.soap) {
+            for (name, value) in soap.auto_headers() {
+                let row = AutoHeader {
+                    name: name.to_owned(),
+                    value: Some(value),
+                    disabled: (req.disabled_auto_headers.iter())
+                        .any(|d| d.eq_ignore_ascii_case(name)),
+                    overridden: (req.headers.iter()).any(|h| {
+                        h.origin.kind != HeaderOriginKind::Auto && h.name.eq_ignore_ascii_case(name)
+                    }),
+                };
+                match rows.iter_mut().find(|r| r.name.eq_ignore_ascii_case(name)) {
+                    Some(r) => *r = row,
+                    None => rows.push(row),
+                }
+            }
+        }
+        Ok(rows)
     }
 
     /// Request `id` resolved for display with the environment `ctx` selects: dynamic
@@ -1650,6 +1682,19 @@ fn resolve(
             .push(KeyValue::new("Accept", GRAPHQL_ACCEPT));
         origins.push(HeaderOrigin::auto());
     }
+    // A scoped GET of the request (its WSDL) carries no envelope.
+    let envelope = request.kind == RequestKind::Soap && !matches!(request.body, Body::None);
+    if envelope && let Some(soap) = &request.soap {
+        for (name, value) in soap.auto_headers() {
+            let taken = |n: &str| n.eq_ignore_ascii_case(name);
+            if !(request.headers.iter()).any(|h| h.enabled && taken(&h.key))
+                && !(request.disabled_auto_headers.iter()).any(|h| taken(h))
+            {
+                request.headers.push(KeyValue::new(name, value));
+                origins.push(HeaderOrigin::auto());
+            }
+        }
+    }
     let body = match &request.body {
         Body::None => ResolvedBody::None,
         Body::Graphql {
@@ -1748,7 +1793,30 @@ fn resolve(
         socketio: request.socketio,
         mqtt: request.mqtt,
         soap: request.soap,
+        envelope,
     })
+}
+
+/// The largest response body a SOAP send reads for a Fault.
+const FAULT_BODY_MAX: usize = 2 * 1024 * 1024;
+
+/// The `soap.fault` warning of a SOAP response whose XML `body` (the whole body)
+/// holds a Fault.
+fn soap_fault(response: &Response, body: &[u8]) -> Option<Diagnostic> {
+    let xml = (response.headers.iter()).any(|(n, v)| {
+        n.eq_ignore_ascii_case("content-type") && v.to_ascii_lowercase().contains("xml")
+    }) || body.trim_ascii_start().starts_with(b"<");
+    if !xml || body.len() > FAULT_BODY_MAX {
+        return None;
+    }
+    let fault = sendrook_soap::fault::parse(body)?;
+    let message = format!("SOAP fault {}: {}", fault.code, fault.reason);
+    Some(
+        Diagnostic::new("soap.fault", message)
+            .arg("code", fault.code)
+            .arg("reason", fault.reason)
+            .arg("detail", fault.detail.unwrap_or_default()),
+    )
 }
 
 /// The `Accept` row a GraphQL request gets unless the user writes or disables one.
