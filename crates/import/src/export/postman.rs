@@ -14,7 +14,7 @@ use sendrook_model::{
 };
 use serde_json::{Map, Value, json};
 
-use super::har::{assertions_dropped, kind_skipped};
+use super::har::{assertions_dropped, kind_skipped, soap_as_http};
 
 const SCHEMA: &str = "https://schema.getpostman.com/json/collection/v2.1.0/collection.json";
 const MASK: &str = "***";
@@ -245,6 +245,7 @@ impl Writer<'_> {
     }
 
     fn request(&mut self, request: &Request, parent: &str) -> Value {
+        let request = &*soap_as_http(request);
         let location = format!("{parent} / {}", request.name);
         if !request.assertions.is_empty() {
             self.warnings.push(assertions_dropped(&location));

@@ -13,6 +13,8 @@
 //! response is the request's first example, or an empty one with status 0. Times and
 //! dates are fixed so the same collection always exports the same text.
 
+use std::borrow::Cow;
+
 use sendrook_model::{
     Auth, AuthPlacement, Body, Collection, Diagnostic, Exported, Extra, HttpVersion, Item,
     KeyValue, PartValue, RawLang, Request, RequestKind, Scripts,
@@ -98,6 +100,7 @@ impl<'a> Writer<'a> {
     }
 
     fn entry(&mut self, r: &Request, scope: &Scope<'_>, location: &str) -> Value {
+        let r = &*soap_as_http(r);
         self.extra(&r.extra, &r.scripts, location);
         if !r.assertions.is_empty() {
             self.warnings.push(assertions_dropped(location));
@@ -492,6 +495,25 @@ pub(super) fn kind_skipped(r: &Request, parent: &str) -> Option<Diagnostic> {
         .arg("location", location)
         .arg("kind", kind),
     )
+}
+
+/// A SOAP request as the plain `POST` it is on the wire: its rows plus each header of
+/// [`SoapSpec::auto_headers`](sendrook_model::SoapSpec::auto_headers) the user has not
+/// set (enabled row of the same name) or disabled. Other requests are returned as is.
+pub(super) fn soap_as_http(r: &Request) -> Cow<'_, Request> {
+    let Some(soap) = r.soap.as_ref().filter(|_| r.kind == RequestKind::Soap) else {
+        return Cow::Borrowed(r);
+    };
+    let mut out = r.clone();
+    for (name, value) in soap.auto_headers() {
+        let taken = |n: &str| n.eq_ignore_ascii_case(name);
+        if !(r.headers.iter()).any(|h| h.enabled && taken(&h.key))
+            && !(r.disabled_auto_headers.iter()).any(|h| taken(h))
+        {
+            out.headers.push(KeyValue::new(name, value));
+        }
+    }
+    Cow::Owned(out)
 }
 
 /// Assertion rows have no place in any export format; one warning per request,

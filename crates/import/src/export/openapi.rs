@@ -20,7 +20,7 @@ use serde_json::{Map, Value, json};
 
 use super::har::{
     assertions_dropped, auth_id, graphql_json, kind_skipped, mask_userinfo, scripts_dropped,
-    unmapped, wire_method,
+    soap_as_http, unmapped, wire_method,
 };
 use super::postman::ExampleIn;
 
@@ -128,6 +128,7 @@ impl<'a> Writer<'a> {
     }
 
     fn request(&mut self, request: &Request, scope: &Scope<'_>, location: &str) {
+        let request = &*soap_as_http(request);
         if !request.assertions.is_empty() {
             self.warnings.push(assertions_dropped(location));
         }
