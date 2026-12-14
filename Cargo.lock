@@ -5818,6 +5818,7 @@ dependencies = [
  "apple-native-keyring-store",
  "base64 0.22.1",
  "boon",
+ "bytes",
  "chrono",
  "croner",
  "csv",
