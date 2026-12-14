@@ -7,7 +7,7 @@
   "workflow": {
     "code_review": true,
     "max_converge_rounds": 3,
-    "max_parallel_tasks": 4,
+    "max_parallel_tasks": 6,
     "parallelization": true,
     "plan_review": "complex",
     "review_dimensions": [

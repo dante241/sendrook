@@ -12,6 +12,8 @@
 
 **M5A/M5B/M5C** (tách M5 2026-12-12, user chốt): `phases/M5A-scripts/research/{scout-engine,scout-ui}.md`; artboard `docs/design/sendrook-ui/screens/{ScriptsTests,WorkspaceTrust}.png` (M5A), `{Runner,RunnerDark}.png` (M5C).
 
+**M8A/M8B** (tách M8 2026-12-14, auto): `phases/M8-protocols-extra/research/{scout,discuss}.md`; artboard `docs/design/sendrook-ui/screens/{Realtime,RealtimeDark,GraphQL,GraphQLDark}.png` (M8A); SOAP chưa có artboard (NEEDS-CONFIRM).
+
 **M7A/M7B** (tách M7 2026-12-13, auto): `phases/M7-protocols/research/{scout-engine,scout-ui,scout-libs,discuss}.md`; artboard `docs/design/sendrook-ui/screens/{GraphQL,GraphQLDark,Realtime,RealtimeDark}.png` (M7A), `{Grpc,McpClient}.png` (M7B).
 
 ## v1 (làm ngay)
@@ -116,7 +118,7 @@
 | UC52 | **Load test nhẹ**: chạy 1 request/collection với N virtual user, RPS mục tiêu, thời lượng; biểu đồ latency p50/p95/p99, throughput, tỉ lệ lỗi; xuất kết quả JSON | M6A (engine + CLI), M6B (GUI) |
 | UC53 | **Git ngay trong app**: xem thay đổi, stage, commit, pull, push, chọn nhánh cho thư mục workspace (dùng git của máy / `gix`); giải quyết xung đột file YAML từng request | M10 |
 | UC54 | **Thiết kế OpenAPI**: editor OpenAPI 3.x có lint (quy tắc kiểu Spectral), xem trước tài liệu, sinh collection từ spec và đồng bộ khi spec đổi | M9 |
-| UC55 | **Giao thức thêm**: MQTT (pub/sub, QoS, retained), Socket.IO (emit/on, namespace), SOAP/WSDL (nạp WSDL, sinh envelope) | M8 |
+| UC55 | **Giao thức thêm**: MQTT (pub/sub, QoS, retained), Socket.IO (emit/on, namespace), SOAP/WSDL (nạp WSDL, sinh envelope) | M8A (Socket.IO), M8B (MQTT, SOAP/WSDL) |
 | UC56 | **Plugin WASM**: plugin auth/template-function/importer/theme chạy trong sandbox WASM (wasmtime), quyền khai báo trước (mạng/biến), cài từ file hoặc thư mục | M11 |
 | UC57 | **Trợ lý AI**: sinh request/test/assertion từ mô tả hoặc từ response, giải thích lỗi; dùng API key của user (OpenAI/Anthropic/…) hoặc model local (Ollama); tắt mặc định, chỉ gửi dữ liệu khi user bấm, hiện trước nội dung sẽ gửi | M12 |
 | UC58 | **Nhiều cửa sổ**: mở workspace/request ở cửa sổ riêng, kéo tab ra cửa sổ mới | M2 |
@@ -126,7 +128,7 @@
 | UC62 | **Report HTML + GitHub Action**: runner/CLI xuất report HTML tự chứa; GitHub Action chính thức chạy `sendrook run` và đăng kết quả | M6A |
 | UC63 | **Chạy theo lịch (monitor local)**: lên lịch chạy collection định kỳ khi app mở (hoặc qua `sendrook run` + cron), thông báo khi fail, lưu lịch sử chạy | M6B |
 | UC64 | **Template request / snippet**: lưu request mẫu và đoạn body/header tái sử dụng, chèn nhanh khi tạo request | M11 |
-| UC65 | **GraphQL subscription** qua WebSocket (graphql-ws / subscriptions-transport-ws) | M8 |
+| UC65 | **GraphQL subscription** qua WebSocket (graphql-ws / subscriptions-transport-ws) | M8A |
 | UC66 | **Code snippet thêm ngôn ngữ**: HTTPie, wget, PHP, Java, C#, Swift, Kotlin | M4 |
 
 ## v2 (sau — không làm milestone này)

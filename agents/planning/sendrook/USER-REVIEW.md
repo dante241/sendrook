@@ -17,3 +17,11 @@ Things the run could not decide on its own, even after asking a stronger agent. 
 - AC-12.k: bản .app mở từ Dock chạy được MCP stdio dùng `npx` (PATH lấy từ shell đăng nhập).
 - AC-22.c: màn gRPC/MCP tiếng Việt không còn chữ tiếng Anh.
 - Tham khảo: thân kết quả MCP được engine in đẹp 9 dòng, mockup vẽ 3 dòng (đã loại khỏi chấm điểm fidelity, có lý do).
+
+## M8 (2026-12-14): cần anh chốt (đã chạy theo mặc định)
+- Tách phase: M8 tách thành M8A-subscription-socketio (GraphQL subscription + Socket.IO) → M8B-mqtt-soap (MQTT + SOAP/WSDL), do ước ≈48 AC vượt trần ~40. Mặc định: giữ cách tách này.
+- M8A không có artboard Socket.IO / GraphQL subscription: mở rộng màn Realtime và GraphQL có sẵn (ô event/args/ack, nút Subscribe/Stop, log trong pane kết quả GraphQL). Mặc định: làm như vậy; anh gửi mockup thì UI theo mockup.
+- Hành vi cần anh xem: subprotocol mặc định `Auto`, subscription không tự nối lại; Socket.IO chỉ v4 trên WebSocket (không EIO 3, không long-polling, không gửi binary, không multiplex) và không trả lời ack server yêu cầu; subscription không còn POST qua HTTP nữa (đổi M7A D7).
+- Cần kiểm tay với server thật: Socket.IO v4 sau proxy công ty, subscription Hasura/Apollo qua `wss://` (M8A); broker MQTT công khai qua `mqtts`/`wss` và một WSDL thật (M8B).
+- M8B, SOAP chưa có mockup: mặc định dùng editor HTTP + cây Operations bên trái kiểu gRPC; anh có thể gửi `Soap.png`/`SoapDark.png` trước khi plan M8B, hoặc chọn chỉ envelope (không cây).
+- M8B, dependency: `rumqttc` (tắt default features) mới đối chiếu metadata crates.io; `cargo deny` ở gate sẽ xác nhận.

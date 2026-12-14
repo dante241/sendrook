@@ -3,12 +3,12 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: planning
-active_phase: "M8"
-next_action: plan-phase
-next_phases: ["M8","M12"]
+status: executing
+active_phase: "M8A"
+next_action: execute-phase
+next_phases: ["M8A","M8B"]
 progress:
-  total_phases: 23
+  total_phases: 24
   completed_phases: 17
   percent: 74
 last_updated: "2026-12-14"
@@ -28,7 +28,7 @@ See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/RO
 
 Phase: M7A-graphql-realtime — M0…M6B shipped (M1, M2, M3B, M4, M4R, M4B, M4C, M5A, M6A, M6B có điều kiện)
 Plan: `M7B-01-PLAN.md` — 25 AC / 23 task (T0a, T0b, T1–T20, TZ), base 63715fb; discuss `phases/M7B-grpc-mcp/research/discuss.md` (D27–D46, auto-decided via discuss); phase_gate plan exit 0
-Status: planning — M8 plan --auto (research sẵn: phases/M8-protocols-extra/research/scout.md, đề xuất tách M8A GraphQL subscription + Socket.IO / M8B MQTT + SOAP)
+Status: executing — M8A go --auto: plan-review 1 NEEDS-FIX → sửa xong (D26–D30), engine plan 20 task/25 AC; T1 red (DevM8AT1). DAG 1·4·6·3·3·2·1. Red-audit chỉ task Rust (phương án A mặc định, user chưa chọn)
 Prev: M7A plan --auto (user chạy `/feature --auto` 2026-12-13 → bỏ lệnh dừng sau M6B; M7 tách M7A-graphql-realtime → M7B-grpc-mcp, auto-decided via discuss, `phases/M7-protocols/research/discuss.md`)
 Last activity: 2026-12-13 — M5C ship: 3 reviewer + 2 tester → converge 1 (T18–T21) → 32/32 PASS, phase_gate DONE
 
