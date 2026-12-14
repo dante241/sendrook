@@ -35,7 +35,8 @@ import {
   type Json,
 } from './helpers';
 
-const KINDS = ['http', 'graphql', 'websocket', 'sse'] as const;
+// M7B AC-03 (.f, .g): gRPC and MCP join every New Request / Request Kind list.
+const KINDS = ['http', 'graphql', 'websocket', 'sse', 'grpc', 'mcp'] as const;
 const kindLabel = (k: string) => tr('en', `request-kind-${k}`);
 
 afterEach(async () => {
@@ -217,7 +218,7 @@ describe('AC-20 creating and changing kinds', () => {
     const method = await find('method-select');
     const select = method instanceof HTMLSelectElement ? method : method.querySelector('select')!;
     const enabled = Array.from(select.options).filter((o) => !o.disabled).map((o) => text(o));
-    expect(enabled.slice(-4)).toEqual(KINDS.map(kindLabel));
+    expect(enabled.slice(-KINDS.length)).toEqual(KINDS.map(kindLabel));
     expect(enabled).toContain('GET');
     await pick(method, kindLabel('http'));
     await settle(60);

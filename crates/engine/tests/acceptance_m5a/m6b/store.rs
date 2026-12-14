@@ -98,11 +98,9 @@ fn ac04_b_insert_then_get_returns_the_record() {
     let (_d, _p, h) = db();
     let s = summary(Id::new(), Some(Id::new()), "Auth › Me", NOW - 1000);
     let report = RunRecordReport::Load(spike());
-    let error = Diagnostic {
-        code: "workspace.trust_required".into(),
-        args: Default::default(),
-        message: "m".into(),
-    };
+    // A record in the current shape (the trust error counts local commands since
+    // M7B), so it reads back unchanged.
+    let error = Diagnostic::new("workspace.trust_required", "m").arg("commands", "0");
     let run = NewRun {
         summary: s.clone(),
         report_json: Some(serde_json::to_string(&report).unwrap()),

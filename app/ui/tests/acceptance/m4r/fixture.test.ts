@@ -57,6 +57,9 @@ const SCREENS: [string, string][] = [
   // M7A D24: the GraphQL and realtime protocol screens.
   ['graphql', 'graphql-editor'],
   ['realtime', 'realtime-editor'],
+  // M7B AC-23: the gRPC and MCP screens.
+  ['grpc', 'grpc-editor'],
+  ['mcp', 'mcp-editor'],
 ];
 
 const html = () => document.documentElement;

@@ -160,6 +160,30 @@ fn ac04_b_get_run_returns_the_inserted_record() {
 }
 
 #[test]
+fn a_trust_error_recorded_before_commands_were_counted_reads_as_zero_commands() {
+    let h = History::memory().unwrap();
+    let mut bad = summary(1, NOW);
+    bad.outcome = RunRecordOutcome::Error;
+    let old = Diagnostic::new("workspace.trust_required", "ops-api has 1 script")
+        .arg("name", "ops-api")
+        .arg("total", "1");
+    let error_json = Some(serde_json::to_string(&old).unwrap());
+    put(
+        &h,
+        NewRun {
+            summary: bad,
+            report_json: None,
+            error_json,
+        },
+        NOW,
+    );
+
+    let got = h.get_run(id(1)).unwrap().unwrap().error.unwrap();
+    assert_eq!(got.args.get("commands").map(String::as_str), Some("0"));
+    assert_eq!(got.args.get("total").map(String::as_str), Some("1"));
+}
+
+#[test]
 fn ac04_c_list_runs_newest_first_with_filters_and_limits() {
     let h = History::memory().unwrap();
     put(&h, by_monitor(1, health(), NOW - 3 * MIN), NOW);

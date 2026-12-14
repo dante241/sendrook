@@ -133,10 +133,11 @@
     })),
   );
 
-  // The face reads the badge label (`GQL`), as the method pop-up of an HTTP request shows `GET`; the
-  // other kinds are spelled out, as in that pop-up.
+  // Short labels (`GQL`), as the method pop-up of an HTTP request shows `GET` (M7A AC-20.g); gRPC and
+  // MCP read their `request-kind-*` strings (M7B T16 spec).
+  const SHORT_KINDS: readonly RequestKind[] = ['graphql', 'websocket', 'sse'];
   const kindOptions = $derived(
-    REQUEST_KINDS.map((k) => ({ value: k, label: k === 'graphql' ? kindLook(k, '').short : t(`request-kind-${k}`) })),
+    REQUEST_KINDS.map((k) => ({ value: k, label: SHORT_KINDS.includes(k) ? kindLook(k, '').short : t(`request-kind-${k}`) })),
   );
   const operationOptions = $derived.by(() => {
     const named = [...new Map(operations.filter((o) => o.name).map((o) => [o.name, o])).values()];

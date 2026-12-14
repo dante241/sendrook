@@ -283,6 +283,8 @@ describe('commands in the palette', () => {
       'run-collection',
       // M6B AC-08.a
       'load-test', 'monitors',
+      // M7B AC-03.f
+      'new-request-grpc', 'new-request-mcp',
     ];
     expect([...COMMAND_IDS].sort()).toEqual([...planned].sort());
     for (const c of commandList()) {

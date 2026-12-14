@@ -264,7 +264,9 @@ async fn ac13_j_invalid_params_or_silence_fall_back_to_legacy() {
     assert!(started.elapsed() < WAIT, "{:?}", started.elapsed());
     let (probe, init) = probe_and_init(&live, &fx);
     let waited = init - probe;
-    assert!((3_000_000..4_000_000).contains(&waited), "{waited} µs");
+    // Stamps are taken when the engine reads each log line off its channel, not when
+    // the 3 s probe timer starts, so the probe's stamp may lag the timer by a few ms.
+    assert!((2_990_000..4_000_000).contains(&waited), "{waited} µs");
 }
 
 #[tokio::test(flavor = "multi_thread")]

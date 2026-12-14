@@ -689,7 +689,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .protos :global(button) {
+  .protos > :global([data-testid='grpc-proto-add']) {
     align-self: flex-start;
   }
   .composer {

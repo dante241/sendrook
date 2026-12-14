@@ -3,7 +3,7 @@
 
 use rusqlite::{OptionalExtension, Row, Transaction, params};
 use sendrook_model::{
-    Id, RunKind, RunQuery, RunRecord, RunRecordOutcome, RunRecordSummary, RunSource,
+    Diagnostic, Id, RunKind, RunQuery, RunRecord, RunRecordOutcome, RunRecordSummary, RunSource,
 };
 
 use crate::StoreError;
@@ -109,10 +109,11 @@ impl History {
         let Some((summary, report, error)) = row else {
             return Ok(None);
         };
+        let error: Option<Diagnostic> = error.as_deref().map(serde_json::from_str).transpose()?;
         Ok(Some(RunRecord {
             summary,
             report: report.as_deref().map(serde_json::from_str).transpose()?,
-            error: error.as_deref().map(serde_json::from_str).transpose()?,
+            error: error.map(upgrade_error),
         }))
     }
 
@@ -125,6 +126,17 @@ impl History {
         tx.commit()?;
         Ok(removed)
     }
+}
+
+/// Runs recorded before local MCP commands were counted carry a trust error without
+/// `commands`; the sentence selects on it, so such a record reads as zero commands.
+fn upgrade_error(mut e: Diagnostic) -> Diagnostic {
+    if e.code == "workspace.trust_required" {
+        e.args
+            .entry("commands".into())
+            .or_insert_with(|| "0".into());
+    }
+    e
 }
 
 /// A group is the monitor when there is one, else workspace, kind and target name.

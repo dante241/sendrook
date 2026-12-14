@@ -88,8 +88,13 @@ fn ac03_h_request_edit_kind_returns_the_dirty_draft_request_get_sees() {
     let got = ok(fx.main(), "request_get", json!({ "id": fx.ids.get_json }));
     assert_eq!(got["request"], draft["request"]);
     assert_eq!(got["dirty"], true);
+    // A kind change re-labels the sidebar row, so it announces `workspace://changed`
+    // (M7B AC-03.e supersedes the "no event" part of this clause).
     thread::sleep(Duration::from_millis(300));
-    assert!(changed.all().is_empty(), "{:?}", changed.all());
+    assert!(
+        !changed.all().is_empty(),
+        "kind edit did not announce workspace://changed"
+    );
 }
 
 #[test]

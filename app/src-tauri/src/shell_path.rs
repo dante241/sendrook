@@ -19,15 +19,11 @@ pub fn command_path() -> Option<String> {
     PATH.get_or_init(login_path).clone()
 }
 
-/// Marks the line holding the `PATH` among whatever the shell's rc files print.
-#[cfg(unix)]
-const SENTINEL: &str = "__SR__";
-
-/// `$SHELL -ilc` (interactive + login, so `.zshrc` counts too) printing the `PATH` on a
-/// line of its own after [`SENTINEL`], stdin null, in a process group of its own. The
-/// answer is the first such line: reading stops there, so a daemon an rc file started
-/// (and that keeps stdout open) does not make the lookup wait; on timeout the whole
-/// group is killed.
+/// `$SHELL -ilc 'printf %s "$PATH"'` (interactive + login, so `.zshrc` counts too),
+/// stdin null, in a process group of its own; the answer is the last line of what it
+/// printed, so banner lines of rc files are dropped. The lookup ends when the shell
+/// exits, not when its stdout closes, so a daemon an rc file started (and that keeps
+/// stdout open) does not make it wait; on timeout the whole group is killed.
 #[cfg(unix)]
 fn login_path() -> Option<String> {
     path_of(&std::env::var_os("SHELL")?)
@@ -36,38 +32,64 @@ fn login_path() -> Option<String> {
 /// The `PATH` login shell `shell` prints (see [`login_path`]).
 #[cfg(unix)]
 fn path_of(shell: &std::ffi::OsStr) -> Option<String> {
-    use std::io::{BufRead, BufReader};
+    use std::io::Read;
     use std::os::unix::process::CommandExt;
     use std::process::{Command, Stdio};
     use std::sync::mpsc;
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
 
-    let script = format!("printf '\\n{SENTINEL}%s\\n' \"$PATH\"");
     let mut child = Command::new(shell)
-        .args(["-ilc", &script])
+        .args(["-ilc", "printf %s \"$PATH\""])
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .process_group(0)
         .spawn()
         .ok()?;
-    let stdout = child.stdout.take()?;
-    let (tx, rx) = mpsc::channel();
+    let mut stdout = child.stdout.take()?;
+    // Chunks as they arrive: the read never ends while a daemon holds the pipe.
+    let (tx, rx) = mpsc::channel::<Vec<u8>>();
     std::thread::spawn(move || {
-        let path = (BufReader::new(stdout).lines())
-            .map_while(Result::ok)
-            .find_map(|line| line.strip_prefix(SENTINEL).map(str::to_owned));
-        let _ = tx.send(path);
+        let mut buf = [0u8; 4096];
+        while let Ok(n @ 1..) = stdout.read(&mut buf) {
+            if tx.send(buf[..n].to_vec()).is_err() {
+                break;
+            }
+        }
     });
-    let path = rx.recv_timeout(Duration::from_secs(3));
-    if path.is_err() {
+    let deadline = Instant::now() + Duration::from_secs(3);
+    let mut out = Vec::new();
+    let exited = loop {
+        while let Ok(chunk) = rx.try_recv() {
+            out.extend(chunk);
+        }
+        match child.try_wait() {
+            Ok(Some(_)) => break true,
+            Ok(None) if Instant::now() < deadline => {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            _ => break false,
+        }
+    };
+    if !exited {
         // The group's id is the shell's pid (`process_group(0)`).
         let group = format!("-{}", child.id());
         let _ = Command::new("kill").args(["-KILL", "--", &group]).status();
+        let _ = child.wait();
+        return None;
     }
-    let _ = child.kill();
-    let _ = child.wait();
-    path.ok()?.filter(|path| !path.is_empty())
+    // What the shell wrote before exiting is in the pipe; take what the reader still
+    // hands over, until it goes quiet (EOF, or a daemon keeping the pipe open).
+    while let Ok(chunk) = rx.recv_timeout(Duration::from_millis(50)) {
+        out.extend(chunk);
+    }
+    let out = String::from_utf8(out).ok()?;
+    let path = out
+        .trim_end_matches('\n')
+        .rsplit('\n')
+        .next()
+        .unwrap_or_default();
+    (!path.is_empty()).then(|| path.to_owned())
 }
 
 #[cfg(not(unix))]
@@ -87,6 +109,7 @@ mod tests {
         // A "shell" whose rc starts a child that keeps stdout open, then runs the script.
         let dir = tempfile::tempdir().unwrap();
         let shell = dir.path().join("fake-shell");
+        // The background `sleep` inherits stdout and holds the pipe open for 30 s.
         let rc = "#!/bin/sh\necho 'rc noise'\nsleep 30 &\nPATH=/rc/bin:/usr/bin:/bin /bin/sh -c \"$2\"\n";
         std::fs::write(&shell, rc).unwrap();
         std::fs::set_permissions(&shell, std::fs::Permissions::from_mode(0o755)).unwrap();

@@ -452,15 +452,9 @@ describe('variables editor', () => {
 });
 
 describe('GQL kind pop-up', () => {
-  // The face reads `GQL ▾`; the other kinds are spelled out.
-  const labels = () => [
-    t('request-kind-http'),
-    'GQL',
-    t('request-kind-websocket'),
-    t('request-kind-sse'),
-    t('request-kind-grpc'),
-    t('request-kind-mcp'),
-  ];
+  // The pop-up shows the kinds' short labels, as its face reads `GQL ▾`.
+  // gRPC and MCP read their `request-kind-*` strings (M7B T16 spec).
+  const labels = () => ['HTTP', 'GQL', 'WS', 'SSE', t('request-kind-grpc'), t('request-kind-mcp')];
   const kindEdits = () => editsOf('Kind');
 
   it('ac20_g_lists_the_six_kinds', async () => {
@@ -477,7 +471,7 @@ describe('GQL kind pop-up', () => {
     await chooseLabel(selectOf('graphql-kind'), 'GQL');
     await settle();
     expect(kindEdits()).toEqual([]);
-    await chooseLabel(selectOf('graphql-kind'), t('request-kind-websocket'));
+    await chooseLabel(selectOf('graphql-kind'), 'WS');
     await waitFor(() => expect(kindEdits()).toEqual([expect.objectContaining({ id: COUNTRIES, edit: { Kind: 'websocket' } })]));
   });
 });

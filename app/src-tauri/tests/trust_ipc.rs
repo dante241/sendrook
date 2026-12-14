@@ -57,7 +57,9 @@ fn trust_set_and_get_with_census() {
     let t = ok(&fx.h.main, "workspace_trust_get", json!({}));
     assert_eq!(t["state"], "unknown", "{t}");
     assert_eq!(t["origin"], "folder", "{t}");
-    let census = json!({"total": 3, "collection": true, "folders": 1, "requests": 0});
+    // `commands` counts local MCP commands (M7B AC-12.f); this workspace has none.
+    let census =
+        json!({"total": 3, "collection": true, "folders": 1, "requests": 0, "commands": 0});
     assert_eq!(t["census"], census, "{t}");
     for (decision, state) in [
         ("deny", "denied"),
@@ -100,7 +102,7 @@ fn untrusted_send_is_coded_error_with_census_detail() {
     assert_eq!(e["code"], "workspace.trust_required", "{e}");
     assert!(e["message"].as_str().is_some_and(|m| !m.is_empty()), "{e}");
     let detail = json!({
-        "total": "3", "collection": "true", "folders": "1", "requests": "0",
+        "total": "3", "collection": "true", "folders": "1", "requests": "0", "commands": "0",
         "origin": "folder", "name": "Trusting",
     });
     assert_eq!(e["detail"], detail, "{e}");

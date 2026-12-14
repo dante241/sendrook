@@ -202,7 +202,7 @@ export function errorRecord(): RunRecord_Serialize {
   return {
     summary: summary({ outcome: 'error', failed: 0, errors: 1 }),
     report: null,
-    error: { code: 'workspace.trust_required', args: { name: 'ops-api', total: '1' }, message: 'engine text' },
+    error: { code: 'workspace.trust_required', args: { name: 'ops-api', total: '1', commands: '0' }, message: 'engine text' },
   };
 }
 

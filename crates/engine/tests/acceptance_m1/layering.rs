@@ -114,6 +114,9 @@ fn ac23_a_layering_matrix() {
         ("sendrook-template", set(&["sendrook-model"])),
         ("sendrook-store", set(&["sendrook-model"])),
         ("sendrook-script", set(&["sendrook-model"])),
+        // Protocol clients sit beside `sendrook-http` and reuse its transport (M7B D27).
+        ("sendrook-grpc", set(&["sendrook-model", "sendrook-http"])),
+        ("sendrook-mcp", set(&["sendrook-model", "sendrook-http"])),
         (
             "sendrook-engine",
             set(&[
@@ -126,6 +129,8 @@ fn ac23_a_layering_matrix() {
                 "sendrook-template",
                 "sendrook-store",
                 "sendrook-script",
+                "sendrook-grpc",
+                "sendrook-mcp",
             ]),
         ),
         ("sendrook-cli", set(&["sendrook-engine", "sendrook-model"])),

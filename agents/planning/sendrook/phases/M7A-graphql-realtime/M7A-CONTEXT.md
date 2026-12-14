@@ -99,7 +99,7 @@ Một request có thể là `http`, `graphql`, `websocket` hoặc `sse` (lưu tr
 - AC-03.e: `Kind(k)` với `k` = loại hiện tại → request không đổi (không dirty)
 - AC-03.f: file sửa tay `kind: graphql` + Raw body → mở không tự ghi lại (byte file không đổi tới khi sửa)
 - AC-03.g: `item_create(.., Some(Graphql))` → `kind: graphql`, `POST`, `Body::Graphql` rỗng; `Some(Websocket)`/`Some(Sse)` → `GET`, `realtime` mặc định; `None` → HTTP như cũ
-- AC-03.h: IPC `request_edit(id, {Kind: "graphql"})` trên `Get JSON` → bản nháp trả về có `request.kind == "graphql"`, `dirty == true`, và `request_get` cùng id thấy đúng bản nháp đó (edit không phát `workspace://changed` — giống mọi edit hiện có, auto-decided via DevT2 2026-12-13)
+- AC-03.h: IPC `request_edit(id, {Kind: "graphql"})` trên `Get JSON` → bản nháp trả về có `request.kind == "graphql"`, `dirty == true`, và `request_get` cùng id thấy đúng bản nháp đó (đổi loại phát `workspace://changed` để sidebar đổi nhãn — thay quyết định cũ "không phát", theo M7B AC-03.e, auto-decided 2026-12-14)
 - AC-04.a: gửi `Countries` → server 1 request `POST /graphql`, body JSON khoá theo thứ tự `query`, `variables`, `operationName`, `variables` = `{"continent":"AS"}`
 - AC-04.b: `variables` rỗng/khoảng trắng → không khoá `variables`; `operation_name None` → không khoá `operationName`
 - AC-04.c: `variables` `{"continent": }` → `graphql.variables_invalid {line: 1, column: 15}`, server 0 request

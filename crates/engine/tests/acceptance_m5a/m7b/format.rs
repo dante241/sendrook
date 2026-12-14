@@ -139,7 +139,9 @@ async fn ac02_d_newer_manifest_read_only_and_save_refused() {
     let _ = engine
         .edit_request(fx.ids.say_hello, RequestEdit::Name("Renamed".into()))
         .await;
+    // AC-02.d (amended): the open warning names the format; writes refuse with
+    // `workspace.read_only`, the shipped rule for every read-only workspace (M1 AC-16.e).
     let (code, _) = err_of(engine.save_request(fx.ids.say_hello).await);
-    assert_eq!(code, "workspace.format_too_new");
+    assert_eq!(code, "workspace.read_only");
     assert_eq!(snapshot(&fx.root), before);
 }

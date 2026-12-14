@@ -80,7 +80,7 @@ describe('run record view', () => {
 
   it('ac19_e_a_run_that_could_not_start_shows_its_translated_error_and_no_table', async () => {
     await showRun(fx.errorRecord());
-    const error = fx.ftlFormat('en', 'errors', 'workspace-trust_required', { name: 'ops-api', total: 1 });
+    const error = fx.ftlFormat('en', 'errors', 'workspace-trust_required', { name: 'ops-api', total: 1, commands: 0 });
     await waitFor(() => expect(text(view())).toContain(error));
     expect(text(view())).not.toContain('engine text');
     expect(view().querySelector('table, [role="table"]')).toBeNull();
