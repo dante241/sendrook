@@ -1,0 +1,9 @@
+{
+  "id": "ds-foundations-dark",
+  "url": "http://localhost:5191/?fixture=ds-foundations&theme=dark&lang=en",
+  "viewport": {
+    "width": 1440,
+    "height": 2020
+  },
+  "src_hash": "bf3cd6d0cc82797728274b3d1e74a6a04ce07e40c179f1840d1116032f70088b"
+}

@@ -1,0 +1,9 @@
+{
+  "id": "settings-data-light",
+  "url": "http://localhost:5191/?fixture=settings-data&theme=light&lang=en",
+  "viewport": {
+    "width": 820,
+    "height": 560
+  },
+  "src_hash": "bf3cd6d0cc82797728274b3d1e74a6a04ce07e40c179f1840d1116032f70088b"
+}
