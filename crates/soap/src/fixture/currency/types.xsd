@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+            xmlns:tns="http://example.test/currency"
+            targetNamespace="http://example.test/currency"
+            elementFormDefault="qualified">
+  <xsd:import namespace="http://example.test/currency" schemaLocation="common.xsd"/>
+
+  <xsd:simpleType name="RoundMode">
+    <xsd:restriction base="xsd:string">
+      <xsd:enumeration value="half_up"/>
+      <xsd:enumeration value="down"/>
+    </xsd:restriction>
+  </xsd:simpleType>
+
+  <xsd:element name="ConvertCurrency">
+    <xsd:complexType>
+      <xsd:sequence>
+        <xsd:element name="From" type="xsd:string"/>
+        <xsd:element name="To" type="xsd:string"/>
+        <xsd:element name="Amount" type="xsd:decimal"/>
+        <xsd:element name="Note" type="xsd:string" minOccurs="0"/>
+        <xsd:element name="Mode" type="tns:RoundMode"/>
+        <xsd:element name="Rate" type="tns:RateInfo"/>
+      </xsd:sequence>
+    </xsd:complexType>
+  </xsd:element>
+
+  <xsd:element name="ConvertCurrencyResponse">
+    <xsd:complexType>
+      <xsd:sequence>
+        <xsd:element name="Result" type="xsd:decimal"/>
+      </xsd:sequence>
+    </xsd:complexType>
+  </xsd:element>
+</xsd:schema>

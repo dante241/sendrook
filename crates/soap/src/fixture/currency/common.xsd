@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+            xmlns:tns="http://example.test/currency"
+            targetNamespace="http://example.test/currency"
+            elementFormDefault="qualified">
+  <xsd:complexType name="RateInfo">
+    <xsd:sequence>
+      <xsd:element name="Source" type="xsd:string"/>
+      <xsd:element name="Live" type="xsd:boolean"/>
+      <xsd:element name="At" type="xsd:dateTime"/>
+      <xsd:element name="Parent" type="tns:RateInfo"/>
+    </xsd:sequence>
+  </xsd:complexType>
+</xsd:schema>

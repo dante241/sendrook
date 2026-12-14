@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<wsdl:definitions xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/"
+                  xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+                  xmlns:soap12="http://schemas.xmlsoap.org/wsdl/soap12/"
+                  xmlns:http="http://schemas.xmlsoap.org/wsdl/http/"
+                  xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+                  xmlns:tns="http://example.test/currency"
+                  targetNamespace="http://example.test/currency">
+  <wsdl:import namespace="http://example.test/currency" location="types.xsd"/>
+
+  <wsdl:message name="ConvertCurrencySoapIn">
+    <wsdl:part name="parameters" element="tns:ConvertCurrency"/>
+  </wsdl:message>
+  <wsdl:message name="ConvertCurrencySoapOut">
+    <wsdl:part name="parameters" element="tns:ConvertCurrencyResponse"/>
+  </wsdl:message>
+  <wsdl:message name="ListCurrenciesSoapIn">
+    <wsdl:part name="region" type="xsd:string"/>
+    <wsdl:part name="codes" type="xsd:string" maxOccurs="unbounded"/>
+  </wsdl:message>
+  <wsdl:message name="ListCurrenciesSoapOut">
+    <wsdl:part name="currencies" type="xsd:string"/>
+  </wsdl:message>
+
+  <wsdl:portType name="CurrencyConverterPortType">
+    <wsdl:operation name="ConvertCurrency">
+      <wsdl:input message="tns:ConvertCurrencySoapIn"/>
+      <wsdl:output message="tns:ConvertCurrencySoapOut"/>
+    </wsdl:operation>
+    <wsdl:operation name="ListCurrencies">
+      <wsdl:input message="tns:ListCurrenciesSoapIn"/>
+      <wsdl:output message="tns:ListCurrenciesSoapOut"/>
+    </wsdl:operation>
+  </wsdl:portType>
+
+  <wsdl:binding name="CurrencyConverterSoap" type="tns:CurrencyConverterPortType">
+    <soap:binding transport="http://schemas.xmlsoap.org/soap/http" style="document"/>
+    <wsdl:operation name="ConvertCurrency">
+      <soap:operation soapAction="http://example.test/currency/ConvertCurrency" style="document"/>
+      <wsdl:input>
+        <soap:body use="literal"/>
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal"/>
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="ListCurrencies">
+      <soap:operation soapAction="" style="rpc"/>
+      <wsdl:input>
+        <soap:body use="literal" namespace="http://example.test/currency/rpc"/>
+      </wsdl:input>
+      <wsdl:output>
+        <soap:body use="literal" namespace="http://example.test/currency/rpc"/>
+      </wsdl:output>
+    </wsdl:operation>
+  </wsdl:binding>
+
+  <wsdl:binding name="CurrencyConverterSoap12" type="tns:CurrencyConverterPortType">
+    <soap12:binding transport="http://schemas.xmlsoap.org/soap/http" style="document"/>
+    <wsdl:operation name="ConvertCurrency">
+      <soap12:operation soapAction="http://example.test/currency/ConvertCurrency" style="document"/>
+      <wsdl:input>
+        <soap12:body use="literal"/>
+      </wsdl:input>
+      <wsdl:output>
+        <soap12:body use="literal"/>
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="ListCurrencies">
+      <soap12:operation soapAction="" style="rpc"/>
+      <wsdl:input>
+        <soap12:body use="literal" namespace="http://example.test/currency/rpc"/>
+      </wsdl:input>
+      <wsdl:output>
+        <soap12:body use="literal" namespace="http://example.test/currency/rpc"/>
+      </wsdl:output>
+    </wsdl:operation>
+  </wsdl:binding>
+
+  <wsdl:binding name="CurrencyConverterHttpGet" type="tns:CurrencyConverterPortType">
+    <http:binding verb="GET"/>
+    <wsdl:operation name="ConvertCurrency">
+      <http:operation location="/ConvertCurrency"/>
+      <wsdl:input>
+        <http:urlEncoded/>
+      </wsdl:input>
+      <wsdl:output>
+        <http:urlEncoded/>
+      </wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="ListCurrencies">
+      <http:operation location="/ListCurrencies"/>
+      <wsdl:input>
+        <http:urlEncoded/>
+      </wsdl:input>
+      <wsdl:output>
+        <http:urlEncoded/>
+      </wsdl:output>
+    </wsdl:operation>
+  </wsdl:binding>
+
+  <wsdl:service name="CurrencyConverter">
+    <wsdl:port name="CurrencyConverterSoap" binding="tns:CurrencyConverterSoap">
+      <soap:address location="{{address}}/currency.asmx"/>
+    </wsdl:port>
+    <wsdl:port name="CurrencyConverterSoap12" binding="tns:CurrencyConverterSoap12">
+      <soap12:address location="{{address}}/currency.asmx"/>
+    </wsdl:port>
+    <wsdl:port name="CurrencyConverterHttpGet" binding="tns:CurrencyConverterHttpGet">
+      <http:address location="{{address}}/currency.asmx"/>
+    </wsdl:port>
+  </wsdl:service>
+</wsdl:definitions>
