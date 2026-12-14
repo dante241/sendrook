@@ -724,6 +724,9 @@ const M4R_NPM_DEPS: [&str; 1] = ["@lucide/svelte"];
 /// npm dependencies added by request kinds: the GraphQL schema library and its editor mode.
 const PROTOCOL_NPM_DEPS: [&str; 2] = ["cm6-graphql", "graphql"];
 
+/// npm dependencies added by the spec editor: its YAML editor mode.
+const SPEC_NPM_DEPS: [&str; 1] = ["@codemirror/lang-yaml"];
+
 #[test]
 fn ac30_d_new_npm_deps_are_exact_and_exactly_the_m2_set() {
     let text = std::fs::read_to_string(repo_root().join("app/ui/package.json")).unwrap();
@@ -741,6 +744,7 @@ fn ac30_d_new_npm_deps_are_exact_and_exactly_the_m2_set() {
                 .into_iter()
                 .chain(M4R_NPM_DEPS)
                 .chain(PROTOCOL_NPM_DEPS)
+                .chain(SPEC_NPM_DEPS)
                 .collect::<BTreeSet<_>>(),
         ),
         ("devDependencies", BTreeSet::from(["axe-core"])),

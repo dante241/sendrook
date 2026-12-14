@@ -543,6 +543,8 @@ fn new_dependencies_are_only_the_planned_crates_and_npm_packages() {
         // Added later (M7A D54: GraphQL editor, loaded by dynamic import only).
         "graphql",
         "cm6-graphql",
+        // Added later (M9A D9: spec editor YAML mode).
+        "@codemirror/lang-yaml",
     ]
     .into_iter()
     .collect();
