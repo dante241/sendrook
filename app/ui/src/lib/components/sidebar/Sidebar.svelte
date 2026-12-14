@@ -149,6 +149,7 @@
       },
       'load-test': loadTestCommand('load'),
       monitors: loadTestCommand('monitors'),
+      'api-design': { run: () => ipc.call('window_open_api_design', { open: { spec: null } }) },
     });
     return () => {
       alive = false;

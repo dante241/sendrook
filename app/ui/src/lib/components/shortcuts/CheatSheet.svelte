@@ -43,6 +43,7 @@
       'run-collection',
       'load-test',
       'monitors',
+      'api-design',
     ],
     editing: ['focus-url', 'undo'],
     navigation: [

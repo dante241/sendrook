@@ -96,6 +96,7 @@ const EXPECTED_IDS = [
   'run-collection',
   'load-test',
   'monitors',
+  'api-design',
 ];
 
 /** Every IPC command invoked since the last `trackIpc()`. */
@@ -200,6 +201,33 @@ describe('ac08 load test and monitors commands', () => {
     await executeCommand('monitors');
     await new Promise((r) => setTimeout(r, 50));
     expect(callCount('window_open_load_test')).toBe(0);
+  });
+});
+
+// AC-23.f: `api-design` "API Design…" in the palette, without a default shortcut, opens the API Design
+// window with no spec chosen.
+describe('ac23_f api-design command', () => {
+  const APIDESIGN = 'apidesign-01HXAPIDESIGNCMD000000000W1';
+
+  afterEach(async () => {
+    cleanup();
+    await new Promise((r) => setTimeout(r, 50));
+  });
+
+  it('ac23_f_in_the_palette_with_its_label_and_no_default_shortcut', () => {
+    expect(commandList().map((c) => c.id)).toContain('api-design');
+    expect(t('palette-cmd-api-design')).toBe('API Design…');
+    expect(hasKey('en', 'palette-cmd-api-design')).toBe(true);
+    expect(hasKey('vi', 'palette-cmd-api-design')).toBe(true);
+    expect(effectiveBindings({}).get('api-design')).toEqual([]);
+  });
+
+  it('ac23_f_runs_window_open_api_design_without_a_spec', async () => {
+    await bootWorkspace({ handlers: { window_open_api_design: () => APIDESIGN } });
+    await waitFor(() => expect(availability('api-design').enabled).toBe(true), { timeout: 3000 });
+    await executeCommand('api-design');
+    await waitFor(() => expect(callCount('window_open_api_design')).toBe(1));
+    expect(lastCall('window_open_api_design')).toEqual({ open: { spec: null } });
   });
 });
 
@@ -632,5 +660,6 @@ const _typed: CommandId[] = [
   'run-collection',
   'load-test',
   'monitors',
+  'api-design',
 ];
 void _typed;

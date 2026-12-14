@@ -289,6 +289,8 @@ describe('commands in the palette', () => {
       'new-request-socketio',
       // M8B AC-03.f
       'new-request-mqtt', 'new-request-soap',
+      // M9A AC-23.f
+      'api-design',
     ];
     expect([...COMMAND_IDS].sort()).toEqual([...planned].sort());
     for (const c of commandList()) {

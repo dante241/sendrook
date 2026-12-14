@@ -7,6 +7,7 @@ import type { MenuBinding, MenuCommand, ShortcutBinding } from './bindings';
 import { executeCommand, type CommandId } from './commands';
 import { errorInfo, ipc, listenWindow } from './ipc';
 import { effectiveBindings, type Overrides } from './shortcuts';
+import { flushEditor, redoEditor, undoEditor } from './stores/apidesign';
 import { notify } from './stores/notify';
 import { settings } from './stores/settings';
 
@@ -94,5 +95,28 @@ function runInRunner(command: string): Promise<unknown> | void {
 export function startRunnerMenuBridge(): Promise<() => void> {
   return listenWindow<MenuCommand>('menu://command', (e) => {
     void runInRunner(e.command)?.catch((err: unknown) => notify.error(errorInfo(err)));
+  });
+}
+
+/**
+ * A menu item clicked in the API Design window: Save writes the spec now, Undo / Redo act in the spec
+ * editor's own history, Close closes the window and app commands go to the main window; request
+ * commands do nothing there.
+ */
+function runInApiDesign(command: string): Promise<unknown> | void {
+  if (command === 'save') return flushEditor();
+  if (command === 'undo') return undoEditor();
+  if (command === 'redo') return redoEditor();
+  if (command === 'close-tab') return ipc.call('window_close');
+  if (APP_COMMANDS.has(command)) return ipc.call('window_run_command', { command });
+}
+
+/**
+ * The API Design window's side of the menu: like the Runner's, it only listens to `menu://command`.
+ * Resolves with the function that stops listening.
+ */
+export function startApiDesignMenuBridge(): Promise<() => void> {
+  return listenWindow<MenuCommand>('menu://command', (e) => {
+    void runInApiDesign(e.command)?.catch((err: unknown) => notify.error(errorInfo(err)));
   });
 }

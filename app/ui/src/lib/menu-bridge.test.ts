@@ -4,12 +4,16 @@
 // `run-collection` gets ⇧⌘R in the menu (AC-17.d). The Runner window's bridge (`startRunnerMenuBridge`):
 // request commands are ignored (AC-27.a), app commands go to the main window through
 // `window_run_command`, ⌘W (`close-tab`) closes the Runner through `window_close` (AC-27.b); it only
-// listens to `menu://command` and never sends bindings.
+// listens to `menu://command` and never sends bindings. The API Design window's bridge
+// (`startApiDesignMenuBridge`, AC-25.d, AC-25.f): `save` flushes the editor registered in the shared
+// store, `undo` / `redo` run the editor's own, `close-tab` closes the window, app commands go to the
+// main window like the Runner's.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { calls, emitEvent, mockCommands, setWindowLabel } from '../test/ipc-mock';
 import { defineCommands } from './commands';
-import { startMenuBridge, startRunnerMenuBridge } from './menu-bridge';
+import { startApiDesignMenuBridge, startMenuBridge, startRunnerMenuBridge } from './menu-bridge';
+import { registerEditor } from './stores/apidesign';
 import { notify } from './stores/notify';
 import { settings } from './stores/settings';
 
@@ -145,6 +149,75 @@ describe('runner window menu bridge', () => {
     stop = null;
     await menu('new-request');
     expect(calls('window_run_command')).toEqual([]);
+  });
+});
+
+describe('api design window menu bridge', () => {
+  const APIDESIGN = 'apidesign-01HXMENUAPIDESIGN00000000W1';
+  const editor = { flush: vi.fn(async () => {}), undo: vi.fn(), redo: vi.fn() };
+  const local = { save: vi.fn(), send: vi.fn(), 'new-request': vi.fn() };
+  let unregister: (() => void) | null = null;
+
+  async function menu(command: string) {
+    await emitEvent('menu://command', { command }, APIDESIGN);
+    await flush();
+  }
+
+  beforeEach(async () => {
+    mockCommands({
+      settings_get: () => snapshot(1),
+      menu_set_bindings: () => null,
+      window_run_command: () => null,
+      window_close: () => null,
+    });
+    setWindowLabel(APIDESIGN);
+    for (const f of [...Object.values(editor), ...Object.values(local)]) f.mockClear();
+    defineCommands(Object.fromEntries(Object.entries(local).map(([id, run]) => [id, { run }])));
+    unregister = registerEditor(editor);
+    stop = await startApiDesignMenuBridge();
+    await flush();
+  });
+
+  afterEach(() => {
+    unregister?.();
+    unregister = null;
+  });
+
+  it('ac25_d_save_flushes_the_registered_editor', async () => {
+    await menu('save');
+    expect(editor.flush).toHaveBeenCalledTimes(1);
+    expect(local.save).not.toHaveBeenCalled();
+  });
+
+  it('ac25_f_undo_and_redo_run_the_editor_history', async () => {
+    await menu('undo');
+    expect(editor.undo).toHaveBeenCalledTimes(1);
+    await menu('redo');
+    expect(editor.redo).toHaveBeenCalledTimes(1);
+  });
+
+  it('ac25_f_close_tab_closes_the_window', async () => {
+    await menu('close-tab');
+    expect(calls('window_close')).toHaveLength(1);
+    expect(calls('window_run_command')).toEqual([]);
+  });
+
+  it('ac25_f_app_commands_go_to_the_main_window_and_request_commands_are_ignored', async () => {
+    await menu('new-request');
+    await menu('send');
+    expect(calls('window_run_command')).toEqual([{ command: 'new-request' }]);
+    expect(local['new-request']).not.toHaveBeenCalled();
+    expect(local.send).not.toHaveBeenCalled();
+  });
+
+  it('ac25_f_never_sends_menu_bindings_and_stops_when_asked', async () => {
+    await settings.load(null);
+    await flush();
+    expect(calls('menu_set_bindings')).toEqual([]);
+    stop?.();
+    stop = null;
+    await menu('save');
+    expect(editor.flush).not.toHaveBeenCalled();
   });
 });
 
