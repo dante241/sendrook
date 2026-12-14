@@ -123,6 +123,7 @@ impl Opening {
             tls,
             subprotocol: None,
             warnings,
+            at_unix_us: crate::session::unix_us(),
         };
         (handshake, entry)
     }

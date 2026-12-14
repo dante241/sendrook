@@ -8,8 +8,8 @@ use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
 use sendrook_model::{
-    Auth, Body, Diagnostic, KeyValue, KvPart, PartValue, Request, TemplateField, TemplateIssue,
-    VarScopes, Variables,
+    Auth, Body, Diagnostic, KeyValue, KvPart, McpTransport, PartValue, Request, TemplateField,
+    TemplateIssue, VarScopes, Variables,
 };
 
 /// Variable values may nest templates this many levels deep.
@@ -549,6 +549,18 @@ impl<'s> Ctx<'s, '_> {
         }
         if let Some(grpc) = &mut request.grpc {
             f(&mut grpc.message, TemplateField::GrpcMessage);
+        }
+        if let Some(mcp) = &mut request.mcp {
+            if let McpTransport::Stdio { command, env, .. } = &mut mcp.transport {
+                f(command, TemplateField::McpCommand);
+                rows(env, &mut f, |index, part| TemplateField::McpEnv {
+                    index,
+                    part,
+                });
+            }
+            if let Some(call) = &mut mcp.call {
+                f(&mut call.arguments, TemplateField::McpArguments);
+            }
         }
         auth_fields(&mut request.auth, &mut f);
     }

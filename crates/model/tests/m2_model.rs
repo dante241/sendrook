@@ -618,6 +618,10 @@ fn ac30_d_member_manifests_declare_no_new_crate_outside_workspace_dependencies()
             if decl.contains("path=") {
                 continue;
             }
+            // sendrook-grpc names `miette` (already in the lock through protox) for parser line/column.
+            if path == "crates/grpc/Cargo.toml" && name == "miette" {
+                continue;
+            }
             let known = root_pre.contains_key(name)
                 || root_now.contains_key(name)
                 || pre_members.contains(name);

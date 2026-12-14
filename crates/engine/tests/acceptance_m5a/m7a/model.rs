@@ -135,6 +135,7 @@ fn handshake() -> SessionHandshake {
         tls: None,
         subprotocol: Some("chat.v2".into()),
         warnings: vec![],
+        at_unix_us: 1,
     }
 }
 

@@ -129,6 +129,7 @@ fn ac01_d_session_events_tagged_by_type_and_dtos_round_trip() {
         tls: None,
         subprotocol: Some("chat.v2".into()),
         warnings: vec![],
+        at_unix_us: 1,
     };
     let msg = SessionMessage {
         seq: 3,

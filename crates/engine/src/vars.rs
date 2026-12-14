@@ -1019,7 +1019,7 @@ impl Engine {
     }
 
     /// The dynamic value source of a send.
-    pub(crate) fn dynamic_source(&self) -> Box<dyn FnMut(DynamicVar) -> String + Send> {
+    pub(crate) fn dynamic_source(&self) -> Box<dyn FnMut(DynamicVar) -> String + Send + Sync> {
         match self.shared.options.dynamic_values.clone() {
             Some(source) => Box::new(move |v| source(v)),
             None => Box::new(real_dynamic),

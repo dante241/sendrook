@@ -44,7 +44,7 @@ const POLL: Duration = Duration::from_millis(5);
 /// Held while a worker is spawned. std creates pipes without atomic close-on-exec on
 /// some platforms (macOS), so a worker spawned while another job's pipes are being
 /// created could inherit them and hold that job's output open until it exits.
-static SPAWN: Mutex<()> = Mutex::new(());
+pub(crate) static SPAWN: Mutex<()> = Mutex::new(());
 
 /// Running jobs and the result documents they produced.
 #[derive(Debug, Default)]

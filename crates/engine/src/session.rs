@@ -57,6 +57,13 @@ type Ws = WebSocketStream<Box<dyn Io>>;
 pub(crate) type Cmd = (SessionCmd, oneshot::Sender<Result<(), EngineError>>);
 type Chunks = mpsc::Receiver<Result<Bytes, HttpError>>;
 
+/// Now, in microseconds since the Unix epoch: the clock of logged messages and handshakes.
+pub(crate) fn unix_us() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_micros() as u64)
+}
+
 /// An open connection of a session.
 enum Conn {
     Ws(Box<Ws>),
@@ -128,6 +135,8 @@ struct Tab {
 pub(crate) struct Live {
     pub(crate) cmds: mpsc::Sender<Cmd>,
     pub(crate) stop: CancellationToken,
+    /// The request the session was opened for.
+    pub(crate) request: Id,
     /// The client of an MCP session, for list and call.
     pub(crate) mcp: Option<Arc<Client>>,
 }
@@ -202,9 +211,7 @@ impl Registry {
         binary: bool,
         data: &Bytes,
     ) -> Option<(u64, u64)> {
-        let now = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |d| d.as_micros() as u64);
+        let now = unix_us();
         let mut state = self.state();
         let t = (state.tabs.get_mut(tab)).filter(|t| t.generation == generation)?;
         t.last_seq += 1;
@@ -222,10 +229,27 @@ impl Registry {
         Some((t.last_seq, t.last_us))
     }
 
-    /// The MCP client of the session open in `tab`, if it is an MCP session.
-    pub(crate) fn mcp(&self, tab: &str) -> Option<Arc<Client>> {
+    /// The MCP client of the session open in `tab` and the request it was opened for,
+    /// if it is a connected MCP session.
+    pub(crate) fn mcp(&self, tab: &str) -> Option<(Arc<Client>, Id)> {
         let state = self.state();
-        (state.tabs.get(tab)?.live.as_ref()?.mcp).clone()
+        let live = state.tabs.get(tab)?.live.as_ref()?;
+        Some((live.mcp.clone()?, live.request))
+    }
+
+    /// Hands the connected MCP `client` to session `generation` of `tab`; `false` when
+    /// the tab no longer belongs to that session.
+    pub(crate) fn set_mcp(&self, tab: &str, generation: u64, client: Arc<Client>) -> bool {
+        let mut state = self.state();
+        let live = (state.tabs.get_mut(tab))
+            .filter(|t| t.generation == generation)
+            .and_then(|t| t.live.as_mut());
+        live.map(|l| l.mcp = Some(client)).is_some()
+    }
+
+    /// Whether a session is open in `tab`.
+    pub(crate) fn is_open(&self, tab: &str) -> bool {
+        (self.state().tabs.get(tab)).is_some_and(|t| t.live.is_some())
     }
 }
 
@@ -750,6 +774,7 @@ impl Engine {
         let live = Live {
             cmds,
             stop: stop.clone(),
+            request: id,
             mcp: None,
         };
         let generation = self.live_sessions.claim(tab_id, live)?;
@@ -951,6 +976,7 @@ impl Engine {
             tls,
             subprotocol,
             warnings,
+            at_unix_us: unix_us(),
         };
         Ok(Connected::Open(Box::new(Opened {
             conn,

@@ -177,6 +177,8 @@ pub struct GrpcStatus {
     pub message: String,
     pub trailers: Vec<(String, String)>,
     pub details_json: Option<String>,
+    /// When the status arrived (µs since the Unix epoch, the clock of `SessionMessage.at_unix_us`).
+    pub at_unix_us: u64,
 }
 
 /// What an MCP server said about itself on connect.
@@ -320,6 +322,9 @@ pub struct SessionHandshake {
     pub tls: Option<TlsInfo>,
     pub subprotocol: Option<String>,
     pub warnings: Vec<Diagnostic>,
+    /// When the handshake completed (µs since the Unix epoch, the clock of
+    /// `SessionMessage.at_unix_us`).
+    pub at_unix_us: u64,
 }
 
 /// One row of a session's message log; the full body is fetched by `seq`.

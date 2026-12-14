@@ -239,6 +239,7 @@ fn ac01_f_session_event_and_message_serde() {
         message: String::new(),
         trailers: vec![("x-served-by".into(), "fixture".into())],
         details_json: None,
+        at_unix_us: 2,
     });
     let v = serde_json::to_value(&status).unwrap();
     assert_eq!(v["type"], "status");

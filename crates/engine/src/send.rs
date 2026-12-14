@@ -10,10 +10,10 @@ use std::sync::Arc;
 use sendrook_http::{CookieJar, HttpError, Outcome, SendOptions};
 use sendrook_model::{
     Auth, AutoHeader, Body, ConsoleScriptLog, Diagnostic, EffectiveSettings, ErrorInfo,
-    HeaderOrigin, HeaderOriginKind, Id, Item, KeyValue, PartValue, RawLang, Request, RequestDraft,
-    RequestKind, RequestSettings, ResolvedBody, ResolvedHeader, ResolvedPart, ResolvedPartValue,
-    ResolvedRequest, Response, ResponseBody, Scripts, SendContext, SentRequest, TestResult,
-    UserSettings, Variables, WireAuth, Workspace, url,
+    HeaderOrigin, HeaderOriginKind, Id, Item, KeyValue, McpSpec, McpTransport, PartValue, RawLang,
+    Request, RequestDraft, RequestKind, RequestSettings, ResolvedBody, ResolvedHeader,
+    ResolvedPart, ResolvedPartValue, ResolvedRequest, Response, ResponseBody, Scripts, SendContext,
+    SentRequest, TestResult, UserSettings, Variables, WireAuth, Workspace, url,
 };
 use sendrook_script::{
     Phase, ScriptInfo, ScriptJob, ScriptRequest, ScriptResponse, ScriptVars, SendRequestSpec,
@@ -95,7 +95,7 @@ pub(crate) struct Prepared {
     pub(crate) warnings: Vec<Diagnostic>,
     pub(crate) secrets: Vec<String>,
     user: UserSettings,
-    dynamic: Box<dyn FnMut(DynamicVar) -> String + Send>,
+    dynamic: Box<dyn FnMut(DynamicVar) -> String + Send + Sync>,
     fills: SecretFills,
     /// The send files re-read after the pre-request scripts wrote variables.
     files: Option<SendFiles>,
@@ -105,6 +105,8 @@ pub(crate) struct Prepared {
     pub(crate) jar: Option<Arc<CookieJar>>,
     /// The interpolated message of a gRPC request.
     pub(crate) grpc_message: Option<String>,
+    /// The interpolated spec of an MCP request.
+    pub(crate) mcp: Option<McpSpec>,
 }
 
 impl Prepared {
@@ -179,6 +181,8 @@ pub(crate) struct Resolved {
     auth_owner: HeaderOrigin,
     /// The interpolated message of a gRPC request.
     grpc_message: Option<String>,
+    /// The interpolated spec of an MCP request.
+    mcp: Option<McpSpec>,
 }
 
 /// What the errors of a send name instead of the resolved values, which may hold
@@ -508,8 +512,9 @@ impl Engine {
             let kind = current(&s, id)?.request.kind;
             let live = matches!(kind, RequestKind::Websocket | RequestKind::Sse);
             let grpc = kind == RequestKind::Grpc;
+            let mcp = kind == RequestKind::Mcp;
             let replaced;
-            if scope.body.is_some() || live || grpc {
+            if scope.body.is_some() || live || grpc || mcp {
                 let mut request = match work {
                     Some(w) => w.request.clone(),
                     None => current(&s, id)?.request,
@@ -526,6 +531,11 @@ impl Engine {
                 if grpc {
                     let method = (request.grpc.as_ref()).map_or("", |g| g.method.as_str());
                     request.url = format!("{}/{method}", request.url.trim_end_matches('/'));
+                    request.body = Body::None;
+                    request.method = "POST".into();
+                }
+                // Each JSON-RPC message is a `POST` of its own body (HTTP).
+                if mcp {
                     request.body = Body::None;
                     request.method = "POST".into();
                 }
@@ -565,8 +575,13 @@ impl Engine {
             auth,
             auth_owner,
             grpc_message,
+            mcp,
             ..
         } = resolved;
+        // A stdio server is named by its command line (secrets masked like any URL).
+        if let Some(McpTransport::Stdio { command, .. }) = mcp.as_ref().map(|m| &m.transport) {
+            request.url = format!("stdio:{command}");
+        }
         if let Some(r) = &scripted {
             warnings.extend(r.warnings.iter().cloned());
         }
@@ -670,6 +685,7 @@ impl Engine {
             template,
             jar,
             grpc_message,
+            mcp,
         })))
     }
 
@@ -1623,6 +1639,7 @@ fn resolve(
         auth,
         auth_owner,
         grpc_message: request.grpc.map(|g| g.message),
+        mcp: request.mcp,
     })
 }
 

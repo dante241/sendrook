@@ -6,8 +6,9 @@ use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use sendrook_model::{
-    Collection, Id, Item, ScriptCensus, Scripts, SendContext, TrustDecision, TrustOrigin,
-    TrustState, TrustedWorkspace, UntrustedScripts, UserSettings, Workspace, WorkspaceTrust,
+    Collection, Id, Item, McpTransport, ScriptCensus, Scripts, SendContext, TrustDecision,
+    TrustOrigin, TrustState, TrustedWorkspace, UntrustedScripts, UserSettings, Workspace,
+    WorkspaceTrust,
 };
 
 use crate::chain::{self, Plan};
@@ -122,6 +123,24 @@ impl Engine {
         }
     }
 
+    /// Whether a local MCP command may start: in a trusted workspace or with `Run`;
+    /// otherwise (`Ask` or `Skip`) `workspace.trust_required`, as nothing is started
+    /// unasked.
+    pub(crate) fn command_gate(
+        &self,
+        s: &Session,
+        mode: UntrustedScripts,
+    ) -> Result<(), EngineError> {
+        match (self.state_of(s), mode) {
+            (TrustState::Trusted, _) | (_, UntrustedScripts::Run) => Ok(()),
+            _ => Err(EngineError::TrustRequired {
+                census: census(&s.workspace),
+                origin: origin(&s.root),
+                name: s.workspace.name.clone(),
+            }),
+        }
+    }
+
     /// Records the open workspace as trusted, replacing an entry for the same id + root.
     pub(crate) fn trust(&self, s: &Session) -> Result<(), EngineError> {
         let (id, root) = (s.workspace.id, path_str(&s.root));
@@ -193,7 +212,8 @@ pub(crate) fn census(ws: &Workspace) -> ScriptCensus {
     census_of(&ws.collections)
 }
 
-/// Script blocks of `collections`, and where they live.
+/// Script blocks of `collections`, and where they live; local MCP commands (stdio
+/// transports) counted apart.
 pub(crate) fn census_of(collections: &[Collection]) -> ScriptCensus {
     fn walk(items: &[Item], c: &mut ScriptCensus) {
         for item in items {
@@ -202,7 +222,12 @@ pub(crate) fn census_of(collections: &[Collection]) -> ScriptCensus {
                     walk(&f.items, c);
                     (f.scripts.block_count(), true)
                 }
-                Item::Request(r) => (r.scripts.block_count(), false),
+                Item::Request(r) => {
+                    let stdio = (r.mcp.as_ref())
+                        .is_some_and(|m| matches!(m.transport, McpTransport::Stdio { .. }));
+                    c.commands += u32::from(stdio);
+                    (r.scripts.block_count(), false)
+                }
             };
             c.total += n;
             if n > 0 {

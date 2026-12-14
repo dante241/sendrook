@@ -483,6 +483,7 @@ pub(crate) async fn open(
     let live = Live {
         cmds,
         stop: stop.clone(),
+        request: id,
         mcp: None,
     };
     let registry = &engine.live_sessions;

@@ -199,6 +199,7 @@ fn ac01_f_session_events_message_kinds_rpc_and_end_stream() {
         message: String::new(),
         trailers: vec![("x-served-by".into(), "fixture".into())],
         details_json: None,
+        at_unix_us: 2,
     };
     let s = rt(&SessionEvent::Status(status));
     assert_eq!(

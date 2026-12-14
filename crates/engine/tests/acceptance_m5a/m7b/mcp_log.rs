@@ -187,7 +187,10 @@ async fn ac16_e_http_history_is_the_first_post() {
     let sent = entry.sent.as_ref().unwrap();
     assert_eq!(sent.method, "POST");
     assert_eq!(sent.url, format!("{}/mcp", fx.mcp.base_url));
-    assert_eq!(sent_values(sent, "Authorization"), ["Bearer ***"]);
+    // AC-16.e: masked like HTTP history, one rule for every kind.
+    let auth = sent_values(sent, "Authorization");
+    assert_eq!(auth, ["***"]);
+    assert!(!auth[0].contains(API_KEY));
 }
 
 #[tokio::test(flavor = "multi_thread")]

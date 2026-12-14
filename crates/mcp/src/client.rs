@@ -57,7 +57,6 @@ pub struct LogLine {
 type Reply = Result<Value, McpError>;
 
 struct Pending {
-    method: String,
     started: Instant,
     reply: oneshot::Sender<Reply>,
 }
@@ -146,7 +145,9 @@ impl Client {
             state,
             out,
             log,
-            next_id: AtomicU64::new(1),
+            // The probe takes id 0, so `initialize` (legacy) or the first request after
+            // `server/discover` (modern) is id 1.
+            next_id: AtomicU64::new(0),
             meta: Some(json!({
                 VERSION_KEY: MODERN_VERSION,
                 CLIENT_INFO_KEY: client_info.clone(),
@@ -388,7 +389,6 @@ impl Client {
             state.pending.insert(
                 id,
                 Pending {
-                    method: method.to_owned(),
                     started: Instant::now(),
                     reply,
                 },
@@ -611,9 +611,9 @@ async fn read_loop(
                     }
                     _ => None,
                 };
+                // An answer carries no method of its own: its `rpc.method` stays empty.
                 let mut rpc = rpc_info(&value);
                 if let Some(pending) = &pending {
-                    rpc.method = Some(pending.method.clone());
                     rpc.elapsed_ms = Some(
                         u64::try_from(pending.started.elapsed().as_millis()).unwrap_or(u64::MAX),
                     );

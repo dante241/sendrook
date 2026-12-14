@@ -1,5 +1,7 @@
 //! gRPC status codes and their standard names.
 
+use std::time::{SystemTime, UNIX_EPOCH};
+
 use http::HeaderMap;
 use prost::Message as _;
 use sendrook_model::GrpcStatus;
@@ -29,6 +31,13 @@ const NAMES: [&str; 17] = [
 pub const DEADLINE_EXCEEDED: u32 = 4;
 pub const INTERNAL: u32 = 13;
 
+/// Microseconds since the Unix epoch: when a status arrived, on the clock of the session log.
+fn now_us() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_micros() as u64)
+}
+
 /// Standard name of `code`; codes outside the standard set are `UNKNOWN`.
 pub fn name(code: u32) -> &'static str {
     NAMES.get(code as usize).copied().unwrap_or("UNKNOWN")
@@ -42,6 +51,7 @@ pub fn local(code: u32, message: &str) -> GrpcStatus {
         message: message.to_owned(),
         trailers: Vec::new(),
         details_json: None,
+        at_unix_us: now_us(),
     }
 }
 
@@ -56,6 +66,7 @@ pub fn from_headers(headers: &HeaderMap) -> Option<GrpcStatus> {
         message: status.message().to_owned(),
         trailers: pairs(headers),
         details_json: details_json(status.details()),
+        at_unix_us: now_us(),
     })
 }
 
