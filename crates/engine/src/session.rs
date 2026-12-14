@@ -10,7 +10,7 @@ mod socketio;
 use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::mcp::McpLive;
 use base64::Engine as _;
@@ -38,9 +38,14 @@ use crate::cookies;
 use crate::drafts::current;
 use crate::history::Seen;
 use crate::scripts::Blocks;
+use crate::send::Prepared;
 use crate::send::{Prepare, SendScope};
 use crate::vars::ancestry_of;
 use crate::{Engine, EngineError};
+use dialect::{Dialect, DialectEvent, Kind, Step, WsOut};
+use graphql_ws::GqlState;
+use sendrook_model::ResolvedBody;
+use socketio::SioState;
 
 /// Longest `preview` of a logged message, in bytes.
 pub const PREVIEW_BYTES: usize = 65_536;
@@ -77,6 +82,8 @@ enum Conn {
 /// What a handshake opened.
 struct Opened {
     conn: Conn,
+    /// The protocol over a WebSocket, fresh for each connection.
+    dialect: Dialect,
     handshake: SessionHandshake,
     /// The session's history entry, when this send records one.
     entry: Option<history::Entry>,
@@ -383,6 +390,90 @@ fn shown(binary: bool, data: &[u8], max: usize) -> (String, usize) {
     }
 }
 
+/// What a dialect starts with, known before the upgrade.
+enum Setup {
+    Plain,
+    GraphqlWs {
+        init_payload: Option<String>,
+        payload: String,
+    },
+    Socketio {
+        namespace: String,
+        auth: Option<String>,
+        connect_wait: Duration,
+    },
+}
+
+/// Points the prepared request of a dialect session at its WebSocket (URL and
+/// `Sec-WebSocket-Protocol`) and checks the dialect's JSON objects, before the network.
+fn dialect_setup(p: &mut Prepared, kind: Kind) -> Result<Setup, EngineError> {
+    let request = &mut p.request;
+    let protocol = |h: &ResolvedHeader| h.name.eq_ignore_ascii_case("sec-websocket-protocol");
+    match kind {
+        Kind::Plain => Ok(Setup::Plain),
+        Kind::GraphqlWs => {
+            let spec = p.graphql_ws.take().unwrap_or_default();
+            let init_payload =
+                dialect::json_object(&spec.init_payload).map_err(|(line, column)| {
+                    EngineError::GraphqlInitPayloadInvalid { line, column }
+                })?;
+            // The GraphQL body (`query`, `variables`, `operationName`) is the operation.
+            let payload = match std::mem::replace(&mut request.body, ResolvedBody::None) {
+                ResolvedBody::Raw { text, .. } => text,
+                _ => String::new(),
+            };
+            let url = match spec.url.trim() {
+                "" => &request.url,
+                url => url,
+            };
+            request.url = dialect::ws_scheme(url);
+            request.headers.retain(|h| !protocol(h));
+            request.headers.push(ResolvedHeader {
+                name: "Sec-WebSocket-Protocol".into(),
+                value: dialect::offered(spec.protocol).into(),
+                origin: HeaderOrigin::auto(),
+            });
+            Ok(Setup::GraphqlWs {
+                init_payload,
+                payload,
+            })
+        }
+        Kind::Socketio => {
+            let spec = p.socketio.take().unwrap_or_default();
+            let auth = dialect::json_object(&spec.auth)
+                .map_err(|(line, column)| EngineError::SioAuthInvalid { line, column })?;
+            let mut namespace = "/".to_owned();
+            if let Some((url, ns)) = dialect::sio_url(&request.url, &spec.path) {
+                request.url = url;
+                namespace = ns;
+            }
+            // After the user's query and params.
+            request.params.push(("EIO".into(), "4".into()));
+            request
+                .params
+                .push(("transport".into(), "websocket".into()));
+            request.headers.retain(|h| !protocol(h));
+            Ok(Setup::Socketio {
+                namespace,
+                auth,
+                connect_wait: dialect::sio_connect_wait(request.settings.timeout_ms),
+            })
+        }
+    }
+}
+
+/// What a logged message carries besides its bytes.
+#[derive(Default)]
+struct Tags {
+    /// Shown instead of the bytes.
+    preview: Option<String>,
+    sse_event: Option<String>,
+    sse_id: Option<String>,
+    event: Option<String>,
+    ack_id: Option<u64>,
+    op_id: Option<String>,
+}
+
 /// How a session's read/write loop ended.
 enum End {
     Closed(Option<u16>, Option<String>, CloseBy),
@@ -408,6 +499,8 @@ struct Run {
     retry_ms: AtomicU64,
     /// SSE: the id sent as `Last-Event-ID` on reconnect.
     last_event_id: Mutex<Option<String>>,
+    /// The protocol over the current WebSocket.
+    dialect: Dialect,
 }
 
 impl Run {
@@ -417,7 +510,7 @@ impl Run {
     }
 
     async fn message(&self, dir: MessageDir, kind: MessageKind, binary: bool, data: Bytes) {
-        self.logged(dir, kind, binary, data, None, None).await;
+        self.logged(dir, kind, binary, data, Tags::default()).await;
     }
 
     /// Logs a message, adds it to the history entry and emits it; nothing once the tab
@@ -428,27 +521,30 @@ impl Run {
         kind: MessageKind,
         binary: bool,
         data: Bytes,
-        sse_event: Option<String>,
-        sse_id: Option<String>,
+        tags: Tags,
     ) {
         let registry = &self.engine.live_sessions;
         let Some((seq, at_unix_us)) = registry.log(&self.tab, self.generation, binary, &data)
         else {
             return;
         };
+        let preview = match tags.preview {
+            Some(p) => cut(&p, PREVIEW_BYTES).to_owned(),
+            None => shown(binary, &data, PREVIEW_BYTES).0,
+        };
         let m = SessionMessage {
             seq,
             dir,
             at_unix_us,
             kind,
-            preview: shown(binary, &data, PREVIEW_BYTES).0,
+            preview,
             size: data.len() as u64,
-            sse_event,
-            sse_id,
+            sse_event: tags.sse_event,
+            sse_id: tags.sse_id,
             rpc: None,
-            event: None,
-            ack_id: None,
-            op_id: None,
+            event: tags.event,
+            ack_id: tags.ack_id,
+            op_id: tags.op_id,
         };
         if let Some(entry) = self
             .entry
@@ -465,7 +561,74 @@ impl Run {
     fn refused(&self) -> EngineError {
         match self.kind {
             RequestKind::Sse => EngineError::SessionReceiveOnly,
+            _ if !self.dialect.is_plain() => EngineError::SessionCmdUnsupported { cmd: "send" },
             _ => EngineError::SessionNotOpen,
+        }
+    }
+
+    /// Why an emit is refused while the session reconnects.
+    fn emit_refused(&self) -> EngineError {
+        match self.dialect {
+            Dialect::Socketio(_) => EngineError::SessionNotOpen,
+            _ => EngineError::SessionCmdUnsupported { cmd: "emit" },
+        }
+    }
+
+    /// Writes what a dialect step says, logs its rows and handles its event; `Some` when
+    /// the session ends. `pending` is the handshake `Open` waits with.
+    async fn step(
+        &self,
+        ws: &mut Ws,
+        step: Step,
+        pending: &mut Option<SessionHandshake>,
+    ) -> Option<End> {
+        let mut closed = None;
+        for out in step.out {
+            let written = match out {
+                WsOut::Text(text) => ws.send(Message::text(text)).await,
+                WsOut::Close(code, reason) => {
+                    closed = Some((code, reason.clone()));
+                    let close = CloseFrame {
+                        code: CloseCode::from(code),
+                        reason: reason.into(),
+                    };
+                    ws.close(Some(close)).await
+                }
+            };
+            if written.is_err() && closed.is_none() {
+                return Some(End::Dropped);
+            }
+        }
+        for row in step.rows {
+            let tags = Tags {
+                preview: Some(row.preview),
+                event: row.event,
+                ack_id: row.ack_id,
+                op_id: row.op_id,
+                ..Tags::default()
+            };
+            (self.logged(row.dir, row.kind, false, Bytes::from(row.raw), tags)).await;
+        }
+        match step.event? {
+            DialectEvent::Open { .. } => {
+                if let Some(handshake) = pending.take() {
+                    let subprotocol = handshake.subprotocol.clone().unwrap_or_default();
+                    let graphql = matches!(self.dialect, Dialect::GraphqlWs(_));
+                    self.emit(SessionEvent::Open { handshake }).await;
+                    if graphql {
+                        let data = Bytes::from(subprotocol);
+                        (self.message(MessageDir::Info, MessageKind::Open, false, data)).await;
+                    }
+                }
+                None
+            }
+            DialectEvent::End {
+                reconnect: true, ..
+            } => Some(End::Dropped),
+            DialectEvent::End { by, .. } => {
+                let (code, reason) = closed.unzip();
+                Some(End::Closed(code, reason.filter(|r| !r.is_empty()), by))
+            }
         }
     }
 
@@ -479,7 +642,7 @@ impl Run {
             .await;
     }
 
-    async fn drive(self, first: Connected, mut cmds: mpsc::Receiver<Cmd>) {
+    async fn drive(mut self, first: Connected, mut cmds: mpsc::Receiver<Cmd>) {
         let mut next = first;
         let (code, reason, by) = loop {
             let opened = match next {
@@ -493,13 +656,20 @@ impl Run {
                 }
             }
             let handshake = opened.handshake;
-            // The open row reads the subprotocol the server agreed to (empty when none).
-            let subprotocol = Bytes::from(handshake.subprotocol.clone().unwrap_or_default());
-            self.emit(SessionEvent::Open { handshake }).await;
-            self.message(MessageDir::Info, MessageKind::Open, false, subprotocol)
-                .await;
+            self.dialect = opened.dialect;
+            // A dialect opens once its own handshake completes.
+            let mut pending = None;
+            if self.dialect.is_plain() {
+                // The open row reads the subprotocol the server agreed to (empty when none).
+                let subprotocol = Bytes::from(handshake.subprotocol.clone().unwrap_or_default());
+                self.emit(SessionEvent::Open { handshake }).await;
+                self.message(MessageDir::Info, MessageKind::Open, false, subprotocol)
+                    .await;
+            } else {
+                pending = Some(handshake);
+            }
             let end = match opened.conn {
-                Conn::Ws(mut ws) => self.pump(&mut ws, &mut cmds).await,
+                Conn::Ws(mut ws) => self.pump(&mut ws, &mut cmds, &mut pending).await,
                 Conn::Sse(mut chunks) => self.pump_sse(&mut chunks, &mut cmds).await,
             };
             match end {
@@ -508,7 +678,12 @@ impl Run {
                     Ok(connected) => next = connected,
                     Err(end) => break end,
                 },
-                End::Dropped => break (None, None, CloseBy::Server),
+                End::Dropped if self.dialect.is_plain() => break (None, None, CloseBy::Server),
+                End::Dropped => {
+                    let lost = std::io::Error::from(std::io::ErrorKind::ConnectionAborted);
+                    let e = EngineError::from(HttpError::Io(lost));
+                    break (None, None, CloseBy::Error { error: info(&e) });
+                }
             }
         };
         // Logged while the tab is still this session's, so it gets the next `seq`.
@@ -562,7 +737,7 @@ impl Run {
                             let _ = reply.send(Err(self.no_stream()));
                         }
                         Some((SessionCmd::Emit(_), reply)) => {
-                            let _ = reply.send(Err(EngineError::SessionCmdUnsupported { cmd: "emit" }));
+                            let _ = reply.send(Err(self.emit_refused()));
                         }
                         None => return Err((None, None, CloseBy::Cancelled)),
                     },
@@ -587,10 +762,21 @@ impl Run {
         }
     }
 
-    /// Reads and writes until the session closes or the connection is lost.
-    async fn pump(&self, ws: &mut Ws, cmds: &mut mpsc::Receiver<Cmd>) -> End {
+    /// Reads and writes until the session closes or the connection is lost; a dialect
+    /// gets every frame, command and due tick, and `pending` is the handshake its `Open`
+    /// carries.
+    async fn pump(
+        &mut self,
+        ws: &mut Ws,
+        cmds: &mut mpsc::Receiver<Cmd>,
+        pending: &mut Option<SessionHandshake>,
+    ) -> End {
         let mut pings =
             (self.ping).map(|p| tokio::time::interval_at(tokio::time::Instant::now() + p, p));
+        let start = self.dialect.start(Instant::now());
+        if let Some(end) = self.step(ws, start, pending).await {
+            return end;
+        }
         loop {
             let tick = async {
                 match &mut pings {
@@ -600,11 +786,53 @@ impl Run {
                     None => std::future::pending().await,
                 }
             };
+            let deadline = self.dialect.deadline();
+            let due = async {
+                match deadline {
+                    Some(at) => tokio::time::sleep_until(tokio::time::Instant::from_std(at)).await,
+                    None => std::future::pending().await,
+                }
+            };
             tokio::select! {
                 biased;
                 () = self.stop.cancelled() => return End::Closed(None, None, CloseBy::Cancelled),
                 cmd = cmds.recv() => match cmd {
                     None => return End::Closed(None, None, CloseBy::Cancelled),
+                    Some((SessionCmd::Send(_), reply)) if !self.dialect.is_plain() => {
+                        let _ = reply.send(Err(self.refused()));
+                    }
+                    Some((SessionCmd::Close { code, reason }, reply)) if !self.dialect.is_plain() => {
+                        let goodbye = self.dialect.on_close();
+                        let said = goodbye.out.iter().any(|o| matches!(o, WsOut::Close(..)));
+                        let goodbye = Step { event: None, ..goodbye };
+                        let _ = self.step(ws, goodbye, pending).await;
+                        let code = code.unwrap_or(1000);
+                        if !said {
+                            let close = CloseFrame {
+                                code: CloseCode::from(code),
+                                reason: reason.clone().unwrap_or_default().into(),
+                            };
+                            let _ = ws.close(Some(close)).await;
+                        }
+                        let _ = reply.send(Ok(()));
+                        let drain = async { while let Some(Ok(_)) = ws.next().await {} };
+                        let _ = tokio::time::timeout(Duration::from_secs(1), drain).await;
+                        return End::Closed(Some(code), reason, CloseBy::Client);
+                    }
+                    Some((SessionCmd::Emit(emit), reply)) => {
+                        match self.dialect.on_emit(&emit, Instant::now()) {
+                            Err(e) => {
+                                let _ = reply.send(Err(e));
+                            }
+                            Ok(step) => {
+                                let end = self.step(ws, step, pending).await;
+                                let _ = reply.send(Ok(()));
+                                if let Some(end) = end {
+                                    return end;
+                                }
+                            }
+                        }
+                    }
                     Some((SessionCmd::Send(m), reply)) => {
                         let message = match frame(m) {
                             Ok(message) => message,
@@ -642,10 +870,13 @@ impl Run {
                     Some((SessionCmd::EndStream, reply)) => {
                         let _ = reply.send(Err(self.no_stream()));
                     }
-                    Some((SessionCmd::Emit(_), reply)) => {
-                        let _ = reply.send(Err(EngineError::SessionCmdUnsupported { cmd: "emit" }));
-                    }
                 },
+                () = due => {
+                    let step = self.dialect.on_tick(Instant::now());
+                    if let Some(end) = self.step(ws, step, pending).await {
+                        return end;
+                    }
+                }
                 () = tick => {
                     if ws.send(Message::Ping(Bytes::new())).await.is_err() {
                         return End::Dropped;
@@ -653,6 +884,18 @@ impl Run {
                     self.message(MessageDir::Sent, MessageKind::Ping, true, Bytes::new()).await;
                 }
                 read = ws.next() => match read {
+                    Some(Ok(Message::Text(t))) if !self.dialect.is_plain() => {
+                        let step = self.dialect.on_text(t.as_str(), Instant::now());
+                        if let Some(end) = self.step(ws, step, pending).await {
+                            return end;
+                        }
+                    }
+                    Some(Ok(Message::Binary(b))) if !self.dialect.is_plain() => {
+                        let step = self.dialect.on_binary(&b, Instant::now());
+                        if let Some(end) = self.step(ws, step, pending).await {
+                            return end;
+                        }
+                    }
                     Some(Ok(Message::Text(t))) => {
                         let data = Bytes::from(t);
                         self.message(MessageDir::Received, MessageKind::Text, false, data).await;
@@ -675,8 +918,12 @@ impl Run {
                         self.message(MessageDir::Received, MessageKind::Close, false, data).await;
                         // Sends the close reply tungstenite queued.
                         let _ = ws.flush().await;
+                        let by = match self.dialect.server_close(code, &reason) {
+                            Some(e) => CloseBy::Error { error: info(&e) },
+                            None => CloseBy::Server,
+                        };
                         let reason = Some(reason).filter(|r| !r.is_empty());
-                        return End::Closed(code, reason, CloseBy::Server);
+                        return End::Closed(code, reason, by);
                     }
                     Some(Ok(Message::Frame(_))) => {}
                     Some(Err(WsError::Capacity(CapacityError::MessageTooLong { size, max_size }))) => {
@@ -746,11 +993,17 @@ impl Run {
         match item {
             SseEvent::Event { event, data, id } => {
                 let data = Bytes::from(data);
-                (self.logged(received, MessageKind::Event, false, data, Some(event), id)).await;
+                let tags = Tags {
+                    sse_event: Some(event),
+                    sse_id: id,
+                    ..Tags::default()
+                };
+                (self.logged(received, MessageKind::Event, false, data, tags)).await;
             }
             SseEvent::Comment(text) => {
                 let data = Bytes::from(text);
-                (self.logged(received, MessageKind::Comment, false, data, None, None)).await;
+                self.message(received, MessageKind::Comment, false, data)
+                    .await;
             }
             SseEvent::Retry(ms) => self.retry_ms.store(ms, Ordering::Relaxed),
             SseEvent::TooLarge(_) => {}
@@ -778,17 +1031,27 @@ impl Engine {
         let kind = request.kind;
         match kind {
             RequestKind::Websocket | RequestKind::Sse => {}
+            // Checked before the network: a subscription, a named operation that exists.
+            RequestKind::Graphql | RequestKind::Socketio => {
+                Kind::of(&request)?;
+            }
             RequestKind::Grpc => {
                 return crate::grpc::open(self, tab_id, id, ctx, events, cancel).await;
             }
             RequestKind::Mcp => {
                 return crate::mcp::open(self, tab_id, id, ctx, events, cancel).await;
             }
-            RequestKind::Http | RequestKind::Graphql | RequestKind::Socketio => {
-                return Err(EngineError::SendKindUnsupported { kind });
-            }
+            RequestKind::Http => return Err(EngineError::SendKindUnsupported { kind }),
         }
         let realtime = request.realtime.unwrap_or_default();
+        // Socket.IO reconnects unless turned off; a subscription never does.
+        let reconnect = match kind {
+            RequestKind::Socketio => (request.socketio.as_ref())
+                .and_then(|s| s.reconnect)
+                .unwrap_or(true),
+            RequestKind::Graphql => false,
+            _ => (realtime.reconnect).unwrap_or(kind == RequestKind::Sse),
+        };
         let stop = cancel.child_token();
         let (cmds, inbox) = mpsc::channel(16);
         let live = Live {
@@ -827,13 +1090,14 @@ impl Engine {
             ctx,
             events,
             stop,
-            reconnect: (realtime.reconnect).unwrap_or(kind == RequestKind::Sse),
+            reconnect,
             ping: (realtime.ping_interval_s)
                 .filter(|s| *s > 0 && kind == RequestKind::Websocket)
                 .map(|s| Duration::from_secs(s.into())),
             entry: Mutex::new(None),
             retry_ms: AtomicU64::new(SSE_DEFAULT_RETRY_MS),
             last_event_id: Mutex::new(None),
+            dialect: Dialect::Plain,
         };
         self.handle.spawn(run.drive(connected, inbox));
         Ok(SessionHandle::new(
@@ -855,7 +1119,7 @@ impl Engine {
         last_event_id: Option<&str>,
     ) -> Result<Connected, EngineError> {
         let files = self.send_files().await?;
-        let (plan, gate, assertions, kind) = {
+        let (plan, gate, assertions, kind, dialect) = {
             let s = self.session().await?;
             let plan = chain::plan(&s, id, ctx, &files)?;
             if !plan.prompts.is_empty() {
@@ -865,7 +1129,14 @@ impl Engine {
             let anc = ancestry_of(&s, id).ok_or(EngineError::NotFound(id))?;
             let blocks = Blocks::of(&anc, &request).count();
             let gate = self.gate(&s, blocks, ctx.untrusted_scripts)?;
-            (plan, gate, !request.assertions.is_empty(), request.kind)
+            let dialect = Kind::of(&request)?;
+            (
+                plan,
+                gate,
+                !request.assertions.is_empty(),
+                request.kind,
+                dialect,
+            )
         };
         let mut parsed = Parsed::default();
         let scope = SendScope::default();
@@ -903,6 +1174,13 @@ impl Engine {
             console.warn(p.rec.id(), skipped.clone());
             warnings.push(skipped);
         }
+        let setup = match dialect_setup(&mut p, dialect) {
+            Ok(setup) => setup,
+            Err(e) => {
+                console.finish(p.rec, Finish::Failed(&e));
+                return Err(e);
+            }
+        };
         let transport = match kind {
             RequestKind::Sse => {
                 (sendrook_http::send_streaming(&p.request, &p.opts, cancel.clone()).await)
@@ -920,7 +1198,12 @@ impl Engine {
             Ok(up) => up,
             Err(e) => {
                 let cancelled = matches!(e, HttpError::Cancelled);
-                let e = p.hide(e);
+                let e = match (&setup, e) {
+                    (Setup::Socketio { .. }, HttpError::WsHandshake { status }) => {
+                        EngineError::SioHandshakeFailed { status }
+                    }
+                    (_, e) => p.hide(e),
+                };
                 match cancelled {
                     true => console.finish(p.rec, Finish::Cancelled),
                     false => console.finish(p.rec, Finish::Failed(&e)),
@@ -975,6 +1258,22 @@ impl Engine {
         let subprotocol = (head.headers.iter())
             .find(|(n, _)| n.eq_ignore_ascii_case("sec-websocket-protocol"))
             .map(|(_, v)| v.trim().to_owned());
+        let dialect = match setup {
+            Setup::Plain => Dialect::Plain,
+            Setup::GraphqlWs {
+                init_payload,
+                payload,
+            } => {
+                // No subprotocol in the 101: graphql-transport-ws.
+                let legacy = subprotocol.as_deref() == Some("graphql-ws");
+                Dialect::GraphqlWs(GqlState::new(legacy, init_payload, payload))
+            }
+            Setup::Socketio {
+                namespace,
+                auth,
+                connect_wait,
+            } => Dialect::Socketio(SioState::new(namespace, auth, connect_wait)),
+        };
         let entry = sending.map(|sending| {
             let head = history::Head {
                 sent: sent.clone(),
@@ -1000,6 +1299,7 @@ impl Engine {
         };
         Ok(Connected::Open(Box::new(Opened {
             conn,
+            dialect,
             handshake,
             entry,
         })))

@@ -1,7 +1,7 @@
 //! The Socket.IO (Engine.IO 4) client state machine: pure, no IO.
 #![allow(dead_code)]
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use sendrook_model::SioEmit;
 
@@ -13,9 +13,25 @@ mod tests;
 
 /// The state of one session.
 #[derive(Debug, Default)]
-pub(crate) struct SioState {}
+pub(crate) struct SioState {
+    /// The namespace to CONNECT: `/` or `/<name>`.
+    namespace: String,
+    /// The interpolated auth payload, a JSON object; `None` when empty.
+    auth: Option<String>,
+    /// How long to wait for the open packet and the CONNECT answer.
+    connect_wait: Duration,
+}
 
 impl SioState {
+    /// A session about to start; the arguments are the fields of the same name.
+    pub(crate) fn new(namespace: String, auth: Option<String>, connect_wait: Duration) -> Self {
+        SioState {
+            namespace,
+            auth,
+            connect_wait,
+        }
+    }
+
     /// After the WebSocket opened.
     pub(crate) fn start(&mut self, now: Instant) -> Step {
         let _ = now;
