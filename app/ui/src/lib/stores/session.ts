@@ -1,9 +1,9 @@
-// Live WebSocket / SSE sessions by tab: the request pane's Connect / Disconnect and the composer go
-// through here. `connect` listens on `session://<tab>` before `session_open`, so no event is missed;
-// the events (open, message, reconnecting, closed) fold into `sessions[tab]`.
+// Live sessions by tab (WebSocket, SSE, gRPC calls): the request pane's Connect / Invoke / Disconnect
+// and the composer go through here. `connect` listens on `session://<tab>` before `session_open`, so no
+// event is missed; the events (open, message, reconnecting, status, closed) fold into `sessions[tab]`.
 
 import { writable } from 'svelte/store';
-import type { OutgoingMessage, SessionEvent, SessionMessage } from '../bindings';
+import type { GrpcStatus, OutgoingMessage, SessionEvent, SessionHandshake, SessionMessage } from '../bindings';
 import { ipc, listenWindow, type Unlisten } from '../ipc';
 
 export type SessionState = 'idle' | 'connecting' | 'live' | 'closed';
@@ -18,9 +18,22 @@ export interface Session {
   count: number;
   /** Close code and reason once the session ended; the log's close row reads them. */
   closed: { code: number | null; reason: string | null } | null;
+  /** The handshake of the open session (its timing, when it completed). */
+  handshake: SessionHandshake | null;
+  /** The final status of a gRPC call. */
+  status: GrpcStatus | null;
 }
 
-const IDLE: Session = { state: 'idle', rows: [], subprotocol: null, openedAt: null, count: 0, closed: null };
+const IDLE: Session = {
+  state: 'idle',
+  rows: [],
+  subprotocol: null,
+  openedAt: null,
+  count: 0,
+  closed: null,
+  handshake: null,
+  status: null,
+};
 
 /** Messages the engine keeps per session (its log ring); the view keeps the same newest ones. */
 export const LOG_MAX_MESSAGES = 5_000;
@@ -55,8 +68,13 @@ function stopListening(tab: string) {
 function onEvent(tab: string, e: SessionEvent) {
   switch (e.type) {
     case 'open':
-      update(tab, () => ({ state: 'live', subprotocol: e.handshake.subprotocol ?? null, openedAt: Date.now() }));
+      update(tab, () => ({ state: 'live', subprotocol: e.handshake.subprotocol ?? null, openedAt: Date.now(), handshake: e.handshake }));
       return;
+    case 'status': {
+      const { type: _, ...status } = e;
+      update(tab, () => ({ status }));
+      return;
+    }
     case 'message': {
       const { type: _, ...m } = e;
       update(tab, (s) => ({ rows: append(s.rows, m), count: s.count + (m.dir === 'info' ? 0 : 1) }));
@@ -96,7 +114,12 @@ export async function connect(tab: string, requestId: string): Promise<void> {
   const stop = await listenWindow<SessionEvent>(`session://${tab}`, (e) => onEvent(tab, e));
   listeners.set(tab, stop);
   try {
-    await ipc.call('session_open', { tabId: tab, id: requestId, promptAnswers: {}, remember: false });
+    await ipc.call('session_open', {
+      tabId: tab,
+      id: requestId,
+      promptAnswers: {},
+      remember: false,
+    });
   } catch (e) {
     if (listeners.get(tab) === stop) stopListening(tab);
     update(tab, () => ({ state: 'idle' }));
@@ -114,6 +137,11 @@ export async function disconnect(tab: string): Promise<void> {
 /** Sends `message` on the open session of tab `tab`; rejects with the engine's error (`ws.json_invalid`…). */
 export async function send(tab: string, message: OutgoingMessage): Promise<void> {
   await ipc.call('session_send', { tabId: tab, message });
+}
+
+/** Half-closes the request stream of the gRPC call open in tab `tab` (End stream). */
+export async function endStream(tab: string): Promise<void> {
+  await ipc.call('session_end', { tabId: tab });
 }
 
 /** Clears the message log of tab `tab`: the engine's and the view's. */

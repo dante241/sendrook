@@ -491,7 +491,7 @@
     const kind = kindOf(requestId);
     if (kind === 'http' || kind === 'graphql') return sendTab(tab, requestId);
     if (sessionLive(tab)) {
-      if (kind === 'websocket' && $sessions[tab]?.state === 'live') await sendComposer(tab);
+      if ((kind === 'websocket' || kind === 'grpc') && $sessions[tab]?.state === 'live') await sendComposer(tab);
       return;
     }
     await commitEdits();

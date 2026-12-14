@@ -1462,6 +1462,8 @@ export type GrpcStatus_Deserialize = {
 	message: string,
 	trailers: ([string, string])[],
 	details_json?: string | null,
+	/**  When the status arrived (µs since the Unix epoch, the clock of `SessionMessage.at_unix_us`). */
+	at_unix_us: number,
 };
 
 /**  Final status of a gRPC call; `name` is the standard code name (`OK`, `CANCELLED`, …). */
@@ -1471,6 +1473,8 @@ export type GrpcStatus_Serialize = {
 	message: string,
 	trailers: ([string, string])[],
 	details_json: string | null,
+	/**  When the status arrived (µs since the Unix epoch, the clock of `SessionMessage.at_unix_us`). */
+	at_unix_us: number,
 };
 
 /**  Where a sent header came from. */
@@ -3535,6 +3539,11 @@ export type SessionHandshake_Deserialize = {
 	tls?: TlsInfo_Deserialize | null,
 	subprotocol?: string | null,
 	warnings: Diagnostic_Deserialize[],
+	/**
+	 *  When the handshake completed (µs since the Unix epoch, the clock of
+	 *  `SessionMessage.at_unix_us`).
+	 */
+	at_unix_us: number,
 };
 
 /**  The request sent and the response head that opened a session. */
@@ -3547,6 +3556,11 @@ export type SessionHandshake_Serialize = {
 	tls: TlsInfo_Serialize | null,
 	subprotocol: string | null,
 	warnings: Diagnostic_Serialize[],
+	/**
+	 *  When the handshake completed (µs since the Unix epoch, the clock of
+	 *  `SessionMessage.at_unix_us`).
+	 */
+	at_unix_us: number,
 };
 
 /**  One row of a session's message log; the full body is fetched by `seq`. */

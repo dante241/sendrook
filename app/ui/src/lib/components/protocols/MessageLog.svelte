@@ -1,9 +1,11 @@
 <script lang="ts">
-  // The message log of a realtime session (WebSocket, SSE): a virtual list of rows (direction, time,
-  // message, size) that follows its tail while scrolled to the bottom, a text filter and a direction
-  // switch, Clear (the view and the engine's log), and the selected message in full beside it. The
-  // owner may add a foot under the rows (the composer) and a side part under the message (Connection);
-  // the aside shows as soon as it has either.
+  // The message log of a session: a virtual list of rows that follows its tail while scrolled to the
+  // bottom, and the selected message in full beside it. The `realtime` variant (WebSocket, SSE) reads
+  // direction, time, message and size, with a text filter, a direction switch and Clear (the view and
+  // the engine's log); the `grpc` variant reads `#`, message and `+ms` (the time since the row before,
+  // the first row's since `origin`), its end row the call's final status. The owner may add a foot
+  // under the rows (the composer) and a side part under the message (Connection); the aside shows as
+  // soon as it has either.
   import { untrack, type Snippet } from 'svelte';
   import type { MessageBody, SessionMessage } from '../../bindings';
   import { currentLang, t } from '../../i18n';
@@ -30,9 +32,14 @@
     foot?: Snippet;
     /** In the aside, under the selected message. */
     side?: Snippet;
+    /** The columns and bar of the log (see above). */
+    variant?: 'realtime' | 'grpc' | 'jsonrpc';
+    /** `grpc`: when the call opened (µs since the epoch), the first row's `+ms` counts from it. */
+    origin?: number | null;
   }
 
-  let { tabId, rows, closed = null, clear: clearAll, onClear, foot, side }: Props = $props();
+  let { tabId, rows, closed = null, clear: clearAll, onClear, foot, side, variant = 'realtime', origin = null }: Props = $props();
+  const grpc = $derived(variant === 'grpc');
 
   type Dir = 'all' | 'sent' | 'received';
   const DIRS = [
@@ -55,6 +62,18 @@
     const q = query.toLocaleLowerCase();
     const only = dir;
     return rows.filter((m) => (only === 'all' || m.dir === only) && (!q || m.preview.toLocaleLowerCase().includes(q)));
+  });
+  /** `grpc`: whole ms since the message row before (the first one since `origin`), by `seq`. */
+  const deltas = $derived.by(() => {
+    const out = new Map<number, number>();
+    if (!grpc) return out;
+    let before = origin;
+    for (const m of rows) {
+      if (m.dir === 'info') continue;
+      if (before !== null) out.set(m.seq, Math.round((m.at_unix_us - before) / 1000));
+      before = m.at_unix_us;
+    }
+    return out;
   });
   const selectedIndex = $derived.by(() => {
     const seq = selectedSeq;
@@ -88,6 +107,7 @@
   function text(m: SessionMessage): string {
     if (m.dir !== 'info') return m.preview;
     if (m.kind === 'open') return t('realtime-log-open', { agreed: m.preview ? 'yes' : 'no', protocol: m.preview });
+    if (m.kind === 'close' && closed && grpc) return t('grpc-log-end', { code: closed.code ?? '' });
     if (m.kind === 'close' && closed) return t('realtime-log-closed', { code: closed.code ?? '', reason: closed.reason ?? '' }).trim();
     return m.preview;
   }
@@ -123,19 +143,29 @@
   }
 </script>
 
-<div class="log" data-testid="message-log">
+<div class={['log', grpc && 'grpc']} data-testid="message-log" data-variant={variant}>
   <div class="main">
-    <div class="bar">
-      <span class="filter"><SearchField bind:value={query} placeholderKey="realtime-log-filter" icon={false} testid="message-log-filter" /></span>
-      <Segmented options={DIRS} bind:value={dir} label={t('realtime-log-label')} testid="message-log-dir" />
-      <span class="grow"></span>
-      <Button testid="message-log-clear" onclick={clear}>{t('realtime-log-clear')}</Button>
-    </div>
+    {#if !grpc}
+      <div class="bar">
+        <span class="filter"
+          ><SearchField bind:value={query} placeholderKey="realtime-log-filter" icon={false} testid="message-log-filter" /></span
+        >
+        <Segmented options={DIRS} bind:value={dir} label={t('realtime-log-label')} testid="message-log-dir" />
+        <span class="grow"></span>
+        <Button testid="message-log-clear" onclick={clear}>{t('realtime-log-clear')}</Button>
+      </div>
+    {/if}
     <div class="head" aria-hidden="true">
-      <span></span>
-      <span>{t('realtime-log-col-time')}</span>
-      <span>{t('realtime-log-col-message')}</span>
-      <span class="size">{t('realtime-log-col-size')}</span>
+      {#if grpc}
+        <span>#</span>
+        <span>{t('grpc-tab-message')}</span>
+        <span class="size">{t('grpc-log-col-delta')}</span>
+      {:else}
+        <span></span>
+        <span>{t('realtime-log-col-time')}</span>
+        <span>{t('realtime-log-col-message')}</span>
+        <span class="size">{t('realtime-log-col-size')}</span>
+      {/if}
     </div>
     <div class="rows" role="listbox" tabindex="0" aria-label={t('realtime-log-label')} bind:this={rowsEl} {onkeydown}>
       <VirtualList
@@ -161,10 +191,16 @@
               void select(m);
             }}
           >
-            <span class="mark" aria-hidden="true">{MARK[m.dir]}</span>
-            <span class="time mono">{formatTime(m.at_unix_us, currentLang())}</span>
-            <span class={['text', m.dir !== 'info' && 'mono']} title={text(m)}>{text(m)}</span>
-            <span class="size mono">{m.dir === 'info' ? '' : formatSize(m.size)}</span>
+            {#if grpc}
+              <span class="seq mono">{m.dir === 'info' ? '' : m.seq}</span>
+              <span class={['text', m.dir !== 'info' && 'mono']} title={text(m)}>{text(m)}</span>
+              <span class="size mono">{deltas.get(m.seq) ?? ''}</span>
+            {:else}
+              <span class="mark" aria-hidden="true">{MARK[m.dir]}</span>
+              <span class="time mono">{formatTime(m.at_unix_us, currentLang())}</span>
+              <span class={['text', m.dir !== 'info' && 'mono']} title={text(m)}>{text(m)}</span>
+              <span class="size mono">{m.dir === 'info' ? '' : formatSize(m.size)}</span>
+            {/if}
           </div>
         {/snippet}
       </VirtualList>
@@ -224,6 +260,16 @@
   .head > *,
   .row > * {
     padding-inline: var(--s2);
+  }
+  /* `grpc`: `#`, message, `+ms`. */
+  .grpc .head,
+  .grpc .row {
+    grid-template-columns: calc(var(--s1) * 17) minmax(0, 1fr) calc(var(--s5) * 3);
+  }
+  .grpc .row > .seq,
+  .grpc .head > :first-child {
+    padding-inline: var(--s2);
+    text-align: start;
   }
   /* As tall as the artboard's table head (24 px and its hairline). */
   .head {

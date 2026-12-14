@@ -680,7 +680,7 @@ const logRow = (
 function grpcSample(): FixtureData['protocols']['grpc'] {
   const method = (service: string, name: string, kind: 'unary' | 'server' | 'client' | 'bidi', input: string, output: string) => ({
     name,
-    path: `/${service}/${name}`,
+    path: `${service}/${name}`,
     kind,
     input,
     output,
@@ -716,7 +716,8 @@ function grpcSample(): FixtureData['protocols']['grpc'] {
       ],
     },
     log,
-    status: { code: 0, name: 'OK', message: '', trailers: [['grpc-status', '0']], details_json: null },
+    // 1.2 s after the call opened (`start`), as the artboard's status line reads.
+    status: { code: 0, name: 'OK', message: '', trailers: [['grpc-status', '0']], details_json: null, at_unix_us: (start + 1200) * 1000 },
   };
 }
 

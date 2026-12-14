@@ -23,3 +23,4 @@ grpc-kind-server = server
 grpc-kind-client = client
 grpc-kind-bidi = bidi
 grpc-log-end = Trailers: grpc-status { $code }
+grpc-log-col-delta = +ms

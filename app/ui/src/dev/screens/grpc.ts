@@ -1,6 +1,7 @@
 // The main window on `Greeter.SayHello` (gRPC), as the Grpc artboard shows it: the sidebar with Demo and
 // Protocols, `Greeter.SayHello` the one open request on `helloworld.Greeter/SayHelloStream` over server
-// reflection, invoked: its three replies and the `OK` status played on `session://<tab>`, 1.2 s in all.
+// reflection, its services loaded, invoked: its three replies and the `OK` status played on `session://<tab>`,
+// 1.2 s in all.
 import { tick } from 'svelte';
 import App from '../../App.svelte';
 import { emitEvent } from '../../test/ipc-mock';
@@ -16,19 +17,18 @@ export default {
     protocolWindow(ctx.data, greeter);
     ctx.mockIpc({});
     ctx.mount(App, {});
-    // Invoke listens on `session://<tab>` before `session_open`; the events follow it.
-    // The editor draws its Invoke with itself, so it is looked up once the editor shows.
-    if (await shown('[data-testid="grpc-editor"]')) document.querySelector<HTMLElement>('[data-testid="grpc-invoke"]')?.click();
+    // Load services fills the Services aside and the method pop-up; Invoke listens on `session://<tab>`
+    // before `session_open`, and the events follow it. The editor draws both buttons itself, so they are
+    // looked up once it shows.
+    if (await shown('[data-testid="grpc-editor"]')) {
+      (await shown('[data-testid="grpc-services-load"]'))?.click();
+      await shown('[data-testid="grpc-method-row"]');
+      (await shown('[data-testid="grpc-invoke"]:not(:disabled)'))?.click();
+    }
     await tick();
     const event = `session://${greeter}`;
-    const opened = log[0]!.at_unix_us / 1000 - 402;
-    // The page's clock reads the call's times, so its duration is the artboard's 1.2 s.
-    const real = Date.now.bind(Date);
-    const setClock = (at: number) => {
-      const shift = at - real();
-      Date.now = () => real() + shift;
-    };
-    setClock(opened);
+    // The handshake completed 402 ms before the first reply; the status comes 1.2 s after it.
+    const opened = log[0]!.at_unix_us - 402_000;
     await emitEvent(event, {
       type: 'open',
       handshake: {
@@ -40,10 +40,10 @@ export default {
         tls: null,
         subprotocol: null,
         warnings: [],
+        at_unix_us: opened,
       },
     });
     for (const message of log) await emitEvent(event, { type: 'message', ...message });
-    setClock(log[log.length - 1]!.at_unix_us / 1000);
     await emitEvent(event, { type: 'status', ...status });
     await emitEvent(event, { type: 'closed', code: 0, reason: null, by: { kind: 'server' } });
     await tick();
