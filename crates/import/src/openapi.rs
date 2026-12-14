@@ -40,6 +40,11 @@ pub fn decode(bytes: &[u8]) -> Result<Value, ImportError> {
 
 /// The decoded OpenAPI 3 document `root` as a collection.
 pub fn from_value(root: &Value) -> Result<Imported, ImportError> {
+    generate(root).map(|g| g.imported)
+}
+
+/// `root` as a collection, with the links of its requests and folders to the document.
+pub fn generate(root: &Value) -> Result<Generated, ImportError> {
     let doc = root
         .as_object()
         .ok_or_else(|| invalid("", "not a JSON object"))?;
@@ -54,15 +59,7 @@ pub fn from_value(root: &Value) -> Result<Imported, ImportError> {
         return Err(unsupported("openapi", &version));
     }
 
-    let mut p = Parser {
-        root,
-        examples: vec![],
-        warnings: vec![],
-        cycles: HashSet::new(),
-        external: HashSet::new(),
-        budget: 0,
-        truncated: false,
-    };
+    let mut p = Parser::new(root);
     let info = doc.get("info");
     let base_url = p.base_url(doc.get("servers"));
     let auth = p.security(doc.get("security"), "security");
@@ -93,6 +90,7 @@ pub fn from_value(root: &Value) -> Result<Imported, ImportError> {
         Some(Value::Object(paths)) => paths,
         Some(_) => return Err(invalid("paths", "paths is not an object")),
     };
+    let mut origins = vec![];
     for (path, item) in paths {
         let Some(item) = p.deref(item, path) else {
             continue;
@@ -103,6 +101,7 @@ pub fn from_value(root: &Value) -> Result<Imported, ImportError> {
                 continue;
             };
             let request = p.operation(path, method, op, shared);
+            origins.push((request.id, operation_key(method, path)));
             let tag = op
                 .get("tags")
                 .and_then(Value::as_array)
@@ -117,11 +116,24 @@ pub fn from_value(root: &Value) -> Result<Imported, ImportError> {
         }
     }
 
-    Ok(Imported {
-        collections: vec![collection],
-        examples: p.examples,
-        warnings: p.warnings,
-        ..Imported::default()
+    // Folders are only made from tags, at the collection root.
+    let tags = collection
+        .items
+        .iter()
+        .filter_map(|i| match i {
+            Item::Folder(f) => Some((f.id, f.name.clone())),
+            Item::Request(_) => None,
+        })
+        .collect();
+    Ok(Generated {
+        imported: Imported {
+            collections: vec![collection],
+            examples: p.examples,
+            warnings: p.warnings,
+            ..Imported::default()
+        },
+        origins,
+        tags,
     })
 }
 
@@ -133,14 +145,108 @@ pub enum RefIssue {
     External,
 }
 
-/// The value `reference` (`#/…`) points at inside `root`.
-pub fn resolve<'a>(_root: &'a Value, _reference: &str) -> Result<&'a Value, RefIssue> {
-    Err(RefIssue::Missing)
+/// The value `reference` (`#/…`) points at inside `root`, `$ref` → `$ref` chains
+/// followed.
+pub fn resolve<'a>(root: &'a Value, reference: &str) -> Result<&'a Value, RefIssue> {
+    chain(root, reference).map_err(|(issue, _)| issue)
+}
+
+/// The end of the `$ref` chain starting at `reference`; on failure the issue and the
+/// reference it failed at.
+fn chain<'a: 'r, 'r>(
+    root: &'a Value,
+    mut reference: &'r str,
+) -> Result<&'a Value, (RefIssue, &'r str)> {
+    let mut seen = Vec::new();
+    loop {
+        if seen.contains(&reference) || seen.len() >= MAX_REF_CHAIN {
+            return Err((RefIssue::Cycle, reference));
+        }
+        seen.push(reference);
+        let target = lookup(root, reference).map_err(|issue| (issue, reference))?;
+        match target.get("$ref").and_then(Value::as_str) {
+            Some(next) => reference = next,
+            None => return Ok(target),
+        }
+    }
+}
+
+/// The node one `$ref` names (percent-decoded once), without following its own `$ref`.
+fn lookup<'a>(root: &'a Value, reference: &str) -> Result<&'a Value, RefIssue> {
+    let pointer = reference.strip_prefix('#').ok_or(RefIssue::External)?;
+    root.pointer(&percent_decode(pointer))
+        .ok_or(RefIssue::Missing)
+}
+
+/// `%XX` escapes decoded; text that does not decode to UTF-8 is kept as written.
+fn percent_decode(text: &str) -> std::borrow::Cow<'_, str> {
+    if !text.contains('%') {
+        return text.into();
+    }
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let hex = bytes
+            .get(i + 1..i + 3)
+            .and_then(|h| std::str::from_utf8(h).ok())
+            .and_then(|h| u8::from_str_radix(h, 16).ok());
+        match (bytes[i], hex) {
+            (b'%', Some(byte)) => {
+                out.push(byte);
+                i += 3;
+            }
+            (b, _) => {
+                out.push(b);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8(out).map_or(text.into(), Into::into)
 }
 
 /// Every broken `$ref` of `root`: (pointer of the node holding it, reference, issue).
-pub fn refs(_root: &Value) -> Vec<(String, String, RefIssue)> {
-    vec![]
+pub fn refs(root: &Value) -> Vec<(String, String, RefIssue)> {
+    fn walk(
+        root: &Value,
+        value: &Value,
+        pointer: &mut String,
+        out: &mut Vec<(String, String, RefIssue)>,
+    ) {
+        let len = pointer.len();
+        match value {
+            Value::Object(map) => {
+                if let Some(reference) = map.get("$ref").and_then(Value::as_str)
+                    && let Err((issue, _)) = chain(root, reference)
+                {
+                    out.push((pointer.clone(), reference.to_owned(), issue));
+                }
+                for (key, v) in map {
+                    pointer.push('/');
+                    pointer.push_str(&escape(key));
+                    walk(root, v, pointer, out);
+                    pointer.truncate(len);
+                }
+            }
+            Value::Array(items) => {
+                for (i, v) in items.iter().enumerate() {
+                    pointer.push('/');
+                    pointer.push_str(&i.to_string());
+                    walk(root, v, pointer, out);
+                    pointer.truncate(len);
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut out = vec![];
+    walk(root, root, &mut String::new(), &mut out);
+    out
+}
+
+/// `key` as one RFC 6901 pointer segment.
+fn escape(key: &str) -> String {
+    key.replace('~', "~0").replace('/', "~1")
 }
 
 /// One operation of a document: `method` lowercase, `pointer` its JSON pointer.
@@ -152,9 +258,34 @@ pub struct OperationRef<'a> {
     pub op: &'a Value,
 }
 
-/// The operations of `root` in `paths` order × `get, put, post, delete, options, head, patch, trace`.
-pub fn operations(_root: &Value) -> Vec<OperationRef<'_>> {
-    vec![]
+/// The operations of `root` in `paths` order × `get, put, post, delete, options, head, patch, trace`;
+/// a path item `$ref` is followed (a broken one has no operations).
+pub fn operations(root: &Value) -> Vec<OperationRef<'_>> {
+    let Some(Value::Object(paths)) = root.get("paths") else {
+        return vec![];
+    };
+    let mut out = vec![];
+    for (path, item) in paths {
+        let item = match item.get("$ref").and_then(Value::as_str) {
+            Some(reference) => match resolve(root, reference) {
+                Ok(item) => item,
+                Err(_) => continue,
+            },
+            None => item,
+        };
+        for method in METHODS {
+            let Some(op) = item.get(method).filter(|op| op.is_object()) else {
+                continue;
+            };
+            out.push(OperationRef {
+                method,
+                path: path.clone(),
+                pointer: format!("/paths/{}/{method}", escape(path)),
+                op,
+            });
+        }
+    }
+    out
 }
 
 /// The key of an operation: `"GET /users/{id}"`.
@@ -171,36 +302,37 @@ pub struct Generated {
     pub tags: Vec<(Id, String)>,
 }
 
-/// `root` as a collection, with the links of its requests and folders to the document.
-pub fn generate(root: &Value) -> Result<Generated, ImportError> {
-    Ok(Generated {
-        imported: from_value(root)?,
-        origins: vec![],
-        tags: vec![],
-    })
-}
-
-/// Parameters and examples of a document with its `$ref`s resolved.
+/// Parameters and examples of a document with its `$ref`s resolved; broken references
+/// are left out silently (the importer's warnings are not kept).
 pub struct Resolver<'a> {
-    _root: std::marker::PhantomData<&'a Value>,
+    p: Parser<'a>,
 }
 
 impl<'a> Resolver<'a> {
-    pub fn new(_root: &'a Value) -> Resolver<'a> {
+    pub fn new(root: &'a Value) -> Resolver<'a> {
         Resolver {
-            _root: std::marker::PhantomData,
+            p: Parser::new(root),
         }
     }
 
     /// Parameters of `path_item` and `op`, dereferenced; the operation wins on the same
     /// `name` + `in`.
-    pub fn parameters(&mut self, _path_item: &'a Value, _op: &'a Value) -> Vec<&'a Value> {
-        vec![]
+    pub fn parameters(&mut self, path_item: &'a Value, op: &'a Value) -> Vec<&'a Value> {
+        let out = self
+            .p
+            .parameters(path_item.get("parameters"), op.get("parameters"), "");
+        self.p.warnings.clear();
+        out
     }
 
     /// The example of a media type object, generated from its schema when it has none.
-    pub fn example(&mut self, _media: &'a Value) -> Option<Value> {
-        None
+    pub fn example(&mut self, media: &'a Value) -> Option<Value> {
+        let out = match self.p.media_example(media, "") {
+            Some((_, value)) => Some(value),
+            None => media.get("schema").map(|s| self.p.example(s, "")),
+        };
+        self.p.warnings.clear();
+        out
     }
 }
 
@@ -251,6 +383,18 @@ struct Parser<'a> {
 }
 
 impl<'a> Parser<'a> {
+    fn new(root: &'a Value) -> Parser<'a> {
+        Parser {
+            root,
+            examples: vec![],
+            warnings: vec![],
+            cycles: HashSet::new(),
+            external: HashSet::new(),
+            budget: 0,
+            truncated: false,
+        }
+    }
+
     fn warn(&mut self, code: &str, location: &str, message: String, args: &[(&str, &str)]) {
         let mut d = Diagnostic::new(code, message).arg("location", location);
         for (k, v) in args {
@@ -262,35 +406,33 @@ impl<'a> Parser<'a> {
     /// `value` with every `$ref` followed; `None` when a reference is external,
     /// missing or loops (each reported).
     fn deref(&mut self, value: &'a Value, location: &str) -> Option<&'a Value> {
-        let mut current = value;
-        let mut seen = Vec::new();
-        while let Some(reference) = current.get("$ref").and_then(Value::as_str) {
-            if seen.contains(&reference) || seen.len() >= MAX_REF_CHAIN {
-                self.cycle(location, reference);
-                return None;
-            }
-            seen.push(reference);
-            current = self.target(reference, location)?;
-        }
-        Some(current)
+        let Some(reference) = value.get("$ref").and_then(Value::as_str) else {
+            return Some(value);
+        };
+        chain(self.root, reference)
+            .map_err(|(issue, at)| self.ref_issue(issue, at, location))
+            .ok()
     }
 
-    /// The document node a `$ref` names; external and dangling references warn.
+    /// The document node a `$ref` names, its own `$ref` not followed; external and
+    /// dangling references warn.
     fn target(&mut self, reference: &str, location: &str) -> Option<&'a Value> {
-        let Some(pointer) = reference.strip_prefix('#') else {
-            self.external(location, reference);
-            return None;
-        };
-        let found = self.root.pointer(pointer);
-        if found.is_none() {
-            self.warn(
+        lookup(self.root, reference)
+            .map_err(|issue| self.ref_issue(issue, reference, location))
+            .ok()
+    }
+
+    fn ref_issue(&mut self, issue: RefIssue, reference: &str, location: &str) {
+        match issue {
+            RefIssue::Cycle => self.cycle(location, reference),
+            RefIssue::External => self.external(location, reference),
+            RefIssue::Missing => self.warn(
                 "import.resource_skipped",
                 location,
                 format!("{location}: reference {reference} not found"),
                 &[("kind", "ref"), ("ref", reference)],
-            );
+            ),
         }
-        found
     }
 
     fn external(&mut self, location: &str, reference: &str) {

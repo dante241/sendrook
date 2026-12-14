@@ -526,10 +526,12 @@ pub(super) fn assertions_dropped(location: &str) -> Diagnostic {
     .arg("location", location)
 }
 
-/// The `extra` keys holding something: none has a place in HAR or OpenAPI.
+/// The `extra` keys holding something: none has a place in HAR or OpenAPI. `openapi`
+/// is the link to a spec, not request data, so it is never reported as dropped.
 pub(super) fn unmapped(extra: &Extra) -> impl Iterator<Item = &str> {
     extra
         .iter()
+        .filter(|(k, _)| k.as_str() != "openapi")
         .filter(|(_, v)| match v {
             Value::Null => false,
             Value::String(s) => !s.is_empty(),

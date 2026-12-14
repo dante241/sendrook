@@ -1,5 +1,7 @@
 //! OpenAPI 3.0/3.1 documents (`openapi`).
 
+mod common;
+
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
@@ -484,4 +486,351 @@ fn ac_15_c_source_file_names_url_and_license() {
         "{source}"
     );
     assert!(source.contains("Apache-2.0"), "{source}");
+}
+
+/// `PETS_V1` of the shared fixtures, verbatim.
+const PETS_V1: &str = r#"openapi: 3.0.3
+info:
+  title: Pets API
+  version: 1.0.0
+  description: Pets of the **demo** store.
+servers:
+  - url: https://pets.example.test/v1
+tags:
+  - name: pets
+    description: Pet operations
+paths:
+  /pets:
+    get:
+      tags: [pets]
+      operationId: listPets
+      summary: List pets
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              example: [{id: 1, name: Rex}]
+    post:
+      tags: [pets]
+      operationId: createPet
+      summary: Create pet
+      requestBody:
+        content:
+          application/json:
+            example: {name: Rex}
+      responses:
+        '201':
+          description: Created
+  /pets/{id}:
+    get:
+      tags: [pets]
+      operationId: getPet
+      summary: Get pet
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+"#;
+
+/// `PETS_V1` decoded with `openapi::decode`, the public decoder the contract names
+/// (Hợp đồng chung › Crate `sendrook-spec`: "decode qua `sendrook_import::openapi::decode`").
+fn pets_v1() -> serde_json::Value {
+    openapi::decode(PETS_V1.as_bytes()).unwrap()
+}
+
+/// A document whose `components.schemas` are `schemas`.
+fn with_schemas(schemas: serde_json::Value) -> serde_json::Value {
+    serde_json::json!({
+        "openapi": "3.0.3",
+        "info": {"title": "T", "version": "1"},
+        "paths": {},
+        "components": {"schemas": schemas}
+    })
+}
+
+// AC-10.g
+#[test]
+fn refs_resolve_follows_local_and_reports_missing_cycle_external() {
+    let root = with_schemas(serde_json::json!({
+        "Pet": {"type": "object"},
+        "Alias": {"$ref": "#/components/schemas/Pet"},
+        "A": {"$ref": "#/components/schemas/B"},
+        "B": {"$ref": "#/components/schemas/A"}
+    }));
+    assert_eq!(
+        openapi::resolve(&root, "#/components/schemas/Alias"),
+        Ok(&serde_json::json!({"type": "object"}))
+    );
+    assert_eq!(
+        openapi::resolve(&root, "#/nope"),
+        Err(openapi::RefIssue::Missing)
+    );
+    assert_eq!(
+        openapi::resolve(&root, "#/components/schemas/A"),
+        Err(openapi::RefIssue::Cycle)
+    );
+    assert_eq!(
+        openapi::resolve(&root, "./x.yaml#/a"),
+        Err(openapi::RefIssue::External)
+    );
+}
+
+// AC-09.a, AC-09.d: a broken `$ref` in a component nobody uses is still reported.
+#[test]
+fn refs_missing_target_in_unused_component() {
+    let root = with_schemas(serde_json::json!({
+        "Unused": {"type": "object", "properties": {"x": {"$ref": "#/components/schemas/Nope"}}}
+    }));
+    assert_eq!(
+        openapi::refs(&root),
+        vec![(
+            "/components/schemas/Unused/properties/x".to_owned(),
+            "#/components/schemas/Nope".to_owned(),
+            openapi::RefIssue::Missing
+        )]
+    );
+}
+
+// AC-09.b: one issue per `$ref` node of the loop.
+#[test]
+fn refs_cycle_reports_each_node_of_the_loop() {
+    let root = with_schemas(serde_json::json!({
+        "A": {"$ref": "#/components/schemas/B"},
+        "B": {"$ref": "#/components/schemas/A"}
+    }));
+    let mut got = openapi::refs(&root);
+    got.sort_by(|a, b| a.0.cmp(&b.0));
+    let want = vec![
+        (
+            "/components/schemas/A".to_owned(),
+            "#/components/schemas/B".to_owned(),
+            openapi::RefIssue::Cycle,
+        ),
+        (
+            "/components/schemas/B".to_owned(),
+            "#/components/schemas/A".to_owned(),
+            openapi::RefIssue::Cycle,
+        ),
+    ];
+    assert_eq!(got, want);
+}
+
+// AC-09.c
+#[test]
+fn refs_external_is_reported_without_reading_it() {
+    let root = with_schemas(serde_json::json!({
+        "Ext": {"$ref": "./common.yaml#/X"}
+    }));
+    assert_eq!(
+        openapi::refs(&root),
+        vec![(
+            "/components/schemas/Ext".to_owned(),
+            "./common.yaml#/X".to_owned(),
+            openapi::RefIssue::External
+        )]
+    );
+}
+
+// AC-09.e: a percent-encoded `$ref` to a real path resolves; a valid recursive schema is fine.
+#[test]
+fn refs_percent_encoded_and_recursive_refs_are_not_broken() {
+    let mut root = pets_v1();
+    root["components"] = serde_json::json!({
+        "schemas": {
+            "Node": {"type": "object", "properties": {"next": {"$ref": "#/components/schemas/Node"}}}
+        },
+        "pathItems": {"Alias": {"$ref": "#/paths/~1pets~1%7Bid%7D"}}
+    });
+    assert_eq!(openapi::refs(&root), vec![]);
+    assert_eq!(
+        openapi::resolve(&root, "#/paths/~1pets~1%7Bid%7D"),
+        Ok(&root["paths"]["/pets/{id}"])
+    );
+}
+
+// AC-10.c
+#[test]
+fn operations_follow_paths_then_method_order() {
+    let root = pets_v1();
+    let ops = openapi::operations(&root);
+    let got: Vec<_> = ops
+        .iter()
+        .map(|o| (o.method, o.path.as_str(), o.pointer.as_str()))
+        .collect();
+    assert_eq!(
+        got,
+        vec![
+            ("get", "/pets", "/paths/~1pets/get"),
+            ("post", "/pets", "/paths/~1pets/post"),
+            ("get", "/pets/{id}", "/paths/~1pets~1{id}/get"),
+        ]
+    );
+    assert_eq!(ops[0].op, &root["paths"]["/pets"]["get"]);
+}
+
+// AC-10.f
+#[test]
+fn operations_include_a_referenced_path_item() {
+    let root = serde_json::json!({
+        "openapi": "3.1.0",
+        "info": {"title": "T", "version": "1"},
+        "paths": {"/things": {"$ref": "#/components/pathItems/P"}},
+        "components": {"pathItems": {"P": {"get": {"responses": {"200": {"description": "OK"}}}}}}
+    });
+    let ops = openapi::operations(&root);
+    let got: Vec<_> = ops.iter().map(|o| (o.method, o.path.as_str())).collect();
+    assert_eq!(got, vec![("get", "/things")]);
+    assert_eq!(ops[0].op, &root["components"]["pathItems"]["P"]["get"]);
+}
+
+// AC-10.e
+#[test]
+fn operations_key_is_upper_method_and_path() {
+    assert_eq!(
+        openapi::operation_key("get", "/users/{id}"),
+        "GET /users/{id}"
+    );
+}
+
+// AC-10.b
+#[test]
+fn generate_imported_equals_from_value() {
+    let root = pets_v1();
+    let generated = openapi::generate(&root).unwrap().imported;
+    let imported = openapi::from_value(&root).unwrap();
+    assert_eq!(common::renumber(generated), common::renumber(imported));
+}
+
+// AC-10.d
+#[test]
+fn generate_links_requests_to_operations_and_folders_to_tags() {
+    let generated = openapi::generate(&pets_v1()).unwrap();
+    let collection = only_collection(&generated.imported);
+    let id_of = |name: &str| request(&generated.imported, name).id;
+    let origins: HashSet<_> = generated.origins.iter().cloned().collect();
+    let want: HashSet<_> = [
+        (id_of("List pets"), "GET /pets".to_owned()),
+        (id_of("Create pet"), "POST /pets".to_owned()),
+        (id_of("Get pet"), "GET /pets/{id}".to_owned()),
+    ]
+    .into_iter()
+    .collect();
+    assert_eq!(generated.origins.len(), 3);
+    assert_eq!(origins, want);
+    let folder = collection
+        .items
+        .iter()
+        .find_map(|i| match i {
+            Item::Folder(f) if f.name == "pets" => Some(f.id),
+            _ => None,
+        })
+        .unwrap();
+    assert_eq!(generated.tags, vec![(folder, "pets".to_owned())]);
+}
+
+// AC-10.h
+#[test]
+fn export_har_and_openapi_ignore_openapi_extra() {
+    fn mark(items: &mut [Item]) {
+        for item in items {
+            match item {
+                Item::Folder(f) => {
+                    f.extra
+                        .insert("openapi".into(), serde_json::json!({"tag": "pets"}));
+                    mark(&mut f.items);
+                }
+                Item::Request(r) => {
+                    r.extra.insert(
+                        "openapi".into(),
+                        serde_json::json!({"operation": "GET /pets"}),
+                    );
+                }
+            }
+        }
+    }
+    let generated = openapi::generate(&pets_v1()).unwrap();
+    let mut collection = only_collection(&generated.imported).clone();
+    collection.extra.insert(
+        "openapi".into(),
+        serde_json::json!({"spec": "specs/pets.yaml", "spec_hash": "0123456789abcdef"}),
+    );
+    mark(&mut collection.items);
+    for exported in [
+        sendrook_import::export::har::export(&collection, &[]),
+        sendrook_import::export::openapi::export(&collection, &[]),
+    ] {
+        let dropped: Vec<_> = exported
+            .warnings
+            .iter()
+            // The `format` arg names the exporter (`openapi3`), not the dropped field: every
+            // other arg and the message must not mention `openapi`.
+            .filter(|d| {
+                d.code == "export.field_dropped"
+                    && (d.message.contains("openapi")
+                        || d.args
+                            .iter()
+                            .any(|(k, v)| k != "format" && v.contains("openapi")))
+            })
+            .collect();
+        assert!(dropped.is_empty(), "{dropped:?}");
+    }
+}
+
+// AC-10.a: the derives of the contract.
+#[test]
+fn generate_public_types_have_the_contract_derives() {
+    fn clone_debug<T: Clone + std::fmt::Debug>(_: &T) {}
+    fn copy_eq<T: Copy + PartialEq + Eq + std::fmt::Debug>(_: T) {}
+    copy_eq(openapi::RefIssue::Missing);
+    let root = pets_v1();
+    clone_debug(&openapi::operations(&root)[0]);
+    clone_debug(&openapi::generate(&root).unwrap());
+}
+
+// AC-10.a: `Resolver::parameters` derefs path item + operation parameters, the operation
+// winning on the same `name` + `in`; `Resolver::example` reads the media example.
+#[test]
+fn generate_resolver_parameters_and_example() {
+    let root = serde_json::json!({
+        "openapi": "3.0.3",
+        "info": {"title": "T", "version": "1"},
+        "paths": {"/pets/{id}": {
+            "parameters": [
+                {"$ref": "#/components/parameters/Limit"},
+                {"name": "id", "in": "path", "description": "shared"}
+            ],
+            "get": {
+                "parameters": [{"name": "id", "in": "path", "description": "own"}],
+                "responses": {"200": {"description": "OK"}}
+            }
+        }},
+        "components": {"parameters": {"Limit": {"name": "limit", "in": "query"}}}
+    });
+    let item = &root["paths"]["/pets/{id}"];
+    let mut resolver = openapi::Resolver::new(&root);
+    // No order is set by the contract: compare membership only.
+    let params = resolver.parameters(item, &item["get"]);
+    assert_eq!(params.len(), 2, "{params:?}");
+    for want in [
+        serde_json::json!({"name": "limit", "in": "query"}),
+        serde_json::json!({"name": "id", "in": "path", "description": "own"}),
+    ] {
+        assert!(params.contains(&&want), "{want} not in {params:?}");
+    }
+    let media = serde_json::json!({"example": {"name": "Rex"}});
+    assert_eq!(
+        resolver.example(&media),
+        Some(serde_json::json!({"name": "Rex"}))
+    );
 }
