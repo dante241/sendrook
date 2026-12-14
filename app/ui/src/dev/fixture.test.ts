@@ -689,13 +689,14 @@ describe('ApiDesign', () => {
     for (const e of mock) expect((e.ref ?? []).length, `${e.name}: a box on the mockup`).toBeGreaterThan(0);
   });
 
-  it('AC-32.c: no mask carries an M9 phase, and the pairs mask only native window chrome', () => {
+  // M9A D36: besides native window chrome, the pairs carry only the shared D65 selected-segment masks.
+  it('AC-32.c: no mask carries an M9 phase, and the pairs mask only native window chrome and D65 selected segments', () => {
     expect(pairs().flatMap((p) => p.masks.filter((m) => m.phase?.startsWith('M9')).map(() => p.id))).toEqual([]);
     const ids = PAIRS.map(([id]) => id);
     expect(
       pairs()
         .filter((p) => ids.includes(p.id))
-        .flatMap((p) => p.masks.filter((m) => m.phase !== 'native').map(() => p.id)),
+        .flatMap((p) => p.masks.filter((m) => m.phase !== 'native' && m.phase !== 'D65').map(() => p.id)),
     ).toEqual([]);
   });
 
