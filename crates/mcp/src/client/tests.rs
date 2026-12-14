@@ -519,7 +519,7 @@ async fn ac14_h_unknown_tool_is_rpc_error() {
     }
 }
 
-// text branch (`{"pattern":` → line/column) is parsed by the engine; measured in T12
+// text branch (`{"pattern":` → line/column) is parsed by the engine and measured there
 #[tokio::test]
 async fn ac14_i_non_object_arguments_are_invalid() {
     let s = open(LEGACY).await;
