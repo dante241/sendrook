@@ -95,7 +95,7 @@
       </ul>
     {/if}
     <div class="add">
-      <span class="field">
+      <span class="entry">
         <TextField
           testid="mqtt-filter-input"
           mono
@@ -166,12 +166,13 @@
     align-items: center;
     padding-block: var(--s1);
   }
-  .field {
+  /* Not the kit's `.field`: that one stacks its children in a column and would squash the input's height. */
+  .entry {
     display: flex;
     flex: 1 1 calc(var(--s5) * 5);
     min-inline-size: 0;
   }
-  .field > :global(input) {
+  .entry > :global(input) {
     flex: 1;
     min-inline-size: 0;
   }

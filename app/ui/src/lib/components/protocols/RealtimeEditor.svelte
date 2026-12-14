@@ -79,6 +79,8 @@
   let configuring = $state<string | null>(null);
   let inherited = $state<InheritedAuth_Serialize | null>(null);
   let now = $state(Date.now());
+  /** The messages the log's filter shows, while one narrows it: the summary counts those. */
+  let matched = $state<number | null>(null);
   let context = $state<VariableContext | null>(null);
   $effect(() => vars.context(id).subscribe((c) => (context = c)));
 
@@ -312,7 +314,7 @@
     </Button>
     {#if phase === 'live' && session?.openedAt != null}
       <span class="summary" data-testid="realtime-summary">
-        {t('realtime-summary', { duration: elapsed(now - session.openedAt), count: session.count })}
+        {t('realtime-summary', { duration: elapsed(now - session.openedAt), count: matched ?? session.count })}
       </span>
     {/if}
   </div>
@@ -369,6 +371,7 @@
         side={request ? connection : undefined}
         listeners={kind === 'socketio' ? (socketio.listeners ?? []) : null}
         onlisten={(name) => editSocketio({ listeners: [...(socketio.listeners ?? []), name] })}
+        bind:matched
       />
     </div>
   {/if}

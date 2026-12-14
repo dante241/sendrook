@@ -47,6 +47,8 @@
     listeners?: readonly string[] | null;
     /** Socket.IO: adds a listener. */
     onlisten?: (name: string) => void;
+    /** Out: the messages (not info rows) the filter, direction or listener chip shows; null while none narrows the log. */
+    matched?: number | null;
   }
 
   let {
@@ -61,6 +63,7 @@
     origin = null,
     listeners = null,
     onlisten,
+    matched = $bindable(null),
   }: Props = $props();
   const grpc = $derived(variant === 'grpc');
   const jsonrpc = $derived(variant === 'jsonrpc');
@@ -94,6 +97,10 @@
     return rows.filter(
       (m) => (side === 'all' || m.dir === side) && (event === null || m.event === event) && (!q || m.preview.toLocaleLowerCase().includes(q)),
     );
+  });
+  $effect.pre(() => {
+    const narrowed = query !== '' || dir !== 'all' || (listeners !== null && only !== null);
+    matched = narrowed ? shown.reduce((n, m) => n + (m.dir === 'info' ? 0 : 1), 0) : null;
   });
   /** Socket.IO: the listeners, then the other events seen, each once. */
   const chips = $derived.by(() => {

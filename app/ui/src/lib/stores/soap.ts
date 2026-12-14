@@ -1,5 +1,6 @@
 // The operations of SOAP requests' WSDLs, cached by request id: the editor's Operations aside reads them.
-// A load already under way is shared, so a second ask (Load clicked while loading) makes no second call;
+// A load already under way for the same WSDL is shared, so a second ask (Load clicked while loading) makes
+// no second call; a changed WSDL location starts its own load, and only the latest one fills the cache;
 // Refetch asks the engine with `refresh`, which also refreshes its WSDL cache. Also remembers the
 // envelope last filled from an operation, so picking another one only asks before replacing an edit.
 
@@ -8,7 +9,7 @@ import type { Request_Serialize, SoapServices } from '../bindings';
 import { ipc } from '../ipc';
 
 const store = writable<Record<string, SoapServices>>({});
-const loading = new Map<string, Promise<SoapServices>>();
+const loading = new Map<string, { wsdl: string | undefined; load: Promise<SoapServices> }>();
 const filled = new Map<string, string>();
 
 /** Loaded operations by request id. */
@@ -17,18 +18,19 @@ export const soapServices = { subscribe: store.subscribe };
 /** The operations of request `id`, read from the WSDL of `draft` (the request open in the editor);
  *  rejects with the engine's error. */
 export function loadOperations(id: string, refresh: boolean, draft: Request_Serialize | null): Promise<SoapServices> {
+  const wsdl = draft?.soap?.wsdl;
   const pending = loading.get(id);
-  if (pending && !refresh) return pending;
-  const load = ipc
+  if (pending && !refresh && pending.wsdl === wsdl) return pending.load;
+  const load: Promise<SoapServices> = ipc
     .call('soap_operations', { id, refresh, draft })
     .then((services) => {
-      store.update((all) => ({ ...all, [id]: services }));
+      if (loading.get(id)?.load === load) store.update((all) => ({ ...all, [id]: services }));
       return services;
     })
     .finally(() => {
-      if (loading.get(id) === load) loading.delete(id);
+      if (loading.get(id)?.load === load) loading.delete(id);
     });
-  loading.set(id, load);
+  loading.set(id, { wsdl, load });
   return load;
 }
 

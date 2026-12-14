@@ -33,7 +33,7 @@
   import { findParent, workspace } from '../../stores/workspace';
   import Alert from '../../ui/Alert.svelte';
   import Button from '../../ui/Button.svelte';
-  import Icon from '../../ui/Icon.svelte';
+  import AutoHeaders from '../editor/AutoHeaders.svelte';
   import { kindLook } from '../../ui/method';
   import PopUp from '../../ui/PopUp.svelte';
   import SectionTabs from '../../ui/SectionTabs.svelte';
@@ -298,12 +298,6 @@
     }
   }
 
-  function toggleAuto(name: string) {
-    const disabled = request?.disabled_auto_headers ?? [];
-    const off = disabled.some((n) => n.toLowerCase() === name.toLowerCase());
-    void edit({ DisabledAutoHeaders: off ? disabled.filter((n) => n.toLowerCase() !== name.toLowerCase()) : [...disabled, name] });
-  }
-
   async function pickKind(kind: RequestKind) {
     kindPicks++;
     await flush();
@@ -452,54 +446,14 @@
             onchange={(rows) => edit({ Headers: rows })}
           >
             {#snippet extraRows(describe)}
-              {#if auto.length > 0}
-                <tbody class="auto" id="soap-auto-{id}" aria-label={t('editor-auto-headers')}>
-                  <tr class="auto-toggle-row">
-                    <td colspan={describe ? 5 : 4}>
-                      <button
-                        type="button"
-                        class="auto-toggle"
-                        data-testid="auto-headers-toggle"
-                        aria-expanded={autoOpen}
-                        aria-controls="soap-auto-{id}"
-                        onclick={() => (autoOpen = !autoOpen)}
-                      >
-                        <Icon name="chevron-right" size={12} />
-                        {t('editor-auto-headers-toggle', { count: auto.length })}
-                      </button>
-                    </td>
-                  </tr>
-                  {#if autoOpen}
-                    {#each auto as h (h.name)}
-                      <tr
-                        class="auto-row"
-                        data-testid="auto-header-row"
-                        data-name={h.name}
-                        data-disabled={h.disabled || undefined}
-                        data-overridden={h.overridden || undefined}
-                        title={h.overridden ? t('editor-auto-overridden', { name: h.name }) : t('editor-auto-hint')}
-                      >
-                        <td class="cc">
-                          <input
-                            type="checkbox"
-                            checked={!h.disabled}
-                            aria-label={t('editor-auto-toggle', { name: h.name })}
-                            onchange={() => toggleAuto(h.name)}
-                          />
-                        </td>
-                        <td class="name" title={h.name}>{h.name}</td>
-                        <td class="value" title={h.value ?? t('editor-auto-computed')}>
-                          {h.value ?? t('editor-auto-computed')}{#if h.overridden}<span class="tag-note"
-                              >{t('editor-auto-overridden-tag')}</span
-                            >{/if}
-                        </td>
-                        {#if describe}<td></td>{/if}
-                        <td class="dim">{t('editor-from-auto')}</td>
-                      </tr>
-                    {/each}
-                  {/if}
-                </tbody>
-              {/if}
+              <AutoHeaders
+                id="soap-auto-{id}"
+                rows={auto}
+                {describe}
+                disabled={request?.disabled_auto_headers ?? []}
+                bind:open={autoOpen}
+                onchange={(disabled) => void edit({ DisabledAutoHeaders: disabled })}
+              />
             {/snippet}
           </KvTable>
         {:else if section === 'auth'}
@@ -624,54 +578,6 @@
     flex-direction: column;
     gap: var(--s3);
     padding: calc(var(--s1) * 3.5);
-  }
-  /* The automatic headers fold under one row of the headers table, as in the HTTP editor. */
-  .auto-toggle-row td {
-    padding: 0;
-  }
-  .auto-toggle {
-    display: inline-flex;
-    gap: var(--s1);
-    align-items: center;
-    padding: 0 var(--s2);
-    border: 0;
-    background: transparent;
-    color: var(--fg-2);
-    font-size: var(--fs-small);
-    transition: color var(--fast) var(--ease);
-  }
-  .auto-toggle:hover {
-    color: var(--fg);
-  }
-  .auto-toggle :global(svg) {
-    transition: transform var(--fast) var(--ease);
-  }
-  .auto-toggle[aria-expanded='true'] :global(svg) {
-    transform: rotate(90deg);
-  }
-  .auto-row td {
-    color: var(--fg-2);
-  }
-  .auto-row .name,
-  .auto-row .value {
-    overflow: hidden;
-    font-family: var(--mono);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .auto-row input {
-    margin: 0;
-    accent-color: var(--accent);
-  }
-  .auto-row[data-disabled] .name,
-  .auto-row[data-disabled] .value,
-  .auto-row[data-overridden] .value {
-    text-decoration: line-through;
-    text-decoration-color: color-mix(in oklch, var(--fg-2), transparent 40%);
-  }
-  .tag-note {
-    margin-inline-start: var(--s2);
-    font-family: var(--font);
   }
   /* Below 1285 px the Operations aside folds into a button that lays it over the panes. */
   @media (max-width: 1284px) {

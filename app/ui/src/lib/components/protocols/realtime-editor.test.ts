@@ -864,3 +864,24 @@ describe("Vietnamese", () => {
     );
   });
 });
+
+describe("summary under a log filter", () => {
+  it("counts the messages the filter shows, and every message again once it is cleared", async () => {
+    await boot();
+    const el = await editorOf(CHAT);
+    const tab = await goLive(el);
+    await emit(tab, message(2, "received", "alpha"));
+    await emit(tab, message(3, "sent", "beta"));
+    await emit(tab, message(4, "received", "alphabet"));
+    const total = get(sessions)[tab].count;
+    await waitFor(() => expect(textOf(one("realtime-summary", el))).toMatch(summaryPattern(total)));
+
+    const filter = await find("message-log-filter", el);
+    const input = filter instanceof HTMLInputElement ? filter : filter.querySelector("input")!;
+    await fireEvent.input(input, { target: { value: "alpha" } });
+    await waitFor(() => expect(textOf(one("realtime-summary", el))).toMatch(summaryPattern(2)));
+
+    await fireEvent.input(input, { target: { value: "" } });
+    await waitFor(() => expect(textOf(one("realtime-summary", el))).toMatch(summaryPattern(total)));
+  });
+});
