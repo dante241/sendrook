@@ -1,4 +1,5 @@
-//! Reports of runs, load tests and single sends (JSON, JUnit XML, HTML).
+//! Reports of runs, load tests, single sends and one-shot gRPC / MCP calls (JSON,
+//! JUnit XML, HTML).
 
 mod html;
 
@@ -9,7 +10,8 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use sendrook_i18n::Translator;
 use sendrook_model::{
-    Diagnostic, Id, LoadReport, Response, ResponseBody, RunItem, RunReport, SendContext,
+    Diagnostic, Id, LoadReport, RequestKind, Response, ResponseBody, RunItem, RunReport,
+    SendContext,
 };
 use serde_json::{Value, json};
 use tokio::runtime::Handle;
@@ -17,7 +19,7 @@ use tokio::runtime::Handle;
 use crate::console_redact::{Secrets, redact_exchange};
 use crate::drafts::current;
 use crate::send::{ExecutionResult, Ran};
-use crate::{CancellationToken, Engine, EngineError};
+use crate::{CancellationToken, Engine, EngineError, GrpcReply, McpOnce};
 
 /// `schema` of a run report document.
 pub const RUN_SCHEMA: &str = "sendrook.run/1";
@@ -25,6 +27,10 @@ pub const RUN_SCHEMA: &str = "sendrook.run/1";
 pub const SEND_SCHEMA: &str = "sendrook.send/1";
 /// `schema` of a load test document.
 pub const LOAD_SCHEMA: &str = "sendrook.load/1";
+/// `schema` of a one-shot gRPC call document.
+pub const GRPC_SCHEMA: &str = "sendrook.grpc/1";
+/// `schema` of a one-shot MCP call document.
+pub const MCP_SCHEMA: &str = "sendrook.mcp/1";
 
 pub use html::{load_html, run_html};
 pub use sendrook_model::ReportKind;
@@ -77,6 +83,78 @@ fn with_schema(schema: &str, value: serde_json::Result<Value>) -> Value {
 /// `report` as a `sendrook.load/1` document.
 pub fn load_json(report: &LoadReport) -> Value {
     with_schema(LOAD_SCHEMA, serde_json::to_value(report))
+}
+
+/// `text` parsed as JSON, else kept as a string.
+fn json_or_text(text: &str) -> Value {
+    serde_json::from_str(text).unwrap_or_else(|_| text.into())
+}
+
+/// `pairs` as `[{name, value}]`.
+fn name_values(pairs: &[(String, String)]) -> Vec<Value> {
+    (pairs.iter())
+        .map(|(name, value)| json!({ "name": name, "value": value }))
+        .collect()
+}
+
+/// `reply` as a `sendrook.grpc/1` document: final status, each message as JSON, the
+/// response headers and trailers, the warnings of the call.
+pub fn grpc_json(reply: &GrpcReply) -> Value {
+    let status = &reply.status;
+    json!({
+        "schema": GRPC_SCHEMA,
+        "status": {
+            "code": status.code,
+            "name": status.name,
+            "message": status.message,
+            "details": status.details_json.as_deref().map(json_or_text),
+        },
+        "messages": reply.messages.iter().map(|m| json_or_text(m)).collect::<Vec<_>>(),
+        "headers": name_values(&reply.handshake.headers),
+        "trailers": name_values(&status.trailers),
+        "warnings": reply.handshake.warnings,
+        "elapsed_ms": reply.elapsed_ms,
+    })
+}
+
+/// `once` as a `sendrook.mcp/1` document: the server, the call, its result as JSON.
+pub fn mcp_json(once: &McpOnce) -> Value {
+    json!({
+        "schema": MCP_SCHEMA,
+        "server": once.server,
+        "call": once.call,
+        "result": json_or_text(&once.result.result_json),
+        "is_error": once.result.is_error,
+        "input_required": once.result.input_required,
+        "elapsed_ms": once.result.elapsed_ms,
+    })
+}
+
+/// `reply` as text: each message as JSON indented by 2 spaces (as is when it is not
+/// JSON), then the line `<NAME> (<code>)` of the final status.
+pub fn grpc_text(reply: &GrpcReply) -> String {
+    let mut text = String::new();
+    for message in &reply.messages {
+        let pretty = serde_json::from_str::<Value>(message)
+            .ok()
+            .and_then(|v| serde_json::to_string_pretty(&v).ok());
+        text.push_str(pretty.as_deref().unwrap_or(message));
+        text.push('\n');
+    }
+    let _ = writeln!(text, "{} ({})", reply.status.name, reply.status.code);
+    text
+}
+
+/// `once` as text: the result JSON, then the line `isError: <bool>`.
+pub fn mcp_text(once: &McpOnce) -> String {
+    let result = once.result.result_json.trim_end_matches('\n');
+    format!("{result}\nisError: {}\n", once.result.is_error)
+}
+
+/// A `schema` document (`sendrook.grpc/1`, `sendrook.mcp/1`) for a call that failed
+/// before its result.
+pub fn call_error_json(schema: &str, error: &EngineError) -> Value {
+    json!({ "schema": schema, "error": diagnostic(error) })
 }
 
 /// Writes `text` to `path`, creating its parent folders.
@@ -465,5 +543,43 @@ impl Engine {
             return Err(EngineError::BlockingInAsync);
         }
         self.handle.block_on(self.send_json(id, ctx, cancel))
+    }
+
+    /// The kind of request `id` (its draft if any); refuses to run inside an async
+    /// runtime.
+    pub fn request_kind_blocking(&self, id: Id) -> Result<RequestKind, EngineError> {
+        if Handle::try_current().is_ok() {
+            return Err(EngineError::BlockingInAsync);
+        }
+        self.handle.block_on(async {
+            let s = self.session().await?;
+            Ok(current(&s, id)?.request.kind)
+        })
+    }
+
+    /// Sync wrapper over [`Engine::grpc_call`]; refuses to run inside an async runtime.
+    pub fn grpc_call_blocking(
+        &self,
+        id: Id,
+        ctx: SendContext,
+        cancel: CancellationToken,
+    ) -> Result<GrpcReply, EngineError> {
+        if Handle::try_current().is_ok() {
+            return Err(EngineError::BlockingInAsync);
+        }
+        self.handle.block_on(self.grpc_call(id, ctx, cancel))
+    }
+
+    /// Sync wrapper over [`Engine::mcp_once`]; refuses to run inside an async runtime.
+    pub fn mcp_once_blocking(
+        &self,
+        id: Id,
+        ctx: SendContext,
+        cancel: CancellationToken,
+    ) -> Result<McpOnce, EngineError> {
+        if Handle::try_current().is_ok() {
+            return Err(EngineError::BlockingInAsync);
+        }
+        self.handle.block_on(self.mcp_once(id, ctx, cancel))
     }
 }

@@ -182,8 +182,12 @@ pub(super) async fn once(
     started: Instant,
 ) -> Result<GrpcReply, EngineError> {
     let (call, _, opening) = start(engine, ready, cancel.clone())?;
-    // Dropping the request stream half-closes it after the first message.
-    let CallHandle { mut events, .. } = call;
+    // The request body yields the first message (if any) before reading `input`, so
+    // dropping `input` now half-closes the stream right after that message.
+    let CallHandle {
+        mut events, input, ..
+    } = call;
+    drop(input);
     let mut opening = Some(opening);
     let mut handshake = None;
     let mut messages = Vec::new();

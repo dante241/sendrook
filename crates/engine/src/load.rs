@@ -436,7 +436,7 @@ impl Engine {
             let (info, all) = select(&s, target, &run_options)?;
             skipped.extend(
                 all.iter()
-                    .filter(|n| n.is_realtime())
+                    .filter(|n| n.is_skipped())
                     .map(Node::kind_skipped),
             );
             let nodes = sendable(&all);

@@ -21,11 +21,12 @@ use sendrook_engine::{
 };
 use sendrook_model::{
     Diagnostic, EnvironmentSelection, ExportFormat, HttpVersion, Id, ImportFormat, ImportItem,
-    ImportItemKind, ImportSource, NetworkSettings, ParentRef, ProxyMode, Response, ResponseBody,
-    SendContext, SnippetLang, TestResult, Timing, UntrustedScripts, Variables,
+    ImportItemKind, ImportSource, NetworkSettings, ParentRef, ProxyMode, RequestKind, Response,
+    ResponseBody, SendContext, SnippetLang, TestResult, Timing, UntrustedScripts, Variables,
 };
 
 mod load;
+mod rpc;
 mod run;
 
 /// Help texts are set from `locales/<lang>/cli.ftl` in `command`.
@@ -591,6 +592,12 @@ fn send(t: &Translator, args: SendArgs) -> Result<(), Failure> {
         .map_err(|e| send_failed(json, None, Failure::Engine(e)))?;
     let ctx = send_context(&engine, unlock, &args)
         .map_err(|f| send_failed(json, Some((&engine, id)), f))?;
+    let kind = engine
+        .request_kind_blocking(id)
+        .map_err(|e| send_failed(json, Some((&engine, id)), Failure::Engine(e)))?;
+    if matches!(kind, RequestKind::Grpc | RequestKind::Mcp) {
+        return rpc::send(t, &engine, id, kind, ctx, cancel, json);
+    }
     if json {
         let mut doc = engine
             .send_json_blocking(id, ctx, cancel)

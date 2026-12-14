@@ -44,12 +44,13 @@ pub(crate) struct Node {
 }
 
 impl Node {
-    /// A WebSocket or SSE request: runs, load tests and monitors skip it.
-    pub(crate) fn is_realtime(&self) -> bool {
-        matches!(self.request_kind, RequestKind::Websocket | RequestKind::Sse)
+    /// A request that is neither HTTP nor GraphQL (WebSocket, SSE, gRPC, MCP): runs,
+    /// load tests and monitors skip it.
+    pub(crate) fn is_skipped(&self) -> bool {
+        !matches!(self.request_kind, RequestKind::Http | RequestKind::Graphql)
     }
 
-    /// The `run.kind_skipped` warning of a skipped realtime request.
+    /// The `run.kind_skipped` warning of a skipped request.
     pub(crate) fn kind_skipped(&self) -> Diagnostic {
         let kind = kind_name(self.request_kind);
         let message = format!("{} is a {kind} request and is skipped", self.name);
@@ -60,7 +61,7 @@ impl Node {
 /// The requests of `nodes` a run, load test or monitor sends.
 pub(crate) fn sendable(nodes: &[Node]) -> Vec<Node> {
     (nodes.iter())
-        .filter(|n| !n.is_realtime())
+        .filter(|n| !n.is_skipped())
         .cloned()
         .collect()
 }
@@ -259,7 +260,7 @@ impl Engine {
             let mut halt = false;
             for (position, node) in plan.requests.iter().enumerate() {
                 // Not sent and not counted in `requests`: it shows as `skipped`.
-                if node.is_realtime() {
+                if node.is_skipped() {
                     iteration.items.push(skipped_item(node));
                     continue;
                 }
