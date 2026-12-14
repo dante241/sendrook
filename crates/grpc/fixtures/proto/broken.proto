@@ -1,0 +1,15 @@
+syntax = "proto3";
+package helloworld;
+import "common/meta.proto";
+import "google/protobuf/timestamp.proto";
+
+// Request and reply of every Greeter method.
+message HelloRequest { string name = 1 int32 times = 2; common.Meta meta = 3; }
+message HelloReply { string message = 1; google.protobuf.Timestamp at = 2; int64 count = 3; }
+
+service Greeter {
+  rpc SayHello (HelloRequest) returns (HelloReply);
+  rpc SayHelloStream (HelloRequest) returns (stream HelloReply);
+  rpc Collect (stream HelloRequest) returns (HelloReply);
+  rpc Chat (stream HelloRequest) returns (stream HelloReply);
+}

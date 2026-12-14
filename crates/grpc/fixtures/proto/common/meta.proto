@@ -1,0 +1,14 @@
+syntax = "proto3";
+
+package common;
+
+message Meta {
+  string trace = 1;
+  repeated string tags = 2;
+  Level level = 3;
+}
+
+enum Level {
+  LEVEL_UNSPECIFIED = 0;
+  LEVEL_HIGH = 1;
+}
