@@ -3,9 +3,9 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: planned
+status: executed
 active_phase: "M9A"
-next_action: execute-phase
+next_action: ship-phase
 next_phases: ["M9A","M9B"]
 progress:
   total_phases: 25
@@ -89,10 +89,8 @@ Last activity: 2026-12-13 — M5C ship: 3 reviewer + 2 tester → converge 1 (T1
 - 2026-12-12 M5A digest: plan 4e56214 (29 AC, 19 task) → go T0–T21+TZ (TZ 15/15, sau khi dọn build cache trỏ worktree đã xoá) → ship: 3 reviewer + 3 tester, AC-23/AC-16 FAIL trên app thật → converge T22–T26 + TZ2 15/15, re-review 20/20 RESOLVED → đóng có điều kiện (AC-19/21/22/23/27 [manual], user review sau). Quyết định D90–D94, ngoặc kép cong tiêu đề trust, màn scripts-tests-fail.
 - 2026-12-12..13 M5B (digest): plan 22 AC/10 task → go --auto T0–T8+TZ (d7fda4a..404415e) → UI D39 49fe68e → ship: vòng 0 20/22 (AC-14 test không đo che header/arg, AC-20 send --format json lỗi setup không in JSON + lộ Set-Cookie) → converge 1 T12–T16 (d7611f7..b3984b3, T17 gộp vào T12) → 22/22 PASS; chi tiết M5B-VERIFICATION.md
 - 2026-12-14 M8A (digest): plan 25 AC/20 task → go --auto T0a–T17 (dc3b97d6..f6ace7ea, dev tự lái engine) → ship 3 review → converge T18 (8ac0263a) → TZ (26ee50ef) → 21 PASS + 4 NEEDS-CONFIRM; chi tiết M8A-VERIFICATION.md
-- 2026-12-14 M8B plan --auto: 3 scout → writer 28 AC/26 task → plan-review 4 lens (8 P1/18 P2 sửa hết, trừ tách T1b) → phase_gate plan exit 0 → engine_plan; brief dev `.cache/ckit/m8b-dev-brief.md`; M9 scout sớm (`phases/M9-api-design/research/scout.md`: tách M9A-spec-design → M9B-mock-server)
-- 2026-12-14 M8B T1 ✓ nền model/format 10/codes/crate soap/deps/seams (39983354)
-- 2026-12-15 M8B ✓ T13 1f9309af · T6a 1d666efd · T2 4fb19233 · T4 fcba7efb (spec PacketIds Default) · T5 b2d183c5 · T12 83883f1e · T6b f60aef75 · T3 aff3de6c · T18 2c399665 (wt) · T14 4f53474b · T11 02a493b1 (red tắt: hành vi đã có từ T1; thêm `preview_resolved` cho T14) · T20 f337df59 (wt) — 13/26
-- 2026-12-15 M8B ✓ T19 T0b T7 T15 T0a T16 T8 T21 T9 T17 T22 T10 — 25/26 (T17 red tắt: IPC đã chạy từ T3/T8/T14; T10 tracing ngoài phạm vi red: workspace không dùng `tracing`; `workspace-trust` ra khỏi `--screens` 97,99 % → USER-REVIEW). TZ lần 1: 6/27 bước đỏ (fmt, layering, ac21_h, ac15_a, 7 UI) → GateFixRust + GateFixUi; ship review 3 lens chạy song song; cross-model review: không có model khác (models.toml trống)
+- 2026-12-14..15 M8B (digest): plan --auto 28 AC/26 task (3 scout, plan-review 4 lens) → go T0a–T22 + TZ (39983354..) → ship 3 reviewer → converge 1 T23–T26 + harness listener fixes → converge 2 T27 → CONDITIONAL 22 PASS + 6 NEEDS-CONFIRM; chi tiết M8B-VERIFICATION.md
+- 2026-12-15 M9 tách M9A/M9B · M9A plan --auto: 2 scout → writer 34 AC → plan-review 4 lens (16 P1 sửa hết; tách T6b/T8b, thêm T13a → 24 task) → phase_gate plan exit 0 (2c1d90ec) → engine_plan; brief `.cache/ckit/m9a-dev-brief.md`; go: T1 + T4 đang chạy
 
 
 ## Session Continuity
@@ -105,7 +103,7 @@ Last activity: 2026-12-13 — M5C ship: 3 reviewer + 2 tester → converge 1 (T1
 Stopped at: M8B shipped có điều kiện (ROADMAP [x]); tiếp M9 plan --auto. Bẫy mới (M8B): cổng chạy cả workspace có thể chập chờn — `listen` Tauri treo (harness phải xác nhận listener sống), frame fixture phải `eventually`; verify lib test của `sendrook-soap` cần `--all-features` (không thì lọc 0 test vẫn xanh). Bẫy cũ: `engine_ready limit` tính cả task đang chạy; agent sửa test có thể ghi đè evidence phase cũ (`responsive.js` mặc định ghi M4R) — luôn truyền `--evidence`; `prettier --write` không có config đổi nháy đơn → kép, chỉ format dòng mình sửa.
 Chế độ (user, 2026-12-14): chạy `--all --auto` tới hết ROADMAP; điểm không tự quyết → subagent model/thinking cao hơn; vẫn không được → ghi `USER-REVIEW.md`. Chạy song song tối đa (review ship cùng lúc với gate, research phase sau sớm) để user không phải chờ.
 Chế độ (user, 2026-12-14 trong M8B plan): xong M8B thì chạy tiếp mọi phase còn lại (`--all --auto`), không dừng hỏi.
-Next: M9A go — engine_plan + brief `.cache/ckit/m9a-dev-brief.md` → dispatch → TZ → ship → M9B…
+Next: M9A ship --auto (go DONE 2026-12-15: 24/24 + TZ 33/33 green, 34 AC evidence; base for review = 2c1d90ec..HEAD) → converge → phase_gate → M9B.
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
      trước khi code tiếp: `codegraph query "<symbol>"` / `xd://mcp__codebase_memory_mcp_search_graph`
