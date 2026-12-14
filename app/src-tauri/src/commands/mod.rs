@@ -20,6 +20,7 @@ pub(crate) mod response;
 pub(crate) mod run;
 pub(crate) mod secret;
 pub(crate) mod session;
+pub(crate) mod soap;
 pub(crate) mod settings;
 pub(crate) mod trust;
 pub(crate) mod window;

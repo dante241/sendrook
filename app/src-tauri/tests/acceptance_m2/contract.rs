@@ -184,6 +184,11 @@ const LATER_COMMANDS: &[&str] = &[
     "mcp_list",
     "mcp_call",
     "session_emit",
+    "session_publish",
+    "session_subscribe",
+    "session_unsubscribe",
+    "soap_operations",
+    "soap_envelope",
 ];
 
 /// Non-command permissions of the previous phase.
@@ -409,7 +414,8 @@ const NEW_RUST_DEPS: &[&str] = &[
 /// the script runtime; then `csv` for collection-run data files; then `boon` for JSON
 /// Schema assertions; then `chrono`, `croner` and `tauri-plugin-notification` for
 /// scheduled monitors and their notifications; then `tokio-tungstenite` and `futures-util`
-/// for WebSocket sessions, M7A D54).
+/// for WebSocket sessions, M7A D54; then `rumqttc`, `quick-xml` and `sendrook-soap` for
+/// MQTT sessions and SOAP requests).
 const LATER_RUST_DEPS: &[&str] = &[
     "dotenvy",
     "fastrand",
@@ -448,6 +454,9 @@ const LATER_RUST_DEPS: &[&str] = &[
     "prost-reflect",
     "protox",
     "tower",
+    "rumqttc",
+    "quick-xml",
+    "sendrook-soap",
 ];
 
 /// `(key, line)` of every entry of the root `[workspace.dependencies]` table.

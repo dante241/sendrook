@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-soap-envelope"
+description = "Enables the soap_envelope command without any pre-configured scope."
+commands.allow = ["soap_envelope"]
+
+[[permission]]
+identifier = "deny-soap-envelope"
+description = "Denies the soap_envelope command without any pre-configured scope."
+commands.deny = ["soap_envelope"]

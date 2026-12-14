@@ -3,7 +3,9 @@
 
 use std::collections::BTreeMap;
 
-use sendrook_model::{ErrorInfo, Id, MessageBody, OutgoingMessage, SioEmit};
+use sendrook_model::{
+    ErrorInfo, Id, MessageBody, MqttPublish, MqttSubscribe, OutgoingMessage, SioEmit,
+};
 use tauri::{Manager, Runtime, WebviewWindow};
 
 use crate::commands::request::send_context;
@@ -53,6 +55,48 @@ pub async fn session_emit<R: Runtime>(
         .state::<AppState>()
         .session(window.label(), &tab_id)?;
     handle.emit(emit).await.map_err(error_info)
+}
+
+/// Publishes MQTT message `publish` on the open session of tab `tab_id`.
+#[tauri::command]
+#[specta::specta]
+pub async fn session_publish<R: Runtime>(
+    window: WebviewWindow<R>,
+    tab_id: String,
+    publish: MqttPublish,
+) -> Result<(), ErrorInfo> {
+    let handle = window
+        .state::<AppState>()
+        .session(window.label(), &tab_id)?;
+    handle.publish(publish).await.map_err(error_info)
+}
+
+/// Subscribes the open MQTT session of tab `tab_id` to `subscribe`.
+#[tauri::command]
+#[specta::specta]
+pub async fn session_subscribe<R: Runtime>(
+    window: WebviewWindow<R>,
+    tab_id: String,
+    subscribe: MqttSubscribe,
+) -> Result<(), ErrorInfo> {
+    let handle = window
+        .state::<AppState>()
+        .session(window.label(), &tab_id)?;
+    handle.subscribe(subscribe).await.map_err(error_info)
+}
+
+/// Unsubscribes the open MQTT session of tab `tab_id` from topic filter `filter`.
+#[tauri::command]
+#[specta::specta]
+pub async fn session_unsubscribe<R: Runtime>(
+    window: WebviewWindow<R>,
+    tab_id: String,
+    filter: String,
+) -> Result<(), ErrorInfo> {
+    let handle = window
+        .state::<AppState>()
+        .session(window.label(), &tab_id)?;
+    handle.unsubscribe(filter).await.map_err(error_info)
 }
 
 /// Half-closes the request stream of the gRPC session of tab `tab_id`.

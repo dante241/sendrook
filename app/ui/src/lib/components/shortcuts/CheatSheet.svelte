@@ -33,6 +33,8 @@
       'new-request-grpc',
       'new-request-mcp',
       'new-request-socketio',
+      'new-request-mqtt',
+      'new-request-soap',
       'duplicate',
       'copy-curl',
       'request-code',

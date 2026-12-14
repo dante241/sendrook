@@ -178,6 +178,11 @@ const COMMANDS: &[&str] = &[
     "mcp_list",
     "mcp_call",
     "session_emit",
+    "session_publish",
+    "session_subscribe",
+    "session_unsubscribe",
+    "soap_operations",
+    "soap_envelope",
 ];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {

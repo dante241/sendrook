@@ -138,7 +138,10 @@ fn ac19_d_capability_adds_only_session_emit_and_the_contracts_list_it() {
         "allow-session-end",
         "allow-session-message",
         "allow-session-open",
+        "allow-session-publish",
         "allow-session-send",
+        "allow-session-subscribe",
+        "allow-session-unsubscribe",
     ];
     want.sort_unstable();
     assert_eq!(session, want, "{session:?}");

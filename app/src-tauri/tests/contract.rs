@@ -111,6 +111,31 @@ fn ac19_d_m8a_commands_have_the_contract_ts_signature_and_are_wired() {
     assert_wired_into_invoke_handler(M8A_SIGNATURES);
 }
 
+/// Commands of MQTT sessions (publish/subscribe/unsubscribe) and SOAP requests
+/// (operations/envelope).
+const M8B_COMMANDS: &[&str] = &[
+    "session_publish",
+    "session_subscribe",
+    "session_unsubscribe",
+    "soap_operations",
+    "soap_envelope",
+];
+
+/// Same shape as `M2_SIGNATURES`, for every MQTT and SOAP command.
+const M8B_SIGNATURES: &[(&str, &str, &str)] = &[
+    ("session_publish", "null", "{ tabId, publish }"),
+    ("session_subscribe", "null", "{ tabId, subscribe }"),
+    ("session_unsubscribe", "null", "{ tabId, filter }"),
+    ("soap_operations", "SoapServices", "{ id, refresh, draft }"),
+    ("soap_envelope", "string", "{ id, service, port, operation, draft }"),
+];
+
+#[test]
+fn ac15_g_m8b_commands_have_the_contract_ts_signature_and_are_wired() {
+    assert_ts_signatures(M8B_SIGNATURES);
+    assert_wired_into_invoke_handler(M8B_SIGNATURES);
+}
+
 /// Same shape as `M2_SIGNATURES`, for every command new in M6B.
 const M6B_SIGNATURES: &[(&str, &str, &str)] = &[
     ("load_check", "LoadPlan", "{ target, spec }"),
@@ -828,6 +853,7 @@ fn all_commands() -> BTreeSet<&'static str> {
         .chain(M7A_COMMANDS)
         .chain(M7B_COMMANDS)
         .chain(M8A_COMMANDS)
+        .chain(M8B_COMMANDS)
         .copied()
         .collect()
 }

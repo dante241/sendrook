@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-soap-operations"
+description = "Enables the soap_operations command without any pre-configured scope."
+commands.allow = ["soap_operations"]
+
+[[permission]]
+identifier = "deny-soap-operations"
+description = "Denies the soap_operations command without any pre-configured scope."
+commands.deny = ["soap_operations"]
