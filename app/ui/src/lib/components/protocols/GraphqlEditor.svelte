@@ -3,7 +3,9 @@
   // the sections (Query · Variables · Headers · Auth · Scripts · Settings · Docs) beside the response.
   // The engine owns the request: every change is one `request_edit`; query and variables text is sent
   // after a typing pause (and before Send / Save). Completion and lint follow the schema loaded for the
-  // request (`schemas`); lint only marks, Run always sends.
+  // request (`schemas`); lint only marks, Run always sends. When the chosen operation is a subscription,
+  // Run reads Subscribe / Stop: the engine opens a graphql-ws session for the tab and its message log
+  // takes the place of the response.
   import { untrack } from 'svelte';
   import { EditorView } from '@codemirror/view';
   import { autocompletion } from '@codemirror/autocomplete';
@@ -11,6 +13,8 @@
     Auth,
     Auth_Deserialize,
     Body_Deserialize,
+    GraphqlWsProtocol,
+    GraphqlWsSpec_Deserialize,
     RequestDraft_Serialize,
     RequestEdit_Deserialize,
     RequestKind,
@@ -21,12 +25,13 @@
   import { graphqlExtensions, graphqlHighlightStyle, operationsOf, setSchema, type OperationType } from '../../cm/graphql';
   import { updateVariableContext, variableExtensions } from '../../cm/variables';
   import { executeCommand } from '../../commands';
-  import { t } from '../../i18n';
+  import { t, tCode } from '../../i18n';
   import { errorInfo, ipc } from '../../ipc';
   import { schemas } from '../../stores/graphql-schema';
   import { layout } from '../../stores/layout';
   import { notify } from '../../stores/notify';
   import { responses } from '../../stores/responses';
+  import { clearLog, sessions, setSubscription } from '../../stores/session';
   import { tabs } from '../../stores/tabs';
   import { vars } from '../../stores/vars';
   import { findParent, workspace } from '../../stores/workspace';
@@ -34,6 +39,9 @@
   import { kindLook } from '../../ui/method';
   import PopUp from '../../ui/PopUp.svelte';
   import SectionTabs from '../../ui/SectionTabs.svelte';
+  import Card from '../../ui/Card.svelte';
+  import FormRow from '../../ui/FormRow.svelte';
+  import TextField from '../../ui/TextField.svelte';
   import AuthEditor from '../auth/AuthEditor.svelte';
   import InheritedAuth from '../auth/InheritedAuth.svelte';
   import ItemConfigDialog from '../config/ItemConfigDialog.svelte';
@@ -45,9 +53,10 @@
   import ScriptsPanel from '../scripts/ScriptsPanel.svelte';
   import TemplateOverlay from '../template/TemplateOverlay.svelte';
   import GraphqlDocs, { type DocsFocus } from './GraphqlDocs.svelte';
+  import MessageLog from './MessageLog.svelte';
   import type { ProtocolEditorProps } from './index';
 
-  let { id, initial = null, response }: ProtocolEditorProps = $props();
+  let { id, tabId, initial = null, response }: ProtocolEditorProps = $props();
 
   type Section = 'query' | 'variables' | 'headers' | 'auth' | 'scripts' | 'settings' | 'docs';
   type GraphqlBody = Extract<Body_Deserialize, { type: 'graphql' }>;
@@ -100,6 +109,9 @@
   });
   const tabItem = $derived($tabs.items.find((tab) => tab.requestId === id));
   const sending = $derived(tabItem !== undefined && $responses[tabItem.id]?.state === 'sending');
+  const tab = $derived(tabId ?? tabItem?.id ?? '');
+  const session = $derived($sessions[tab]);
+  const subscribed = $derived(session?.state === 'live' || session?.state === 'connecting');
 
   /** Number of variables in the Variables object; none while it is empty or not an object yet. */
   const variableCount = $derived.by(() => {
@@ -149,6 +161,38 @@
     return options;
   });
   const subscribes = $derived(operations.some((o) => o.type === 'subscription'));
+  /** The operation Run runs: the chosen one, or the document's only one. */
+  const chosen = $derived(operations.find((o) => o.name === operationName) ?? (operations.length === 1 ? operations[0] : undefined));
+  const subscription = $derived(chosen?.type === 'subscription');
+  $effect(() => {
+    const requestId = id;
+    setSubscription(requestId, subscription);
+    return () => setSubscription(requestId, false);
+  });
+  /** The message log replaces the response while subscribed, and after it while a subscription is chosen. */
+  const showLog = $derived(subscribed || (subscription && session !== undefined && session.state !== 'idle'));
+  const closeError = $derived.by(() => {
+    const error = session?.error;
+    return error ? tCode(error.code, { message: error.message, ...error.detail }) : '';
+  });
+  const runLabel = $derived(
+    sending ? 'editor-cancel' : subscribed ? 'graphql-stop' : subscription ? 'graphql-subscribe' : 'graphql-run',
+  );
+
+  const graphqlWs = $derived<GraphqlWsSpec_Deserialize>(request?.graphql_ws ?? {});
+  const wsProtocols = $derived<{ value: GraphqlWsProtocol; label: string }[]>([
+    { value: 'auto', label: t('graphql-ws-protocol-auto') },
+    { value: 'transport_ws', label: t('graphql-ws-protocol-transport-ws') },
+    { value: 'legacy', label: t('graphql-ws-protocol-legacy') },
+  ]);
+  /** Edits the subscription settings; empty fields are left out, and no field left removes the block. */
+  function editGraphqlWs(change: { url?: string; protocol?: GraphqlWsProtocol; init_payload?: string }) {
+    const next: GraphqlWsSpec_Deserialize = { ...graphqlWs, ...change };
+    if (!next.url) delete next.url;
+    if (!next.protocol || next.protocol === 'auto') delete next.protocol;
+    if (!next.init_payload) delete next.init_payload;
+    void edit({ GraphqlWs: Object.keys(next).length ? next : null });
+  }
   /** The Variables text on one line, for the foot under the query. */
   const variablesLine = $derived(variables.replace(/\s+/g, ' ').trim());
 
@@ -412,8 +456,8 @@
         onchange={pickOperation}
       />
     </span>
-    <Button testid="graphql-run" variant="default" size="lg" disabled={!request} onclick={(e) => press(e, sending ? 'cancel' : 'send')}>
-      {t(sending ? 'editor-cancel' : 'graphql-run')}
+    <Button testid="graphql-run" variant="default" size="lg" disabled={!request} onclick={(e) => press(e, sending || subscribed ? 'cancel' : 'send')}>
+      {t(runLabel)}
     </Button>
   </div>
 
@@ -426,7 +470,9 @@
           oncommit={(ratio) => layout.setSizes({ split_ratio: ratio })}
         >
           {#snippet first()}{@render parts()}{/snippet}
-          {#snippet second()}{@render response()}{/snippet}
+          {#snippet second()}
+            {#if showLog}{@render subscriptionLog()}{:else}{@render response()}{/if}
+          {/snippet}
         </SplitPane>
       {:else}
         {@render parts()}
@@ -442,6 +488,60 @@
     <ItemConfigDialog id={configuring} onclose={() => (configuring = null)} />
   {/if}
 </section>
+
+{#snippet subscriptionLog()}
+  <div class="subscription" data-testid="graphql-subscription">
+    {#if closeError}<p class="close-err" role="alert">{closeError}</p>{/if}
+    <MessageLog
+      variant="graphql"
+      tabId={tab}
+      rows={session?.rows ?? []}
+      closed={session?.closed ?? null}
+      clear={() => clearLog(tab)}
+    />
+  </div>
+{/snippet}
+
+{#snippet wsSettings()}
+  {@const uid = `graphql-ws-${id}`}
+  <div class="pad">
+    <Card testid="graphql-ws-group">
+      <FormRow label={t('graphql-ws-group')} heading />
+      <FormRow label={t('graphql-ws-url')} id="{uid}-url" grow>
+        <TextField
+          testid="graphql-ws-url"
+          mono
+          spellcheck="false"
+          autocomplete="off"
+          aria-labelledby="{uid}-url"
+          placeholder={t('graphql-ws-url-placeholder')}
+          value={graphqlWs.url ?? ''}
+          onchange={(e) => editGraphqlWs({ url: e.currentTarget.value.trim() })}
+        />
+      </FormRow>
+      <FormRow label={t('graphql-ws-protocol')} id="{uid}-protocol">
+        <PopUp
+          testid="graphql-ws-protocol"
+          value={graphqlWs.protocol ?? 'auto'}
+          options={wsProtocols}
+          title={t('graphql-ws-protocol-hint')}
+          aria-labelledby="{uid}-protocol"
+          onchange={(protocol) => editGraphqlWs({ protocol })}
+        />
+      </FormRow>
+      <FormRow label={t('graphql-ws-init')} id="{uid}-init" grow>
+        <textarea
+          class="input mono init"
+          data-testid="graphql-ws-init"
+          spellcheck="false"
+          aria-labelledby="{uid}-init"
+          value={graphqlWs.init_payload ?? ''}
+          onchange={(e) => editGraphqlWs({ init_payload: e.currentTarget.value })}
+        ></textarea>
+      </FormRow>
+    </Card>
+  </div>
+{/snippet}
 
 {#snippet parts()}
   {#if request}
@@ -489,6 +589,7 @@
             />{/key}
         {:else if section === 'settings'}
           {#key revision}<RequestSettings {id} />{/key}
+          {@render wsSettings()}
         {:else if !docsAside}
           <GraphqlDocs {id} focus={docsFocus} />
         {/if}
@@ -622,5 +723,24 @@
   .hint {
     flex: none;
     margin-inline-start: auto;
+  }
+  /* The result pane of a subscription: the coded close error over the message log. */
+  .subscription {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-block-size: 0;
+  }
+  .close-err {
+    flex: none;
+    margin: 0;
+    padding: var(--s1) var(--s3);
+    color: var(--err);
+  }
+  .init {
+    inline-size: 100%;
+    block-size: calc(var(--s1) * 14);
+    font-size: var(--fs-mono);
+    resize: vertical;
   }
 </style>

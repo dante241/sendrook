@@ -1,9 +1,10 @@
-// Live sessions by tab (WebSocket, SSE, gRPC calls): the request pane's Connect / Invoke / Disconnect
-// and the composer go through here. `connect` listens on `session://<tab>` before `session_open`, so no
+// Live sessions by tab (WebSocket, SSE, Socket.IO, gRPC calls, GraphQL subscriptions): the request pane's
+// Connect / Invoke / Subscribe / Disconnect and the composer go through here. `connect` listens on
+// `session://<tab>` before `session_open`, so no
 // event is missed; the events (open, message, reconnecting, status, closed) fold into `sessions[tab]`.
 
 import { writable } from 'svelte/store';
-import type { GrpcStatus, OutgoingMessage, SessionEvent, SessionHandshake, SessionMessage, SioEmit } from '../bindings';
+import type { ErrorInfo, GrpcStatus, OutgoingMessage, SessionEvent, SessionHandshake, SessionMessage, SioEmit } from '../bindings';
 import { ipc, listenWindow, type Unlisten } from '../ipc';
 
 export type SessionState = 'idle' | 'connecting' | 'live' | 'closed';
@@ -22,6 +23,8 @@ export interface Session {
   handshake: SessionHandshake | null;
   /** The final status of a gRPC call. */
   status: GrpcStatus | null;
+  /** The engine's error when the session ended on one (a rejected subscription…). */
+  error: ErrorInfo | null;
 }
 
 const IDLE: Session = {
@@ -33,6 +36,7 @@ const IDLE: Session = {
   closed: null,
   handshake: null,
   status: null,
+  error: null,
 };
 
 /** Messages the engine keeps per session (its log ring); the view keeps the same newest ones. */
@@ -98,7 +102,12 @@ function onEvent(tab: string, e: SessionEvent) {
           sse_event: null,
           sse_id: null,
         };
-        return { state: 'closed', closed: { code: e.code ?? null, reason: e.reason ?? null }, rows: logged ? s.rows : append(s.rows, row) };
+        return {
+          state: 'closed',
+          closed: { code: e.code ?? null, reason: e.reason ?? null },
+          error: e.by.kind === 'error' ? e.by.error : null,
+          rows: logged ? s.rows : append(s.rows, row),
+        };
       });
       stopListening(tab);
   }
@@ -127,6 +136,16 @@ export async function connect(tab: string, requestId: string): Promise<void> {
     throw e;
   }
 }
+
+/** Requests whose chosen GraphQL operation is a subscription (the GraphQL editor reports it): Send subscribes them. */
+const subscriptionRequests = new Set<string>();
+
+export function setSubscription(requestId: string, on: boolean) {
+  if (on) subscriptionRequests.add(requestId);
+  else subscriptionRequests.delete(requestId);
+}
+
+export const isSubscription = (requestId: string): boolean => subscriptionRequests.has(requestId);
 
 /** Closes the session of tab `tab`. */
 export async function disconnect(tab: string): Promise<void> {

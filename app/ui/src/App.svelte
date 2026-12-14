@@ -58,7 +58,7 @@
   import { historyMode, historyNow, historySelected } from './lib/stores/history-view';
   import { docsTarget, treeSelection, view } from './lib/stores/view';
   import { findNode, newRequestName, requestKindOf, workspace } from './lib/stores/workspace';
-  import { connect as connectSession, disconnect as disconnectSession, sessions } from './lib/stores/session';
+  import { connect as connectSession, disconnect as disconnectSession, isSubscription, sessions } from './lib/stores/session';
   import { loadGraphqlEditor, loadGrpcEditor, loadMcpEditor, loadRealtimeEditor, sendComposer } from './lib/components/protocols';
   import { connect as connectMcp, disconnect as disconnectMcp, mcpSessions } from './lib/stores/mcp';
   import { dropTrustQuestion, sendWithTrust, trustQuestion } from './lib/trust';
@@ -489,14 +489,15 @@
   };
 
   /**
-   * Send (Mod+Enter) by kind: HTTP and GraphQL send the request; WebSocket, Socket.IO, SSE and gRPC connect
+   * Send (Mod+Enter) by kind: HTTP and GraphQL send the request, a GraphQL subscription subscribes like
+   * WebSocket, Socket.IO, SSE and gRPC, which connect
    * when no session is open (an open WebSocket, Socket.IO or streaming gRPC call sends from its composer, an
    * open SSE stream only receives); MCP connects like its Connect button, through the trust prompt, and does nothing once
    * connected.
    */
   async function sendByKind(tab: string, requestId: string) {
     const kind = kindOf(requestId);
-    if (kind === 'http' || kind === 'graphql') return sendTab(tab, requestId);
+    if (kind === 'http' || (kind === 'graphql' && !isSubscription(requestId))) return sendTab(tab, requestId);
     if (kind === 'mcp') {
       if (mcpLive(tab)) return;
       await commitEdits();
