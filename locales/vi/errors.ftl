@@ -247,7 +247,13 @@ script-no_environment = Chưa chọn environment nên script ở { $location } k
 script-skipped_untrusted = Đã bỏ qua { $count } script vì workspace này chưa được tin cậy
 script-body_truncated = Script ở { $location } chỉ thấy { $limit } byte đầu của body response
 script-logs_truncated = Output console của script ở { $location } bị cắt sau { $limit } dòng
-workspace-trust_required = { $name } có { $total } script; hãy tin cậy workspace để chạy chúng
+workspace-trust_required = { $commands ->
+    [0] { $name } có { $total } script; hãy tin cậy workspace để chạy chúng
+   *[other] { $total ->
+        [0] { $name } có { $commands } lệnh cục bộ; hãy tin cậy workspace để chạy chúng
+       *[other] { $name } có { $total } script và { $commands } lệnh cục bộ; hãy tin cậy workspace để chạy chúng
+        }
+    }
 workspace-script_kept = Script Postman { $listen } ở { $location } được giữ lại nhưng không chạy
 
 run-data_unsupported = { $path }: file dữ liệu phải là .csv hoặc .json, không phải .{ $extension }
@@ -323,3 +329,25 @@ http-cancelled = Request đã bị huỷ
 session-post_skipped = Script sau phản hồi và assertion không chạy với kết nối sống
 run-kind_skipped = Đã bỏ qua một request { $kind }; lần chạy chỉ gửi request HTTP và GraphQL
 export-kind_skipped = Một request { $kind } không được đưa vào bản export
+grpc-h2_required = Server không dùng HTTP/2, mà gRPC cần HTTP/2
+grpc-reflection_unavailable = Server không hỗ trợ reflection ({ $status }); hãy thêm file .proto của nó
+grpc-proto_not_found = Không tìm thấy file .proto { $file }
+grpc-proto_invalid = { $file } dòng { $line }, cột { $column }: { $message }
+grpc-method_not_found = Method { $method } không có trong danh sách service
+grpc-message_invalid = Message không hợp lệ (dòng { $line }, cột { $column }): { $message }
+grpc-metadata_invalid = Giá trị của metadata nhị phân { $name } không phải base64 hợp lệ
+grpc-message_too_large = Message dài { $bytes } byte, vượt giới hạn { $max }
+grpc-compression_unsupported = Server gửi message nén bằng { $encoding }, kiểu nén này chưa được hỗ trợ
+grpc-header_reserved = Header { $name } do gRPC tự đặt; giá trị của bạn không được gửi
+grpc-auth_unsupported = Auth { $type } không dùng được với gRPC; lời gọi đã gửi không kèm auth
+mcp-spawn_failed = Không khởi động được { $program }: { $reason }
+mcp-server_exited = Server MCP đã thoát (mã { $code }): { $stderr }
+mcp-http_status = Server MCP trả về mã HTTP { $status }
+mcp-rpc_error = Server MCP trả về lỗi { $code }: { $message }
+mcp-arguments_invalid = Arguments không phải JSON hợp lệ (dòng { $line }, cột { $column })
+mcp-timeout = Server MCP không trả lời { $method } kịp thời
+mcp-version_unsupported = Server MCP dùng phiên bản giao thức { $version }, phiên bản này chưa được hỗ trợ
+mcp-call_missing = Hãy chọn một tool, resource hoặc prompt để gọi
+mcp-input_required = Server cần thêm dữ liệu đầu vào; hãy trả lời trong một MCP client hỗ trợ việc này
+mcp-list_truncated = Chỉ hiện 1000 mục { $kind } đầu tiên
+import-grpc_proto_not_imported = File .proto của một request gRPC không được import; hãy thêm chúng trong request

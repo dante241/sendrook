@@ -167,6 +167,8 @@ impl Mapper {
         Ok(Request {
             kind: crate::kind_of(&body),
             realtime: None,
+            grpc: None,
+            mcp: None,
             id: Id::new(),
             name,
             method,

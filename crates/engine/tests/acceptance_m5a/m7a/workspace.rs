@@ -104,7 +104,7 @@ async fn ac02_d_newer_manifest_is_read_only_and_save_refused() {
 #[tokio::test(flavor = "multi_thread")]
 async fn ac02_e_unknown_kind_or_body_type_warns_for_that_file_only() {
     for (target, from, to) in [
-        ("countries", "kind: graphql", "kind: grpc"),
+        ("countries", "kind: graphql", "kind: soap"),
         ("get_json", "type: none", "type: soap"),
     ] {
         let fx = proto_with(|ws, ids| {

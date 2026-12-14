@@ -1,0 +1,28 @@
+[package]
+name = "sendrook-mcp"
+description = "Sendrook MCP client: stdio and Streamable HTTP transports, JSON-RPC session"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+sendrook-model.workspace = true
+sendrook-http.workspace = true
+bytes.workspace = true
+futures-util.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["process", "io-util"] }
+tokio-util.workspace = true
+url.workspace = true
+
+[features]
+# Local MCP servers for tests: HTTP on std::net and the Node stdio script.
+fixture = []
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["full", "test-util"] }

@@ -279,6 +279,8 @@ impl Parser {
         Request {
             kind: crate::kind_of(&body),
             realtime: None,
+            grpc: None,
+            mcp: None,
             id: Id::new(),
             name: text(node.get("name")),
             method: method.to_owned(),

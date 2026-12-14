@@ -332,7 +332,10 @@ impl Engine {
         let (plan, gate, pre_scripted) = {
             let s = self.session().await?;
             let kind = current(&s, id)?.request.kind;
-            if matches!(kind, RequestKind::Websocket | RequestKind::Sse) {
+            if matches!(
+                kind,
+                RequestKind::Websocket | RequestKind::Sse | RequestKind::Grpc | RequestKind::Mcp
+            ) {
                 return Err(EngineError::SendKindUnsupported { kind });
             }
             let plan = chain::plan(&s, id, &ctx, &files)?;

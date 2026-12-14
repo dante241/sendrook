@@ -488,6 +488,8 @@ pub fn request(name: &str, kind: RequestKind, method: &str, url: &str) -> Reques
     Request {
         kind,
         realtime: None,
+        grpc: None,
+        mcp: None,
         id: Id::new(),
         name: name.into(),
         method: method.into(),

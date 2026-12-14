@@ -54,6 +54,8 @@ pub(crate) fn probe(of: &Request) -> Request {
     Request {
         kind: Default::default(),
         realtime: None,
+        grpc: None,
+        mcp: None,
         id: of.id,
         name: of.name.clone(),
         method: of.method.clone(),

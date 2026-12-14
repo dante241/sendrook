@@ -1,6 +1,8 @@
-//! Live WebSocket and SSE sessions of request tabs.
+//! Live WebSocket, SSE, gRPC and MCP sessions of request tabs. The gRPC and MCP
+//! drivers (`crate::grpc`, `crate::mcp`) use the `Registry` API: `claim`, `cmds`,
+//! `log`, `release` and `mcp`.
 
-mod history;
+pub(crate) mod history;
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -12,6 +14,7 @@ use base64::engine::general_purpose::STANDARD;
 use futures_util::{SinkExt, StreamExt};
 use sendrook_http::sse::{MAX_EVENT_BYTES, Parser, SseEvent};
 use sendrook_http::{HttpError, Io, ws};
+use sendrook_mcp::client::Client;
 use sendrook_model::{
     CloseBy, Diagnostic, ErrorInfo, HeaderOrigin, Id, MessageBody, MessageDir, MessageFormat,
     MessageKind, OutgoingMessage, RequestKind, ResolvedHeader, Response, ResponseBody, SendContext,
@@ -50,7 +53,8 @@ pub const SSE_DEFAULT_RETRY_MS: u64 = 3_000;
 const BACKOFF_S: [u64; 6] = [1, 2, 4, 8, 16, 30];
 
 type Ws = WebSocketStream<Box<dyn Io>>;
-type Cmd = (SessionCmd, oneshot::Sender<Result<(), EngineError>>);
+/// A command of a session handle and where its outcome goes.
+pub(crate) type Cmd = (SessionCmd, oneshot::Sender<Result<(), EngineError>>);
 type Chunks = mpsc::Receiver<Result<Bytes, HttpError>>;
 
 /// An open connection of a session.
@@ -120,9 +124,12 @@ struct Tab {
     last_us: u64,
 }
 
-struct Live {
-    cmds: mpsc::Sender<Cmd>,
-    stop: CancellationToken,
+/// The running session of a tab.
+pub(crate) struct Live {
+    pub(crate) cmds: mpsc::Sender<Cmd>,
+    pub(crate) stop: CancellationToken,
+    /// The client of an MCP session, for list and call.
+    pub(crate) mcp: Option<Arc<Client>>,
 }
 
 #[derive(Default)]
@@ -148,7 +155,7 @@ impl Registry {
     }
 
     /// Claims `tab` for a new session; its log starts empty, `seq` keeps growing.
-    fn claim(&self, tab: &str, live: Live) -> Result<u64, EngineError> {
+    pub(crate) fn claim(&self, tab: &str, live: Live) -> Result<u64, EngineError> {
         let mut state = self.state();
         state.generations += 1;
         let generation = state.generations;
@@ -164,7 +171,7 @@ impl Registry {
     }
 
     /// The session `generation` of `tab` ended; a tab that never logged is dropped.
-    fn release(&self, tab: &str, generation: u64) {
+    pub(crate) fn release(&self, tab: &str, generation: u64) {
         let mut state = self.state();
         let Some(t) = state
             .tabs
@@ -179,7 +186,8 @@ impl Registry {
         }
     }
 
-    fn cmds(&self, tab: &str, generation: u64) -> Option<mpsc::Sender<Cmd>> {
+    /// The command channel of session `generation` of `tab`, while it is open.
+    pub(crate) fn cmds(&self, tab: &str, generation: u64) -> Option<mpsc::Sender<Cmd>> {
         let state = self.state();
         let t = state.tabs.get(tab).filter(|t| t.generation == generation)?;
         t.live.as_ref().map(|l| l.cmds.clone())
@@ -187,7 +195,13 @@ impl Registry {
 
     /// Logs a message of session `generation` of `tab`: its `seq` and time; `None` when
     /// the tab no longer belongs to that session (forgotten or taken over).
-    fn log(&self, tab: &str, generation: u64, binary: bool, data: &Bytes) -> Option<(u64, u64)> {
+    pub(crate) fn log(
+        &self,
+        tab: &str,
+        generation: u64,
+        binary: bool,
+        data: &Bytes,
+    ) -> Option<(u64, u64)> {
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |d| d.as_micros() as u64);
@@ -206,6 +220,12 @@ impl Registry {
             t.log_bytes -= old.data.len();
         }
         Some((t.last_seq, t.last_us))
+    }
+
+    /// The MCP client of the session open in `tab`, if it is an MCP session.
+    pub(crate) fn mcp(&self, tab: &str) -> Option<Arc<Client>> {
+        let state = self.state();
+        (state.tabs.get(tab)?.live.as_ref()?.mcp).clone()
     }
 }
 
@@ -237,6 +257,11 @@ impl SessionHandle {
             return Err(EngineError::SessionCloseCodeInvalid { code });
         }
         self.call(SessionCmd::Close { code, reason }).await
+    }
+
+    /// Half-closes the request stream of a client or bidi gRPC call.
+    pub async fn end_stream(&self) -> Result<(), EngineError> {
+        self.call(SessionCmd::EndStream).await
     }
 
     fn cmds(&self) -> Result<mpsc::Sender<Cmd>, EngineError> {
@@ -375,6 +400,7 @@ impl Run {
             size: data.len() as u64,
             sse_event,
             sse_id,
+            rpc: None,
         };
         if let Some(entry) = self
             .entry
@@ -393,6 +419,11 @@ impl Run {
             RequestKind::Sse => EngineError::SessionReceiveOnly,
             _ => EngineError::SessionNotOpen,
         }
+    }
+
+    /// The answer to `EndStream`: WebSocket and SSE sessions have no request stream.
+    fn no_stream(&self) -> EngineError {
+        EngineError::SendKindUnsupported { kind: self.kind }
     }
 
     async fn note(&self, kind: MessageKind) {
@@ -479,6 +510,9 @@ impl Run {
                         Some((SessionCmd::Send(_), reply)) => {
                             let _ = reply.send(Err(self.refused()));
                         }
+                        Some((SessionCmd::EndStream, reply)) => {
+                            let _ = reply.send(Err(self.no_stream()));
+                        }
                         None => return Err((None, None, CloseBy::Cancelled)),
                     },
                     () = &mut wait => break,
@@ -554,6 +588,9 @@ impl Run {
                         let _ = tokio::time::timeout(Duration::from_secs(1), drain).await;
                         return End::Closed(Some(code), reason, CloseBy::Client);
                     }
+                    Some((SessionCmd::EndStream, reply)) => {
+                        let _ = reply.send(Err(self.no_stream()));
+                    }
                 },
                 () = tick => {
                     if ws.send(Message::Ping(Bytes::new())).await.is_err() {
@@ -622,6 +659,9 @@ impl Run {
                         let _ = reply.send(Ok(()));
                         return End::Closed(None, None, CloseBy::Client);
                     }
+                    Some((SessionCmd::EndStream, reply)) => {
+                        let _ = reply.send(Err(self.no_stream()));
+                    }
                 },
                 chunk = chunks.recv() => match chunk {
                     Some(Ok(bytes)) => {
@@ -679,8 +719,17 @@ impl Engine {
     ) -> Result<SessionHandle, EngineError> {
         let request = self.request(id).await?.request;
         let kind = request.kind;
-        if !matches!(kind, RequestKind::Websocket | RequestKind::Sse) {
-            return Err(EngineError::SendKindUnsupported { kind });
+        match kind {
+            RequestKind::Websocket | RequestKind::Sse => {}
+            RequestKind::Grpc => {
+                return crate::grpc::open(self, tab_id, id, ctx, events, cancel).await;
+            }
+            RequestKind::Mcp => {
+                return crate::mcp::open(self, tab_id, id, ctx, events, cancel).await;
+            }
+            RequestKind::Http | RequestKind::Graphql => {
+                return Err(EngineError::SendKindUnsupported { kind });
+            }
         }
         let realtime = request.realtime.unwrap_or_default();
         let stop = cancel.child_token();
@@ -688,6 +737,7 @@ impl Engine {
         let live = Live {
             cmds,
             stop: stop.clone(),
+            mcp: None,
         };
         let generation = self.live_sessions.claim(tab_id, live)?;
         let engine = self.share();

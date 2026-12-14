@@ -49,6 +49,8 @@ fn layered_workspace(dir: &Path, ws_timeout: Option<u64>, url: &str) -> (Id, Id)
     let request = Request {
         kind: Default::default(),
         realtime: None,
+        grpc: None,
+        mcp: None,
         id: Id::new(),
         name: "slow".into(),
         method: "GET".into(),

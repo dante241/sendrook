@@ -42,6 +42,7 @@ mod m5c;
 mod m6a;
 mod m6b;
 mod m7a;
+mod m7b;
 mod pipeline;
 mod send_request;
 mod store;

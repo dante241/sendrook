@@ -1,8 +1,9 @@
-//! Request kinds beyond plain HTTP (GraphQL, WebSocket, SSE) and the live-session DTOs.
+//! Request kinds beyond plain HTTP (GraphQL, WebSocket, SSE, gRPC, MCP) and the
+//! live-session DTOs.
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Diagnostic, ErrorInfo, Extra, SentRequest, Timing, TlsInfo};
+use crate::{Diagnostic, ErrorInfo, Extra, KeyValue, SentRequest, Timing, TlsInfo};
 
 /// What a request file describes; `Http` is the default and is not written.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -14,6 +15,8 @@ pub enum RequestKind {
     Graphql,
     Websocket,
     Sse,
+    Grpc,
+    Mcp,
 }
 
 impl RequestKind {
@@ -23,8 +26,214 @@ impl RequestKind {
 
     /// The workspace format version a request of this kind needs, if above the base.
     pub fn min_format_version(&self) -> Option<u32> {
-        (!self.is_http()).then_some(7)
+        match self {
+            Self::Http => None,
+            Self::Graphql | Self::Websocket | Self::Sse => Some(7),
+            Self::Grpc | Self::Mcp => Some(8),
+        }
     }
+}
+
+/// A saved gRPC call: where the descriptors come from, the method and the message.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct GrpcSpec {
+    #[serde(default)]
+    pub source: GrpcSource,
+    /// `pkg.Service/Method`.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub method: String,
+    /// JSON text of the request message; may hold templates.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub message: String,
+    #[serde(flatten)]
+    pub extra: Extra,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum GrpcSource {
+    #[default]
+    Reflection,
+    Proto {
+        files: Vec<String>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        import_paths: Vec<String>,
+    },
+}
+
+/// A saved MCP connection and the call last prepared on it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct McpSpec {
+    pub transport: McpTransport,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub call: Option<McpCall>,
+    #[serde(flatten)]
+    pub extra: Extra,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum McpTransport {
+    /// A local command speaking JSON-RPC on stdin/stdout.
+    Stdio {
+        command: String,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        env: Vec<KeyValue>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        cwd: Option<String>,
+        #[serde(flatten)]
+        extra: Extra,
+    },
+    /// Streamable HTTP at the request URL.
+    Http {
+        #[serde(flatten)]
+        extra: Extra,
+    },
+}
+
+impl McpTransport {
+    /// `Stdio` running `command`, without env, cwd or extra keys.
+    pub fn stdio(command: impl Into<String>) -> Self {
+        Self::Stdio {
+            command: command.into(),
+            env: vec![],
+            cwd: None,
+            extra: Extra::new(),
+        }
+    }
+
+    /// `Http` without extra keys.
+    pub fn http() -> Self {
+        Self::Http {
+            extra: Extra::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct McpCall {
+    pub kind: McpCallKind,
+    pub name: String,
+    /// JSON text of the arguments; may hold templates.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub arguments: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "snake_case")]
+pub enum McpCallKind {
+    Tool,
+    Resource,
+    Prompt,
+}
+
+/// The services of a descriptor pool, sorted by service name then declaration order.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct GrpcServices {
+    pub fetched_unix_ms: u64,
+    pub services: Vec<GrpcServiceInfo>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct GrpcServiceInfo {
+    pub name: String,
+    pub methods: Vec<GrpcMethodInfo>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct GrpcMethodInfo {
+    pub name: String,
+    pub path: String,
+    pub kind: GrpcMethodKind,
+    pub input: String,
+    pub output: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "snake_case")]
+pub enum GrpcMethodKind {
+    Unary,
+    Server,
+    Client,
+    Bidi,
+}
+
+/// Final status of a gRPC call; `name` is the standard code name (`OK`, `CANCELLED`, …).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct GrpcStatus {
+    pub code: u32,
+    pub name: String,
+    pub message: String,
+    pub trailers: Vec<(String, String)>,
+    pub details_json: Option<String>,
+}
+
+/// What an MCP server said about itself on connect.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct McpServerInfo {
+    pub era: McpEra,
+    pub protocol_version: String,
+    pub name: String,
+    pub version: String,
+    pub tools: bool,
+    pub resources: bool,
+    pub prompts: bool,
+    pub instructions: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "snake_case")]
+pub enum McpEra {
+    Modern,
+    Legacy,
+}
+
+/// One tool, resource or prompt of an MCP server.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct McpEntry {
+    pub name: String,
+    pub title: Option<String>,
+    pub description: Option<String>,
+    /// Tool: `inputSchema`; prompt: a JSON Schema object built from its arguments.
+    pub schema_json: Option<String>,
+    pub uri: Option<String>,
+    pub mime_type: Option<String>,
+    pub destructive: bool,
+    pub read_only: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct McpCallResult {
+    /// Pretty JSON, 2-space indent.
+    pub result_json: String,
+    pub is_error: bool,
+    pub input_required: bool,
+    pub elapsed_ms: u64,
+}
+
+/// JSON-RPC facts of a logged MCP line.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct RpcInfo {
+    pub method: Option<String>,
+    pub id: Option<String>,
+    pub elapsed_ms: Option<u64>,
+    pub error_code: Option<i64>,
 }
 
 /// Connection settings and saved messages of a WebSocket/SSE request.
@@ -91,6 +300,12 @@ pub enum SessionEvent {
         reason: Option<String>,
         by: CloseBy,
     },
+    /// Final status of a gRPC call.
+    Status(GrpcStatus),
+    /// An MCP session finished its handshake.
+    Ready {
+        server: McpServerInfo,
+    },
 }
 
 /// The request sent and the response head that opened a session.
@@ -120,6 +335,8 @@ pub struct SessionMessage {
     pub size: u64,
     pub sse_event: Option<String>,
     pub sse_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rpc: Option<RpcInfo>,
 }
 
 /// Whether a logged message was sent, received, or is a note of the session itself.
@@ -148,6 +365,12 @@ pub enum MessageKind {
     Event,
     Comment,
     Reconnect,
+    /// A gRPC message; preview = one-line JSON.
+    Data,
+    /// A JSON-RPC line, verbatim.
+    Rpc,
+    /// A stderr line of a stdio server (≤ 4 KiB).
+    Stderr,
 }
 
 /// Who ended a session.
@@ -178,6 +401,8 @@ pub enum SessionCmd {
         code: Option<u16>,
         reason: Option<String>,
     },
+    /// Half-closes the request stream of a client/bidi gRPC call.
+    EndStream,
 }
 
 /// Full body of one logged message.

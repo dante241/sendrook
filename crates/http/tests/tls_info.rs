@@ -2,6 +2,8 @@
 //! trusted roots. Local servers only.
 
 mod common;
+#[path = "tls_info/h2_connect.rs"]
+mod h2_connect;
 
 use std::convert::Infallible;
 use std::net::SocketAddr;

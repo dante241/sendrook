@@ -623,6 +623,7 @@ fn ac24_a_trust_required_error_code_and_args() {
             collection: true,
             folders: 1,
             requests: 1,
+            commands: 0,
         },
         origin: TrustOrigin::Git,
         name: "team-api".into(),

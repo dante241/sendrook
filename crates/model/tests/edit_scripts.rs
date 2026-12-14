@@ -22,6 +22,8 @@ fn request() -> Request {
         disabled_auto_headers: vec![],
         body: Body::None,
         realtime: None,
+        grpc: None,
+        mcp: None,
         auth: Auth::Inherit,
         settings: RequestSettings::default(),
         description: String::new(),

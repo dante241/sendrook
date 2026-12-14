@@ -46,6 +46,8 @@ fn request(auth: Auth) -> Request {
     Request {
         kind: Default::default(),
         realtime: None,
+        grpc: None,
+        mcp: None,
         id: Id::new(),
         name: "r".into(),
         method: "GET".into(),

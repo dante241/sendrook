@@ -2,8 +2,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::{
-    Assertion, Auth, Body, Extra, KeyValue, RawLang, RealtimeSpec, Request, RequestKind,
-    RequestSettings, Scripts, url,
+    Assertion, Auth, Body, Extra, GrpcSpec, KeyValue, McpSpec, McpTransport, RawLang, RealtimeSpec,
+    Request, RequestKind, RequestSettings, Scripts, url,
 };
 
 /// One user edit of a request, applied by [`Request::apply`].
@@ -26,6 +26,8 @@ pub enum RequestEdit {
     /// Changes the request kind, converting the body without losing data.
     Kind(RequestKind),
     Realtime(Option<RealtimeSpec>),
+    Grpc(Option<GrpcSpec>),
+    Mcp(Option<McpSpec>),
 }
 
 impl Request {
@@ -70,12 +72,16 @@ impl Request {
             RequestEdit::Assertions(v) => self.assertions = v,
             RequestEdit::Kind(v) => self.change_kind(v),
             RequestEdit::Realtime(v) => self.realtime = v,
+            RequestEdit::Grpc(v) => self.grpc = v,
+            RequestEdit::Mcp(v) => self.mcp = v,
         }
     }
 
     /// GraphQL lifts a Raw JSON `{query, variables, operationName}` body (else starts
     /// empty) and sends `POST`; HTTP lowers a GraphQL body to pretty Raw JSON;
-    /// WebSocket/SSE keep body and method and get default realtime settings.
+    /// WebSocket/SSE keep body and method and get default realtime settings; gRPC gets
+    /// a default spec and MCP a transport chosen by the URL scheme (HTTP for
+    /// `http(s)://`, else stdio). Specs already there are kept, whatever the kind.
     fn change_kind(&mut self, kind: RequestKind) {
         if kind == self.kind {
             return;
@@ -100,6 +106,25 @@ impl Request {
             }
             RequestKind::Websocket | RequestKind::Sse => {
                 self.realtime.get_or_insert_with(RealtimeSpec::default);
+            }
+            RequestKind::Grpc => {
+                self.grpc.get_or_insert_with(GrpcSpec::default);
+            }
+            RequestKind::Mcp => {
+                let web = ["http://", "https://"].iter().any(|s| {
+                    self.url
+                        .get(..s.len())
+                        .is_some_and(|p| p.eq_ignore_ascii_case(s))
+                });
+                self.mcp.get_or_insert_with(|| McpSpec {
+                    transport: if web {
+                        McpTransport::http()
+                    } else {
+                        McpTransport::stdio("")
+                    },
+                    call: None,
+                    extra: Extra::new(),
+                });
             }
         }
         self.kind = kind;

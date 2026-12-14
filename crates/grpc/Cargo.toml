@@ -1,0 +1,53 @@
+[package]
+name = "sendrook-grpc"
+description = "Sendrook gRPC client: descriptors, dynamic messages and calls over sendrook-http"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+sendrook-model.workspace = true
+sendrook-http.workspace = true
+bytes.workspace = true
+http.workspace = true
+http-body-util.workspace = true
+hyper.workspace = true
+hyper-util = { workspace = true, optional = true }
+prost.workspace = true
+prost-reflect.workspace = true
+prost-types.workspace = true
+protox.workspace = true
+rcgen = { workspace = true, optional = true }
+rustls = { workspace = true, optional = true }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-rustls = { workspace = true, optional = true }
+tokio-util.workspace = true
+tonic.workspace = true
+tonic-reflection.workspace = true
+tower = { workspace = true, features = ["util"] }
+url.workspace = true
+
+[features]
+# In-process gRPC server for tests (greeter, streaming, reflection v1/v1alpha, TLS).
+fixture = [
+  "dep:hyper-util",
+  "dep:rcgen",
+  "dep:rustls",
+  "dep:tokio-rustls",
+  "hyper/server",
+  "hyper/http1",
+  "hyper/http2",
+  "hyper-util/server",
+  "hyper-util/server-auto",
+  "hyper-util/tokio",
+  "tonic-reflection/server",
+]
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["full", "test-util"] }

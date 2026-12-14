@@ -59,6 +59,8 @@ fn request(name: &str, url: &str, assert_200: bool) -> Request {
     Request {
         kind: Default::default(),
         realtime: None,
+        grpc: None,
+        mcp: None,
         id: Id::new(),
         name: name.into(),
         method: "GET".into(),

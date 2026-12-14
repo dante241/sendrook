@@ -3,8 +3,10 @@ use std::io;
 use std::path::PathBuf;
 
 use sendrook_auth::AuthError;
+use sendrook_grpc::error::GrpcError;
 use sendrook_http::HttpError;
 use sendrook_import::{FormatError, ImportError};
+use sendrook_mcp::error::McpError;
 use sendrook_model::{
     Diagnostic, FilterLanguage, Id, PromptField, RequestKind, ScriptCensus, TrustOrigin,
 };
@@ -25,6 +27,10 @@ pub enum EngineError {
     Import(#[from] ImportError),
     #[error(transparent)]
     Format(#[from] FormatError),
+    #[error(transparent)]
+    Grpc(#[from] GrpcError),
+    #[error(transparent)]
+    Mcp(#[from] McpError),
     #[error("item {0} not found")]
     NotFound(Id),
     #[error("no workspace or request file is open")]
@@ -313,6 +319,8 @@ pub(crate) fn kind_name(kind: RequestKind) -> &'static str {
         RequestKind::Graphql => "graphql",
         RequestKind::Websocket => "websocket",
         RequestKind::Sse => "sse",
+        RequestKind::Grpc => "grpc",
+        RequestKind::Mcp => "mcp",
     }
 }
 
@@ -510,6 +518,23 @@ pub const ERROR_CODES: &[&str] = &[
     "send.kind_unsupported",
     "export.kind_unsupported",
     "http.cancelled",
+    "grpc.h2_required",
+    "grpc.reflection_unavailable",
+    "grpc.proto_not_found",
+    "grpc.proto_invalid",
+    "grpc.method_not_found",
+    "grpc.message_invalid",
+    "grpc.metadata_invalid",
+    "grpc.message_too_large",
+    "grpc.compression_unsupported",
+    "mcp.spawn_failed",
+    "mcp.server_exited",
+    "mcp.http_status",
+    "mcp.rpc_error",
+    "mcp.arguments_invalid",
+    "mcp.timeout",
+    "mcp.version_unsupported",
+    "mcp.call_missing",
 ];
 
 /// Every `Diagnostic` code (warnings) produced by the model, workspace, import and engine.
@@ -594,6 +619,11 @@ pub const WARNING_CODES: &[&str] = &[
     "session.post_skipped",
     "run.kind_skipped",
     "export.kind_skipped",
+    "grpc.header_reserved",
+    "grpc.auth_unsupported",
+    "mcp.input_required",
+    "mcp.list_truncated",
+    "import.grpc_proto_not_imported",
 ];
 
 impl EngineError {
@@ -603,6 +633,8 @@ impl EngineError {
             Self::Workspace(e) => e.code(),
             Self::Import(e) => e.code(),
             Self::Format(e) => e.code(),
+            Self::Grpc(e) => e.code(),
+            Self::Mcp(e) => e.code(),
             Self::NotFound(_) => "engine.not_found",
             Self::NoWorkspace => "engine.no_workspace",
             Self::BlockingInAsync => "engine.blocking_in_async",
@@ -739,6 +771,8 @@ impl EngineError {
             Self::Workspace(e) => return e.args(),
             Self::Import(e) => return e.args(),
             Self::Format(e) => return e.args(),
+            Self::Grpc(e) => return e.args(),
+            Self::Mcp(e) => return e.args(),
             Self::NotFound(id) => vec![("id", id.to_string())],
             Self::Runtime(e) => vec![("message", e.to_string())],
             Self::Internal(message) => vec![("message", message.clone())],
@@ -853,6 +887,7 @@ impl EngineError {
                 ("collection", census.collection.to_string()),
                 ("folders", census.folders.to_string()),
                 ("requests", census.requests.to_string()),
+                ("commands", census.commands.to_string()),
                 (
                     "origin",
                     match origin {

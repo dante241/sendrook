@@ -27,6 +27,8 @@ fn request(description: &str) -> Request {
         disabled_auto_headers: vec![],
         body: Body::None,
         realtime: None,
+        grpc: None,
+        mcp: None,
         auth: Auth::Inherit,
         settings: RequestSettings::default(),
         description: description.into(),
@@ -217,7 +219,7 @@ fn ac29_window_and_tab_unknown_fields_survive_and_unknown_pane_degrades() {
 fn format_versions_read_current_create_one() {
     // The newest version this build reads is the one the newest request kinds need.
     assert_eq!(
-        RequestKind::Graphql.min_format_version(),
+        RequestKind::Grpc.min_format_version(),
         Some(CURRENT_FORMAT_VERSION)
     );
     assert_eq!(CREATE_FORMAT_VERSION, 1);
@@ -449,6 +451,19 @@ const AUTOMATION_RUST_DEPS: [&str; 3] = ["chrono", "croner", "tauri-plugin-notif
 /// Added by request kinds: the WebSocket protocol crate and its sink/stream helpers.
 const PROTOCOL_RUST_DEPS: [&str; 2] = ["futures-util", "tokio-tungstenite"];
 
+/// Added by gRPC and MCP requests: the two client crates and the gRPC stack.
+const RPC_RUST_DEPS: [&str; 9] = [
+    "sendrook-grpc",
+    "sendrook-mcp",
+    "tonic",
+    "tonic-reflection",
+    "prost",
+    "prost-types",
+    "prost-reflect",
+    "protox",
+    "tower",
+];
+
 #[test]
 fn ac30_d_dep_parser_handles_toml_forms() {
     let text = r#"
@@ -550,6 +565,7 @@ fn ac30_d_new_rust_deps_are_exactly_the_m2_set_in_workspace_dependencies() {
         .chain(ASSERTION_RUST_DEPS)
         .chain(AUTOMATION_RUST_DEPS)
         .chain(PROTOCOL_RUST_DEPS)
+        .chain(RPC_RUST_DEPS)
         .collect();
     assert_eq!(added, expected);
 }

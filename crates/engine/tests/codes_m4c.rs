@@ -11,6 +11,8 @@ use sendrook_model::{Collection, from_yaml};
 
 #[path = "codes_m4c/m7a.rs"]
 mod m7a;
+#[path = "codes_m4c/m7b.rs"]
+mod m7b;
 
 const NEW_ERROR_CODES: &[&str] = &["import.bru_syntax"];
 

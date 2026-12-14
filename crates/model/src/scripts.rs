@@ -193,6 +193,9 @@ pub struct ScriptCensus {
     pub collection: bool,
     pub folders: u32,
     pub requests: u32,
+    /// Local MCP commands (stdio transports) the workspace would start.
+    #[serde(default)]
+    pub commands: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

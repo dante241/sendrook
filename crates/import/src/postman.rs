@@ -205,6 +205,8 @@ impl Parser {
         let request = Request {
             kind: kind_of(&body),
             realtime: None,
+            grpc: None,
+            mcp: None,
             id: Id::new(),
             method,
             url,

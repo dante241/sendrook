@@ -13,5 +13,6 @@ mod html;
 mod load;
 mod report_io;
 mod reports;
+mod rpc_send;
 mod run;
 mod support;

@@ -255,9 +255,25 @@ script-skipped_untrusted = { $count ->
     }
 script-body_truncated = The script in { $location } saw only the first { $limit } bytes of the response body
 script-logs_truncated = Console output of the script in { $location } was cut after { $limit } lines
-workspace-trust_required = { $total ->
-    [one] { $name } has { $total } script; trust the workspace to run it
-   *[other] { $name } has { $total } scripts; trust the workspace to run them
+workspace-trust_required = { $commands ->
+    [0] { $total ->
+        [one] { $name } has { $total } script; trust the workspace to run it
+       *[other] { $name } has { $total } scripts; trust the workspace to run them
+        }
+   *[other] { $total ->
+        [0] { $commands ->
+            [one] { $name } has { $commands } local command; trust the workspace to run it
+           *[other] { $name } has { $commands } local commands; trust the workspace to run them
+            }
+        [one] { $commands ->
+            [one] { $name } has { $total } script and { $commands } local command; trust the workspace to run them
+           *[other] { $name } has { $total } script and { $commands } local commands; trust the workspace to run them
+            }
+       *[other] { $commands ->
+            [one] { $name } has { $total } scripts and { $commands } local command; trust the workspace to run them
+           *[other] { $name } has { $total } scripts and { $commands } local commands; trust the workspace to run them
+            }
+        }
     }
 workspace-script_kept = The Postman { $listen } script in { $location } is kept but does not run
 
@@ -337,3 +353,25 @@ http-cancelled = The request was cancelled
 session-post_skipped = Post-response scripts and assertions do not run for live connections
 run-kind_skipped = A { $kind } request was skipped; runs send HTTP and GraphQL requests only
 export-kind_skipped = A { $kind } request was left out of the export
+grpc-h2_required = The server does not speak HTTP/2, which gRPC needs
+grpc-reflection_unavailable = The server does not offer reflection ({ $status }); add its .proto files instead
+grpc-proto_not_found = The .proto file { $file } was not found
+grpc-proto_invalid = { $file } line { $line }, column { $column }: { $message }
+grpc-method_not_found = The method { $method } is not in the service list
+grpc-message_invalid = The message is not valid (line { $line }, column { $column }): { $message }
+grpc-metadata_invalid = The value of binary metadata { $name } is not valid base64
+grpc-message_too_large = The message is { $bytes } bytes, above the limit of { $max }
+grpc-compression_unsupported = The server sent a message compressed with { $encoding }, which is not supported
+grpc-header_reserved = The header { $name } is set by gRPC; your value was not sent
+grpc-auth_unsupported = { $type } auth does not work with gRPC; the call was sent without it
+mcp-spawn_failed = Cannot start { $program }: { $reason }
+mcp-server_exited = The MCP server exited (code { $code }): { $stderr }
+mcp-http_status = The MCP server answered with HTTP status { $status }
+mcp-rpc_error = The MCP server returned error { $code }: { $message }
+mcp-arguments_invalid = The arguments are not valid JSON (line { $line }, column { $column })
+mcp-timeout = The MCP server did not answer { $method } in time
+mcp-version_unsupported = The MCP server speaks protocol version { $version }, which is not supported
+mcp-call_missing = Choose a tool, resource or prompt to call
+mcp-input_required = The server asked for more input; answer it in an MCP client that supports it
+mcp-list_truncated = Only the first 1000 { $kind } entries are shown
+import-grpc_proto_not_imported = The .proto files of a gRPC request were not imported; add them in the request

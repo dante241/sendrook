@@ -17,6 +17,8 @@ fn dead_request(tmp: &Path) -> PathBuf {
     let request = Request {
         kind: Default::default(),
         realtime: None,
+        grpc: None,
+        mcp: None,
         id: Id::new(),
         name: "x".into(),
         method: "GET".into(),

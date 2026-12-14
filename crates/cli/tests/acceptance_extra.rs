@@ -60,6 +60,8 @@ fn request(url: &str) -> Request {
     Request {
         kind: Default::default(),
         realtime: None,
+        grpc: None,
+        mcp: None,
         id: Id::new(),
         name: "x".into(),
         method: "GET".into(),

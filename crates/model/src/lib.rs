@@ -73,8 +73,10 @@ pub use monitor::{
 };
 pub use network::{CookieRow, CookieSnapshot, HostClientCert, NetworkSettings, ProxyMode};
 pub use protocol::{
-    CloseBy, GraphqlSchemaInfo, MessageBody, MessageDir, MessageFormat, MessageKind,
-    OutgoingMessage, RealtimeSpec, RequestKind, SavedMessage, SessionCmd, SessionEvent,
+    CloseBy, GraphqlSchemaInfo, GrpcMethodInfo, GrpcMethodKind, GrpcServiceInfo, GrpcServices,
+    GrpcSource, GrpcSpec, GrpcStatus, McpCall, McpCallKind, McpCallResult, McpEntry, McpEra,
+    McpServerInfo, McpSpec, McpTransport, MessageBody, MessageDir, MessageFormat, MessageKind,
+    OutgoingMessage, RealtimeSpec, RequestKind, RpcInfo, SavedMessage, SessionCmd, SessionEvent,
     SessionHandshake, SessionMessage,
 };
 pub use resolved::{
@@ -127,7 +129,7 @@ use std::fmt;
 use std::str::FromStr;
 
 /// Highest manifest format version this build reads and writes.
-pub const CURRENT_FORMAT_VERSION: u32 = 7;
+pub const CURRENT_FORMAT_VERSION: u32 = 8;
 
 /// Format version a newly created workspace gets; raised only when a feature needs it.
 pub const CREATE_FORMAT_VERSION: u32 = 1;
@@ -336,6 +338,12 @@ pub struct Request {
     /// WebSocket/SSE connection settings and saved messages.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub realtime: Option<RealtimeSpec>,
+    /// gRPC source, method and message; kept when the kind changes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grpc: Option<GrpcSpec>,
+    /// MCP transport and call; kept when the kind changes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mcp: Option<McpSpec>,
     #[serde(default, skip_serializing_if = "Auth::is_inherit")]
     pub auth: Auth,
     #[serde(default, skip_serializing_if = "RequestSettings::is_empty")]
@@ -359,10 +367,17 @@ impl Request {
         let (method, body, realtime) = match kind {
             RequestKind::Http => ("GET", Body::None, None),
             RequestKind::Graphql => ("POST", Body::graphql_empty(), None),
+            RequestKind::Grpc | RequestKind::Mcp => ("POST", Body::None, None),
             RequestKind::Websocket | RequestKind::Sse => {
                 ("GET", Body::None, Some(RealtimeSpec::default()))
             }
         };
+        let grpc = (kind == RequestKind::Grpc).then(GrpcSpec::default);
+        let mcp = (kind == RequestKind::Mcp).then(|| McpSpec {
+            transport: McpTransport::stdio(""),
+            call: None,
+            extra: Extra::new(),
+        });
         Request {
             id: Id::new(),
             name: name.into(),
@@ -375,6 +390,8 @@ impl Request {
             disabled_auto_headers: vec![],
             body,
             realtime,
+            grpc,
+            mcp,
             auth: Auth::Inherit,
             settings: RequestSettings::default(),
             description: String::new(),

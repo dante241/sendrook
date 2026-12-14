@@ -207,6 +207,17 @@ pub enum TemplateField {
     Auth {
         key: String,
     },
+    /// The JSON message of a gRPC request.
+    GrpcMessage,
+    /// The command line of an MCP stdio transport.
+    McpCommand,
+    /// Row `index` of the env of an MCP stdio transport.
+    McpEnv {
+        index: u32,
+        part: KvPart,
+    },
+    /// The JSON arguments of an MCP call.
+    McpArguments,
 }
 
 /// A template warning located in a field; `start..end` in the field text.

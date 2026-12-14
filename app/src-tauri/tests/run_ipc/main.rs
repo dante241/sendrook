@@ -18,5 +18,7 @@ mod load;
 mod loadtest_window;
 mod monitors;
 mod progress;
+mod rpc_ipc;
+mod rpc_live;
 mod session_ipc;
 mod session_live;

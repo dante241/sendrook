@@ -433,6 +433,15 @@ const LATER_RUST_DEPS: &[&str] = &[
     "tauri-plugin-notification",
     "tokio-tungstenite",
     "futures-util",
+    "sendrook-grpc",
+    "sendrook-mcp",
+    "tonic",
+    "tonic-reflection",
+    "prost",
+    "prost-types",
+    "prost-reflect",
+    "protox",
+    "tower",
 ];
 
 /// `(key, line)` of every entry of the root `[workspace.dependencies]` table.

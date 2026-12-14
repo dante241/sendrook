@@ -196,6 +196,7 @@ async fn ac_15_f_origin_and_census() {
         collection: true,
         folders: 1,
         requests: 1,
+        commands: 0,
     };
     assert_eq!(t.census, census);
     fs::create_dir_all(dir.join(".git")).unwrap();

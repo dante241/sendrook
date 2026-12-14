@@ -106,6 +106,14 @@ fn allowed() -> BTreeMap<&'static str, BTreeSet<&'static str>> {
         ("sendrook-store", BTreeSet::from(["sendrook-model"])),
         ("sendrook-script", BTreeSet::from(["sendrook-model"])),
         (
+            "sendrook-grpc",
+            BTreeSet::from(["sendrook-model", "sendrook-http"]),
+        ),
+        (
+            "sendrook-mcp",
+            BTreeSet::from(["sendrook-model", "sendrook-http"]),
+        ),
+        (
             "sendrook-engine",
             BTreeSet::from([
                 "sendrook-model",
@@ -117,6 +125,8 @@ fn allowed() -> BTreeMap<&'static str, BTreeSet<&'static str>> {
                 "sendrook-auth",
                 "sendrook-store",
                 "sendrook-script",
+                "sendrook-grpc",
+                "sendrook-mcp",
             ]),
         ),
         (

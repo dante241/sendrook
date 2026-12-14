@@ -280,6 +280,8 @@ fn request(name: &str, body: Body) -> Request {
     Request {
         kind: Default::default(),
         realtime: None,
+        grpc: None,
+        mcp: None,
         id: Id::new(),
         name: name.into(),
         method: "POST".into(),
@@ -704,6 +706,8 @@ fn any_request() -> impl Strategy<Value = Request> {
                 Request {
                     kind: Default::default(),
                     realtime: None,
+                    grpc: None,
+                    mcp: None,
                     id: Id::new(),
                     name,
                     method,

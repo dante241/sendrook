@@ -94,6 +94,8 @@ fn request(name: &str, url: &str, assertions: Vec<Assertion>, post: &str) -> Req
     Request {
         kind: Default::default(),
         realtime: None,
+        grpc: None,
+        mcp: None,
         id: Id::new(),
         name: name.into(),
         method: "GET".into(),

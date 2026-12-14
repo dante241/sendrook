@@ -393,6 +393,8 @@ impl Command {
         let request = Request {
             kind: Default::default(),
             realtime: None,
+            grpc: None,
+            mcp: None,
             id: Id::new(),
             name: url.clone(),
             method,

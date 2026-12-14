@@ -251,6 +251,13 @@ fn field_args(field: &TemplateField) -> (Cow<'static, str>, Option<u32>) {
         TemplateField::BinaryPath => ("binary.path", None),
         TemplateField::GraphqlQuery => ("graphql.query", None),
         TemplateField::GraphqlVariables => ("graphql.variables", None),
+        TemplateField::GrpcMessage => ("grpc.message", None),
+        TemplateField::McpCommand => ("mcp.command", None),
+        TemplateField::McpArguments => ("mcp.arguments", None),
+        TemplateField::McpEnv { index, part } => (
+            kv(part, ["mcp.env.key", "mcp.env.value", "mcp.env.value"]),
+            Some(*index),
+        ),
         TemplateField::Auth { key } => return (format!("auth.{key}").into(), None),
         TemplateField::Param { index, part } => (
             kv(part, ["param.key", "param.value", "param.value"]),

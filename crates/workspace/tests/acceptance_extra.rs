@@ -3,6 +3,8 @@
 //! column, and several hand-added files appended in name order.
 
 mod common;
+#[path = "acceptance_extra/format_rpc.rs"]
+mod format_rpc;
 
 use std::fs;
 use std::path::{Path, PathBuf};

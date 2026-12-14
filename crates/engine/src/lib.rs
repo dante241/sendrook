@@ -18,12 +18,14 @@ mod export;
 mod export_collection;
 mod git;
 mod graphql;
+mod grpc;
 pub mod headers;
 mod history;
 mod history_mask;
 mod import;
 mod leaks;
 pub mod load;
+mod mcp;
 mod monitor;
 mod network;
 mod oauth2;
@@ -65,7 +67,9 @@ use tokio::sync::{MappedMutexGuard, Mutex, MutexGuard, broadcast};
 
 pub use data_dir::{DataDirFs, MoveStep};
 pub use error::{ERROR_CODES, EngineError, WARNING_CODES};
+pub use grpc::GrpcReply;
 pub use history::HistoryStore;
+pub use mcp::McpOnce;
 pub use monitor::MonitorRun;
 pub use paths::{APP_IDENTIFIER, default_data_dir};
 pub use run_data::load_run_data;
@@ -120,6 +124,9 @@ pub struct SharedOptions {
     /// collection and global values: nothing goes to `.sendrook/local.yaml` or the
     /// secret store (CLI runs).
     pub script_writes_in_memory: bool,
+    /// `PATH` that MCP stdio commands are looked up in (the app reads it from the login
+    /// shell); `None` = the process `PATH`.
+    pub command_path: Option<String>,
 }
 
 impl Default for SharedOptions {
@@ -138,6 +145,7 @@ impl Default for SharedOptions {
             network: None,
             script_limits: sendrook_script::Limits::default(),
             script_writes_in_memory: false,
+            command_path: None,
         }
     }
 }
@@ -282,7 +290,9 @@ pub struct Engine {
     schemas: assertions::schema::SchemaCache,
     /// Introspected GraphQL schemas of the open workspace.
     graphql_schemas: Arc<graphql::SchemaCache>,
-    /// Live WebSocket/SSE sessions of the open workspace.
+    /// gRPC descriptor pools of the open workspace.
+    grpc_pools: Arc<grpc::PoolCache>,
+    /// Live WebSocket/SSE/gRPC/MCP sessions of the open workspace.
     live_sessions: session::Registry,
 }
 
@@ -409,6 +419,7 @@ impl Engine {
             oauth2: Arc::default(),
             schemas: assertions::schema::SchemaCache::default(),
             graphql_schemas: Arc::default(),
+            grpc_pools: Arc::default(),
             live_sessions: session::Registry::default(),
         }
     }
@@ -431,6 +442,7 @@ impl Engine {
             oauth2: Arc::clone(&self.oauth2),
             schemas: self.schemas.clone(),
             graphql_schemas: Arc::clone(&self.graphql_schemas),
+            grpc_pools: Arc::clone(&self.grpc_pools),
             live_sessions: self.live_sessions.clone(),
         }
     }
@@ -559,6 +571,7 @@ impl Engine {
         publish(&self.paths, &s);
         self.cookies.open(s.workspace.id);
         self.graphql_schemas.clear();
+        self.grpc_pools.clear();
         self.live_sessions.close_all();
         *slot = Some(s);
     }

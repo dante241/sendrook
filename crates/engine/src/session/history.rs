@@ -9,18 +9,18 @@ use crate::history::{Ended, Seen, Sending};
 use crate::history_mask::mask_json;
 
 /// The handshake head the entry shows.
-pub(super) struct Head {
-    pub(super) sent: SentRequest,
-    pub(super) status: u16,
-    pub(super) reason: String,
-    pub(super) version: HttpVersion,
-    pub(super) headers: Vec<(String, String)>,
-    pub(super) timing: Timing,
-    pub(super) warnings: Vec<Diagnostic>,
+pub(crate) struct Head {
+    pub(crate) sent: SentRequest,
+    pub(crate) status: u16,
+    pub(crate) reason: String,
+    pub(crate) version: HttpVersion,
+    pub(crate) headers: Vec<(String, String)>,
+    pub(crate) timing: Timing,
+    pub(crate) warnings: Vec<Diagnostic>,
 }
 
 /// The entry of an open session, its JSONL body growing with each message.
-pub(super) struct Entry {
+pub(crate) struct Entry {
     sending: Sending,
     seen: Seen,
     head: Head,
@@ -35,7 +35,7 @@ pub(super) struct Entry {
 }
 
 impl Entry {
-    pub(super) fn new(sending: Sending, seen: Seen, keep: u64, head: Head) -> Self {
+    pub(crate) fn new(sending: Sending, seen: Seen, keep: u64, head: Head) -> Self {
         let max = usize::try_from(sending.limits.max_body_bytes).unwrap_or(usize::MAX);
         Entry {
             sending,
@@ -49,7 +49,7 @@ impl Entry {
     }
 
     /// Appends the line of `m` (raw bytes `data`): JSON text masked, binary as base64.
-    pub(super) fn push(&mut self, m: &SessionMessage, binary: bool, data: &[u8]) {
+    pub(crate) fn push(&mut self, m: &SessionMessage, binary: bool, data: &[u8]) {
         let mut text = shown(binary, data, self.max).0;
         if !binary && let Some(masked) = mask_json(text.as_bytes(), false) {
             text = String::from_utf8_lossy(&masked).into_owned();
@@ -70,7 +70,7 @@ impl Entry {
     }
 
     /// Writes the entry in the background.
-    pub(super) fn record(self, handle: &Handle) {
+    pub(crate) fn record(self, handle: &Handle) {
         let Entry {
             sending,
             seen,

@@ -95,6 +95,8 @@ impl Importer<'_> {
         let request = Request {
             kind: Default::default(),
             realtime: None,
+            grpc: None,
+            mcp: None,
             id: Id::new(),
             name: request_name,
             method,

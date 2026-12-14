@@ -643,7 +643,6 @@ mod m7a {
     #[test]
     fn ac02_protocols_format_version_is_7() {
         assert_eq!(PROTOCOLS_FORMAT_VERSION, 7);
-        assert_eq!(CURRENT_FORMAT_VERSION, 7);
     }
 
     #[test]
@@ -774,7 +773,7 @@ mod m7a {
 
     #[test]
     fn ac02_e_unknown_kind_is_parse_warning_for_that_file_only() {
-        one_bad_file_is_a_warning(|p| insert_after_name(p, "kind: grpc"));
+        one_bad_file_is_a_warning(|p| insert_after_name(p, "kind: soap"));
     }
 
     #[test]

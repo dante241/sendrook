@@ -76,6 +76,8 @@ fn request(url: &str, settings: RequestSettings) -> Request {
     Request {
         kind: Default::default(),
         realtime: None,
+        grpc: None,
+        mcp: None,
         id: Id::new(),
         name: "req".into(),
         method: "GET".into(),

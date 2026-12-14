@@ -38,6 +38,8 @@ fn request(n: usize) -> Request {
     Request {
         kind: Default::default(),
         realtime: None,
+        grpc: None,
+        mcp: None,
         id: Id::new(),
         name: format!("request {n}"),
         method: "GET".into(),
