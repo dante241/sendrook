@@ -241,7 +241,7 @@ pub(crate) struct Resolved {
     graphql_ws: Option<GraphqlWsSpec>,
     socketio: Option<SocketioSpec>,
     mqtt: Option<MqttSpec>,
-    soap: Option<SoapSpec>,
+    pub(crate) soap: Option<SoapSpec>,
 }
 
 /// What the errors of a send name instead of the resolved values, which may hold
@@ -1472,6 +1472,18 @@ impl Engine {
         ctx: &SendContext,
         files: &SendFiles,
     ) -> Result<(String, Vec<String>), EngineError> {
+        let (resolved, secrets) = self.preview_resolved(id, ctx, files).await?;
+        Ok((full_url(&resolved.request), secrets))
+    }
+
+    /// Request `id` resolved as [`Self::preview_url`] resolves it, and the secret values
+    /// it read for that.
+    pub(crate) async fn preview_resolved(
+        &self,
+        id: Id,
+        ctx: &SendContext,
+        files: &SendFiles,
+    ) -> Result<(Resolved, Vec<String>), EngineError> {
         let user = self.user_settings();
         let fills = self.secret_fills(id, ctx, files, false).await?;
         let loose = SendContext {
@@ -1492,7 +1504,7 @@ impl Engine {
             false,
             None,
         )?;
-        Ok((full_url(&resolved.request), fill_values(&fills)))
+        Ok((resolved, fill_values(&fills)))
     }
 
     /// Request `id` as written: inheritance applied, every `{{…}}` token kept as is.
