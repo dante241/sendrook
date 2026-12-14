@@ -8,7 +8,8 @@ use std::collections::{HashMap, HashSet};
 use sendrook_model::{
     ApiKeyAuth, Auth, AuthPlacement, BasicAuth, BearerAuth, Body, Collection, Diagnostic,
     DigestAuth, Environment, Extra, Folder, GrpcSource, GrpcSpec, Id, Item, KeyValue,
-    MultipartPart, PartValue, RawLang, RealtimeSpec, Request, RequestKind, Variable,
+    MultipartPart, PartValue, RawLang, RealtimeSpec, Request, RequestKind, SavedEmit, SocketioSpec,
+    Variable,
 };
 use serde_json::{Map, Value};
 
@@ -139,6 +140,10 @@ impl Parser {
                 self.warn("import.duplicate_id", &location, message, "id", id);
                 continue;
             }
+            if id.starts_with("socketio-req_") {
+                items.push(Item::Request(self.socketio(node, &location)));
+                continue;
+            }
             match str_of(node.get("_type")) {
                 "request_group" if depth >= MAX_NESTING => {
                     let limit = MAX_NESTING.to_string();
@@ -222,6 +227,8 @@ impl Parser {
                 items.push(Item::Folder(folder));
             } else if id.starts_with("greq_") {
                 items.push(Item::Request(self.grpc(node, &location)));
+            } else if id.starts_with("socketio-req_") {
+                items.push(Item::Request(self.socketio(node, &location)));
             } else if id.starts_with("ws-req_") {
                 items.push(Item::Request(self.websocket(node, &location)));
             } else {
@@ -367,6 +374,65 @@ impl Parser {
             );
         }
         request
+    }
+
+    /// A Socket.IO request: name, url, params, headers and auth as for HTTP;
+    /// `settings.path` as the Engine.IO path, `eventListeners[].eventName` as listeners
+    /// and `body` as one saved emit.
+    fn socketio(&mut self, node: &Object, location: &str) -> Request {
+        let mut request = Request::new_of_kind(&text(node.get("name")), RequestKind::Socketio);
+        request.url = self.template(str_of(node.get("url")), location);
+        request.params = self.rows(node.get("parameters"), location);
+        request.headers = self.rows(node.get("headers"), location);
+        request.auth = self.auth(node.get("authentication"), location);
+        request.description = description(node);
+        let listeners = node.get("eventListeners").and_then(Value::as_array);
+        let listeners = (listeners.into_iter().flatten())
+            .map(|l| str_of(l.get("eventName")))
+            .filter(|e| !e.is_empty())
+            .map(str::to_owned)
+            .collect();
+        let path = node.get("settings").and_then(|s| s.get("path"));
+        let messages = node.get("body").and_then(Value::as_object);
+        request.socketio = Some(SocketioSpec {
+            path: str_of(path).to_owned(),
+            listeners,
+            messages: messages
+                .map(|b| self.emit(b, location))
+                .into_iter()
+                .collect(),
+            ..SocketioSpec::default()
+        });
+        request
+    }
+
+    /// `{eventName, ack, args: [{value, mode}]}` as a saved emit: `application/json` args
+    /// as JSON, others (and invalid JSON, with a warning) as JSON strings.
+    fn emit(&mut self, body: &Object, location: &str) -> SavedEmit {
+        let event = str_of(body.get("eventName")).to_owned();
+        let args = body.get("args").and_then(Value::as_array);
+        let args: Vec<Value> = (args.into_iter().flatten())
+            .map(|arg| {
+                let value = text(arg.get("value"));
+                if str_of(arg.get("mode")) != "application/json" {
+                    return Value::String(value);
+                }
+                serde_json::from_str(&value).unwrap_or_else(|_| {
+                    let message =
+                        format!("{location}: Socket.IO argument is not valid JSON, kept as text");
+                    self.imported.warnings.push(
+                        Diagnostic::new("import.value_coerced", message).arg("location", location),
+                    );
+                    Value::String(value)
+                })
+            })
+            .collect();
+        SavedEmit {
+            name: event.clone(),
+            event,
+            args: Value::Array(args).to_string(),
+            ack: flag(body, "ack"),
+        }
     }
 
     /// `{name, value, disabled}` rows (params, headers, form fields).
