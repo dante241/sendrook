@@ -116,10 +116,10 @@
 ### Mở rộng (gom từ v2 — user chốt 2026-11-16 "gom v2 lên luôn, làm 1 lần")
 | UC | Mô tả | Phase |
 |----|-------|-------|
-| UC51 | **Mock server local**: dựng server giả từ example (UC35) hoặc OpenAPI; khớp method + path + query/header; độ trễ/lỗi giả lập; bind `127.0.0.1` mặc định; bật/tắt từ app và `sendrook mock` | M9 |
+| UC51 | **Mock server local**: dựng server giả từ example (UC35) hoặc OpenAPI; khớp method + path + query/header; độ trễ/lỗi giả lập; bind `127.0.0.1` mặc định; bật/tắt từ app và `sendrook mock` | M9B |
 | UC52 | **Load test nhẹ**: chạy 1 request/collection với N virtual user, RPS mục tiêu, thời lượng; biểu đồ latency p50/p95/p99, throughput, tỉ lệ lỗi; xuất kết quả JSON | M6A (engine + CLI), M6B (GUI) |
 | UC53 | **Git ngay trong app**: xem thay đổi, stage, commit, pull, push, chọn nhánh cho thư mục workspace (dùng git của máy / `gix`); giải quyết xung đột file YAML từng request | M10 |
-| UC54 | **Thiết kế OpenAPI**: editor OpenAPI 3.x có lint (quy tắc kiểu Spectral), xem trước tài liệu, sinh collection từ spec và đồng bộ khi spec đổi | M9 |
+| UC54 | **Thiết kế OpenAPI**: editor OpenAPI 3.x có lint (quy tắc kiểu Spectral), xem trước tài liệu, sinh collection từ spec và đồng bộ khi spec đổi | M9A |
 | UC55 | **Giao thức thêm**: MQTT (pub/sub, QoS, retained), Socket.IO (emit/on, namespace), SOAP/WSDL (nạp WSDL, sinh envelope) | M8A (Socket.IO), M8B (MQTT, SOAP/WSDL) |
 | UC56 | **Plugin WASM**: plugin auth/template-function/importer/theme chạy trong sandbox WASM (wasmtime), quyền khai báo trước (mạng/biến), cài từ file hoặc thư mục | M11 |
 | UC57 | **Trợ lý AI**: sinh request/test/assertion từ mô tả hoặc từ response, giải thích lỗi; dùng API key của user (OpenAI/Anthropic/…) hoặc model local (Ollama); tắt mặc định, chỉ gửi dữ liệu khi user bấm, hiện trước nội dung sẽ gửi | M12 |

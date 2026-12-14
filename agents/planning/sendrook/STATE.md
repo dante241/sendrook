@@ -4,13 +4,13 @@ feature: sendrook
 ticket: ""
 branch: ""
 status: planning
-active_phase: "M9"
+active_phase: "M9A"
 next_action: plan-phase
-next_phases: ["M9","M10"]
+next_phases: ["M9A","M9B"]
 progress:
-  total_phases: 24
+  total_phases: 25
   completed_phases: 19
-  percent: 79
+  percent: 76
 last_updated: "2026-12-15"
 ---
 
