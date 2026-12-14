@@ -1169,14 +1169,26 @@ async fn ac15_g_fifty_changes_one_event() {
         .collect();
     let (dir, engine, ids) = single(reqs).await;
     tokio::time::sleep(Duration::from_millis(300)).await;
+    // The new contents are written outside the workspace first, then renamed in
+    // one tight loop: the burst stays inside the watcher's debounce window even
+    // when a loaded machine stalls between the slower read-and-write steps.
+    let stage = tempfile::tempdir_in(dir.path().parent().unwrap()).unwrap();
+    let moves: Vec<_> = (0..50)
+        .map(|i| {
+            let f = dir.path().join(format!("collections/c/r{i}.req.yaml"));
+            let staged = stage.path().join(format!("r{i}.req.yaml"));
+            fs::copy(&f, &staged).unwrap();
+            rewrite_url(
+                &staged,
+                &format!("https://h/old-{i}"),
+                &format!("https://h/new-{i}"),
+            );
+            (staged, f)
+        })
+        .collect();
     let mut rx = engine.subscribe();
-    for i in 0..50 {
-        let f = dir.path().join(format!("collections/c/r{i}.req.yaml"));
-        rewrite_url(
-            &f,
-            &format!("https://h/old-{i}"),
-            &format!("https://h/new-{i}"),
-        );
+    for (staged, f) in &moves {
+        fs::rename(staged, f).unwrap();
     }
     let first = next_event(&mut rx, Duration::from_secs(2))
         .await
