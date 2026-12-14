@@ -376,6 +376,8 @@ export const commands = {
 	sessionOpen: (tabId: string, id: Id, promptAnswers: { [key in string]: string }, remember: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("session_open", { tabId, id, promptAnswers, remember }, options),
 	/**  Sends `message` on the open session of tab `tab_id`. */
 	sessionSend: (tabId: string, message: OutgoingMessage, options?: InvokeOptions) => __TAURI_INVOKE<null>("session_send", { tabId, message }, options),
+	/**  Emits Socket.IO event `emit` on the open session of tab `tab_id`. */
+	sessionEmit: (tabId: string, emit: SioEmit, options?: InvokeOptions) => __TAURI_INVOKE<null>("session_emit", { tabId, emit }, options),
 	/**
 	 *  Closes the session of tab `tab_id`, or cancels its handshake, and returns once it
 	 *  ended.
@@ -1403,6 +1405,34 @@ export type GraphqlSchemaInfo = {
 	/**  `data.__schema` of the introspection response as JSON text. */
 	schema_json: string,
 };
+
+/**  The GraphQL-over-WebSocket subprotocol: `Auto` lets the server choose. */
+export type GraphqlWsProtocol = "auto" | 
+/**  `graphql-transport-ws` (the graphql-ws library). */
+"transport_ws" | 
+/**  `graphql-ws` (subscriptions-transport-ws). */
+"legacy";
+
+/**  How a GraphQL subscription reaches its server over WebSocket. */
+export type GraphqlWsSpec = GraphqlWsSpec_Serialize | GraphqlWsSpec_Deserialize;
+
+/**  How a GraphQL subscription reaches its server over WebSocket. */
+export type GraphqlWsSpec_Deserialize = {
+	/**  WebSocket URL; empty = the request URL (`http`→`ws`, `https`→`wss`). */
+	url?: string,
+	protocol?: GraphqlWsProtocol,
+	/**  JSON object text of the `connection_init` payload; may hold templates. */
+	init_payload?: string,
+} & { [key in string]: Value };
+
+/**  How a GraphQL subscription reaches its server over WebSocket. */
+export type GraphqlWsSpec_Serialize = {
+	/**  WebSocket URL; empty = the request URL (`http`→`ws`, `https`→`wss`). */
+	url?: string,
+	protocol?: GraphqlWsProtocol,
+	/**  JSON object text of the `connection_init` payload; may hold templates. */
+	init_payload?: string,
+} & { [key in string]: Value };
 
 export type GrpcMethodInfo = {
 	/**  Short method name, `Method`. */
@@ -2491,7 +2521,9 @@ export type MessageKind =
 /**  A JSON-RPC line, verbatim. */
 "rpc" | 
 /**  A stderr line of a stdio server (≤ 4 KiB). */
-"stderr";
+"stderr" | 
+/**  A Socket.IO ack. */
+"ack";
 
 /**  A collection run on a schedule while the app is open, saved in user settings. */
 export type Monitor = Monitor_Serialize | Monitor_Deserialize;
@@ -2898,17 +2930,17 @@ export type RequestDraft_Serialize = {
 export type RequestEdit = RequestEdit_Serialize | RequestEdit_Deserialize;
 
 /**  One user edit of a request, applied by [`Request::apply`]. */
-export type RequestEdit_Deserialize = ({ Name: string }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Method: string }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Url: string }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never } | ({ Params: KeyValue_Deserialize[] }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ PathParams: KeyValue_Deserialize[] }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Headers: KeyValue_Deserialize[] }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ DisabledAutoHeaders: string[] }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Body: Body_Deserialize }) & { Assertions?: never; Auth?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Settings: RequestSettings_Deserialize }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Url?: never } | ({ Description: string }) & { Assertions?: never; Auth?: never; Body?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Auth: Auth_Deserialize }) & { Assertions?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Scripts: Scripts_Deserialize }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Settings?: never; Url?: never } | ({ Assertions: Assertion_Deserialize[] }) & { Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | 
+export type RequestEdit_Deserialize = ({ Name: string }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; GraphqlWs?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Socketio?: never; Url?: never } | ({ Method: string }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; GraphqlWs?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Socketio?: never; Url?: never } | ({ Url: string }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; GraphqlWs?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Socketio?: never } | ({ Params: KeyValue_Deserialize[] }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; GraphqlWs?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Socketio?: never; Url?: never } | ({ PathParams: KeyValue_Deserialize[] }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; GraphqlWs?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; Realtime?: never; Scripts?: never; Settings?: never; Socketio?: never; Url?: never } | ({ Headers: KeyValue_Deserialize[] }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; GraphqlWs?: never; Grpc?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Socketio?: never; Url?: never } | ({ DisabledAutoHeaders: string[] }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; GraphqlWs?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Socketio?: never; Url?: never } | ({ Body: Body_Deserialize }) & { Assertions?: never; Auth?: never; Description?: never; DisabledAutoHeaders?: never; GraphqlWs?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Socketio?: never; Url?: never } | ({ Settings: RequestSettings_Deserialize }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; GraphqlWs?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Socketio?: never; Url?: never } | ({ Description: string }) & { Assertions?: never; Auth?: never; Body?: never; DisabledAutoHeaders?: never; GraphqlWs?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Socketio?: never; Url?: never } | ({ Auth: Auth_Deserialize }) & { Assertions?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; GraphqlWs?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Socketio?: never; Url?: never } | ({ Scripts: Scripts_Deserialize }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; GraphqlWs?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Settings?: never; Socketio?: never; Url?: never } | ({ Assertions: Assertion_Deserialize[] }) & { Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; GraphqlWs?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Socketio?: never; Url?: never } | 
 /**  Changes the request kind, converting the body without losing data. */
-({ Kind: RequestKind }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Realtime?: RealtimeSpec_Deserialize | null }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Grpc?: GrpcSpec_Deserialize | null }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Mcp?: McpSpec_Deserialize | null }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never };
+({ Kind: RequestKind }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; GraphqlWs?: never; Grpc?: never; Headers?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Socketio?: never; Url?: never } | ({ Realtime?: RealtimeSpec_Deserialize | null }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; GraphqlWs?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Scripts?: never; Settings?: never; Socketio?: never; Url?: never } | ({ Grpc?: GrpcSpec_Deserialize | null }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; GraphqlWs?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Socketio?: never; Url?: never } | ({ Mcp?: McpSpec_Deserialize | null }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; GraphqlWs?: never; Grpc?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Socketio?: never; Url?: never } | ({ GraphqlWs?: GraphqlWsSpec_Deserialize | null }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Socketio?: never; Url?: never } | ({ Socketio?: SocketioSpec_Deserialize | null }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; GraphqlWs?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never };
 
 /**  One user edit of a request, applied by [`Request::apply`]. */
-export type RequestEdit_Serialize = ({ Name: string }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Method: string }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Url: string }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never } | ({ Params: KeyValue_Serialize[] }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ PathParams: KeyValue_Serialize[] }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Headers: KeyValue_Serialize[] }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ DisabledAutoHeaders: string[] }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Body: Body_Serialize }) & { Assertions?: never; Auth?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Settings: RequestSettings_Serialize }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Url?: never } | ({ Description: string }) & { Assertions?: never; Auth?: never; Body?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Auth: Auth_Serialize }) & { Assertions?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Scripts: Scripts_Serialize }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Settings?: never; Url?: never } | ({ Assertions: Assertion_Serialize[] }) & { Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | 
+export type RequestEdit_Serialize = ({ Name: string }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; GraphqlWs?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Socketio?: never; Url?: never } | ({ Method: string }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; GraphqlWs?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Socketio?: never; Url?: never } | ({ Url: string }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; GraphqlWs?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Socketio?: never } | ({ Params: KeyValue_Serialize[] }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; GraphqlWs?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Socketio?: never; Url?: never } | ({ PathParams: KeyValue_Serialize[] }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; GraphqlWs?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; Realtime?: never; Scripts?: never; Settings?: never; Socketio?: never; Url?: never } | ({ Headers: KeyValue_Serialize[] }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; GraphqlWs?: never; Grpc?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Socketio?: never; Url?: never } | ({ DisabledAutoHeaders: string[] }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; GraphqlWs?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Socketio?: never; Url?: never } | ({ Body: Body_Serialize }) & { Assertions?: never; Auth?: never; Description?: never; DisabledAutoHeaders?: never; GraphqlWs?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Socketio?: never; Url?: never } | ({ Settings: RequestSettings_Serialize }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; GraphqlWs?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Socketio?: never; Url?: never } | ({ Description: string }) & { Assertions?: never; Auth?: never; Body?: never; DisabledAutoHeaders?: never; GraphqlWs?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Socketio?: never; Url?: never } | ({ Auth: Auth_Serialize }) & { Assertions?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; GraphqlWs?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Socketio?: never; Url?: never } | ({ Scripts: Scripts_Serialize }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; GraphqlWs?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Settings?: never; Socketio?: never; Url?: never } | ({ Assertions: Assertion_Serialize[] }) & { Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; GraphqlWs?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Socketio?: never; Url?: never } | 
 /**  Changes the request kind, converting the body without losing data. */
-({ Kind: RequestKind }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Realtime: RealtimeSpec_Serialize | null }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Grpc: GrpcSpec_Serialize | null }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never } | ({ Mcp: McpSpec_Serialize | null }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never };
+({ Kind: RequestKind }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; GraphqlWs?: never; Grpc?: never; Headers?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Socketio?: never; Url?: never } | ({ Realtime: RealtimeSpec_Serialize | null }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; GraphqlWs?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Scripts?: never; Settings?: never; Socketio?: never; Url?: never } | ({ Grpc: GrpcSpec_Serialize | null }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; GraphqlWs?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Socketio?: never; Url?: never } | ({ Mcp: McpSpec_Serialize | null }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; GraphqlWs?: never; Grpc?: never; Headers?: never; Kind?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Socketio?: never; Url?: never } | ({ GraphqlWs: GraphqlWsSpec_Serialize | null }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Socketio?: never; Url?: never } | ({ Socketio: SocketioSpec_Serialize | null }) & { Assertions?: never; Auth?: never; Body?: never; Description?: never; DisabledAutoHeaders?: never; GraphqlWs?: never; Grpc?: never; Headers?: never; Kind?: never; Mcp?: never; Method?: never; Name?: never; Params?: never; PathParams?: never; Realtime?: never; Scripts?: never; Settings?: never; Url?: never };
 
 /**  What a request file describes; `Http` is the default and is not written. */
-export type RequestKind = "http" | "graphql" | "websocket" | "sse" | "grpc" | "mcp";
+export type RequestKind = "http" | "graphql" | "websocket" | "sse" | "grpc" | "mcp" | "socketio";
 
 /**  Per-node overrides; `None` = inherit from the parent. */
 export type RequestSettings = RequestSettings_Serialize | RequestSettings_Deserialize;
@@ -2954,6 +2986,10 @@ export type Request_Deserialize = {
 	grpc?: GrpcSpec_Deserialize | null,
 	/**  MCP transport and call; kept when the kind changes. */
 	mcp?: McpSpec_Deserialize | null,
+	/**  GraphQL subscription over WebSocket; kept when the kind changes. */
+	graphql_ws?: GraphqlWsSpec_Deserialize | null,
+	/**  Socket.IO connection, listeners and saved emits; kept when the kind changes. */
+	socketio?: SocketioSpec_Deserialize | null,
 	auth?: Auth_Deserialize,
 	settings?: RequestSettings_Deserialize,
 	/**  Markdown. */
@@ -2979,6 +3015,10 @@ export type Request_Serialize = {
 	grpc?: GrpcSpec_Serialize,
 	/**  MCP transport and call; kept when the kind changes. */
 	mcp?: McpSpec_Serialize,
+	/**  GraphQL subscription over WebSocket; kept when the kind changes. */
+	graphql_ws?: GraphqlWsSpec_Serialize,
+	/**  Socket.IO connection, listeners and saved emits; kept when the kind changes. */
+	socketio?: SocketioSpec_Serialize,
 	auth?: Auth_Serialize,
 	settings?: RequestSettings_Serialize,
 	/**  Markdown. */
@@ -3422,6 +3462,27 @@ export type SavedAs_Serialize = {
 	warnings: Diagnostic_Serialize[],
 };
 
+/**  A saved Socket.IO emit. */
+export type SavedEmit = SavedEmit_Serialize | SavedEmit_Deserialize;
+
+/**  A saved Socket.IO emit. */
+export type SavedEmit_Deserialize = {
+	name: string,
+	event: string,
+	/**  JSON array text of the arguments (no templates). */
+	args?: string,
+	ack?: boolean,
+};
+
+/**  A saved Socket.IO emit. */
+export type SavedEmit_Serialize = {
+	name: string,
+	event: string,
+	/**  JSON array text of the arguments (no templates). */
+	args?: string,
+	ack?: boolean,
+};
+
 /**  A load test saved in user settings. */
 export type SavedLoadTest = SavedLoadTest_Serialize | SavedLoadTest_Deserialize;
 
@@ -3636,6 +3697,12 @@ export type SessionMessage_Deserialize = {
 	sse_event?: string | null,
 	sse_id?: string | null,
 	rpc?: RpcInfo_Deserialize | null,
+	/**  Socket.IO event name, or the graphql-ws message type. */
+	event?: string | null,
+	/**  Socket.IO ack id. */
+	ack_id?: number | null,
+	/**  graphql-ws operation id. */
+	op_id?: string | null,
 };
 
 /**  One row of a session's message log; the full body is fetched by `seq`. */
@@ -3650,6 +3717,12 @@ export type SessionMessage_Serialize = {
 	sse_event: string | null,
 	sse_id: string | null,
 	rpc?: RpcInfo_Serialize,
+	/**  Socket.IO event name, or the graphql-ws message type. */
+	event?: string,
+	/**  Socket.IO ack id. */
+	ack_id?: number,
+	/**  graphql-ws operation id. */
+	op_id?: string,
 };
 
 export type SettingsExplain = SettingsExplain_Serialize | SettingsExplain_Deserialize;
@@ -3730,6 +3803,14 @@ export type ShortcutBinding_Serialize = {
 	ctrl?: boolean,
 };
 
+/**  One Socket.IO emit on a live session. */
+export type SioEmit = {
+	event: string,
+	/**  JSON array text; empty = `[]`. */
+	args: string,
+	ack: boolean,
+};
+
 export type Size = {
 	headers: number,
 	/**  Body bytes as received. */
@@ -3755,6 +3836,33 @@ export type Snippet_Serialize = {
 	text: string,
 	warnings: Diagnostic_Serialize[],
 };
+
+/**  A saved Socket.IO connection: path, CONNECT auth, listeners and saved emits. */
+export type SocketioSpec = SocketioSpec_Serialize | SocketioSpec_Deserialize;
+
+/**  A saved Socket.IO connection: path, CONNECT auth, listeners and saved emits. */
+export type SocketioSpec_Deserialize = {
+	/**  Engine.IO path; empty = `/socket.io/`. */
+	path?: string,
+	/**  JSON object text sent with CONNECT; may hold templates. */
+	auth?: string,
+	listeners?: string[],
+	messages?: SavedEmit_Deserialize[],
+	/**  `None` = reconnect on. */
+	reconnect?: boolean | null,
+} & { [key in string]: Value };
+
+/**  A saved Socket.IO connection: path, CONNECT auth, listeners and saved emits. */
+export type SocketioSpec_Serialize = {
+	/**  Engine.IO path; empty = `/socket.io/`. */
+	path?: string,
+	/**  JSON object text sent with CONNECT; may hold templates. */
+	auth?: string,
+	listeners?: string[],
+	messages?: SavedEmit_Serialize[],
+	/**  `None` = reconnect on. */
+	reconnect?: boolean,
+} & { [key in string]: Value };
 
 export type TabDetached = {
 	tab_id: string,
@@ -3817,7 +3925,11 @@ export type TemplateField = { type: "url" } | { type: "param"; index: number; pa
 /**  Row `index` of the env of an MCP stdio transport. */
 { type: "mcp_env"; index: number; part: KvPart } | 
 /**  The JSON arguments of an MCP call. */
-{ type: "mcp_arguments" };
+{ type: "mcp_arguments" } | 
+/**  The `connection_init` payload of a GraphQL subscription. */
+{ type: "graphql_init_payload" } | 
+/**  The CONNECT auth payload of a Socket.IO request. */
+{ type: "socketio_auth" };
 
 /**  A template warning located in a field; `start..end` in the field text. */
 export type TemplateIssue = TemplateIssue_Serialize | TemplateIssue_Deserialize;

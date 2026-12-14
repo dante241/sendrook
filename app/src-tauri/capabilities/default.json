@@ -173,6 +173,7 @@
     "allow-grpc-services",
     "allow-grpc-skeleton",
     "allow-mcp-list",
-    "allow-mcp-call"
+    "allow-mcp-call",
+    "allow-session-emit"
   ]
 }

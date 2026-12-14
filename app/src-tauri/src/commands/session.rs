@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use sendrook_model::{ErrorInfo, Id, MessageBody, OutgoingMessage};
+use sendrook_model::{ErrorInfo, Id, MessageBody, OutgoingMessage, SioEmit};
 use tauri::{Manager, Runtime, WebviewWindow};
 
 use crate::commands::request::send_context;
@@ -39,6 +39,20 @@ pub async fn session_send<R: Runtime>(
         .state::<AppState>()
         .session(window.label(), &tab_id)?;
     handle.send(message).await.map_err(error_info)
+}
+
+/// Emits Socket.IO event `emit` on the open session of tab `tab_id`.
+#[tauri::command]
+#[specta::specta]
+pub async fn session_emit<R: Runtime>(
+    window: WebviewWindow<R>,
+    tab_id: String,
+    emit: SioEmit,
+) -> Result<(), ErrorInfo> {
+    let handle = window
+        .state::<AppState>()
+        .session(window.label(), &tab_id)?;
+    handle.emit(emit).await.map_err(error_info)
 }
 
 /// Half-closes the request stream of the gRPC session of tab `tab_id`.

@@ -130,7 +130,7 @@ const PROTOCOLS_EN: &[(&str, &str)] = &[
     ("graphql-completions-label", "Completions"),
     (
         "graphql-subscription-hint",
-        "Subscriptions are not supported yet",
+        "Subscriptions run over WebSocket (graphql-ws)",
     ),
     ("graphql-docs-load", "Load Schema"),
     ("graphql-docs-refetch", "Refetch Schema"),

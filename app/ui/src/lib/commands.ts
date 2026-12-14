@@ -15,6 +15,7 @@ export type CommandId =
   | 'new-request-sse'
   | 'new-request-grpc'
   | 'new-request-mcp'
+  | 'new-request-socketio'
   | 'close-tab'
   | 'focus-url'
   | 'cancel'
@@ -63,6 +64,7 @@ export const COMMAND_IDS: readonly CommandId[] = [
   'new-request-sse',
   'new-request-grpc',
   'new-request-mcp',
+  'new-request-socketio',
   'close-tab',
   'focus-url',
   'cancel',

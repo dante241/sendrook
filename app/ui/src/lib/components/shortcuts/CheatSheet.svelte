@@ -32,6 +32,7 @@
       'new-request-sse',
       'new-request-grpc',
       'new-request-mcp',
+      'new-request-socketio',
       'duplicate',
       'copy-curl',
       'request-code',

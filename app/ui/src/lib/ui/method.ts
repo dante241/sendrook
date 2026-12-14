@@ -31,6 +31,7 @@ const KINDS: Record<Exclude<RequestKind, 'http'>, readonly [cls: string, short: 
   sse: ['m-stream', 'SSE'],
   grpc: ['m-other', 'GRPC'],
   mcp: ['m-other', 'MCP'],
+  socketio: ['m-stream', 'SIO'],
 };
 
 /** Colour class and badge label of a request of `kind`; an HTTP request looks like its method. */

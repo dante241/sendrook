@@ -183,6 +183,7 @@ const LATER_COMMANDS: &[&str] = &[
     "grpc_skeleton",
     "mcp_list",
     "mcp_call",
+    "session_emit",
 ];
 
 /// Non-command permissions of the previous phase.

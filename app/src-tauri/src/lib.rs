@@ -301,6 +301,7 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
             request::graphql_schema::<tauri::Wry>,
             session::session_open::<tauri::Wry>,
             session::session_send::<tauri::Wry>,
+            session::session_emit::<tauri::Wry>,
             session::session_close::<tauri::Wry>,
             session::session_message::<tauri::Wry>,
             session::session_clear::<tauri::Wry>,

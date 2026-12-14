@@ -27,6 +27,7 @@ palette-cmd-new-request-websocket = New WebSocket request
 palette-cmd-new-request-sse = New SSE request
 palette-cmd-new-request-grpc = New gRPC request
 palette-cmd-new-request-mcp = New MCP request
+palette-cmd-new-request-socketio = New Socket.IO request
 palette-cmd-close-tab = Close tab
 palette-cmd-focus-url = Focus the URL bar
 palette-cmd-cancel = Cancel sending

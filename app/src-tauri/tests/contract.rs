@@ -99,6 +99,18 @@ fn ac19_e_m7b_commands_have_the_contract_ts_signature_and_are_wired() {
     assert_wired_into_invoke_handler(M7B_SIGNATURES);
 }
 
+/// Commands added in M8A: Socket.IO emit on a live session.
+const M8A_COMMANDS: &[&str] = &["session_emit"];
+
+/// Same shape as `M2_SIGNATURES`, for every command new in M8A.
+const M8A_SIGNATURES: &[(&str, &str, &str)] = &[("session_emit", "null", "{ tabId, emit }")];
+
+#[test]
+fn ac19_d_m8a_commands_have_the_contract_ts_signature_and_are_wired() {
+    assert_ts_signatures(M8A_SIGNATURES);
+    assert_wired_into_invoke_handler(M8A_SIGNATURES);
+}
+
 /// Same shape as `M2_SIGNATURES`, for every command new in M6B.
 const M6B_SIGNATURES: &[(&str, &str, &str)] = &[
     ("load_check", "LoadPlan", "{ target, spec }"),
@@ -815,6 +827,7 @@ fn all_commands() -> BTreeSet<&'static str> {
         .chain(M6B_COMMANDS)
         .chain(M7A_COMMANDS)
         .chain(M7B_COMMANDS)
+        .chain(M8A_COMMANDS)
         .copied()
         .collect()
 }

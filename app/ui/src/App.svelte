@@ -562,6 +562,7 @@
     'new-request-sse': { run: () => newRequest('sse') },
     'new-request-grpc': { run: () => newRequest('grpc') },
     'new-request-mcp': { run: () => newRequest('mcp') },
+    'new-request-socketio': { run: () => newRequest('socketio') },
     'close-tab': { available: withTab, run: () => tabs.requestClose(focused()!.tab) },
     'focus-url': {
       available: withTab,

@@ -177,6 +177,7 @@ const COMMANDS: &[&str] = &[
     "grpc_skeleton",
     "mcp_list",
     "mcp_call",
+    "session_emit",
 ];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
