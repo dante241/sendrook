@@ -82,6 +82,10 @@ export interface FixtureData {
     grpc: { services: GrpcServices; log: SessionMessage_Serialize[]; status: GrpcStatus_Serialize };
     /** The McpClient artboard: the server, its entries by kind, the JSON-RPC log (oldest first) and the call's result. */
     mcp: { server: McpServerInfo_Serialize; entries: Record<McpCallKind, McpEntry_Serialize[]>; log: SessionMessage_Serialize[]; result: McpCallResult };
+    /** `SIO Notifications` connected on `/admin`: the session log, oldest first. */
+    sio: { log: SessionMessage_Serialize[] };
+    /** `Countries` subscribed with `OnPrice`: the operation, the agreed subprotocol and its three `next` rows. */
+    subscribe: { operation: string; subprotocol: string; log: SessionMessage_Serialize[] };
   };
 }
 
@@ -109,6 +113,7 @@ export const ID = {
   greeter: '01J0FIXTURER00000000000RPC',
   tools: '01J0FIXTURER00000000000MCP',
   prices: '01J0FIXTURER00000000000SSE',
+  sio: '01J0FIXTURER00000000000SIO',
   login: '01J0FIXTURER00000000000LGN',
   otp: '01J0FIXTURER00000000000OTP',
   dev: '01J0FIXTUREV00000000000DEV',
@@ -229,6 +234,14 @@ function requests(): Record<string, Request_Serialize> {
       },
     }),
     [ID.prices]: request(ID.prices, 'Live prices', 'GET', 'http://{{sseHost}}/sse/prices', { kind: 'sse' }),
+    [ID.sio]: request(ID.sio, 'SIO Notifications', 'GET', 'https://{{sioHost}}/admin', {
+      kind: 'socketio',
+      socketio: {
+        auth: '{ "token": "{{apiKey}}" }',
+        listeners: ['notify', 'presence'],
+        messages: [{ name: 'Join ops', event: 'join', args: '["ops"]', ack: true }],
+      },
+    }),
     [ID.greeter]: request(ID.greeter, 'Greeter.SayHello', 'POST', 'grpcs://{{grpcHost}}:443', {
       kind: 'grpc',
       headers: [kv('x-trace', 't1'), kv('x-tenant', 'cv')],
@@ -254,7 +267,7 @@ function requests(): Record<string, Request_Serialize> {
 const COLLECTIONS: [id: string, name: string, requests: string[]][] = [
   [ID.demo, 'Demo', [ID.getJson, ID.postJson, ID.pathParam]],
   [ID.users, 'Users API', [ID.list, ID.create, ID.update, ID.rename, ID.remove]],
-  [ID.protocols, 'Protocols', [ID.countries, ID.chat, ID.prices, ID.greeter, ID.tools]],
+  [ID.protocols, 'Protocols', [ID.countries, ID.chat, ID.prices, ID.sio, ID.greeter, ID.tools]],
   [ID.auth, 'Auth', [ID.login, ID.otp]],
 ];
 
@@ -676,6 +689,25 @@ const logRow = (
   ...(rpc ? { rpc } : {}),
 });
 
+/** `SIO Notifications` on `/admin` as sid `s-1`: `join` emitted with ack 1, its ack, then a `notify`. */
+function sioLog(): SessionMessage_Serialize[] {
+  return [
+    { ...logRow(1, 'info', protoAt(23, 14, 2, 120), 'open', 's-1'), event: '/admin' },
+    { ...logRow(2, 'sent', protoAt(23, 14, 3, 410), 'event', '["ops"]'), event: 'join', ack_id: 1 },
+    { ...logRow(3, 'received', protoAt(23, 14, 3, 452), 'ack', '["ok","ops"]'), ack_id: 1 },
+    { ...logRow(4, 'received', protoAt(23, 14, 9, 7), 'event', '[{"room":"ops","n":1}]'), event: 'notify' },
+  ];
+}
+
+/** `OnPrice` over graphql-transport-ws: three `next` messages of operation `1`, a second apart. */
+function subscribeLog(): SessionMessage_Serialize[] {
+  return [101, 102, 103].map((value, i) => ({
+    ...logRow(i + 1, 'received', protoAt(23, 16, 1 + i, 30), 'data', `{"data":{"price":{"value":${value},"at":"t${i + 1}"}}}`),
+    event: 'next',
+    op_id: '1',
+  }));
+}
+
 /** The Grpc artboard: `helloworld.Greeter` (reflection) and `grpc.health.v1.Health`, three replies 402, 400 and 398 ms apart, `OK`. */
 function grpcSample(): FixtureData['protocols']['grpc'] {
   const method = (service: string, name: string, kind: 'unary' | 'server' | 'client' | 'bidi', input: string, output: string) => ({
@@ -797,7 +829,7 @@ function mcpSample(): FixtureData['protocols']['mcp'] {
 /**
  * Turns `data` into the protocol artboards' window: the sidebar holds `Demo` (Get JSON, Post JSON) and
  * `Protocols`, request `active` is the one open tab, with no unsaved edits, and `Development` defines the
- * protocol hosts (`countriesApi`, `chatHost`, `grpcHost`). Serve IPC again (`mockIpc`) after it.
+ * protocol hosts (`countriesApi`, `chatHost`, `grpcHost`, `sioHost`). Serve IPC again (`mockIpc`) after it.
  */
 export function protocolWindow(data: FixtureData, active: string): void {
   data.environments = {
@@ -811,6 +843,7 @@ export function protocolWindow(data: FixtureData, active: string): void {
               { key: 'countriesApi', value: 'https://countries.trevorblades.com', enabled: true },
               { key: 'chatHost', value: 'chat.cv.local', enabled: true },
               { key: 'grpcHost', value: 'grpc.cv.local', enabled: true },
+              { key: 'sioHost', value: 'sio.cv.local', enabled: true },
             ],
           }
         : e,
@@ -1055,6 +1088,8 @@ export function fixtureData(theme: FixtureTheme, lang: FixtureLang): FixtureData
       log: sessionLog(),
       grpc: grpcSample(),
       mcp: mcpSample(),
+      sio: { log: sioLog() },
+      subscribe: { operation: 'OnPrice', subprotocol: 'graphql-transport-ws', log: subscribeLog() },
     },
   };
 }
@@ -1265,9 +1300,10 @@ export function fixtureIpc(data: FixtureData): FixtureHandlers {
     session_close: () => null,
     session_clear: () => null,
     session_message: (a) => {
-      const row = data.protocols.log.find((m) => m.seq === a.seq);
+      const own = { [ID.sio]: data.protocols.sio.log, [ID.countries]: data.protocols.subscribe.log } as Record<string, SessionMessage_Serialize[]>;
+      const row = (own[a.tabId] ?? data.protocols.log).find((m) => m.seq === a.seq);
       if (!row) throw { code: 'session.message_not_found', message: 'no such message', detail: {} };
-      return { format: row.preview.startsWith('{') ? 'json' : 'text', data: row.preview, size: row.size, truncated: false };
+      return { format: /^[{[]/.test(row.preview) ? 'json' : 'text', data: row.preview, size: row.size, truncated: false };
     },
     // History: a search matches the text anywhere in the stored send (name, URL, headers, preview).
     history_list: (a) => {

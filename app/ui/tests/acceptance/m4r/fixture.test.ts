@@ -60,6 +60,9 @@ const SCREENS: [string, string][] = [
   // M7B AC-23: the gRPC and MCP screens.
   ['grpc', 'grpc-editor'],
   ['mcp', 'mcp-editor'],
+  // The Socket.IO and GraphQL subscribe screens.
+  ['realtime-sio', 'realtime-editor'],
+  ['graphql-subscribe', 'graphql-editor'],
 ];
 
 const html = () => document.documentElement;

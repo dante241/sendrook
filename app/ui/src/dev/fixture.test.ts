@@ -92,6 +92,8 @@ const TABLE: [string, string][] = [
   ['realtime', 'request-pane'],
   ['grpc', 'request-pane'],
   ['mcp', 'request-pane'],
+  ['realtime-sio', 'request-pane'],
+  ['graphql-subscribe', 'request-pane'],
 ];
 const TABLE_ROOT = new Map(TABLE);
 /** Screens of the table whose module exists. */
@@ -358,7 +360,7 @@ describe('GraphQL and Realtime screens', () => {
   it('AC-26.c: masks of the four new pairs carry only the allowed phases, each with a reason', () => {
     // This phase's own reasons, or the user decisions shipped before M7A that main-light masks with.
     const allowed = [
-      ...['native', 'M7A-D18', 'M7A-D20', 'M7A-D21', 'M7A-D23', 'M8', 'M7B'],
+      ...['native', 'M7A-D18', 'M7A-D20', 'M7A-D21', 'M7A-D23', 'M8B', 'M7B'],
       ...['D57', 'D59', 'D62', 'D64', 'D63', 'D65', 'D70', 'D73', 'D39', 'M10', 'M12'],
     ];
     const ids = NEW_PAIRS.map(([id]) => id);
@@ -403,6 +405,7 @@ describe('GraphQL and Realtime screens', () => {
       ['Countries', 'graphql'],
       ['Chat stream', 'websocket'],
       ['Live prices', 'sse'],
+      ['SIO Notifications', 'socketio'],
       ['Greeter.SayHello', 'grpc'],
       ['Local tools', 'mcp'],
     ]);
@@ -466,7 +469,7 @@ describe('gRPC and MCP screens', () => {
   it('AC-23.c: masks of the two new pairs carry only the allowed phases, each with a reason', () => {
     // Native chrome, the editor-bar move, the later Protocols rows, or the user decisions main-light masks with.
     const allowed = [
-      ...['native', 'M7B-D42', 'M8'],
+      ...['native', 'M7B-D42', 'M8B'],
       ...['D57', 'D59', 'D62', 'D64', 'D63', 'D65', 'D70', 'D73', 'D39', 'M7A-D65', 'M10', 'M12'],
     ];
     const ids = NEW_PAIRS.map(([id]) => id);

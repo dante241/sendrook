@@ -50982,8 +50982,8 @@
     "y": 404,
     "w": 222,
     "h": 90,
-    "reason": "Protocols rows from MQTT down: MQTT, Socket.IO and SOAP requests come in M8, so the gRPC and MCP rows sit higher in the app (D44)",
-    "phase": "M8"
+    "reason": "Protocols rows from MQTT down: MQTT and SOAP rows come in M8B; SIO sits in MQTT's slot until then",
+    "phase": "M8B"
    },
    {
     "x": 0,
@@ -51024,14 +51024,6 @@
     "h": 697,
     "reason": "response body: the app keeps ResponseViewer (its view toolbar and the whole 48-country answer, pretty-printed); the mockup draws its own 7-line compact body ending \"… 46 more\" (M7A-D18; the viewer is scored in main-light and editor-details)",
     "phase": "M7A-D18"
-   },
-   {
-    "x": 449,
-    "y": 799,
-    "w": 268,
-    "h": 27,
-    "reason": "subscription hint in the editor foot: subscriptions come in M8 (D21); app and mockup position",
-    "phase": "M8"
    },
    {
     "x": 1167,
@@ -52194,8 +52186,8 @@
     "y": 404,
     "w": 222,
     "h": 90,
-    "reason": "Protocols rows from MQTT down: MQTT, Socket.IO and SOAP requests come in M8, so the gRPC and MCP rows sit higher in the app (D44)",
-    "phase": "M8"
+    "reason": "Protocols rows from MQTT down: MQTT and SOAP rows come in M8B; SIO sits in MQTT's slot until then",
+    "phase": "M8B"
    },
    {
     "x": 0,
@@ -52236,14 +52228,6 @@
     "h": 697,
     "reason": "response body: the app keeps ResponseViewer (its view toolbar and the whole 48-country answer, pretty-printed); the mockup draws its own 7-line compact body ending \"… 46 more\" (M7A-D18; the viewer is scored in main-light and editor-details)",
     "phase": "M7A-D18"
-   },
-   {
-    "x": 449,
-    "y": 799,
-    "w": 268,
-    "h": 27,
-    "reason": "subscription hint in the editor foot: subscriptions come in M8 (D21); app and mockup position",
-    "phase": "M8"
    },
    {
     "x": 1167,
@@ -53406,8 +53390,8 @@
     "y": 404,
     "w": 222,
     "h": 90,
-    "reason": "Protocols rows from MQTT down: MQTT, Socket.IO and SOAP requests come in M8, so the gRPC and MCP rows sit higher in the app (D44)",
-    "phase": "M8"
+    "reason": "Protocols rows from MQTT down: MQTT and SOAP rows come in M8B; SIO sits in MQTT's slot until then",
+    "phase": "M8B"
    },
    {
     "x": 0,
@@ -54617,8 +54601,8 @@
     "y": 404,
     "w": 222,
     "h": 90,
-    "reason": "Protocols rows from MQTT down: MQTT, Socket.IO and SOAP requests come in M8, so the gRPC and MCP rows sit higher in the app (D44)",
-    "phase": "M8"
+    "reason": "Protocols rows from MQTT down: MQTT and SOAP rows come in M8B; SIO sits in MQTT's slot until then",
+    "phase": "M8B"
    },
    {
     "x": 0,
@@ -56252,8 +56236,8 @@
     "y": 404,
     "w": 222,
     "h": 90,
-    "reason": "Protocols rows from MQTT down: MQTT, Socket.IO and SOAP requests come in M8, so the gRPC and MCP rows sit higher in the app (D44)",
-    "phase": "M8"
+    "reason": "Protocols rows from MQTT down: MQTT and SOAP rows come in M8B; SIO sits in MQTT's slot until then",
+    "phase": "M8B"
    },
    {
     "x": 0,
@@ -57436,8 +57420,8 @@
     "y": 404,
     "w": 222,
     "h": 90,
-    "reason": "Protocols rows from MQTT down: MQTT, Socket.IO and SOAP requests come in M8, so the gRPC and MCP rows sit higher in the app (D44)",
-    "phase": "M8"
+    "reason": "Protocols rows from MQTT down: MQTT and SOAP rows come in M8B; SIO sits in MQTT's slot until then",
+    "phase": "M8B"
    },
    {
     "x": 0,
