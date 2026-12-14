@@ -168,6 +168,35 @@ fn ac18_d_disabled_metadata_is_a_disabled_header() {
     }
 }
 
+#[test]
+fn ac18_a_ac18_b_bare_host_port_url_gets_the_plaintext_scheme() {
+    for (what, imported) in [
+        ("v4", v4(json!({"url": "127.0.0.1:50051"}))),
+        ("v5", v5(json!({"url": "127.0.0.1:50051"}))),
+    ] {
+        assert_eq!(
+            named(&imported, "Hello").url,
+            "grpc://127.0.0.1:50051",
+            "{what}"
+        );
+    }
+}
+
+#[test]
+fn ac18_a_ac18_b_grpcs_url_keeps_tls_and_a_variable_url_stays() {
+    for (url, want) in [
+        ("grpcs://h:443", "grpcs://h:443"),
+        ("{{ _.base }}/x", "{{base}}/x"),
+    ] {
+        for (what, imported) in [
+            ("v4", v4(json!({ "url": url }))),
+            ("v5", v5(json!({ "url": url }))),
+        ] {
+            assert_eq!(named(&imported, "Hello").url, want, "{what}: {url}");
+        }
+    }
+}
+
 // ---------------------------------------------------------------- export
 
 /// Collection `RPC`: `List users` (HTTP), `Greeter.SayHello` (gRPC), `Local tools`

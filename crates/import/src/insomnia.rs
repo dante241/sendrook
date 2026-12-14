@@ -331,9 +331,16 @@ impl Parser {
     /// A gRPC request: name, url and auth as for HTTP, `protoMethodName` as the method,
     /// `body.text` as the message, metadata as headers; the server's reflection as the
     /// source, since `.proto` files are not imported (a `protoFileId` warns).
+    /// Insomnia stores a plaintext target as a bare `host:port` and marks TLS only by a
+    /// `grpcs://` prefix, so a URL without `scheme://` gets `grpc://`; one starting with
+    /// a `{{variable}}` is left as is, the variable may carry the scheme.
     fn grpc(&mut self, node: &Object, location: &str) -> Request {
         let mut request = Request::new_of_kind(&text(node.get("name")), RequestKind::Grpc);
         request.url = self.template(str_of(node.get("url")), location);
+        if !request.url.is_empty() && !request.url.starts_with("{{") && !request.url.contains("://")
+        {
+            request.url.insert_str(0, "grpc://");
+        }
         request.headers = self.rows(node.get("metadata"), location);
         request.auth = self.auth(node.get("authentication"), location);
         request.description = description(node);
