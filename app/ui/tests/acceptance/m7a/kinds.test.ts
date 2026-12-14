@@ -252,22 +252,21 @@ describe('AC-20 creating and changing kinds', () => {
     expect(kindEdits()[0]).toEqual({ id: P.countries, edit: { Kind: 'websocket' } });
   });
 
-  it('ac20_e_realtime_segmented_switches_to_sse_and_disables_mqtt', async () => {
+  it('ac20_e_realtime_segmented_switches_to_sse_and_to_mqtt', async () => {
     await bootProto();
     await openRequest(P.chat, true);
     const seg = await find('realtime-kind');
-    const labelled = (key: string) =>
-      Array.from(seg.querySelectorAll<HTMLElement>('*')).find((e) => text(e) === tr('en', key) && e.hasAttribute('aria-disabled'));
-    const mqtt = labelled('realtime-kind-mqtt');
-    expect(mqtt).toBeDefined();
-    expect(mqtt!.getAttribute('aria-disabled')).toBe('true');
-    await fireEvent.click(mqtt!);
-    // Socket.IO can be picked: it has its own session dialect.
-    expect(labelled('realtime-kind-socketio')?.getAttribute('aria-disabled') ?? null).not.toBe('true');
-    await settle(60);
-    expect(kindEdits()).toHaveLength(0);
+    const labelled = (key: string) => Array.from(seg.querySelectorAll<HTMLElement>('button')).find((e) => text(e) === tr('en', key));
+    // MQTT and Socket.IO can be picked: each has its own session dialect.
+    for (const key of ['realtime-kind-mqtt', 'realtime-kind-socketio']) {
+      expect(labelled(key), key).toBeDefined();
+      expect(labelled(key)!.getAttribute('aria-disabled'), key).not.toBe('true');
+    }
     await pick(seg, tr('en', 'realtime-kind-sse'));
     await waitFor(() => expect(kindEdits()).toHaveLength(1));
     expect(kindEdits()[0]).toEqual({ id: P.chat, edit: { Kind: 'sse' } });
+    await fireEvent.click(labelled('realtime-kind-mqtt')!);
+    await waitFor(() => expect(kindEdits()).toHaveLength(2));
+    expect(kindEdits()[1]).toEqual({ id: P.chat, edit: { Kind: 'mqtt' } });
   });
 });

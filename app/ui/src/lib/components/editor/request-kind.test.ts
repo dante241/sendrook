@@ -35,6 +35,10 @@ const session = vi.hoisted(() => ({
   connect: vi.fn(async () => undefined),
   disconnect: vi.fn(async () => undefined),
   send: vi.fn(async () => undefined),
+  emit: vi.fn(async () => undefined),
+  publish: vi.fn(async () => undefined),
+  subscribe: vi.fn(async () => undefined),
+  unsubscribe: vi.fn(async () => undefined),
   clearLog: vi.fn(async () => undefined),
   setSessions: (_: Record<string, unknown>) => {},
 }));
@@ -46,6 +50,10 @@ vi.mock('../../stores/session', async () => {
     connect: session.connect,
     disconnect: session.disconnect,
     send: session.send,
+    emit: session.emit,
+    publish: session.publish,
+    subscribe: session.subscribe,
+    unsubscribe: session.unsubscribe,
     clearLog: session.clearLog,
     sessions: { subscribe: sessions.subscribe },
     // COUNTRIES is a query, so no request here is a subscription.

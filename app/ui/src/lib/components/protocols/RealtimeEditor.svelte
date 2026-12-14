@@ -1,15 +1,18 @@
 <script lang="ts">
-  // The request pane of a WebSocket, Server-Sent Events or Socket.IO request. The request line: the kind switch,
+  // The request pane of a WebSocket, Server-Sent Events, MQTT or Socket.IO request. The request line: the kind switch,
   // the status pill (a polite live region), the URL (cut with `…`, the full URL as its title), Connect ⇄
   // Disconnect and the summary of the open connection. Under it the folded Headers / Auth / Settings
-  // strip and the message log of the tab's session, with the composer (WebSocket and Socket.IO) under
+  // strip and the message log of the tab's session, with the composer (WebSocket, MQTT and Socket.IO) under
   // the log's rows and the Connection card in its aside; Socket.IO adds the listener chips to the log
-  // and its own composer and card fields. The engine owns the request: every change is one `request_edit`.
+  // and its own composer and card fields; MQTT its composer, the Subscriptions above the card and its
+  // card fields. The engine owns the request: every change is one `request_edit`.
   import { untrack } from 'svelte';
   import type {
     Auth,
     Auth_Deserialize,
     InheritedAuth_Serialize,
+    MqttSpec,
+    MqttSpec_Deserialize,
     RealtimeSpec,
     RealtimeSpec_Deserialize,
     RequestDraft_Serialize,
@@ -17,6 +20,7 @@
     Request_Serialize,
     SavedEmit,
     SavedMessage,
+    SavedPublish,
     SocketioSpec,
     SocketioSpec_Deserialize,
     VariableContext,
@@ -43,6 +47,7 @@
   import Composer from './Composer.svelte';
   import ConnectionCard from './ConnectionCard.svelte';
   import MessageLog from './MessageLog.svelte';
+  import MqttSubscriptions from './MqttSubscriptions.svelte';
   import type { ProtocolEditorProps } from './index';
 
   let { id, tabId, initial = null }: ProtocolEditorProps = $props();
@@ -50,11 +55,10 @@
   type Kind = 'websocket' | 'sse' | 'mqtt' | 'socketio';
   type Section = 'headers' | 'auth' | 'settings';
 
-  // MQTT shows where it will come; it cannot be picked yet.
   const KINDS = [
     { value: 'websocket', labelKey: 'realtime-kind-websocket' },
     { value: 'sse', labelKey: 'realtime-kind-sse' },
-    { value: 'mqtt', labelKey: 'realtime-kind-mqtt', disabled: true },
+    { value: 'mqtt', labelKey: 'realtime-kind-mqtt' },
     { value: 'socketio', labelKey: 'realtime-kind-socketio' },
   ] as const;
   const STATUS = {
@@ -85,10 +89,11 @@
   const active = $derived(phase === 'live' || phase === 'connecting');
   const kind = $derived.by<Kind>(() => {
     const k = requestKindOf($workspace.tree, id);
-    return k === 'sse' || k === 'socketio' ? k : 'websocket';
+    return k === 'sse' || k === 'socketio' || k === 'mqtt' ? k : 'websocket';
   });
   const realtime = $derived<RealtimeSpec>(request?.realtime ?? {});
   const socketio = $derived<SocketioSpec>(request?.socketio ?? {});
+  const mqtt = $derived<MqttSpec>(request?.mqtt ?? {});
   /** The namespace and session id the engine reported on the last Socket.IO `open` row; `/` before it. */
   const sioOpen = $derived.by(() => {
     const rows = session?.rows ?? [];
@@ -232,6 +237,11 @@
     void edit({ Socketio: { ...socketio, ...change } as SocketioSpec_Deserialize });
   }
 
+  /** The `mqtt` settings with `change`, keeping the rest (the edit replaces them whole). */
+  function editMqtt(change: Partial<MqttSpec>) {
+    void edit({ Mqtt: { ...mqtt, ...change } as MqttSpec_Deserialize });
+  }
+
   function onUrlChange(value: string) {
     const url = value.trim();
     if (request && url !== shownUrl) void edit({ Url: url });
@@ -245,7 +255,7 @@
   );
 
   function pickKind(next: Kind) {
-    if (next !== 'mqtt') void workspace.setRequestKind(id, next);
+    void workspace.setRequestKind(id, next);
   }
 
   async function toggleConnection() {
@@ -376,6 +386,14 @@
       live={phase === 'live'}
       onsave={(messages: SavedEmit[]) => editSocketio({ messages })}
     />
+  {:else if kind === 'mqtt'}
+    <Composer
+      kind="mqtt"
+      tabId={tab}
+      saved={mqtt.messages ?? []}
+      live={phase === 'live'}
+      onsave={(messages: SavedPublish[]) => editMqtt({ messages })}
+    />
   {:else}
     <Composer
       kind="websocket"
@@ -406,6 +424,24 @@
         onpath: (path) => editSocketio({ path }),
         onauth: (auth) => editSocketio({ auth }),
       }}
+    />
+  {:else if kind === 'mqtt'}
+    <MqttSubscriptions
+      tabId={tab}
+      subscriptions={mqtt.subscriptions ?? []}
+      live={phase === 'live'}
+      onchange={(subscriptions) => editMqtt({ subscriptions })}
+    />
+    <!-- Reconnect is on unless set off; on is written as no setting. The keep-alive is MQTT's ping. -->
+    <ConnectionCard
+      subprotocol={session?.subprotocol ?? null}
+      {authSource}
+      pingIntervalS={null}
+      reconnect={mqtt.reconnect ?? true}
+      pings={false}
+      onping={() => {}}
+      onreconnect={(on) => editMqtt({ reconnect: on ? undefined : false })}
+      mqtt={{ spec: mqtt, onchange: editMqtt }}
     />
   {:else}
     <ConnectionCard

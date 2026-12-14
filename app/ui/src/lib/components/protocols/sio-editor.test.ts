@@ -270,7 +270,7 @@ afterEach(() => {
 });
 
 describe("kind switch", () => {
-  it("ac20_a_socketio_can_be_picked_and_mqtt_stays_disabled", async () => {
+  it("ac20_a_socketio_can_be_picked_and_so_can_mqtt", async () => {
     await boot();
     await editorOf(CHAT);
     const socketio = await option("realtime-kind", t("realtime-kind-socketio"));
@@ -279,7 +279,7 @@ describe("kind switch", () => {
       (await option("realtime-kind", t("realtime-kind-mqtt"))).getAttribute(
         "aria-disabled",
       ),
-    ).toBe("true");
+    ).not.toBe("true");
     await fireEvent.click(socketio);
     await waitFor(() =>
       expect(

@@ -9,7 +9,8 @@
   // soon as it has either. The `graphql` variant (a subscription) reads like `realtime`. A row's
   // Socket.IO event (or graphql-ws message type) shows as a chip before its message, an ack as
   // `ack <id>`; with `listeners` (Socket.IO) a row of chips, the listeners and every event seen,
-  // keeps only the rows of the pressed one, and a field adds a listener.
+  // keeps only the rows of the pressed one, and a field adds a listener. An MQTT row adds its topic,
+  // QoS, retained mark and packet id after the packet name.
   import { untrack, type Snippet } from 'svelte';
   import type { MessageBody, SessionMessage } from '../../bindings';
   import { currentLang, t, tCode } from '../../i18n';
@@ -163,7 +164,9 @@
     if (m.dir !== 'info') return m.preview;
     // A Socket.IO connect reports its namespace and session id; an expired ack its warning code.
     if (m.kind === 'open' && m.event != null) return t('realtime-log-sio-open', { namespace: m.event, sid: m.preview });
-    if (m.kind === 'ack' && m.event) return tCode(m.event, { id: String(m.ack_id ?? '') });
+    if (m.kind === 'ack' && m.event) return tCode(m.event, { id: String(m.ack_id ?? ''), packet_id: String(m.packet_id ?? '') });
+    // An MQTT notice (`mqtt.version_fallback`) names itself by its code.
+    if (m.kind === 'text' && m.event?.includes('.')) return tCode(m.event);
     if (m.kind === 'open') return t('realtime-log-open', { agreed: m.preview ? 'yes' : 'no', protocol: m.preview });
     if (m.kind === 'close' && closed && grpc) return t('grpc-log-end', { code: closed.code ?? '' });
     if (m.kind === 'close' && closed) return t('realtime-log-closed', { code: closed.code ?? '', reason: closed.reason ?? '' }).trim();
@@ -308,9 +311,17 @@
             {:else}
               <span class="mark" aria-hidden="true">{MARK[m.dir]}</span>
               <span class="time mono">{formatTime(m.at_unix_us, currentLang())}</span>
-              {#if m.dir !== 'info' && (m.event || m.ack_id != null)}
+              {#if m.dir !== 'info' && (m.event || m.ack_id != null || m.topic != null || m.packet_id != null)}
                 <span class="text tagged mono" title={text(m)}>
                   {#if m.event}<span class="chip event" data-testid="message-log-event" title={m.event}>{m.event}</span>{/if}
+                  {#if m.topic != null}<span class="chip event" data-testid="message-log-topic" title={m.topic}>{m.topic}</span>{/if}
+                  {#if m.qos != null}<span class="chip event fixed" data-testid="message-log-qos"
+                      >{t('realtime-log-qos', { qos: m.qos })}</span
+                    >{/if}
+                  {#if m.retain}<span class="chip event fixed" data-testid="message-log-retain">{t('realtime-log-retain')}</span>{/if}
+                  {#if m.packet_id != null}<span class="chip ack" data-testid="message-log-packet-id"
+                      >{t('realtime-log-packet-id', { id: String(m.packet_id) })}</span
+                    >{/if}
                   {#if m.ack_id != null}<span class="chip ack" data-testid="message-log-ack"
                       >{t('realtime-log-ack', { id: String(m.ack_id) })}</span
                     >{/if}
@@ -506,6 +517,10 @@
     padding: 0;
     color: var(--link);
   }
+  /* Short MQTT marks (QoS, retained) keep their width; the topic gives way first. */
+  .chip.fixed {
+    flex: none;
+  }
   .row[aria-selected='true'] .chip {
     color: var(--sel-fg);
   }
@@ -573,8 +588,12 @@
     flex-direction: column;
     min-inline-size: 0;
   }
+  /* The owner's side parts (MQTT Subscriptions, then Connection) stacked. */
   .side {
+    display: flex;
     flex: none;
+    flex-direction: column;
+    gap: var(--s3);
     padding: calc(var(--s1) * 2.5) var(--s3);
   }
   /* Below 1285 px the aside folds under the list instead of beside it. */

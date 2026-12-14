@@ -176,8 +176,8 @@ describe('AC-23 RealtimeEditor', () => {
     const seg = await find('realtime-kind');
     expect(isOn(control(seg, tr('en', 'realtime-kind-sse')))).toBe(true);
     expect(isOn(control(seg, tr('en', 'realtime-kind-websocket')))).toBe(false);
-    expect(control(seg, tr('en', 'realtime-kind-mqtt')).getAttribute('aria-disabled')).toBe('true');
-    // Socket.IO can be picked: it has its own session dialect.
+    // MQTT and Socket.IO can be picked: each has its own session dialect.
+    expect(control(seg, tr('en', 'realtime-kind-mqtt')).getAttribute('aria-disabled')).not.toBe('true');
     expect(control(seg, tr('en', 'realtime-kind-socketio')).getAttribute('aria-disabled')).not.toBe('true');
     await settle(60);
     expect(one('composer')).toBeNull();

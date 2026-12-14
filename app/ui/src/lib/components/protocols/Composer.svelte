@@ -4,15 +4,17 @@
   // and Send (also Mod+Enter, through the window's Send). A refused message (`ws.json_invalid`…) shows
   // its translated error under the text and adds no row. On a Socket.IO session the composer is the
   // event name, its arguments (a JSON array in a code editor) and Ack instead of the format and text;
-  // the engine judges the arguments (`sio.emit_invalid`), the composer does not.
+  // the engine judges the arguments (`sio.emit_invalid`), the composer does not. On an MQTT session the
+  // topic, QoS and Retain come before the format, Send reads Publish, and a saved publish fills all of
+  // them; the engine judges the topic (`mqtt.topic_invalid`), the composer does not.
   import { EditorView } from '@codemirror/view';
   import { untrack } from 'svelte';
-  import type { MessageFormat, SavedEmit, SavedMessage } from '../../bindings';
+  import type { MessageFormat, SavedEmit, SavedMessage, SavedPublish } from '../../bindings';
   import { createEditor } from '../../cm';
   import { t, tCode } from '../../i18n';
   import { errorInfo } from '../../ipc';
   import { bindingLabel, effectiveBindings } from '../../shortcuts';
-  import { emit, send } from '../../stores/session';
+  import { emit, publish, send } from '../../stores/session';
   import { settings } from '../../stores/settings';
   import Button from '../../ui/Button.svelte';
   import FormRow from '../../ui/FormRow.svelte';
@@ -42,12 +44,20 @@
         /** Saves the saved emits with one more. */
         onsave: (messages: SavedEmit[]) => void;
       }
+    | {
+        kind: 'mqtt';
+        /** The request's saved publishes. */
+        saved: readonly SavedPublish[];
+        /** Saves the saved publishes with one more. */
+        onsave: (messages: SavedPublish[]) => void;
+      }
   );
 
   let props: Props = $props();
   const tabId = $derived(props.tabId);
   const live = $derived(props.live);
   const sio = $derived(props.kind === 'socketio');
+  const mqtt = $derived(props.kind === 'mqtt');
 
   const uid = $props.id();
   const FORMATS = [
@@ -55,6 +65,8 @@
     { value: 'json', labelKey: 'realtime-composer-json' },
     { value: 'binary', labelKey: 'realtime-composer-binary' },
   ] as const;
+  type Qos = '0' | '1' | '2';
+  const QOS = $derived((['0', '1', '2'] as const).map((value) => ({ value, label: t(`mqtt-qos-${value}`) })));
   const SAVE = 'save';
 
   let format = $state<MessageFormat>('text');
@@ -62,6 +74,9 @@
   let event = $state('');
   let args = $state('');
   let ack = $state(false);
+  let topic = $state('');
+  let qos = $state<Qos>('0');
+  let retain = $state(false);
   let argsHost = $state<HTMLDivElement>();
   let argsView: EditorView | null = null;
   let error = $state('');
@@ -74,6 +89,8 @@
     const b = effectiveBindings($settings?.shortcuts ?? {}).get('send')?.[0];
     return b ? bindingLabel(b) : null;
   });
+
+  const sendKey = $derived(mqtt ? 'mqtt-publish' : 'realtime-composer-send');
 
   const savedOptions = $derived([
     { value: '', label: t('realtime-composer-saved'), disabled: true },
@@ -108,10 +125,12 @@
   }
 
   async function sendIt() {
-    if (!live || (!sio && text === '')) return;
+    // An MQTT payload may be empty (it clears a retained message); a WebSocket frame may not.
+    if (!live || (props.kind === 'websocket' && text === '')) return;
     error = '';
     try {
       if (sio) await emit(tabId, { event, args, ack });
+      else if (mqtt) await publish(tabId, { topic, payload: { format, text }, qos: Number(qos), retain });
       else await send(tabId, { format, text });
     } catch (e) {
       const info = errorInfo(e);
@@ -137,6 +156,16 @@
       ack = m.ack ?? false;
       return;
     }
+    if (props.kind === 'mqtt') {
+      const m = props.saved[Number(value)];
+      if (!m) return;
+      topic = m.topic;
+      text = m.payload ?? '';
+      format = m.format ?? 'text';
+      qos = String(m.qos ?? 0) as Qos;
+      retain = m.retain ?? false;
+      return;
+    }
     const m = props.saved[Number(value)];
     if (!m) return;
     format = m.format;
@@ -147,6 +176,8 @@
     const trimmed = name.trim();
     if (!trimmed) return;
     if (props.kind === 'socketio') props.onsave([...props.saved, { name: trimmed, event, args, ack }]);
+    else if (props.kind === 'mqtt')
+      props.onsave([...props.saved, { name: trimmed, topic, payload: text, format, qos: Number(qos), retain }]);
     else props.onsave([...props.saved, { name: trimmed, format, text }]);
     naming = false;
   }
@@ -184,6 +215,25 @@
         <span class="cap" aria-hidden="true">{t('sio-ack')}</span>
       </label>
     {:else}
+      {#if mqtt}
+        <label class="cap" for="{uid}-topic">{t('mqtt-topic')}</label>
+        <span class="event">
+          <TextField
+            id="{uid}-topic"
+            testid="mqtt-topic"
+            mono
+            spellcheck="false"
+            autocomplete="off"
+            bind:value={topic}
+            oninput={() => (error = '')}
+          />
+        </span>
+        <PopUp testid="mqtt-qos" options={QOS} bind:value={qos} aria-label={t('mqtt-qos')} />
+        <label class="ack">
+          <Switch bind:checked={retain} label={t('mqtt-retain')} testid="mqtt-retain" />
+          <span class="cap" aria-hidden="true">{t('mqtt-retain')}</span>
+        </label>
+      {/if}
       <Segmented options={FORMATS} bind:value={format} testid="composer-format" />
     {/if}
     <span class="grow"></span>
@@ -198,17 +248,17 @@
     <textarea
       class="input text"
       data-testid="composer-text"
-      aria-label={t('realtime-detail-title')}
+      aria-label={t(mqtt ? 'mqtt-payload' : 'realtime-detail-title')}
       spellcheck="false"
       bind:value={text}
       oninput={() => (error = '')}
     ></textarea>
   {/if}
   <div class="send">
-    {#if error}<p class="err" role="alert" data-testid={sio ? 'sio-error' : undefined}>{error}</p>{/if}
+    {#if error}<p class="err" role="alert" data-testid={sio ? 'sio-error' : mqtt ? 'mqtt-error' : undefined}>{error}</p>{/if}
     <!-- The shortcut as plain text after the label, as the artboard's `Send ⌘↵`. -->
     <Button variant="default" testid="composer-send" disabled={!live} onclick={sendIt}>
-      {sendKeys ? `${t('realtime-composer-send')} ${sendKeys}` : t('realtime-composer-send')}
+      {sendKeys ? `${t(sendKey)} ${sendKeys}` : t(sendKey)}
     </Button>
   </div>
 </div>
@@ -248,7 +298,7 @@
     color: var(--fg-2);
     font-size: var(--fs-small);
   }
-  /* The event name takes what the line has left, down to a short field before it wraps. */
+  /* The event name (or MQTT topic) takes what the line has left, down to a short field before it wraps. */
   .event {
     display: flex;
     flex: 1 1 calc(var(--s5) * 6);

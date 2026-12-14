@@ -1,10 +1,20 @@
-// Live sessions by tab (WebSocket, SSE, Socket.IO, gRPC calls, GraphQL subscriptions): the request pane's
+// Live sessions by tab (WebSocket, SSE, Socket.IO, MQTT, gRPC calls, GraphQL subscriptions): the request pane's
 // Connect / Invoke / Subscribe / Disconnect and the composer go through here. `connect` listens on
 // `session://<tab>` before `session_open`, so no
 // event is missed; the events (open, message, reconnecting, status, closed) fold into `sessions[tab]`.
 
 import { writable } from 'svelte/store';
-import type { ErrorInfo, GrpcStatus, OutgoingMessage, SessionEvent, SessionHandshake, SessionMessage, SioEmit } from '../bindings';
+import type {
+  ErrorInfo,
+  GrpcStatus,
+  MqttPublish,
+  MqttSubscribe,
+  OutgoingMessage,
+  SessionEvent,
+  SessionHandshake,
+  SessionMessage,
+  SioEmit,
+} from '../bindings';
 import { ipc, listenWindow, type Unlisten } from '../ipc';
 
 export type SessionState = 'idle' | 'connecting' | 'live' | 'closed';
@@ -165,6 +175,21 @@ export async function send(tab: string, message: OutgoingMessage): Promise<void>
 /** Emits a Socket.IO event on the open session of tab `tab`; rejects with the engine's error (`sio.emit_invalid`…). */
 export async function emit(tab: string, emit: SioEmit): Promise<void> {
   await ipc.call('session_emit', { tabId: tab, emit });
+}
+
+/** Publishes on the open MQTT session of tab `tab`; rejects with the engine's error (`mqtt.topic_invalid`…). */
+export async function publish(tab: string, publish: MqttPublish): Promise<void> {
+  await ipc.call('session_publish', { tabId: tab, publish });
+}
+
+/** Subscribes the open MQTT session of tab `tab` to a topic filter; rejects with the engine's error. */
+export async function subscribe(tab: string, subscribe: MqttSubscribe): Promise<void> {
+  await ipc.call('session_subscribe', { tabId: tab, subscribe });
+}
+
+/** Unsubscribes the open MQTT session of tab `tab` from topic filter `filter`. */
+export async function unsubscribe(tab: string, filter: string): Promise<void> {
+  await ipc.call('session_unsubscribe', { tabId: tab, filter });
 }
 
 /** Half-closes the request stream of the gRPC call open in tab `tab` (End stream). */

@@ -76,7 +76,7 @@ function listenerChip(name: string): HTMLElement {
 }
 
 describe("AC-20 RealtimeEditor for Socket.IO", () => {
-  it("ac20_a_socketio_segment_is_enabled_and_mqtt_disabled", async () => {
+  it("ac20_a_socketio_segment_is_enabled_and_mqtt_too", async () => {
     await bootDialects();
     await openRequest(S.sio, true);
     const seg = await find("realtime-kind");
@@ -87,7 +87,7 @@ describe("AC-20 RealtimeEditor for Socket.IO", () => {
       control(seg, tr("en", "realtime-kind-mqtt")).getAttribute(
         "aria-disabled",
       ),
-    ).toBe("true");
+    ).not.toBe("true");
   });
 
   it("ac20_a_choosing_socketio_on_a_websocket_request_edits_the_kind", async () => {
