@@ -36,6 +36,7 @@
   </span>
   <span class="sp"></span>
   <Segmented options={VIEWS} bind:value={$view} label={t('apidesign-view')} testid="apidesign-view" />
+  <span class="vsep" aria-hidden="true"></span>
   <Button testid="spec-sync-open" disabled={!$current} onclick={onsync}>
     {t('apidesign-sync')}
     {#if stale}

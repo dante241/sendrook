@@ -84,9 +84,23 @@ const theme = EditorView.theme({
   // problem's colour. After the active line, so a problem row keeps its tint under the cursor.
   '.cm-spec-line-warning': { backgroundColor: 'var(--warn-soft)' },
   '.cm-spec-line-error': { backgroundColor: 'var(--err-soft)' },
-  '.cm-spec-marker': { cursor: 'pointer', whiteSpace: 'nowrap' },
+  // Clickable without a pointer cursor (the kit uses none): the marker underlines under the pointer.
+  '.cm-spec-marker': { whiteSpace: 'nowrap' },
+  '.cm-spec-marker:hover': { textDecoration: 'underline' },
   '.cm-spec-marker-warning': { color: 'var(--warn)' },
   '.cm-spec-marker-error': { color: 'var(--err)' },
+  // The spec editor (`cm-spec`, lib/cm/spec.ts) follows the API Design artboard's code view: line numbers in a
+  // fixed column whose problem markers (`● 14`) run on into the fold column, a problem row tinted across both
+  // columns, the text one step lower, problems shown by the row tint and marker instead of squiggles, and the
+  // cursor's line marked only while the editor has focus.
+  '&.cm-spec .cm-content': { padding: 'calc(var(--s1) * 1.5) 0' },
+  '&.cm-spec .cm-lineNumbers': { width: 'calc(var(--s1) * 6.5)', overflow: 'visible' },
+  '&.cm-spec .cm-foldGutter .cm-gutterElement': { opacity: '1' },
+  '&.cm-spec .cm-foldGutter .cm-gutterElement > *': { opacity: '0', transition: 'opacity var(--fast) var(--ease)' },
+  '&.cm-spec .cm-gutters:hover .cm-foldGutter .cm-gutterElement > *': { opacity: '1' },
+  '&.cm-spec .cm-lintRange': { backgroundImage: 'none' },
+  '&.cm-spec:not(.cm-focused) .cm-activeLine:not(.cm-spec-line-warning, .cm-spec-line-error), &.cm-spec:not(.cm-focused) .cm-activeLineGutter:not(.cm-spec-line-warning, .cm-spec-line-error)':
+    { backgroundColor: 'transparent' },
   '&.cm-focused': {
     outline: 'calc(var(--hairline) * 2) solid var(--focus)',
     outlineOffset: 'calc(var(--hairline) * -2)',

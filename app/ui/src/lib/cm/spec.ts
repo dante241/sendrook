@@ -2,9 +2,11 @@
 // (`spec_lint`) as diagnostics, and its problems in the line-number column: the number of a line with a
 // warning or an error becomes a marker (`▲ 8`, `● 14`) and the whole line takes the problem's colour.
 
+import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { linter, type Diagnostic } from '@codemirror/lint';
 import { RangeSet, RangeSetBuilder, StateEffect, StateField, type EditorState, type Extension, type Text } from '@codemirror/state';
 import { Decoration, EditorView, GutterMarker, gutterLineClass, lineNumberMarkers } from '@codemirror/view';
+import { tags } from '@lezer/highlight';
 import type { SpecLint_Serialize, SpecProblem } from '../bindings';
 import { tCode } from '../i18n';
 import { errorInfo, ipc } from '../ipc';
@@ -148,7 +150,20 @@ async function language(kind: SpecKind): Promise<Extension> {
   return (await import('@codemirror/lang-yaml')).yaml();
 }
 
-/** Everything the spec editor adds to `createEditor`: the language of `kind`, the lint and its markers. */
+/** YAML's plain values (`title: Users API`) are tagged `content`; the artboard colours them as strings. */
+const specHighlight = syntaxHighlighting(HighlightStyle.define([{ tag: tags.content, color: 'var(--c-str)' }]));
+
+/**
+ * Everything the spec editor adds to `createEditor`: the language of `kind`, the lint and its markers, and the
+ * `cm-spec` class the editor theme styles the spec code view by.
+ */
 export async function specExtensions(kind: SpecKind, opts: SpecEditorOptions): Promise<Extension> {
-  return [await language(kind), problems, specLinter(opts), problemDecorations(opts.onSelect)];
+  return [
+    await language(kind),
+    specHighlight,
+    EditorView.editorAttributes.of({ class: 'cm-spec' }),
+    problems,
+    specLinter(opts),
+    problemDecorations(opts.onSelect),
+  ];
 }

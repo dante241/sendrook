@@ -60,7 +60,7 @@
   <div class="bar">
     <b class="title">{t('apidesign-problems')}</b>
     <span class="sp"></span>
-    <Segmented {options} bind:value={filter} size="sm" label={t('apidesign-problems')} testid="spec-problems-filter" />
+    <Segmented {options} bind:value={filter} plainCount label={t('apidesign-problems')} testid="spec-problems-filter" />
   </div>
   {#if $lint && rows.length === 0}
     <Empty data-testid="spec-problems-none">{t('apidesign-problems-none')}</Empty>
@@ -87,7 +87,8 @@
                   <span class="visually-hidden">{t(`apidesign-problem-${p.severity}`)}</span>
                   <span class="text">{message}</span>
                 </span>
-                <span class="mono dim loc" data-testid="spec-problem-path" title={location}>{location}</span>
+                <!-- The mono location sits in a line of the cell's font, as the artboard's second line does. -->
+                <span class="loc" title={location}><span class="mono dim" data-testid="spec-problem-path">{location}</span></span>
               </td>
             </tr>
           {/each}
@@ -125,9 +126,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  .glyph {
-    margin-inline-end: var(--s1);
   }
   .glyph.error {
     color: var(--err);

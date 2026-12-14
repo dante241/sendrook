@@ -755,6 +755,11 @@ textarea.input {
   font-size: var(--fs-small);
   color: var(--fg-2);
 }
+/* `plainCount`: the count reads as part of its label ("All 3"). */
+.seg.plain .n {
+  font-size: inherit;
+  color: inherit;
+}
 
 /* Tags, badges, keys, status */
 .badge,

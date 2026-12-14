@@ -142,6 +142,8 @@ describe('token names', () => {
     const allowed = new Set([
       '--bg', '--bg-2', '--fg', '--fg-2', '--sep', '--find', '--find-current', '--accent-tint', '--focus', '--err',
       '--accent', '--fg-on-accent',
+      // M9A: spec lint markers and lines use the warning/error tokens (contrast-pinned in contrast.test.ts).
+      '--warn', '--warn-soft', '--err-soft',
     ]);
     // AC-01.g lists colour tokens: references to layout and type tokens (hairline, spacing, radius, font,
     // shadow) are outside its list. A reference is colour-bearing when the token resolves to a colour.

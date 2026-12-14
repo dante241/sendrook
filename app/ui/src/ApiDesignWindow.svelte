@@ -141,8 +141,9 @@
     block-size: 100vh;
     background: var(--bg-app);
   }
+  /* 240 px of sidebar, its hairline outside them, as on the artboard. */
   .side {
-    flex: 0 0 calc(var(--s5) * 12);
+    flex: 0 0 calc(var(--s5) * 12 + var(--hairline));
     min-inline-size: 0;
     display: flex;
     flex-direction: column;
@@ -154,8 +155,8 @@
     display: flex;
     flex-direction: column;
   }
-  /* The artboard's split: the editor (480 px basis) beside Problems (340 px); under 820 px Problems
-     wraps below the editor. */
+  /* The artboard's split: the editor (480 px basis, its hairline on the right) beside Problems (340 px);
+     under 820 px Problems wraps below the editor. */
   .panes {
     flex: 1;
     min-block-size: 0;
@@ -170,6 +171,7 @@
     min-block-size: 0;
     display: flex;
     flex-direction: column;
+    border-inline-end: var(--hairline) solid var(--sep);
   }
   .problems {
     flex: 1 1 calc(var(--s1) * 85);
@@ -177,7 +179,6 @@
     min-block-size: 0;
     display: flex;
     flex-direction: column;
-    border-inline-start: var(--hairline) solid var(--sep);
   }
   .docs {
     flex: 1;

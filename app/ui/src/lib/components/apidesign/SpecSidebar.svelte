@@ -107,10 +107,11 @@
     font: inherit;
     text-align: start;
   }
-  /* The artboard's selection: a solid accent row with on-accent text, its icon without a tile. */
+  /* The artboard's selection: a solid accent row with on-accent text in medium weight, its icon without a tile. */
   .row.on {
     background: var(--accent);
     color: var(--fg-on-accent);
+    font-weight: var(--fw-medium);
   }
   .txt {
     flex: 1;

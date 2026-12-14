@@ -58426,6 +58426,22 @@
   ],
   "masks": [
    {
+    "x": 1086,
+    "y": 11,
+    "w": 62,
+    "h": 22,
+    "reason": "D65 one selected style (accent tint, accent text, semibold) on the segmented control (its selected segment is semibold, so its labels reflow) (app and mockup box)",
+    "phase": "D65"
+   },
+   {
+    "x": 1278,
+    "y": 91,
+    "w": 57,
+    "h": 22,
+    "reason": "D65 one selected style (accent tint, accent text, semibold) on the segmented control (its selected segment is semibold, so its labels reflow) (app and mockup box)",
+    "phase": "D65"
+   },
+   {
     "x": 14,
     "y": 14,
     "w": 66,
@@ -58635,6 +58651,22 @@
    }
   ],
   "masks": [
+   {
+    "x": 1086,
+    "y": 11,
+    "w": 62,
+    "h": 22,
+    "reason": "D65 one selected style (accent tint, accent text, semibold) on the segmented control (its selected segment is semibold, so its labels reflow) (app and mockup box)",
+    "phase": "D65"
+   },
+   {
+    "x": 1278,
+    "y": 91,
+    "w": 57,
+    "h": 22,
+    "reason": "D65 one selected style (accent tint, accent text, semibold) on the segmented control (its selected segment is semibold, so its labels reflow) (app and mockup box)",
+    "phase": "D65"
+   },
    {
     "x": 14,
     "y": 14,

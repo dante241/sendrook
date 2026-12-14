@@ -15,6 +15,8 @@
     variant?: 'default' | 'nav';
     /** `sm` fits a compact bar (console); `lg` stands beside large fields (a request line). */
     size?: 'sm' | 'md' | 'lg';
+    /** Counts read as part of their label ("All 3") instead of the default smaller, muted count. */
+    plainCount?: boolean;
     /** Accessible name of the group, already translated. */
     label?: string;
     testid?: string;
@@ -23,7 +25,8 @@
     onchange?: (value: T) => void;
   }
 
-  let { options, value = $bindable(), variant = 'default', size = 'md', label, testid, readonly = false, onchange }: Props = $props();
+  let { options, value = $bindable(), variant = 'default', size = 'md', plainCount = false, label, testid, readonly = false, onchange }: Props =
+    $props();
 
   let group: HTMLDivElement;
 
@@ -60,7 +63,7 @@
   const stop = $derived(Math.max(0, options.findIndex((o) => o.value === value)));
 </script>
 
-<div class={['seg', variant === 'nav' && 'nav', size !== 'md' && size]} role="group" aria-label={label} data-testid={testid} bind:this={group}>
+<div class={['seg', variant === 'nav' && 'nav', size !== 'md' && size, plainCount && 'plain']} role="group" aria-label={label} data-testid={testid} bind:this={group}>
   {#each options as o, i (o.value)}
     <button
       type="button"
