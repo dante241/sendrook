@@ -103,7 +103,7 @@ assertions:
 ## Protocols + `format_version: 7`
 ```yaml
 # collections/team-api/countries.req.yaml
-kind: graphql               # http (default, not written) | graphql | websocket | sse | grpc | mcp | socketio
+kind: graphql               # http (default, not written) | graphql | websocket | sse | grpc | mcp | socketio | mqtt | soap
 method: POST
 url: https://countries.example/graphql
 body:
@@ -152,7 +152,7 @@ mcp:
     arguments: '{"pattern": "*.md"}'
 ```
 - `grpc` / `mcp` are plain serde fields of `Request` (`GrpcSpec`, `McpSpec`, [model.md](model.md#request-kinds--live-sessions-protocolrs)); each keeps unknown keys in `extra`.
-- The version a kind needs is `RequestKind::min_format_version` (7 for GraphQL / WebSocket / SSE, 8 for gRPC / MCP, 9 for Socket.IO); `kinds_format_version` takes the highest over every request and `save` raises the manifest to it (`RPC_FORMAT_VERSION` = 8). It is keyed on `kind`, not on the blocks: a `grpc:` / `mcp:` block left on a request turned back into HTTP does not raise the version (the block is kept for switching back).
+- The version a kind needs is `RequestKind::min_format_version` (7 for GraphQL / WebSocket / SSE, 8 for gRPC / MCP, 9 for Socket.IO, 10 for MQTT / SOAP); `kinds_format_version` takes the highest over every request and `save` raises the manifest to it (`RPC_FORMAT_VERSION` = 8). It is keyed on `kind`, not on the blocks: a `grpc:` / `mcp:` block left on a request turned back into HTTP does not raise the version (the block is kept for switching back).
 - An app older than format 8 opens such a workspace read-only (`workspace.format_too_new` on save).
 
 ## Socket.IO, GraphQL subscriptions + `format_version: 9`
@@ -184,8 +184,51 @@ graphql_ws:                      # any kind may carry it; only a subscription us
   init_payload: '{"authorization": "Bearer {{apiKey}}"}'
 ```
 - `socketio` / `graphql_ws` are plain serde fields of `Request` (`SocketioSpec`, `GraphqlWsSpec`, [model.md](model.md#request-kinds--live-sessions-protocolrs)); each keeps unknown keys in `extra`.
-- `CURRENT_FORMAT_VERSION` = 9. `save` raises the manifest to `WS_DIALECTS_FORMAT_VERSION` (9) for a `kind: socketio` request (through `kinds_format_version`) or for any request with a `graphql_ws` block (`uses_graphql_ws`, whatever its kind: a GraphQL subscription itself needs no more than 7). Raise-only: removing the last one leaves 9.
+- `save` raises the manifest to `WS_DIALECTS_FORMAT_VERSION` (9) for a `kind: socketio` request (through `kinds_format_version`) or for any request with a `graphql_ws` block (`uses_graphql_ws`, whatever its kind: a GraphQL subscription itself needs no more than 7). Raise-only: removing the last one leaves 9.
 - An app older than format 9 opens such a workspace read-only (`workspace.format_too_new` on save).
+
+## MQTT, SOAP + `format_version: 10`
+```yaml
+# collections/iot/sensors.req.yaml
+kind: mqtt
+url: mqtts://broker.example.com  # mqtt (1883) | mqtts (8883) | ws / wss (subprotocol mqtt)
+mqtt:
+  version: v311                  # v5 (default, not written) | v311
+  client_id: 'sendrook-{{user}}' # empty = assigned by the broker (v5)
+  clean_start: false             # absent = true
+  keep_alive_s: 30               # absent = 60, 0 = off
+  session_expiry_s: 3600         # v5 only
+  will: { topic: devices/offline, payload: '{"id": 1}', qos: 1, retain: true }
+  subscriptions:
+    - filter: sensors/+/temp
+      qos: 2
+  messages:                      # saved publishes
+    - name: ping
+      topic: sensors/1/cmd
+      payload: '{"op": "ping"}'
+      format: json               # text (default) | json | binary (base64)
+      qos: 1
+  reconnect: false               # absent = on
+---
+# collections/legacy/convert.req.yaml
+kind: soap
+method: POST
+url: https://example.com/currency.asmx
+body:
+  type: raw
+  lang: xml
+  text: "<soap:Envelope …>…</soap:Envelope>"
+soap:
+  wsdl: '{{base}}/currency.asmx?wsdl' # URL or workspace-relative file
+  service: CurrencyService
+  port: CurrencySoap
+  operation: Convert
+  version: soap12                # soap11 (default, not written) | soap12
+  action: http://example.com/Convert
+```
+- `mqtt` / `soap` are plain serde fields of `Request` (`MqttSpec`, `SoapSpec`, [model.md](model.md#request-kinds--live-sessions-protocolrs)); each keeps unknown keys in `extra` and stays on the request when its kind changes.
+- `CURRENT_FORMAT_VERSION` = 10. `save` raises the manifest to `MQTT_SOAP_FORMAT_VERSION` (10) for a `kind: mqtt` or `kind: soap` request (through `kinds_format_version`); keyed on `kind`, so an `mqtt:` / `soap:` block left on a request of another kind does not raise it. Raise-only.
+- An app older than format 10 opens such a workspace read-only (`workspace.format_too_new` on save).
 
 ## Want to change X → touch
 | Want | Change |
@@ -210,4 +253,4 @@ graphql_ws:                      # any kind may carry it; only a subscription us
 - An empty secret value in the model is normal (the store holds it): never treat `value: ''` of a `secret: true` row as "cleared". Store entries are the engine's job (`write_vars` deletes entries of secret rows that disappeared, before saving; values only enter through `secret_set` / `secret_extract`).
 
 ## Verify
-`cargo test -p sendrook-workspace` (layout, slugs, byte-identical re-save, proptest round-trip incl. variables/headers/environments, permissions, rename chain, `save_faults`; `--test examples --test descriptions --test local_state --test vars --test secrets_auth --test scripts_store` (scripts and assertion rows, format 5/6)).
+`cargo test -p sendrook-workspace` (layout, slugs, byte-identical re-save, proptest round-trip incl. variables/headers/environments, permissions, rename chain, `save_faults`; `--test examples --test descriptions --test local_state --test vars --test secrets_auth --test scripts_store` (scripts and assertion rows, format 5/6); MQTT/SOAP format 10: `--test acceptance_extra format_mqtt_soap::`).
