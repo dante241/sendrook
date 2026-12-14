@@ -64,6 +64,10 @@ export const SCREENS = [
   { id: 'graphql-vi', screen: 'graphql', theme: 'light', lang: 'vi' },
   { id: 'realtime', screen: 'realtime', theme: 'light', lang: 'en' },
   { id: 'realtime-vi', screen: 'realtime', theme: 'light', lang: 'vi' },
+  { id: 'grpc', screen: 'grpc', theme: 'light', lang: 'en' },
+  { id: 'grpc-vi', screen: 'grpc', theme: 'light', lang: 'vi' },
+  { id: 'mcp', screen: 'mcp', theme: 'light', lang: 'en' },
+  { id: 'mcp-vi', screen: 'mcp', theme: 'light', lang: 'vi' },
 ];
 export const SIZES = [
   [1024, 700],

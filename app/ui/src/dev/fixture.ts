@@ -59,6 +59,8 @@ export const FIXTURE_SCREENS = [
   'run-record',
   'graphql',
   'realtime',
+  'grpc',
+  'mcp',
 ] as const;
 
 export type FixtureScreen = (typeof FIXTURE_SCREENS)[number];

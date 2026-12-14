@@ -2,8 +2,8 @@
 // (collections Demo, Users API, Protocols and Auth, `Post JSON` open), its environments, one sent
 // response with its tests, cookies, console entries, an import preview, an engine error and the
 // `payments-api` workspace whose scripts are not trusted, the GraphQL and Realtime artboards' schema,
-// response and session log, and the IPC double that serves it. A screen changes what it needs through
-// `ctx.mockIpc` and `ctx.data`.
+// response and session log, the Grpc and McpClient artboards' services, entries and session events, and
+// the IPC double that serves it. A screen changes what it needs through `ctx.mockIpc` and `ctx.data`.
 
 import { emit } from '@tauri-apps/api/event';
 import type {
@@ -13,11 +13,17 @@ import type {
   EnvironmentSnapshot_Serialize,
   ErrorInfo,
   GraphqlSchemaInfo,
+  GrpcServices,
+  GrpcStatus_Serialize,
   HistoryEntry_Serialize,
   HistorySummary_Serialize,
   ImportBatch_Serialize,
   ImportItem_Serialize,
   ImportSource_Serialize,
+  McpCallKind,
+  McpCallResult,
+  McpEntry_Serialize,
+  McpServerInfo_Serialize,
   Request_Serialize,
   ResponseView_Serialize,
   SessionMessage_Serialize,
@@ -72,6 +78,10 @@ export interface FixtureData {
     graphqlBody: string;
     subprotocol: string;
     log: SessionMessage_Serialize[];
+    /** The Grpc artboard: the reflected services, the `SayHelloStream` replies (oldest first) and the final status. */
+    grpc: { services: GrpcServices; log: SessionMessage_Serialize[]; status: GrpcStatus_Serialize };
+    /** The McpClient artboard: the server, its entries by kind, the JSON-RPC log (oldest first) and the call's result. */
+    mcp: { server: McpServerInfo_Serialize; entries: Record<McpCallKind, McpEntry_Serialize[]>; log: SessionMessage_Serialize[]; result: McpCallResult };
   };
 }
 
@@ -219,9 +229,22 @@ function requests(): Record<string, Request_Serialize> {
       },
     }),
     [ID.prices]: request(ID.prices, 'Live prices', 'GET', 'http://{{sseHost}}/sse/prices', { kind: 'sse' }),
-    // gRPC and MCP requests come in a later phase: plain HTTP stands in for them.
-    [ID.greeter]: request(ID.greeter, 'Greeter.SayHello', 'POST', '{{baseUrl}}/greeter.Greeter/SayHello'),
-    [ID.tools]: request(ID.tools, 'Local tools', 'POST', '{{baseUrl}}/mcp'),
+    [ID.greeter]: request(ID.greeter, 'Greeter.SayHello', 'POST', 'grpcs://{{grpcHost}}:443', {
+      kind: 'grpc',
+      headers: [kv('x-trace', 't1'), kv('x-tenant', 'cv')],
+      grpc: {
+        source: { type: 'reflection' },
+        method: 'helloworld.Greeter/SayHelloStream',
+        message: '{\n  "name": "Sendrook",\n  "times": 3\n}',
+      },
+    }),
+    [ID.tools]: request(ID.tools, 'Local tools', 'POST', '', {
+      kind: 'mcp',
+      mcp: {
+        transport: { type: 'stdio', command: 'npx -y @acme/files-mcp --root ./fixtures' },
+        call: { kind: 'tool', name: 'search_files', arguments: '{"pattern": "**/*.yaml", "contains": "baseUrl", "limit": 5}' },
+      },
+    }),
     [ID.login]: request(ID.login, 'Đăng nhập', 'POST', '{{baseUrl}}/auth/login', json('{\n  "email": "team@example.com",\n  "otp": "{{otp}}"\n}')),
     [ID.otp]: request(ID.otp, 'Đăng nhập bằng OTP', 'POST', '{{baseUrl}}/auth/otp'),
   };
@@ -634,10 +657,146 @@ function sessionLog(): SessionMessage_Serialize[] {
   ];
 }
 
+const logRow = (
+  seq: number,
+  dir: SessionMessage_Serialize['dir'],
+  at: number,
+  kind: SessionMessage_Serialize['kind'],
+  preview: string,
+  rpc?: SessionMessage_Serialize['rpc'],
+): SessionMessage_Serialize => ({
+  seq,
+  dir,
+  at_unix_us: at * 1000,
+  kind,
+  preview,
+  size: new TextEncoder().encode(preview).length,
+  sse_event: null,
+  sse_id: null,
+  ...(rpc ? { rpc } : {}),
+});
+
+/** The Grpc artboard: `helloworld.Greeter` (reflection) and `grpc.health.v1.Health`, three replies 402, 400 and 398 ms apart, `OK`. */
+function grpcSample(): FixtureData['protocols']['grpc'] {
+  const method = (service: string, name: string, kind: 'unary' | 'server' | 'client' | 'bidi', input: string, output: string) => ({
+    name,
+    path: `/${service}/${name}`,
+    kind,
+    input,
+    output,
+  });
+  const greeter = 'helloworld.Greeter';
+  const health = 'grpc.health.v1.Health';
+  const start = protoAt(23, 20, 4, 0);
+  let at = start;
+  const log = [402, 400, 398].map((ms, i) => {
+    at += ms;
+    return logRow(i + 1, 'received', at, 'data', `{"message":"Hello Sendrook (${i + 1})"}`);
+  });
+  return {
+    services: {
+      fetched_unix_ms: protoAt(23, 20, 1),
+      // In the artboard's order (Greeter open above the folded Health), not the engine's by-name order.
+      services: [
+        {
+          name: greeter,
+          methods: [
+            method(greeter, 'SayHello', 'unary', 'helloworld.HelloRequest', 'helloworld.HelloReply'),
+            method(greeter, 'SayHelloStream', 'server', 'helloworld.HelloRequest', 'helloworld.HelloReply'),
+            method(greeter, 'Chat', 'bidi', 'helloworld.HelloRequest', 'helloworld.HelloReply'),
+          ],
+        },
+        {
+          name: health,
+          methods: [
+            method(health, 'Check', 'unary', 'grpc.health.v1.HealthCheckRequest', 'grpc.health.v1.HealthCheckResponse'),
+            method(health, 'Watch', 'server', 'grpc.health.v1.HealthCheckRequest', 'grpc.health.v1.HealthCheckResponse'),
+          ],
+        },
+      ],
+    },
+    log,
+    status: { code: 0, name: 'OK', message: '', trailers: [['grpc-status', '0']], details_json: null },
+  };
+}
+
+/** The McpClient artboard: `files-mcp` over stdio, its tools, resources and prompts, five JSON-RPC lines and the `search_files` result. */
+function mcpSample(): FixtureData['protocols']['mcp'] {
+  const entry = (name: string, description: string, schema: object | null, more: Partial<McpEntry_Serialize> = {}): McpEntry_Serialize => ({
+    name,
+    title: null,
+    description,
+    schema_json: schema ? JSON.stringify(schema) : null,
+    uri: null,
+    mime_type: null,
+    destructive: false,
+    read_only: false,
+    ...more,
+  });
+  const path = { type: 'object', properties: { path: { type: 'string' } }, required: ['path'] };
+  const resource = (name: string, uri: string, mime: string) => entry(name, uri, null, { uri, mime_type: mime });
+  const result = '{\n  "content": [\n    {\n      "type": "text",\n      "text": "environments/dev.env.yaml\\nenvironments/prod.env.yaml"\n    }\n  ],\n  "isError": false\n}';
+  const start = protoAt(23, 22, 10, 0);
+  const rpc = (method: string | null, id: string, elapsed: number | null) => ({ method, id, elapsed_ms: elapsed, error_code: null });
+  return {
+    server: {
+      era: 'modern',
+      protocol_version: '2025-06-18',
+      name: 'files-mcp',
+      version: '1.0.0',
+      tools: true,
+      resources: true,
+      prompts: true,
+      instructions: null,
+    },
+    entries: {
+      tool: [
+        entry('read_file', 'Read a file under root', path, { read_only: true }),
+        entry('search_files', 'Find files by glob and text', {
+          type: 'object',
+          properties: { pattern: { type: 'string' }, contains: { type: 'string' }, limit: { type: 'integer', default: 20 } },
+          required: ['pattern'],
+        }),
+        entry(
+          'write_file',
+          'Asks before writing',
+          { type: 'object', properties: { path: { type: 'string' }, content: { type: 'string' } }, required: ['path', 'content'] },
+          { destructive: true },
+        ),
+        entry('list_dir', 'List a directory', path),
+      ],
+      resource: [
+        resource('README', 'file:///fixtures/README.md', 'text/markdown'),
+        resource('dev.env.yaml', 'file:///fixtures/environments/dev.env.yaml', 'application/yaml'),
+        resource('prod.env.yaml', 'file:///fixtures/environments/prod.env.yaml', 'application/yaml'),
+      ],
+      prompt: [
+        entry('summarize_file', 'Summarize a file under root', path),
+        entry('find_config', 'Find where a setting is defined', { type: 'object', properties: { key: { type: 'string' } }, required: ['key'] }),
+      ],
+    },
+    log: [
+      logRow(1, 'sent', start, 'rpc', '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}', rpc('initialize', '1', null)),
+      logRow(2, 'received', start + 84, 'rpc', '{"jsonrpc":"2.0","id":1,"result":{"serverInfo":{"name":"files-mcp","version":"1.0.0"}}}', rpc(null, '1', 84)),
+      logRow(3, 'sent', start + 90, 'rpc', '{"jsonrpc":"2.0","id":2,"method":"tools/list"}', rpc('tools/list', '2', null)),
+      logRow(
+        4,
+        'sent',
+        start + 2_400,
+        'rpc',
+        '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"search_files","arguments":{"pattern":"**/*.yaml","contains":"baseUrl","limit":5}}}',
+        rpc('tools/call', '3', null),
+      ),
+      logRow(5, 'received', start + 2_431, 'rpc', `{"jsonrpc":"2.0","id":3,"result":${JSON.stringify(JSON.parse(result))}}`, rpc(null, '3', 31)),
+    ],
+    result: { result_json: result, is_error: false, input_required: false, elapsed_ms: 31 },
+  };
+}
+
 /**
- * Turns `data` into the GraphQL and Realtime artboards' window: the sidebar holds `Demo` (Get JSON, Post
- * JSON) and `Protocols`, request `active` is the one open tab, with no unsaved edits, and `Development`
- * defines the protocol hosts (`countriesApi`, `chatHost`). Serve IPC again (`mockIpc`) after it.
+ * Turns `data` into the protocol artboards' window: the sidebar holds `Demo` (Get JSON, Post JSON) and
+ * `Protocols`, request `active` is the one open tab, with no unsaved edits, and `Development` defines the
+ * protocol hosts (`countriesApi`, `chatHost`, `grpcHost`). Serve IPC again (`mockIpc`) after it.
  */
 export function protocolWindow(data: FixtureData, active: string): void {
   data.environments = {
@@ -650,6 +809,7 @@ export function protocolWindow(data: FixtureData, active: string): void {
               ...e.variables,
               { key: 'countriesApi', value: 'https://countries.trevorblades.com', enabled: true },
               { key: 'chatHost', value: 'chat.cv.local', enabled: true },
+              { key: 'grpcHost', value: 'grpc.cv.local', enabled: true },
             ],
           }
         : e,
@@ -892,6 +1052,8 @@ export function fixtureData(theme: FixtureTheme, lang: FixtureLang): FixtureData
       graphqlBody: graphql.body,
       subprotocol: 'chat.v2',
       log: sessionLog(),
+      grpc: grpcSample(),
+      mcp: mcpSample(),
     },
   };
 }
@@ -1091,7 +1253,13 @@ export function fixtureIpc(data: FixtureData): FixtureHandlers {
     request_cancel: () => true,
     // GraphQL and Realtime: the schema answers from its fetch at 23:01; a screen plays the session's events.
     graphql_schema: () => data.protocols.schema,
+    // gRPC and MCP: reflection answers the artboard's services, the server its entries; a screen plays the session's events.
+    grpc_services: () => data.protocols.grpc.services,
+    grpc_skeleton: () => '{\n  "name": "",\n  "times": 0,\n  "meta": {\n    "trace": "",\n    "tags": [],\n    "level": "LEVEL_UNSPECIFIED"\n  }\n}',
+    mcp_list: (a) => data.protocols.mcp.entries[a.kind as McpCallKind] ?? [],
+    mcp_call: () => data.protocols.mcp.result,
     session_open: () => null,
+    session_end: () => null,
     session_send: () => null,
     session_close: () => null,
     session_clear: () => null,

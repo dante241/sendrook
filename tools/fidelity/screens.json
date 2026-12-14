@@ -104,14 +104,6 @@
     "phase": "M10"
    },
    {
-    "x": 9,
-    "y": 587,
-    "w": 234,
-    "h": 60,
-    "reason": "gRPC/MCP requests under Protocols (the mockup's last two Protocols rows); its GraphQL and WebSocket rows are scored",
-    "phase": "M7B"
-   },
-   {
     "x": 1342,
     "y": 6,
     "w": 30,
@@ -1940,14 +1932,6 @@
     "phase": "M10"
    },
    {
-    "x": 9,
-    "y": 587,
-    "w": 234,
-    "h": 60,
-    "reason": "gRPC/MCP requests under Protocols (the mockup's last two Protocols rows); its GraphQL and WebSocket rows are scored",
-    "phase": "M7B"
-   },
-   {
     "x": 1342,
     "y": 6,
     "w": 30,
@@ -3774,14 +3758,6 @@
     "h": 22,
     "reason": "git status letter on a sidebar row",
     "phase": "M10"
-   },
-   {
-    "x": 9,
-    "y": 587,
-    "w": 234,
-    "h": 60,
-    "reason": "gRPC/MCP requests under Protocols (the mockup's last two Protocols rows); its GraphQL and WebSocket rows are scored",
-    "phase": "M7B"
    },
    {
     "x": 1342,
@@ -5639,14 +5615,6 @@
     "phase": "M10"
    },
    {
-    "x": 9,
-    "y": 587,
-    "w": 234,
-    "h": 60,
-    "reason": "gRPC/MCP requests under Protocols (the mockup's last two Protocols rows); its GraphQL and WebSocket rows are scored",
-    "phase": "M7B"
-   },
-   {
     "x": 1342,
     "y": 6,
     "w": 30,
@@ -7471,14 +7439,6 @@
     "phase": "M10"
    },
    {
-    "x": 9,
-    "y": 587,
-    "w": 234,
-    "h": 60,
-    "reason": "gRPC/MCP requests under Protocols (the mockup's last two Protocols rows); its GraphQL and WebSocket rows are scored",
-    "phase": "M7B"
-   },
-   {
     "x": 1342,
     "y": 6,
     "w": 30,
@@ -9280,14 +9240,6 @@
     "h": 22,
     "reason": "git status letter on a sidebar row",
     "phase": "M10"
-   },
-   {
-    "x": 9,
-    "y": 587,
-    "w": 234,
-    "h": 60,
-    "reason": "gRPC/MCP requests under Protocols (the mockup's last two Protocols rows); its GraphQL and WebSocket rows are scored",
-    "phase": "M7B"
    },
    {
     "x": 1342,
@@ -11945,14 +11897,6 @@
     "phase": "M10"
    },
    {
-    "x": 9,
-    "y": 587,
-    "w": 234,
-    "h": 60,
-    "reason": "gRPC/MCP requests under Protocols (the mockup's last two Protocols rows); its GraphQL and WebSocket rows are scored",
-    "phase": "M7B"
-   },
-   {
     "x": 1342,
     "y": 6,
     "w": 30,
@@ -14170,14 +14114,6 @@
     "phase": "M10"
    },
    {
-    "x": 9,
-    "y": 587,
-    "w": 234,
-    "h": 60,
-    "reason": "gRPC/MCP requests under Protocols (the mockup's last two Protocols rows); its GraphQL and WebSocket rows are scored",
-    "phase": "M7B"
-   },
-   {
     "x": 1342,
     "y": 6,
     "w": 30,
@@ -16255,14 +16191,6 @@
     "phase": "M10"
    },
    {
-    "x": 9,
-    "y": 587,
-    "w": 234,
-    "h": 60,
-    "reason": "gRPC/MCP requests under Protocols (the mockup's last two Protocols rows); its GraphQL and WebSocket rows are scored",
-    "phase": "M7B"
-   },
-   {
     "x": 1342,
     "y": 6,
     "w": 30,
@@ -18139,14 +18067,6 @@
     "phase": "M10"
    },
    {
-    "x": 9,
-    "y": 587,
-    "w": 234,
-    "h": 60,
-    "reason": "gRPC/MCP requests under Protocols (the mockup's last two Protocols rows); its GraphQL and WebSocket rows are scored",
-    "phase": "M7B"
-   },
-   {
     "x": 1342,
     "y": 6,
     "w": 30,
@@ -20012,14 +19932,6 @@
     "h": 22,
     "reason": "git status letter on a sidebar row",
     "phase": "M10"
-   },
-   {
-    "x": 9,
-    "y": 587,
-    "w": 234,
-    "h": 60,
-    "reason": "gRPC/MCP requests under Protocols (the mockup's last two Protocols rows); its GraphQL and WebSocket rows are scored",
-    "phase": "M7B"
    },
    {
     "x": 1342,
@@ -21927,14 +21839,6 @@
     "phase": "M10"
    },
    {
-    "x": 9,
-    "y": 587,
-    "w": 234,
-    "h": 60,
-    "reason": "gRPC/MCP requests under Protocols (the mockup's last two Protocols rows); its GraphQL and WebSocket rows are scored",
-    "phase": "M7B"
-   },
-   {
     "x": 1342,
     "y": 6,
     "w": 30,
@@ -23811,14 +23715,6 @@
     "phase": "M10"
    },
    {
-    "x": 9,
-    "y": 587,
-    "w": 234,
-    "h": 60,
-    "reason": "gRPC/MCP requests under Protocols (the mockup's last two Protocols rows); its GraphQL and WebSocket rows are scored",
-    "phase": "M7B"
-   },
-   {
     "x": 1342,
     "y": 6,
     "w": 30,
@@ -25665,14 +25561,6 @@
     "h": 22,
     "reason": "git status letter on a sidebar row",
     "phase": "M10"
-   },
-   {
-    "x": 9,
-    "y": 587,
-    "w": 234,
-    "h": 60,
-    "reason": "gRPC/MCP requests under Protocols (the mockup's last two Protocols rows); its GraphQL and WebSocket rows are scored",
-    "phase": "M7B"
    },
    {
     "x": 1342,
@@ -29209,14 +29097,6 @@
     "phase": "M10"
    },
    {
-    "x": 9,
-    "y": 587,
-    "w": 234,
-    "h": 60,
-    "reason": "gRPC/MCP requests under Protocols (the mockup's last two Protocols rows); its GraphQL and WebSocket rows are scored",
-    "phase": "M7B"
-   },
-   {
     "x": 1342,
     "y": 6,
     "w": 30,
@@ -31053,14 +30933,6 @@
     "h": 22,
     "reason": "git status letter on a sidebar row",
     "phase": "M10"
-   },
-   {
-    "x": 9,
-    "y": 587,
-    "w": 234,
-    "h": 60,
-    "reason": "gRPC/MCP requests under Protocols (the mockup's last two Protocols rows); its GraphQL and WebSocket rows are scored",
-    "phase": "M7B"
    },
    {
     "x": 1342,
@@ -32973,14 +32845,6 @@
     "phase": "M10"
    },
    {
-    "x": 9,
-    "y": 587,
-    "w": 234,
-    "h": 60,
-    "reason": "gRPC/MCP requests under Protocols (the mockup's last two Protocols rows); its GraphQL and WebSocket rows are scored",
-    "phase": "M7B"
-   },
-   {
     "x": 1342,
     "y": 6,
     "w": 30,
@@ -34825,14 +34689,6 @@
     "h": 22,
     "reason": "git status letter on a sidebar row",
     "phase": "M10"
-   },
-   {
-    "x": 9,
-    "y": 587,
-    "w": 234,
-    "h": 60,
-    "reason": "gRPC/MCP requests under Protocols (the mockup's last two Protocols rows); its GraphQL and WebSocket rows are scored",
-    "phase": "M7B"
    },
    {
     "x": 1342,
@@ -36680,14 +36536,6 @@
     "h": 22,
     "reason": "git status letter on a sidebar row",
     "phase": "M10"
-   },
-   {
-    "x": 9,
-    "y": 587,
-    "w": 234,
-    "h": 60,
-    "reason": "gRPC/MCP requests under Protocols (the mockup's last two Protocols rows); its GraphQL and WebSocket rows are scored",
-    "phase": "M7B"
    },
    {
     "x": 1342,
@@ -38583,14 +38431,6 @@
     "h": 22,
     "reason": "git status letter on a sidebar row",
     "phase": "M10"
-   },
-   {
-    "x": 9,
-    "y": 587,
-    "w": 234,
-    "h": 60,
-    "reason": "gRPC/MCP requests under Protocols (the mockup's last two Protocols rows); its GraphQL and WebSocket rows are scored",
-    "phase": "M7B"
    },
    {
     "x": 1342,
@@ -40540,14 +40380,6 @@
     "h": 22,
     "reason": "git status letter on a sidebar row",
     "phase": "M10"
-   },
-   {
-    "x": 9,
-    "y": 587,
-    "w": 234,
-    "h": 60,
-    "reason": "gRPC/MCP requests under Protocols (the mockup's last two Protocols rows); its GraphQL and WebSocket rows are scored",
-    "phase": "M7B"
    },
    {
     "x": 1342,
@@ -42547,14 +42379,6 @@
     "h": 22,
     "reason": "git status letter on a sidebar row",
     "phase": "M10"
-   },
-   {
-    "x": 9,
-    "y": 587,
-    "w": 234,
-    "h": 60,
-    "reason": "gRPC/MCP requests under Protocols (the mockup's last two Protocols rows); its GraphQL and WebSocket rows are scored",
-    "phase": "M7B"
    },
    {
     "x": 1342,
@@ -46755,14 +46579,6 @@
     "phase": "M10"
    },
    {
-    "x": 9,
-    "y": 587,
-    "w": 234,
-    "h": 60,
-    "reason": "gRPC/MCP requests under Protocols (the mockup's last two Protocols rows); its GraphQL and WebSocket rows are scored",
-    "phase": "M7B"
-   },
-   {
     "x": 1342,
     "y": 6,
     "w": 30,
@@ -48598,14 +48414,6 @@
     "h": 22,
     "reason": "git status letter on a sidebar row",
     "phase": "M10"
-   },
-   {
-    "x": 9,
-    "y": 587,
-    "w": 234,
-    "h": 60,
-    "reason": "gRPC/MCP requests under Protocols (the mockup's last two Protocols rows); its GraphQL and WebSocket rows are scored",
-    "phase": "M7B"
    },
    {
     "x": 1342,
@@ -55924,6 +55732,1770 @@
      ]
     ],
     "reason": "aside: its edge sits 1 px right of the mockup's (separator at x 1116, the mockup's at 1115), and the mockup's aside runs 45 px further down to the window foot"
+   }
+  ]
+ },
+ {
+  "id": "grpc-light",
+  "screen": "grpc",
+  "theme": "light",
+  "lang": "en",
+  "artboard": "tools/fidelity/refs/Grpc.png",
+  "note": "reference re-rendered from source (Grpc.dc.html, headless Chrome DSF 1, SF present, flush=1); original PNG vs this render 98.39 % / SSIM 0.972",
+  "regions": [
+   {
+    "name": "sidebar",
+    "app": [
+     0,
+     0,
+     241,
+     854
+    ],
+    "ref": [
+     0,
+     0,
+     241,
+     854
+    ],
+    "reason": "sidebar column, not moved"
+   },
+   {
+    "name": "toolbar",
+    "app": [
+     241,
+     0,
+     1175,
+     40
+    ],
+    "ref": [
+     241,
+     0,
+     1175,
+     40
+    ],
+    "reason": "header strip, masked (M7B-D42): the app toolbar is the 40 px tab row (D62)"
+   },
+   {
+    "name": "request line",
+    "app": [
+     241,
+     40,
+     1175,
+     49
+    ],
+    "ref": [
+     241,
+     44,
+     1175,
+     49
+    ],
+    "reason": "4 px higher in the app: its toolbar row is 40 px, the mockup's 44 px (D62)"
+   },
+   {
+    "name": "services",
+    "app": [
+     241,
+     89,
+     240,
+     733
+    ],
+    "ref": [
+     241,
+     93,
+     240,
+     733
+    ],
+    "reason": "Services aside, 4 px higher in the app (D62)"
+   },
+   {
+    "name": "message",
+    "app": [
+     481,
+     89,
+     467,
+     705
+    ],
+    "ref": [
+     481,
+     93,
+     467,
+     705
+    ],
+    "reason": "Message / Metadata / Auth tabs and the message editor, 4 px higher in the app (D62)"
+   },
+   {
+    "name": "message foot",
+    "app": [
+     481,
+     798,
+     467,
+     28
+    ],
+    "ref": [
+     481,
+     826,
+     467,
+     28
+    ],
+    "reason": "message type and Fill with example, pinned to the bottom of the pane (above the app status bar)"
+   },
+   {
+    "name": "results",
+    "app": [
+     948,
+     89,
+     468,
+     733
+    ],
+    "ref": [
+     948,
+     93,
+     468,
+     733
+    ],
+    "reason": "Messages / Trailers / Timeline tabs, status and the message table, 4 px higher in the app (D62)"
+   }
+  ],
+  "exempt": [
+   {
+    "name": "mockup header remainder",
+    "ref": [
+     [
+      241,
+      40,
+      1175,
+      4
+     ]
+    ],
+    "reason": "the 4 px of the mockup's 44 px header below the app's 40 px tab row (masked header, M7B-D42, D62)"
+   },
+   {
+    "name": "status bar",
+    "app": [
+     [
+      241,
+      826,
+      1175,
+      28
+     ]
+    ],
+    "reason": "the app status bar: the mockup panes run to the window foot, so it has no counterpart (D62 frees the 4 px above it)"
+   },
+   {
+    "name": "pane height freed by D62",
+    "app": [
+     [
+      241,
+      822,
+      240,
+      4
+     ],
+     [
+      481,
+      794,
+      467,
+      4
+     ],
+     [
+      948,
+      822,
+      468,
+      4
+     ]
+    ],
+    "reason": "the panes start 4 px higher and end at the status bar, so their last rows have no mockup counterpart (D62)"
+   },
+   {
+    "name": "pane foot under the status bar",
+    "ref": [
+     [
+      241,
+      826,
+      240,
+      28
+     ],
+     [
+      481,
+      798,
+      467,
+      28
+     ],
+     [
+      948,
+      826,
+      468,
+      28
+     ]
+    ],
+    "reason": "the mockup pane rows level with the app status bar (the empty foot of the aside and results, the editor rows above its foot)"
+   }
+  ],
+  "masks": [
+   {
+    "x": 14,
+    "y": 14,
+    "w": 66,
+    "h": 26,
+    "reason": "traffic lights (native window buttons)",
+    "phase": "native"
+   },
+   {
+    "x": 0,
+    "y": 0,
+    "w": 16,
+    "h": 16,
+    "reason": "rounded window corner",
+    "phase": "native"
+   },
+   {
+    "x": 1400,
+    "y": 0,
+    "w": 16,
+    "h": 16,
+    "reason": "rounded window corner",
+    "phase": "native"
+   },
+   {
+    "x": 0,
+    "y": 838,
+    "w": 16,
+    "h": 16,
+    "reason": "rounded window corner",
+    "phase": "native"
+   },
+   {
+    "x": 1400,
+    "y": 838,
+    "w": 16,
+    "h": 16,
+    "reason": "rounded window corner",
+    "phase": "native"
+   },
+   {
+    "x": 0,
+    "y": 0,
+    "w": 1416,
+    "h": 1,
+    "reason": "window border",
+    "phase": "native"
+   },
+   {
+    "x": 0,
+    "y": 0,
+    "w": 1,
+    "h": 854,
+    "reason": "window border",
+    "phase": "native"
+   },
+   {
+    "x": 1415,
+    "y": 0,
+    "w": 1,
+    "h": 854,
+    "reason": "window border",
+    "phase": "native"
+   },
+   {
+    "x": 0,
+    "y": 853,
+    "w": 1416,
+    "h": 1,
+    "reason": "window border",
+    "phase": "native"
+   },
+   {
+    "x": 10,
+    "y": 404,
+    "w": 222,
+    "h": 90,
+    "reason": "Protocols rows from MQTT down: MQTT, Socket.IO and SOAP requests come in M8, so the gRPC and MCP rows sit higher in the app (D44)",
+    "phase": "M8"
+   },
+   {
+    "x": 0,
+    "y": 821,
+    "w": 241,
+    "h": 33,
+    "reason": "Git bar at the foot of the sidebar",
+    "phase": "M10"
+   },
+   {
+    "x": 17,
+    "y": 52,
+    "w": 19,
+    "h": 16,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 47,
+    "y": 43,
+    "w": 23,
+    "h": 20,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 47,
+    "y": 59,
+    "w": 92,
+    "h": 17,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 18,
+    "y": 101,
+    "w": 35,
+    "h": 20,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 12,
+    "y": 130,
+    "w": 66,
+    "h": 17,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 83,
+    "y": 130,
+    "w": 78,
+    "h": 17,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 175,
+    "y": 130,
+    "w": 43,
+    "h": 17,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 20,
+    "y": 173,
+    "w": 65,
+    "h": 17,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 63,
+    "y": 198,
+    "w": 40,
+    "h": 20,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 48,
+    "y": 231,
+    "w": 23,
+    "h": 16,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 96,
+    "y": 228,
+    "w": 64,
+    "h": 20,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 48,
+    "y": 261,
+    "w": 30,
+    "h": 16,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 96,
+    "y": 258,
+    "w": 69,
+    "h": 20,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 63,
+    "y": 288,
+    "w": 61,
+    "h": 20,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 48,
+    "y": 321,
+    "w": 23,
+    "h": 16,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 96,
+    "y": 318,
+    "w": 64,
+    "h": 20,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 48,
+    "y": 351,
+    "w": 17,
+    "h": 16,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 96,
+    "y": 348,
+    "w": 78,
+    "h": 20,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 48,
+    "y": 381,
+    "w": 23,
+    "h": 16,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 96,
+    "y": 378,
+    "w": 69,
+    "h": 20,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 48,
+    "y": 411,
+    "w": 30,
+    "h": 16,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 96,
+    "y": 408,
+    "w": 53,
+    "h": 20,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 48,
+    "y": 441,
+    "w": 23,
+    "h": 16,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 96,
+    "y": 438,
+    "w": 81,
+    "h": 20,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 48,
+    "y": 471,
+    "w": 30,
+    "h": 16,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 96,
+    "y": 468,
+    "w": 119,
+    "h": 20,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 48,
+    "y": 501,
+    "w": 30,
+    "h": 16,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 96,
+    "y": 498,
+    "w": 106,
+    "h": 20,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 48,
+    "y": 531,
+    "w": 23,
+    "h": 16,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 96,
+    "y": 528,
+    "w": 69,
+    "h": 20,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 208,
+    "y": 10,
+    "w": 21,
+    "h": 21,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 209,
+    "y": 53,
+    "w": 15,
+    "h": 15,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 18,
+    "y": 95,
+    "w": 17,
+    "h": 17,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 18,
+    "y": 203,
+    "w": 13,
+    "h": 13,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 35,
+    "y": 197,
+    "w": 24,
+    "h": 24,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 18,
+    "y": 293,
+    "w": 13,
+    "h": 13,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 35,
+    "y": 287,
+    "w": 24,
+    "h": 24,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 12,
+    "y": 78,
+    "w": 68,
+    "h": 17,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 81,
+    "y": 78,
+    "w": 78,
+    "h": 17,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 172,
+    "y": 78,
+    "w": 43,
+    "h": 17,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 63,
+    "y": 109,
+    "w": 40,
+    "h": 20,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 211,
+    "y": 111,
+    "w": 11,
+    "h": 17,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 34,
+    "y": 140,
+    "w": 23,
+    "h": 16,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 76,
+    "y": 137,
+    "w": 64,
+    "h": 20,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 34,
+    "y": 168,
+    "w": 30,
+    "h": 16,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 76,
+    "y": 165,
+    "w": 69,
+    "h": 20,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 63,
+    "y": 193,
+    "w": 61,
+    "h": 20,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 211,
+    "y": 195,
+    "w": 11,
+    "h": 17,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 34,
+    "y": 224,
+    "w": 23,
+    "h": 16,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 76,
+    "y": 221,
+    "w": 66,
+    "h": 20,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 34,
+    "y": 252,
+    "w": 17,
+    "h": 16,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 76,
+    "y": 249,
+    "w": 78,
+    "h": 20,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 34,
+    "y": 280,
+    "w": 23,
+    "h": 16,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 76,
+    "y": 277,
+    "w": 69,
+    "h": 20,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 34,
+    "y": 308,
+    "w": 30,
+    "h": 16,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 76,
+    "y": 305,
+    "w": 106,
+    "h": 20,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 34,
+    "y": 336,
+    "w": 30,
+    "h": 16,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 76,
+    "y": 333,
+    "w": 69,
+    "h": 20,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 209,
+    "y": 10,
+    "w": 20,
+    "h": 20,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 18,
+    "y": 46,
+    "w": 16,
+    "h": 16,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 209,
+    "y": 44,
+    "w": 20,
+    "h": 20,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 18,
+    "y": 114,
+    "w": 13,
+    "h": 13,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 35,
+    "y": 108,
+    "w": 24,
+    "h": 24,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 18,
+    "y": 198,
+    "w": 13,
+    "h": 13,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 35,
+    "y": 192,
+    "w": 24,
+    "h": 24,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 14,
+    "y": 47,
+    "w": 28,
+    "h": 28,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 8,
+    "y": 86,
+    "w": 226,
+    "h": 34,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 8,
+    "y": 38,
+    "w": 198,
+    "h": 30,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 204,
+    "y": 38,
+    "w": 30,
+    "h": 30,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 8,
+    "y": 125,
+    "w": 226,
+    "h": 28,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 8,
+    "y": 72,
+    "w": 226,
+    "h": 28,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 8,
+    "y": 312,
+    "w": 224,
+    "h": 34,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 8,
+    "y": 215,
+    "w": 224,
+    "h": 32,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 241,
+    "y": 0,
+    "w": 1175,
+    "h": 44,
+    "reason": "header strip: the mockup 44 px toolbar holds the request title, its caption and the header controls; the app draws its 40 px tab row there and the header controls sit in the editor bar (M7B-D42, D62)",
+    "phase": "M7B-D42"
+   },
+   {
+    "x": 485,
+    "y": 99,
+    "w": 69,
+    "h": 24,
+    "reason": "D65 one selected style (accent tint, accent text, semibold) on the selected tab, segment or row (app and mockup box)",
+    "phase": "D65"
+   },
+   {
+    "x": 952,
+    "y": 99,
+    "w": 86,
+    "h": 24,
+    "reason": "D65 one selected style (accent tint, accent text, semibold) on the selected tab, segment or row (app and mockup box)",
+    "phase": "D65"
+   },
+   {
+    "x": 249,
+    "y": 195,
+    "w": 223,
+    "h": 30,
+    "reason": "D65 one selected style (accent tint, accent text, semibold) on the selected tab, segment or row (app and mockup box)",
+    "phase": "D65"
+   }
+  ]
+ },
+ {
+  "id": "mcp-light",
+  "screen": "mcp",
+  "theme": "light",
+  "lang": "en",
+  "artboard": "tools/fidelity/refs/McpClient.png",
+  "note": "reference re-rendered from source (McpClient.dc.html, headless Chrome DSF 1, SF present, flush=1); original PNG vs this render 98.46 % / SSIM 0.976",
+  "regions": [
+   {
+    "name": "sidebar",
+    "app": [
+     0,
+     0,
+     241,
+     854
+    ],
+    "ref": [
+     0,
+     0,
+     241,
+     854
+    ],
+    "reason": "sidebar column, not moved"
+   },
+   {
+    "name": "toolbar",
+    "app": [
+     241,
+     0,
+     1175,
+     40
+    ],
+    "ref": [
+     241,
+     0,
+     1175,
+     40
+    ],
+    "reason": "header strip, masked (M7B-D42): the app toolbar is the 40 px tab row (D62)"
+   },
+   {
+    "name": "request line",
+    "app": [
+     241,
+     40,
+     1175,
+     49
+    ],
+    "ref": [
+     241,
+     44,
+     1175,
+     49
+    ],
+    "reason": "4 px higher in the app: its toolbar row is 40 px, the mockup's 44 px (D62)"
+   },
+   {
+    "name": "tools",
+    "app": [
+     241,
+     89,
+     250,
+     733
+    ],
+    "ref": [
+     241,
+     93,
+     250,
+     733
+    ],
+    "reason": "tool filter and list, 4 px higher in the app (D62)"
+   },
+   {
+    "name": "call",
+    "app": [
+     491,
+     89,
+     482,
+     733
+    ],
+    "ref": [
+     491,
+     93,
+     482,
+     733
+    ],
+    "reason": "call bar, the argument form and the Result, 4 px higher in the app (D62)"
+   },
+   {
+    "name": "log",
+    "app": [
+     973,
+     89,
+     443,
+     733
+    ],
+    "ref": [
+     973,
+     93,
+     443,
+     733
+    ],
+    "reason": "JSON-RPC log, 4 px higher in the app (D62)"
+   }
+  ],
+  "exempt": [
+   {
+    "name": "mockup header remainder",
+    "ref": [
+     [
+      241,
+      40,
+      1175,
+      4
+     ]
+    ],
+    "reason": "the 4 px of the mockup's 44 px header below the app's 40 px tab row (masked header, M7B-D42, D62)"
+   },
+   {
+    "name": "status bar",
+    "app": [
+     [
+      241,
+      826,
+      1175,
+      28
+     ]
+    ],
+    "reason": "the app status bar: the mockup panes run to the window foot, so it has no counterpart (D62 frees the 4 px above it)"
+   },
+   {
+    "name": "pane height freed by D62",
+    "app": [
+     [
+      241,
+      822,
+      1175,
+      4
+     ]
+    ],
+    "reason": "the panes start 4 px higher and end at the status bar, so their last rows have no mockup counterpart (D62)"
+   },
+   {
+    "name": "pane foot under the status bar",
+    "ref": [
+     [
+      241,
+      826,
+      1175,
+      28
+     ]
+    ],
+    "reason": "the empty mockup pane rows level with the app status bar"
+   }
+  ],
+  "masks": [
+   {
+    "x": 14,
+    "y": 14,
+    "w": 66,
+    "h": 26,
+    "reason": "traffic lights (native window buttons)",
+    "phase": "native"
+   },
+   {
+    "x": 0,
+    "y": 0,
+    "w": 16,
+    "h": 16,
+    "reason": "rounded window corner",
+    "phase": "native"
+   },
+   {
+    "x": 1400,
+    "y": 0,
+    "w": 16,
+    "h": 16,
+    "reason": "rounded window corner",
+    "phase": "native"
+   },
+   {
+    "x": 0,
+    "y": 838,
+    "w": 16,
+    "h": 16,
+    "reason": "rounded window corner",
+    "phase": "native"
+   },
+   {
+    "x": 1400,
+    "y": 838,
+    "w": 16,
+    "h": 16,
+    "reason": "rounded window corner",
+    "phase": "native"
+   },
+   {
+    "x": 0,
+    "y": 0,
+    "w": 1416,
+    "h": 1,
+    "reason": "window border",
+    "phase": "native"
+   },
+   {
+    "x": 0,
+    "y": 0,
+    "w": 1,
+    "h": 854,
+    "reason": "window border",
+    "phase": "native"
+   },
+   {
+    "x": 1415,
+    "y": 0,
+    "w": 1,
+    "h": 854,
+    "reason": "window border",
+    "phase": "native"
+   },
+   {
+    "x": 0,
+    "y": 853,
+    "w": 1416,
+    "h": 1,
+    "reason": "window border",
+    "phase": "native"
+   },
+   {
+    "x": 10,
+    "y": 404,
+    "w": 222,
+    "h": 90,
+    "reason": "Protocols rows from MQTT down: MQTT, Socket.IO and SOAP requests come in M8, so the gRPC and MCP rows sit higher in the app (D44)",
+    "phase": "M8"
+   },
+   {
+    "x": 0,
+    "y": 821,
+    "w": 241,
+    "h": 33,
+    "reason": "Git bar at the foot of the sidebar",
+    "phase": "M10"
+   },
+   {
+    "x": 17,
+    "y": 52,
+    "w": 19,
+    "h": 16,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 47,
+    "y": 43,
+    "w": 23,
+    "h": 20,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 47,
+    "y": 59,
+    "w": 92,
+    "h": 17,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 18,
+    "y": 101,
+    "w": 35,
+    "h": 20,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 12,
+    "y": 130,
+    "w": 66,
+    "h": 17,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 83,
+    "y": 130,
+    "w": 78,
+    "h": 17,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 175,
+    "y": 130,
+    "w": 43,
+    "h": 17,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 20,
+    "y": 173,
+    "w": 65,
+    "h": 17,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 63,
+    "y": 198,
+    "w": 40,
+    "h": 20,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 48,
+    "y": 231,
+    "w": 23,
+    "h": 16,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 96,
+    "y": 228,
+    "w": 64,
+    "h": 20,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 48,
+    "y": 261,
+    "w": 30,
+    "h": 16,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 96,
+    "y": 258,
+    "w": 69,
+    "h": 20,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 63,
+    "y": 288,
+    "w": 61,
+    "h": 20,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 48,
+    "y": 321,
+    "w": 23,
+    "h": 16,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 96,
+    "y": 318,
+    "w": 64,
+    "h": 20,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 48,
+    "y": 351,
+    "w": 17,
+    "h": 16,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 96,
+    "y": 348,
+    "w": 78,
+    "h": 20,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 48,
+    "y": 381,
+    "w": 23,
+    "h": 16,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 96,
+    "y": 378,
+    "w": 69,
+    "h": 20,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 48,
+    "y": 411,
+    "w": 30,
+    "h": 16,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 96,
+    "y": 408,
+    "w": 53,
+    "h": 20,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 48,
+    "y": 441,
+    "w": 23,
+    "h": 16,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 96,
+    "y": 438,
+    "w": 81,
+    "h": 20,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 48,
+    "y": 471,
+    "w": 30,
+    "h": 16,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 96,
+    "y": 468,
+    "w": 119,
+    "h": 20,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 48,
+    "y": 501,
+    "w": 30,
+    "h": 16,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 96,
+    "y": 498,
+    "w": 106,
+    "h": 20,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 48,
+    "y": 531,
+    "w": 23,
+    "h": 16,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 96,
+    "y": 528,
+    "w": 69,
+    "h": 20,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 208,
+    "y": 10,
+    "w": 21,
+    "h": 21,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 209,
+    "y": 53,
+    "w": 15,
+    "h": 15,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 18,
+    "y": 95,
+    "w": 17,
+    "h": 17,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 18,
+    "y": 203,
+    "w": 13,
+    "h": 13,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 35,
+    "y": 197,
+    "w": 24,
+    "h": 24,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 18,
+    "y": 293,
+    "w": 13,
+    "h": 13,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 35,
+    "y": 287,
+    "w": 24,
+    "h": 24,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 12,
+    "y": 78,
+    "w": 68,
+    "h": 17,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 81,
+    "y": 78,
+    "w": 78,
+    "h": 17,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 172,
+    "y": 78,
+    "w": 43,
+    "h": 17,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 63,
+    "y": 109,
+    "w": 40,
+    "h": 20,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 211,
+    "y": 111,
+    "w": 11,
+    "h": 17,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 34,
+    "y": 140,
+    "w": 23,
+    "h": 16,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 76,
+    "y": 137,
+    "w": 64,
+    "h": 20,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 34,
+    "y": 168,
+    "w": 30,
+    "h": 16,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 76,
+    "y": 165,
+    "w": 69,
+    "h": 20,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 63,
+    "y": 193,
+    "w": 61,
+    "h": 20,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 211,
+    "y": 195,
+    "w": 11,
+    "h": 17,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 34,
+    "y": 224,
+    "w": 23,
+    "h": 16,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 76,
+    "y": 221,
+    "w": 66,
+    "h": 20,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 34,
+    "y": 252,
+    "w": 17,
+    "h": 16,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 76,
+    "y": 249,
+    "w": 78,
+    "h": 20,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 34,
+    "y": 280,
+    "w": 23,
+    "h": 16,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 76,
+    "y": 277,
+    "w": 69,
+    "h": 20,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 34,
+    "y": 308,
+    "w": 30,
+    "h": 16,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 76,
+    "y": 305,
+    "w": 106,
+    "h": 20,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 34,
+    "y": 336,
+    "w": 30,
+    "h": 16,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 76,
+    "y": 333,
+    "w": 69,
+    "h": 20,
+    "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
+    "phase": "D73"
+   },
+   {
+    "x": 209,
+    "y": 10,
+    "w": 20,
+    "h": 20,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 18,
+    "y": 46,
+    "w": 16,
+    "h": 16,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 209,
+    "y": 44,
+    "w": 20,
+    "h": 20,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 18,
+    "y": 114,
+    "w": 13,
+    "h": 13,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 35,
+    "y": 108,
+    "w": 24,
+    "h": 24,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 18,
+    "y": 198,
+    "w": 13,
+    "h": 13,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 35,
+    "y": 192,
+    "w": 24,
+    "h": 24,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 14,
+    "y": 47,
+    "w": 28,
+    "h": 28,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 8,
+    "y": 86,
+    "w": 226,
+    "h": 34,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 8,
+    "y": 38,
+    "w": 198,
+    "h": 30,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 204,
+    "y": 38,
+    "w": 30,
+    "h": 30,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 8,
+    "y": 125,
+    "w": 226,
+    "h": 28,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 8,
+    "y": 72,
+    "w": 226,
+    "h": 28,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 8,
+    "y": 312,
+    "w": 224,
+    "h": 34,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 8,
+    "y": 215,
+    "w": 224,
+    "h": 32,
+    "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
+    "phase": "D70"
+   },
+   {
+    "x": 241,
+    "y": 0,
+    "w": 1175,
+    "h": 44,
+    "reason": "header strip: the mockup 44 px toolbar holds the request title, its caption and the header controls; the app draws its 40 px tab row there and the header controls sit in the editor bar (M7B-D42, D62)",
+    "phase": "M7B-D42"
+   },
+   {
+    "x": 255,
+    "y": 56,
+    "w": 53,
+    "h": 24,
+    "reason": "D65 one selected style (accent tint, accent text, semibold) on the selected tab, segment or row (app and mockup box)",
+    "phase": "D65"
+   },
+   {
+    "x": 249,
+    "y": 175,
+    "w": 233,
+    "h": 40,
+    "reason": "D65 one selected style (accent tint, accent text, semibold) on the selected tab, segment or row (app and mockup box)",
+    "phase": "D65"
+   },
+   {
+    "x": 973,
+    "y": 231,
+    "w": 443,
+    "h": 26,
+    "reason": "D65 one selected style (accent tint, accent text, semibold) on the selected tab, segment or row (app and mockup box)",
+    "phase": "D65"
    }
   ]
  }

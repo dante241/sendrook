@@ -1,7 +1,8 @@
 // Fixture harness: the screen table, every screen module ready on its root in light and dark, the
 // locale from `lang` applied before ready, unknown and not-yet-built screens reported on `<html>`,
 // and no fixture code in a production build; the GraphQL and Realtime screens with their fidelity
-// pairs, responsive entries and sample data (AC-26.c, AC-26.d).
+// pairs, responsive entries and sample data (AC-26.c, AC-26.d); the gRPC and MCP screens with their
+// fidelity pairs, responsive entries and fake IPC (AC-23.b–d, AC-24).
 
 import { cleanup, waitFor } from '@testing-library/svelte';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -89,6 +90,8 @@ const TABLE: [string, string][] = [
   ['run-record', 'run-record-view'],
   ['graphql', 'request-pane'],
   ['realtime', 'request-pane'],
+  ['grpc', 'request-pane'],
+  ['mcp', 'request-pane'],
 ];
 const TABLE_ROOT = new Map(TABLE);
 /** Screens of the table whose module exists. */
@@ -372,10 +375,10 @@ describe('GraphQL and Realtime screens', () => {
     ).toEqual([]);
   });
 
-  it('AC-26.d: no `phase: "M7"` mask is left; the 24 shrunk ones carry `phase: "M7B"`', () => {
+  it('AC-23.d: no `phase: "M7"` or `phase: "M7B"` mask is left', () => {
     const all = objects(pairs());
     expect(all.filter((o) => o.phase === 'M7').map((o) => o.reason)).toEqual([]);
-    expect(all.filter((o) => o.phase === 'M7B')).toHaveLength(24);
+    expect(all.filter((o) => o.phase === 'M7B').map((o) => o.reason)).toEqual([]);
   });
 
   it('the responsive gate renders graphql and realtime in English and Vietnamese', () => {
@@ -400,8 +403,8 @@ describe('GraphQL and Realtime screens', () => {
       ['Countries', 'graphql'],
       ['Chat stream', 'websocket'],
       ['Live prices', 'sse'],
-      ['Greeter.SayHello', 'http'],
-      ['Local tools', 'http'],
+      ['Greeter.SayHello', 'grpc'],
+      ['Local tools', 'mcp'],
     ]);
   });
 
@@ -429,6 +432,147 @@ describe('GraphQL and Realtime screens', () => {
         .map((p) => p.at_unix_us!);
     await waitFor(() => expect(stamps().length, 'session:// message events').toBeGreaterThan(0), { timeout: 8000 });
     expect(Math.min(...stamps())).toBe(new Date(2026, 11, 13, 23, 11, 2, 114).getTime() * 1000);
+  }, 60_000);
+});
+
+describe('gRPC and MCP screens', () => {
+  type Mask = { phase?: string; reason?: string };
+  type Pair = { id: string; screen: string; theme: string; artboard: string; regions?: unknown[]; masks: Mask[] } & Record<string, unknown>;
+  const pairs = (): Pair[] => JSON.parse(fs.readFileSync(`${repo}/tools/fidelity/screens.json`, 'utf8'));
+
+  const NEW_PAIRS: [id: string, screen: string, theme: string, ref: string][] = [
+    ['grpc-light', 'grpc', 'light', 'Grpc'],
+    ['mcp-light', 'mcp', 'light', 'McpClient'],
+  ];
+
+  it.for(NEW_PAIRS)('AC-23.b: screens.json pairs %s with its screen, theme and 1440×900 reference', ([id, screen, theme, ref]) => {
+    const pair = pairs().find((p) => p.id === id);
+    expect(pair, id).toBeDefined();
+    expect([pair!.screen, pair!.theme]).toEqual([screen, theme]);
+    expect(pair!.artboard).toBe(`tools/fidelity/refs/${ref}.png`);
+    const keys = ['id', 'screen', 'theme', 'lang', 'artboard', 'note', 'regions', 'exempt', 'masks'];
+    expect(
+      Object.keys(pair!).filter((k) => !keys.includes(k)),
+      'keys outside the existing pair keys',
+    ).toEqual([]);
+    expect(pair!.regions?.length ?? 0, 'scored regions').toBeGreaterThan(0);
+    // PNG signature, then IHDR width and height (big-endian) at bytes 16..24.
+    const png = fs.readFileSync(`${repo}/${pair!.artboard}`);
+    expect([...png.subarray(1, 4)].map((b) => String.fromCharCode(b)).join('')).toBe('PNG');
+    const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
+    expect([view.getUint32(16), view.getUint32(20)]).toEqual([1440, 900]);
+  });
+
+  it('AC-23.c: masks of the two new pairs carry only the allowed phases, each with a reason', () => {
+    // Native chrome, the editor-bar move, the later Protocols rows, or the user decisions main-light masks with.
+    const allowed = [
+      ...['native', 'M7B-D42', 'M8'],
+      ...['D57', 'D59', 'D62', 'D64', 'D63', 'D65', 'D70', 'D73', 'D39', 'M7A-D65', 'M10', 'M12'],
+    ];
+    const ids = NEW_PAIRS.map(([id]) => id);
+    const masks = pairs()
+      .filter((p) => ids.includes(p.id))
+      .flatMap((p) => p.masks.map((m) => ({ pair: p.id, ...m })));
+    expect(
+      masks.filter((m) => !allowed.includes(m.phase ?? '')),
+      'masks outside the allowed phases',
+    ).toEqual([]);
+    expect(
+      masks.filter((m) => !m.reason),
+      'masks without a reason',
+    ).toEqual([]);
+  });
+
+  it('AC-24: the responsive gate renders grpc and mcp in English and Vietnamese', () => {
+    const got = responsiveScreens()
+      .filter((s) => ['grpc', 'grpc-vi', 'mcp', 'mcp-vi'].includes(s.id))
+      .map(({ id, screen, lang }) => ({ id, screen, lang }));
+    expect(got).toEqual(
+      expect.arrayContaining([
+        { id: 'grpc', screen: 'grpc', lang: 'en' },
+        { id: 'grpc-vi', screen: 'grpc', lang: 'vi' },
+        { id: 'mcp', screen: 'mcp', lang: 'en' },
+        { id: 'mcp-vi', screen: 'mcp', lang: 'vi' },
+      ]),
+    );
+    expect(got).toHaveLength(4);
+  });
+
+  async function protocolRequest(name: string) {
+    const { fixtureData } = await import('./fixture-data');
+    const protocols = fixtureData('light', 'en').tree.nodes.find((n) => n.name === 'Protocols');
+    const node = protocols?.children.find((c) => c.name === name);
+    expect(node, `${name} in the tree`).toBeDefined();
+    return node!;
+  }
+
+  // Shapes per bindings.ts (T17 spec): GrpcServices, McpEntry_Serialize, SessionEvent on `session://<tab>`.
+  const KINDS = ['unary', 'server', 'client', 'bidi'];
+  const stringOrNull = (v: unknown) => v === null || typeof v === 'string';
+
+  /** The `session://<tab>` events the screen emitted, in order. */
+  const sessionEvents = () =>
+    vi
+      .mocked(emitEvent)
+      .mock.calls.filter(([name]) => name.startsWith('session://'))
+      .map(([event, payload]): Record<string, any> => ({ ...(payload as Record<string, any>), event }));
+
+  it('grpc answers grpc_services with services whose methods carry a contract kind', async () => {
+    resetPage();
+    expect((await outcomeOf('?fixture=grpc&theme=light&lang=en')).ready, 'grpc').toBe(true);
+    const greeter = await protocolRequest('Greeter.SayHello');
+    const info: any = await ipc.call('grpc_services', { id: greeter.id, refresh: false, draft: null } as never);
+    expect(typeof info.fetched_unix_ms, 'fetched_unix_ms').toBe('number');
+    expect(
+      info.services.some((s: { methods: unknown[] }) => s.methods.length > 0),
+      'a service with a method',
+    ).toBe(true);
+    for (const service of info.services) {
+      expect(typeof service.name, 'service name').toBe('string');
+      for (const m of service.methods) {
+        expect([m.name, m.path, m.input, m.output].map((v) => typeof v), m.name).toEqual(['string', 'string', 'string', 'string']);
+        expect(KINDS, m.name).toContain(m.kind);
+      }
+    }
+  }, 60_000);
+
+  it('grpc emits a received message, then a status or closed event, on one session://<tab>', async () => {
+    resetPage();
+    vi.mocked(emitEvent).mockClear();
+    const final = (e: Record<string, any>) => e.type === 'status' || e.type === 'closed';
+    expect((await outcomeOf('?fixture=grpc&theme=light&lang=en')).ready, 'grpc').toBe(true);
+    await waitFor(() => expect(sessionEvents().some(final), 'a status or closed event').toBe(true), { timeout: 8000 });
+    const events = sessionEvents();
+    const status = events.findIndex(final);
+    const received = events.findIndex((e) => e.type === 'message' && e.dir === 'received' && e.event === events[status]!.event);
+    expect(received, 'a received message on the status tab').toBeGreaterThanOrEqual(0);
+    expect(received, 'the message comes before the status').toBeLessThan(status);
+  }, 60_000);
+
+  it('mcp answers mcp_list with tool entries of the McpEntry shape', async () => {
+    resetPage();
+    expect((await outcomeOf('?fixture=mcp&theme=light&lang=en')).ready, 'mcp').toBe(true);
+    const tools = await protocolRequest('Local tools');
+    const entries: any[] = (await ipc.call('mcp_list', { tabId: tools.id, kind: 'tool' } as never)) as any;
+    expect(entries.length, 'tools').toBeGreaterThan(0);
+    for (const e of entries) {
+      expect(typeof e.name, 'name').toBe('string');
+      expect([e.title, e.description, e.schema_json, e.uri, e.mime_type].every(stringOrNull), e.name).toBe(true);
+      expect([typeof e.destructive, typeof e.read_only], e.name).toEqual(['boolean', 'boolean']);
+    }
+  }, 60_000);
+
+  it('mcp emits a ready event and a message on session://<tab>', async () => {
+    resetPage();
+    vi.mocked(emitEvent).mockClear();
+    expect((await outcomeOf('?fixture=mcp&theme=light&lang=en')).ready, 'mcp').toBe(true);
+    await waitFor(
+      () => {
+        expect(sessionEvents().some((e) => e.type === 'ready' || e.type === 'open'), 'a ready or open event').toBe(true);
+        expect(sessionEvents().some((e) => e.type === 'message'), 'a message event').toBe(true);
+      },
+      { timeout: 8000 },
+    );
   }, 60_000);
 });
 
