@@ -12,6 +12,7 @@
   import { lang, t } from './lib/i18n';
   import { errorInfo, ipc, listenWindow } from './lib/ipc';
   import { createSpec, current, openSpec, refreshSpecs, renameSpec, specs, view } from './lib/stores/apidesign';
+  import { startSpecEditor } from './lib/stores/spec-editor';
   import { notify } from './lib/stores/notify';
   import { settings } from './lib/stores/settings';
   import { APPEARANCE_CHANGED, applyPlatform, revealWindow } from './lib/styles/appearance';
@@ -75,6 +76,7 @@
     void listenWindow<SpecChanged_Serialize>('spec://changed', (changed) => {
       if (changed.path !== $current?.path) void refreshSpecs();
     }).then(keep);
+    void startSpecEditor().then(keep);
     void start();
     void boot();
     return () => {

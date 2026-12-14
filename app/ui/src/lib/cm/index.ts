@@ -80,6 +80,13 @@ const theme = EditorView.theme({
   '.cm-line': { paddingInlineStart: '0' },
   '.cm-line .template-token': { padding: '0 calc(var(--s1) * 0.75)' },
   '.cm-activeLine, .cm-activeLineGutter': { backgroundColor: 'var(--bg-2)' },
+  // The spec editor's problems: the whole row (gutters and text) tinted, the line number's marker in the
+  // problem's colour. After the active line, so a problem row keeps its tint under the cursor.
+  '.cm-spec-line-warning': { backgroundColor: 'var(--warn-soft)' },
+  '.cm-spec-line-error': { backgroundColor: 'var(--err-soft)' },
+  '.cm-spec-marker': { cursor: 'pointer', whiteSpace: 'nowrap' },
+  '.cm-spec-marker-warning': { color: 'var(--warn)' },
+  '.cm-spec-marker-error': { color: 'var(--err)' },
   '&.cm-focused': {
     outline: 'calc(var(--hairline) * 2) solid var(--focus)',
     outlineOffset: 'calc(var(--hairline) * -2)',

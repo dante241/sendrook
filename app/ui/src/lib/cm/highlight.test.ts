@@ -30,6 +30,8 @@ const EDITOR_COLOURS = new Set([
   '--accent-tint',
   '--focus',
   '--err',
+  // The spec editor's problem rows and line-number markers.
+  '--warn', '--warn-soft', '--err-soft',
   // The selected completion row, coloured as a selected kit menu row.
   '--accent',
   '--fg-on-accent',
