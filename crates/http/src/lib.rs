@@ -36,6 +36,7 @@ use url::{Position, Url};
 
 pub use cookies::CookieJar;
 pub use error::HttpError;
+pub use h2::{H2Conn, h2_connect};
 pub use proxy::{
     EnvProxyResolver, ProxyConfig, ProxyResolver, ProxyRoute, SystemProxyResolver, host_matches,
     no_proxy_matches, resolver,

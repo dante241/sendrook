@@ -34,7 +34,7 @@ pub(crate) struct Opened {
 
 /// `https`/`wss` get TLS offering `alpn`; through an HTTP proxy, `https`, `ws` and `wss`
 /// get a `CONNECT` tunnel (an upgrade cannot pass a forwarding proxy), `http` the
-/// absolute form.
+/// absolute form, except with `Alpn::H2` (HTTP/2 only, also cleartext): a tunnel too.
 pub(crate) async fn open(
     url: &Url,
     settings: &EffectiveSettings,
@@ -50,7 +50,7 @@ pub(crate) async fn open(
         .port_or_known_default()
         .ok_or_else(|| invalid("no port"))?;
     let https = matches!(url.scheme(), "https" | "wss");
-    let tunnel = url.scheme() != "http";
+    let tunnel = url.scheme() != "http" || alpn == Alpn::H2;
 
     // An explicit `settings.proxy` wins over the resolver; `direct` skips the proxy.
     // Resolvers (env, PAC) see `ws`/`wss` as `http`/`https`, as browsers do.

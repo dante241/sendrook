@@ -48,6 +48,9 @@ pub enum HttpError {
     WsSubprotocol { protocol: String },
     #[error("cancelled")]
     Cancelled,
+    /// An `h2_connect` server that did not agree to HTTP/2 over TLS.
+    #[error("the server does not speak HTTP/2")]
+    H2Required,
 }
 
 impl HttpError {
@@ -72,6 +75,7 @@ impl HttpError {
             Self::WsAccept => "ws.accept_invalid",
             Self::WsSubprotocol { .. } => "ws.subprotocol_invalid",
             Self::Cancelled => "http.cancelled",
+            Self::H2Required => "grpc.h2_required",
         }
     }
 
@@ -103,7 +107,7 @@ impl HttpError {
             Self::TooManyRedirects(max) => vec![("max", max.to_string())],
             Self::WsHandshake { status } => vec![("status", status.to_string())],
             Self::WsSubprotocol { protocol } => vec![("protocol", protocol.clone())],
-            Self::ProxyAuth | Self::WsAccept | Self::Cancelled => Vec::new(),
+            Self::ProxyAuth | Self::WsAccept | Self::Cancelled | Self::H2Required => Vec::new(),
         };
         pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()
     }

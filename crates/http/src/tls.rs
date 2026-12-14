@@ -63,7 +63,21 @@ pub(crate) async fn handshake(
     let stream = TlsConnector::from(config)
         .connect(server_name, tcp)
         .await
-        .map_err(|e| HttpError::Tls(e.to_string()))?;
+        .map_err(|e| {
+            // A server without `h2` refuses an `h2`-only offer with this alert.
+            let refused = matches!(
+                e.get_ref()
+                    .and_then(|inner| inner.downcast_ref::<rustls::Error>()),
+                Some(rustls::Error::AlertReceived(
+                    rustls::AlertDescription::NoApplicationProtocol
+                ))
+            );
+            if refused && alpn == Alpn::H2 {
+                HttpError::H2Required
+            } else {
+                HttpError::Tls(e.to_string())
+            }
+        })?;
     let conn = stream.get_ref().1;
     let h2 = conn.alpn_protocol() == Some(b"h2");
     let info = info(conn);
