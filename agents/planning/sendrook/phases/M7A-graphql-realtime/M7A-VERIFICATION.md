@@ -77,4 +77,4 @@ Checklist cho user (mệnh đề · làm gì · kỳ vọng):
 Sau 1 vòng converge: **PASS 22 · FAIL 0 · NEEDS-CONFIRM 6** (AC-07 ý 07.j, AC-11 ý 11.j, AC-20 ý 20.f, AC-21 ý 21.i, AC-23 ngủ/thức + đổi mạng: đều [manual] cần máy/mạng thật; AC-26 ý 26.e: 2 cặp runner chờ user quyết). User xác nhận ở lần review app tới. Phase done? **YES có điều kiện** (khi user chấp nhận NEEDS-CONFIRM — `ship.md` Step 2.6).
 Để lại có ghi nhận: F7 `data:` rỗng (spec AC-09.e vs WHATWG, user chọn); P3 kind của draft giữa các cửa sổ (cần đổi `tree_of`); P3 khe `listen()` của harness; P3-7 mã plan trong comment test.
 
-`<GATE>`
+``M7A: PASS 22 · FAIL 0 · NEEDS-CONFIRM 6 → CONDITIONAL` (phase_gate 2026-12-14). Đóng có điều kiện theo chỉ thị user (chỉ còn NEEDS-CONFIRM [manual] / chờ user quyết).`

@@ -3,15 +3,15 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: executing
-active_phase: "M7A"
-next_action: ship-phase
+status: planning
+active_phase: "M7B"
+next_action: plan-phase
 next_phases: ["M7B","M8"]
 progress:
   total_phases: 23
-  completed_phases: 15
-  percent: 65
-last_updated: "2026-12-13"
+  completed_phases: 16
+  percent: 70
+last_updated: "2026-12-14"
 ---
 
 # State — Sendrook
@@ -28,7 +28,7 @@ See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/RO
 
 Phase: M7A-graphql-realtime — M0…M6B shipped (M1, M2, M3B, M4, M4R, M4B, M4C, M5A, M6A, M6B có điều kiện)
 Plan: `M7A-01-PLAN.md` — 28 AC / 22 task, engine plan loaded (base 7c25299); plan-review 1 NEEDS-FIX → fixed (D57–D61)
-Status: executing — M7A go DONE (25/25 task, 28/28 AC có bằng chứng qua TZ); kế: ship --auto. Fidelity 50/52 (runner-light/-dark chờ user, USER-REVIEW.md)
+Status: planning — M7B-grpc-mcp plan --auto (M7A SHIPPED có điều kiện 2026-12-14)
 Prev: M7A plan --auto (user chạy `/feature --auto` 2026-12-13 → bỏ lệnh dừng sau M6B; M7 tách M7A-graphql-realtime → M7B-grpc-mcp, auto-decided via discuss, `phases/M7-protocols/research/discuss.md`)
 Last activity: 2026-12-13 — M5C ship: 3 reviewer + 2 tester → converge 1 (T18–T21) → 32/32 PASS, phase_gate DONE
 
@@ -94,6 +94,7 @@ Last activity: 2026-12-13 — M5C ship: 3 reviewer + 2 tester → converge 1 (T1
 - 2026-12-13/14 M7A T10 ✓ SSE + history phiên · T13 ✓ IPC phiên/schema · T15 ✓ editor GraphQL · T16 ✓ docs explorer (M7A-D63 aside ≥1285 px, D64 interactionDelay 0) · T17 ✓ MessageLog · T18 ✓ editor Realtime (rescue agent sau 4 lần audit; hợp đồng bổ sung testid/Segmented) · T0b ✓ · T20 (converge sớm: ⌘. hủy, lint cú pháp không schema, GraphqlDocs dùng kit Button, sửa harness nghiệm thu). AC-14.f thành [manual] (không có tracing). M7A-D65: sidebar sát mép theo commit user c051fd7d → T19 đo lại vùng mọi cặp fidelity.
 
 ## Session Continuity
+- 2026-12-14 M7A SHIPPED có điều kiện `b6eda271..f9385027`: 22 PASS + 6 NEEDS-CONFIRM [manual] (AC-07/11/20/21/23/26); ship: 3 reviewer + tester (mutation 14/15) → converge 1 T24–T30 (mask, SSE cap, session cleanup, op name Postman, UI draft kind, emit lock M7A-D68); docs/knowledge + CHANGELOG. Kế: M7B plan --auto (UC24 gRPC, UC50 MCP), chạy tiếp tới hết ROADMAP theo chỉ thị user.
 - 2026-12-14 M7A go xong: T23 converge TZ (AC-03.e draft không dirty, log tin nhắn tuyến tính, pin contract/UI); TZ sửa thêm `wait_reporting` (OAuth2 race dưới tải), pin `realtime-log-open` select, gate pathspec `:(glob)`. Kế: `/feature ship --auto` M7A → M7B.
 - Chế độ (user, 2026-12-13 trong M7A go): xong M7 (M7A→M7B) thì chạy tiếp `--all --auto` tới hết ROADMAP. Điểm không tự quyết được → spawn agent model/thinking cao hơn (`ba`/`reviewer` @slow, effort high) quyết; vẫn không được → ghi NEEDS-CONFIRM vào `agents/planning/sendrook/USER-REVIEW.md` cho user xem sau, đi tiếp phần còn lại.
 - 2026-12-13 M6A SHIPPED có điều kiện `d32e108..1e01596`: 26 PASS + 2 NEEDS-CONFIRM [manual] (AC-27.f GitHub, AC-23.e locale hệ thống); converge T10–T13 (Console khi lấy token OAuth2, host secret, fixture dùng chung); docs/knowledge + flows/load-test.md, flows/github-action.md.
