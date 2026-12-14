@@ -26,13 +26,26 @@ async fn ac12_a_qos1_publish_is_acked_with_its_id() {
     assert_eq!(m.qos, Some(1));
     assert_eq!(m.preview, "55");
     let id = m.packet_id.expect("packet id");
-    let acks = fx.wait_packets("PUBACK", 1).await;
-    assert_eq!(acks[0].packet_id, Some(id));
+    // The retained `sensors/temp` (QoS 1) is acked too: look for this publish's id.
+    eventually(
+        || fx.packets("PUBACK").iter().any(|a| a.packet_id == Some(id)),
+        "PUBACK of sensors/hum",
+    )
+    .await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn ac12_b_qos2_exchange_logs_one_publish() {
-    let fx = fx().await;
+    // Delivery QoS is the granted one: subscribe `sensors/#` at QoS 2.
+    let fx = fx_with(|ws, ids| {
+        req_mut(ws, ids.sensors)
+            .mqtt
+            .as_mut()
+            .unwrap()
+            .subscriptions[0]
+            .qos = 2;
+    })
+    .await;
     let mut live = subscribed(&fx).await;
     fx.mqtt.publish("sensors/hum", b"55", 2, false);
     let m = live.message(got_publish("sensors/hum")).await;
