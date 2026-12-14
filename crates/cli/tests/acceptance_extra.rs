@@ -62,6 +62,8 @@ fn request(url: &str) -> Request {
         realtime: None,
         grpc: None,
         mcp: None,
+        graphql_ws: None,
+        socketio: None,
         id: Id::new(),
         name: "x".into(),
         method: "GET".into(),

@@ -29,6 +29,8 @@ fn request(description: &str) -> Request {
         realtime: None,
         grpc: None,
         mcp: None,
+        graphql_ws: None,
+        socketio: None,
         auth: Auth::Inherit,
         settings: RequestSettings::default(),
         description: description.into(),
@@ -219,7 +221,7 @@ fn ac29_window_and_tab_unknown_fields_survive_and_unknown_pane_degrades() {
 fn format_versions_read_current_create_one() {
     // The newest version this build reads is the one the newest request kinds need.
     assert_eq!(
-        RequestKind::Grpc.min_format_version(),
+        RequestKind::Socketio.min_format_version(),
         Some(CURRENT_FORMAT_VERSION)
     );
     assert_eq!(CREATE_FORMAT_VERSION, 1);

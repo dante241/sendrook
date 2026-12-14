@@ -900,6 +900,10 @@ fn field_text(request: &Request, field: TemplateField) -> Option<&str> {
         (TemplateField::BinaryPath, Body::Binary { path, .. }) => Some(path),
         (TemplateField::GraphqlQuery, Body::Graphql { query, .. }) => Some(query),
         (TemplateField::GraphqlVariables, Body::Graphql { variables, .. }) => Some(variables),
+        (TemplateField::GraphqlInitPayload, _) => {
+            request.graphql_ws.as_ref().map(|w| w.init_payload.as_str())
+        }
+        (TemplateField::SocketioAuth, _) => request.socketio.as_ref().map(|s| s.auth.as_str()),
         _ => None,
     }
 }

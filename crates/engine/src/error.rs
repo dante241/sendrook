@@ -310,6 +310,36 @@ pub enum EngineError {
     SendKindUnsupported { kind: RequestKind },
     #[error("a {} request cannot be exported this way", kind_name(*kind))]
     ExportKindUnsupported { kind: RequestKind },
+    #[error("the GraphQL document has no operation named {name}")]
+    GraphqlOperationNotFound { name: String },
+    #[error("the init payload is not a JSON object at {line}:{column}")]
+    GraphqlInitPayloadInvalid { line: usize, column: usize },
+    #[error("no connection_ack within {ms} ms")]
+    GraphqlAckTimeout { ms: u64 },
+    #[error("subscription rejected ({code}): {reason}")]
+    GraphqlSubscriptionRejected { code: u16, reason: String },
+    #[error("subscription error: {message}")]
+    GraphqlSubscriptionError { message: String },
+    #[error("Socket.IO handshake failed with status {status}")]
+    SioHandshakeFailed { status: u16 },
+    #[error("invalid Engine.IO open packet")]
+    SioOpenInvalid,
+    #[error("Socket.IO connect error: {message}")]
+    SioConnectError { message: String },
+    #[error("Socket.IO connect not accepted within {ms} ms")]
+    SioConnectTimeout { ms: u64 },
+    #[error("no Socket.IO ping for {ms} ms")]
+    SioPingTimeout { ms: u64 },
+    #[error("invalid Socket.IO packet: {preview}")]
+    SioPacketInvalid { preview: String },
+    #[error("invalid Socket.IO emit: {reason}")]
+    SioEmitInvalid { reason: &'static str },
+    #[error("packet of {bytes} bytes is above the server limit of {max}")]
+    SioPayloadTooLarge { bytes: u64, max: u64 },
+    #[error("the auth payload is not a JSON object at {line}:{column}")]
+    SioAuthInvalid { line: usize, column: usize },
+    #[error("this session does not support {cmd}")]
+    SessionCmdUnsupported { cmd: &'static str },
 }
 
 /// The name of `kind` in messages, as written in request files.
@@ -321,6 +351,7 @@ pub(crate) fn kind_name(kind: RequestKind) -> &'static str {
         RequestKind::Sse => "sse",
         RequestKind::Grpc => "grpc",
         RequestKind::Mcp => "mcp",
+        RequestKind::Socketio => "socketio",
     }
 }
 
@@ -536,6 +567,21 @@ pub const ERROR_CODES: &[&str] = &[
     "mcp.version_unsupported",
     "mcp.call_missing",
     "mcp.message_too_large",
+    "graphql.operation_not_found",
+    "graphql.init_payload_invalid",
+    "graphql.ack_timeout",
+    "graphql.subscription_rejected",
+    "graphql.subscription_error",
+    "sio.handshake_failed",
+    "sio.open_invalid",
+    "sio.connect_error",
+    "sio.connect_timeout",
+    "sio.ping_timeout",
+    "sio.packet_invalid",
+    "sio.emit_invalid",
+    "sio.payload_too_large",
+    "sio.auth_invalid",
+    "session.cmd_unsupported",
 ];
 
 /// Every `Diagnostic` code (warnings) produced by the model, workspace, import and engine.
@@ -625,6 +671,8 @@ pub const WARNING_CODES: &[&str] = &[
     "mcp.input_required",
     "mcp.list_truncated",
     "import.grpc_proto_not_imported",
+    "sio.ack_timeout",
+    "import.value_coerced",
 ];
 
 impl EngineError {
@@ -762,6 +810,21 @@ impl EngineError {
             Self::SessionMessageNotFound { .. } => "session.message_not_found",
             Self::SendKindUnsupported { .. } => "send.kind_unsupported",
             Self::ExportKindUnsupported { .. } => "export.kind_unsupported",
+            Self::GraphqlOperationNotFound { .. } => "graphql.operation_not_found",
+            Self::GraphqlInitPayloadInvalid { .. } => "graphql.init_payload_invalid",
+            Self::GraphqlAckTimeout { .. } => "graphql.ack_timeout",
+            Self::GraphqlSubscriptionRejected { .. } => "graphql.subscription_rejected",
+            Self::GraphqlSubscriptionError { .. } => "graphql.subscription_error",
+            Self::SioHandshakeFailed { .. } => "sio.handshake_failed",
+            Self::SioOpenInvalid => "sio.open_invalid",
+            Self::SioConnectError { .. } => "sio.connect_error",
+            Self::SioConnectTimeout { .. } => "sio.connect_timeout",
+            Self::SioPingTimeout { .. } => "sio.ping_timeout",
+            Self::SioPacketInvalid { .. } => "sio.packet_invalid",
+            Self::SioEmitInvalid { .. } => "sio.emit_invalid",
+            Self::SioPayloadTooLarge { .. } => "sio.payload_too_large",
+            Self::SioAuthInvalid { .. } => "sio.auth_invalid",
+            Self::SessionCmdUnsupported { .. } => "session.cmd_unsupported",
         }
     }
 
@@ -791,9 +854,28 @@ impl EngineError {
             }
             Self::InvalidJson { line, column }
             | Self::GraphqlVariablesInvalid { line, column }
+            | Self::GraphqlInitPayloadInvalid { line, column }
+            | Self::SioAuthInvalid { line, column }
             | Self::WsJsonInvalid { line, column } => {
                 vec![("line", line.to_string()), ("column", column.to_string())]
             }
+            Self::GraphqlOperationNotFound { name } => vec![("name", name.clone())],
+            Self::GraphqlAckTimeout { ms }
+            | Self::SioConnectTimeout { ms }
+            | Self::SioPingTimeout { ms } => vec![("ms", ms.to_string())],
+            Self::GraphqlSubscriptionRejected { code, reason } => {
+                vec![("code", code.to_string()), ("reason", reason.clone())]
+            }
+            Self::GraphqlSubscriptionError { message } | Self::SioConnectError { message } => {
+                vec![("message", message.clone())]
+            }
+            Self::SioHandshakeFailed { status } => vec![("status", status.to_string())],
+            Self::SioPacketInvalid { preview } => vec![("preview", preview.clone())],
+            Self::SioEmitInvalid { reason } => vec![("reason", (*reason).to_owned())],
+            Self::SioPayloadTooLarge { bytes, max } => {
+                vec![("bytes", bytes.to_string()), ("max", max.to_string())]
+            }
+            Self::SessionCmdUnsupported { cmd } => vec![("cmd", (*cmd).to_owned())],
             Self::GraphqlIntrospectionFailed { status, message } => {
                 vec![("status", status.to_string()), ("message", message.clone())]
             }
@@ -1009,6 +1091,7 @@ impl EngineError {
             | Self::SessionBusy
             | Self::SessionNotOpen
             | Self::SessionReceiveOnly
+            | Self::SioOpenInvalid
             | Self::HistoryIo(_) => vec![],
         };
         pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()

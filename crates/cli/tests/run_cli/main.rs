@@ -8,6 +8,7 @@
 
 mod action;
 mod assertions;
+mod dialect_send;
 mod exit;
 mod html;
 mod load;

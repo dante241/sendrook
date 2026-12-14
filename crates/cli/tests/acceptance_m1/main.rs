@@ -86,6 +86,8 @@ fn dead_request(dir: &Path) -> PathBuf {
         realtime: None,
         grpc: None,
         mcp: None,
+        graphql_ws: None,
+        socketio: None,
         id: Id::new(),
         name: "Dead".into(),
         method: "GET".into(),

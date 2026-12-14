@@ -77,6 +77,8 @@ fn request(url: &str, settings: RequestSettings) -> Request {
         realtime: None,
         grpc: None,
         mcp: None,
+        graphql_ws: None,
+        socketio: None,
         id: Id::new(),
         name: "req".into(),
         method: "GET".into(),

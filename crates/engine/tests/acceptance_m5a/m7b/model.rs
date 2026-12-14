@@ -228,6 +228,9 @@ fn message(rpc: Option<RpcInfo>) -> SessionMessage {
         sse_event: None,
         sse_id: None,
         rpc,
+        event: None,
+        ack_id: None,
+        op_id: None,
     }
 }
 

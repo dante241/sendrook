@@ -207,6 +207,8 @@ impl Parser {
             realtime: None,
             grpc: None,
             mcp: None,
+            graphql_ws: None,
+            socketio: None,
             id: Id::new(),
             method,
             url,

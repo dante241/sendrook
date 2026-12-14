@@ -218,6 +218,10 @@ pub enum TemplateField {
     },
     /// The JSON arguments of an MCP call.
     McpArguments,
+    /// The `connection_init` payload of a GraphQL subscription.
+    GraphqlInitPayload,
+    /// The CONNECT auth payload of a Socket.IO request.
+    SocketioAuth,
 }
 
 /// A template warning located in a field; `start..end` in the field text.

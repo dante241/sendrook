@@ -6,6 +6,8 @@ use sendrook_import::format;
 mod m7a;
 #[path = "format/m7b.rs"]
 mod m7b;
+#[path = "format/m8a.rs"]
+mod m8a;
 
 /// `text` without the whitespace that sits outside JSON strings.
 fn compact_json(text: &str) -> String {

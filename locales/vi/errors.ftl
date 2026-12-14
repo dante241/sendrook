@@ -352,3 +352,27 @@ mcp-call_missing = Hãy chọn một tool, resource hoặc prompt để gọi
 mcp-input_required = Server cần thêm dữ liệu đầu vào; hãy trả lời trong một MCP client hỗ trợ việc này
 mcp-list_truncated = Chỉ hiện 1000 mục { $kind } đầu tiên
 import-grpc_proto_not_imported = File .proto của một request gRPC không được import; hãy thêm chúng trong request
+graphql-operation_not_found = Tài liệu GraphQL không có operation tên { $name }
+graphql-init_payload_invalid = Init payload không phải một object JSON (tại { $line }:{ $column })
+graphql-ack_timeout = Server không xác nhận kết nối trong { $ms } ms
+graphql-subscription_rejected = Server từ chối subscription ({ $code }): { $reason }
+graphql-subscription_error = Subscription bị lỗi: { $message }
+sio-handshake_failed = Bắt tay Socket.IO thất bại với mã { $status }
+sio-open_invalid = Server không gửi gói open Engine.IO hợp lệ
+sio-connect_error = Server Socket.IO từ chối kết nối: { $message }
+sio-connect_timeout = Server Socket.IO không chấp nhận kết nối trong { $ms } ms
+sio-ping_timeout = Server Socket.IO không gửi ping trong { $ms } ms
+sio-packet_invalid = Server gửi một gói không phải Socket.IO hợp lệ: { $preview }
+sio-emit_invalid = { $reason ->
+    [reserved] Tên event này do Socket.IO dành riêng
+    [not_array] Tham số phải là một mảng JSON
+    *[empty] Hãy nhập tên event
+}
+sio-payload_too_large = Gói dài { $bytes } byte, vượt giới hạn { $max } của server
+sio-auth_invalid = Auth payload không phải một object JSON (tại { $line }:{ $column })
+session-cmd_unsupported = { $cmd ->
+    [emit] Kết nối này không emit được event Socket.IO
+    *[send] Kết nối này không gửi message thô
+}
+sio-ack_timeout = Không nhận được ack cho message { $id } kịp thời
+import-value_coerced = Một giá trị tại { $location } không phải JSON hợp lệ nên được giữ dạng chữ

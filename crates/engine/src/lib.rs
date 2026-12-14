@@ -16,6 +16,8 @@ mod error;
 mod examples;
 mod export;
 mod export_collection;
+#[cfg(feature = "fixture")]
+pub mod fixture;
 mod git;
 mod graphql;
 mod grpc;
@@ -67,6 +69,7 @@ use tokio::sync::{MappedMutexGuard, Mutex, MutexGuard, broadcast};
 
 pub use data_dir::{DataDirFs, MoveStep};
 pub use error::{ERROR_CODES, EngineError, WARNING_CODES};
+pub use graphql::{OperationType, operation_type};
 pub use grpc::GrpcReply;
 pub use history::HistoryStore;
 pub use mcp::McpOnce;

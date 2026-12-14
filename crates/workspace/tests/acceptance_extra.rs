@@ -3,6 +3,8 @@
 //! column, and several hand-added files appended in name order.
 
 mod common;
+#[path = "acceptance_extra/format_dialects.rs"]
+mod format_dialects;
 #[path = "acceptance_extra/format_rpc.rs"]
 mod format_rpc;
 

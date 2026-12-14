@@ -8,10 +8,19 @@ mod support;
 
 mod chart_axis;
 mod data_scope;
+#[cfg(feature = "fixture")]
+mod dialect_history;
+#[cfg(feature = "fixture")]
+mod dialect_seam;
+#[cfg(feature = "fixture")]
+mod dialect_skip;
 mod errors;
 mod events;
 mod export_kinds;
 mod flow;
+mod gql_operation;
+#[cfg(feature = "fixture")]
+mod gql_subscription;
 mod graphql_schema;
 mod graphql_send;
 mod grpc_call;
@@ -51,4 +60,8 @@ mod schedule;
 mod session_history;
 mod session_sse;
 mod session_ws;
+#[cfg(feature = "fixture")]
+mod sio_events;
+#[cfg(feature = "fixture")]
+mod sio_session;
 mod targets;

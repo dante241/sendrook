@@ -376,3 +376,27 @@ mcp-call_missing = Choose a tool, resource or prompt to call
 mcp-input_required = The server asked for more input; answer it in an MCP client that supports it
 mcp-list_truncated = Only the first 1000 { $kind } entries are shown
 import-grpc_proto_not_imported = The .proto files of a gRPC request were not imported; add them in the request
+graphql-operation_not_found = The GraphQL document has no operation named { $name }
+graphql-init_payload_invalid = The init payload is not a JSON object (at { $line }:{ $column })
+graphql-ack_timeout = The server did not acknowledge the connection within { $ms } ms
+graphql-subscription_rejected = The server rejected the subscription ({ $code }): { $reason }
+graphql-subscription_error = The subscription failed: { $message }
+sio-handshake_failed = The Socket.IO handshake failed with status { $status }
+sio-open_invalid = The server did not send a valid Engine.IO open packet
+sio-connect_error = The Socket.IO server refused the connection: { $message }
+sio-connect_timeout = The Socket.IO server did not accept the connection within { $ms } ms
+sio-ping_timeout = The Socket.IO server sent no ping for { $ms } ms
+sio-packet_invalid = The server sent a packet that is not valid Socket.IO: { $preview }
+sio-emit_invalid = { $reason ->
+    [reserved] This event name is reserved by Socket.IO
+    [not_array] The arguments must be a JSON array
+    *[empty] Enter an event name
+}
+sio-payload_too_large = The packet is { $bytes } bytes, above the server limit of { $max }
+sio-auth_invalid = The auth payload is not a JSON object (at { $line }:{ $column })
+session-cmd_unsupported = { $cmd ->
+    [emit] This connection cannot emit Socket.IO events
+    *[send] This connection does not send raw messages
+}
+sio-ack_timeout = No ack for message { $id } arrived in time
+import-value_coerced = A value at { $location } is not valid JSON and was kept as text

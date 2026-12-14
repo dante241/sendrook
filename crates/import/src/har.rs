@@ -97,6 +97,8 @@ impl Importer<'_> {
             realtime: None,
             grpc: None,
             mcp: None,
+            graphql_ws: None,
+            socketio: None,
             id: Id::new(),
             name: request_name,
             method,

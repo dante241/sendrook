@@ -132,6 +132,8 @@ fn request(url: &str, body: Body) -> Request {
         realtime: None,
         grpc: None,
         mcp: None,
+        graphql_ws: None,
+        socketio: None,
         id: Id::new(),
         name: "req".into(),
         method: "POST".into(),

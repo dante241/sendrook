@@ -301,6 +301,9 @@ impl Session {
             sse_event: None,
             sse_id: None,
             rpc: None,
+            event: None,
+            ack_id: None,
+            op_id: None,
         };
         record.push(&m, &data);
         self.emit(SessionEvent::Message(m)).await;
@@ -394,6 +397,10 @@ impl Session {
                     Some((SessionCmd::Close { .. }, reply)) => {
                         let _ = reply.send(Ok(()));
                         break (None, CloseBy::Client);
+                    }
+                    Some((SessionCmd::Emit(_), reply)) => {
+                        let e = EngineError::SessionCmdUnsupported { cmd: "emit" };
+                        let _ = reply.send(Err(e));
                     }
                 },
                 event = events.recv() => match event {

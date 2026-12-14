@@ -56,6 +56,8 @@ pub(crate) fn probe(of: &Request) -> Request {
         realtime: None,
         grpc: None,
         mcp: None,
+        graphql_ws: None,
+        socketio: None,
         id: of.id,
         name: of.name.clone(),
         method: of.method.clone(),

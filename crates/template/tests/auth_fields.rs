@@ -20,6 +20,8 @@ fn request(auth: Auth) -> Request {
         realtime: None,
         grpc: None,
         mcp: None,
+        graphql_ws: None,
+        socketio: None,
         id: Id::new(),
         name: "R".into(),
         method: "GET".into(),

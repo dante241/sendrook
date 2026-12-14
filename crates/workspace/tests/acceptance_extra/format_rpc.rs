@@ -67,8 +67,8 @@ fn http_and_graphql(dir: &Path) -> Opened {
 }
 
 #[test]
-fn ac02_d_current_and_rpc_format_versions_are_8() {
-    assert_eq!(CURRENT_FORMAT_VERSION, 8);
+fn ac02_d_rpc_format_version_stays_8_below_current() {
+    assert_eq!(CURRENT_FORMAT_VERSION, 9);
     assert_eq!(RPC_FORMAT_VERSION, 8);
 }
 

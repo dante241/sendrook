@@ -40,6 +40,8 @@ fn request(n: usize) -> Request {
         realtime: None,
         grpc: None,
         mcp: None,
+        graphql_ws: None,
+        socketio: None,
         id: Id::new(),
         name: format!("request {n}"),
         method: "GET".into(),

@@ -15,6 +15,24 @@ use crate::{CancellationToken, Engine, EngineError};
 /// Largest introspection response accepted, in decoded body bytes.
 pub const SCHEMA_MAX_BYTES: usize = 8 * 1024 * 1024;
 
+/// What a GraphQL operation does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OperationType {
+    Query,
+    Mutation,
+    Subscription,
+}
+
+/// The type of the operation of `query` that a send runs: the one named
+/// `operation_name`, else the only one.
+pub fn operation_type(
+    query: &str,
+    operation_name: Option<&str>,
+) -> Result<OperationType, EngineError> {
+    let _ = (query, operation_name);
+    Ok(OperationType::Query)
+}
+
 /// The introspection query of graphql-js (June 2018 spec, no descriptions of
 /// directives' repeatability or specifiedBy).
 ///

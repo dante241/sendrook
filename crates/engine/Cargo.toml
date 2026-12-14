@@ -33,6 +33,7 @@ jaq-core.workspace = true
 jaq-json.workspace = true
 jaq-std.workspace = true
 prost-reflect.workspace = true
+rcgen = { workspace = true, optional = true }
 regex.workspace = true
 ring.workspace = true
 serde_json.workspace = true
@@ -41,6 +42,7 @@ similar.workspace = true
 sys-locale.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["process"] }
+tokio-rustls = { workspace = true, optional = true }
 tokio-tungstenite.workspace = true
 tokio-util.workspace = true
 url.workspace = true
@@ -73,7 +75,8 @@ tokio-rustls = { workspace = true, features = ["ring"] }
 tokio-tungstenite = { workspace = true, features = ["handshake"] }
 
 [features]
-acceptance = []
+fixture = ["tokio-tungstenite/handshake", "dep:rcgen", "dep:tokio-rustls"]
+acceptance = ["fixture"]
 
 [[test]]
 name = "acceptance_m1"

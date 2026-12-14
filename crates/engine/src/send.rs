@@ -10,10 +10,11 @@ use std::sync::Arc;
 use sendrook_http::{CookieJar, HttpError, Outcome, SendOptions};
 use sendrook_model::{
     Auth, AutoHeader, Body, ConsoleScriptLog, Diagnostic, EffectiveSettings, ErrorInfo,
-    HeaderOrigin, HeaderOriginKind, Id, Item, KeyValue, McpSpec, McpTransport, PartValue, RawLang,
-    Request, RequestDraft, RequestKind, RequestSettings, ResolvedBody, ResolvedHeader,
-    ResolvedPart, ResolvedPartValue, ResolvedRequest, Response, ResponseBody, Scripts, SendContext,
-    SentRequest, TestResult, UserSettings, Variables, WireAuth, Workspace, url,
+    GraphqlWsSpec, HeaderOrigin, HeaderOriginKind, Id, Item, KeyValue, McpSpec, McpTransport,
+    PartValue, RawLang, Request, RequestDraft, RequestKind, RequestSettings, ResolvedBody,
+    ResolvedHeader, ResolvedPart, ResolvedPartValue, ResolvedRequest, Response, ResponseBody,
+    Scripts, SendContext, SentRequest, SocketioSpec, TestResult, UserSettings, Variables, WireAuth,
+    Workspace, url,
 };
 use sendrook_script::{
     Phase, ScriptInfo, ScriptJob, ScriptRequest, ScriptResponse, ScriptVars, SendRequestSpec,
@@ -107,6 +108,13 @@ pub(crate) struct Prepared {
     pub(crate) grpc_message: Option<String>,
     /// The interpolated spec of an MCP request.
     pub(crate) mcp: Option<McpSpec>,
+    /// The interpolated GraphQL-over-WebSocket spec (`url`, `init_payload`), for the
+    /// dialect sessions.
+    #[allow(dead_code)]
+    pub(crate) graphql_ws: Option<GraphqlWsSpec>,
+    /// The interpolated Socket.IO spec (`auth`), for the dialect sessions.
+    #[allow(dead_code)]
+    pub(crate) socketio: Option<SocketioSpec>,
 }
 
 impl Prepared {
@@ -183,6 +191,8 @@ pub(crate) struct Resolved {
     grpc_message: Option<String>,
     /// The interpolated spec of an MCP request.
     mcp: Option<McpSpec>,
+    graphql_ws: Option<GraphqlWsSpec>,
+    socketio: Option<SocketioSpec>,
 }
 
 /// What the errors of a send name instead of the resolved values, which may hold
@@ -342,7 +352,11 @@ impl Engine {
             let kind = current(&s, id)?.request.kind;
             if matches!(
                 kind,
-                RequestKind::Websocket | RequestKind::Sse | RequestKind::Grpc | RequestKind::Mcp
+                RequestKind::Websocket
+                    | RequestKind::Sse
+                    | RequestKind::Grpc
+                    | RequestKind::Mcp
+                    | RequestKind::Socketio
             ) {
                 return Err(EngineError::SendKindUnsupported { kind });
             }
@@ -510,7 +524,10 @@ impl Engine {
             let dynamic: Option<Dynamic> = Some(&mut *dynamic);
             let mut work = scripted.as_ref().map(|r| &r.work);
             let kind = current(&s, id)?.request.kind;
-            let live = matches!(kind, RequestKind::Websocket | RequestKind::Sse);
+            let live = matches!(
+                kind,
+                RequestKind::Websocket | RequestKind::Sse | RequestKind::Socketio
+            );
             let grpc = kind == RequestKind::Grpc;
             let mcp = kind == RequestKind::Mcp;
             let replaced;
@@ -576,6 +593,8 @@ impl Engine {
             auth_owner,
             grpc_message,
             mcp,
+            graphql_ws,
+            socketio,
             ..
         } = resolved;
         // A stdio server is named by its command line (secrets masked like any URL).
@@ -686,6 +705,8 @@ impl Engine {
             jar,
             grpc_message,
             mcp,
+            graphql_ws,
+            socketio,
         })))
     }
 
@@ -1640,6 +1661,10 @@ fn resolve(
         auth_owner,
         grpc_message: request.grpc.map(|g| g.message),
         mcp: request.mcp,
+        // Interpolated with the rest of the request (`sendrook_template`: `url` like the
+        // request URL, `init_payload`, `auth`); their secret values are in `secrets`.
+        graphql_ws: request.graphql_ws,
+        socketio: request.socketio,
     })
 }
 
@@ -1895,4 +1920,74 @@ fn find_in(
         Item::Request(_) => None,
         Item::Folder(f) => find_in(&f.items, id, inherited.overlay(&f.settings)),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use sendrook_model::{NewItem, ParentRef, RequestEdit, WorkspaceTemplate};
+
+    use super::*;
+
+    /// `graphql_ws.url` and `init_payload` and `socketio.auth` come out of `prepare`
+    /// interpolated in the request's scope, and their secret values are in `secrets`.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn prepare_interpolates_dialect_specs_and_keeps_their_secrets() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("ws");
+        let engine = Engine::new().unwrap();
+        (engine.create_workspace(&root, "ws", WorkspaceTemplate::Empty))
+            .await
+            .unwrap();
+        std::fs::write(root.join(".env"), "TOKEN=s3cret-7\nHOST=127.0.0.1:9\n").unwrap();
+        let (rt, _) = engine
+            .create_item(ParentRef::Workspace, NewItem::Collection, "rt", None)
+            .await
+            .unwrap();
+        let parent = ParentRef::Collection(rt);
+        let (id, _) = (engine.create_request(parent, "SIO", None, RequestKind::Socketio))
+            .await
+            .unwrap();
+        let sio = SocketioSpec {
+            auth: "{\"token\": \"{{process.env.TOKEN}}\"}".into(),
+            ..SocketioSpec::default()
+        };
+        let gql = GraphqlWsSpec {
+            url: "ws://{{process.env.HOST}}/graphql".into(),
+            init_payload: "{\"t\": \"{{process.env.TOKEN}}\"}".into(),
+            ..GraphqlWsSpec::default()
+        };
+        let edits = [
+            RequestEdit::Url("http://{{process.env.HOST}}/admin".into()),
+            RequestEdit::Socketio(Some(sio)),
+            RequestEdit::GraphqlWs(Some(gql)),
+        ];
+        for edit in edits {
+            engine.edit_request(id, edit).await.unwrap();
+        }
+
+        let ctx = SendContext::default();
+        let files = engine.send_files().await.unwrap();
+        let plan = chain::plan(&engine.session().await.unwrap(), id, &ctx, &files).unwrap();
+        let (cancel, scope) = (CancellationToken::new(), SendScope::default());
+        let mut parsed = Parsed::default();
+        let prepared = engine.prepare(
+            id,
+            &ctx,
+            &files,
+            &cancel,
+            None,
+            &plan,
+            &mut parsed,
+            ScriptGate::None,
+            &scope,
+        );
+        let Prepare::Ready(p) = prepared.await.unwrap() else {
+            panic!("prepare was cancelled")
+        };
+        assert_eq!(p.socketio.unwrap().auth, "{\"token\": \"s3cret-7\"}");
+        let gql = p.graphql_ws.unwrap();
+        assert_eq!(gql.url, "ws://127.0.0.1:9/graphql");
+        assert_eq!(gql.init_payload, "{\"t\": \"s3cret-7\"}");
+        assert!(p.secrets.iter().any(|s| s == "s3cret-7"), "{:?}", p.secrets);
+    }
 }

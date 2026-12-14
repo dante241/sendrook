@@ -2,7 +2,10 @@
 //! drivers (`crate::grpc`, `crate::mcp`) use the `Registry` API: `claim`, `cmds`,
 //! `log`, `release` and `mcp`.
 
+mod dialect;
+mod graphql_ws;
 pub(crate) mod history;
+mod socketio;
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -18,7 +21,7 @@ use sendrook_http::{HttpError, Io, ws};
 use sendrook_model::{
     CloseBy, Diagnostic, ErrorInfo, HeaderOrigin, Id, MessageBody, MessageDir, MessageFormat,
     MessageKind, OutgoingMessage, RequestKind, ResolvedHeader, Response, ResponseBody, SendContext,
-    SessionCmd, SessionEvent, SessionHandshake, SessionMessage, Size,
+    SessionCmd, SessionEvent, SessionHandshake, SessionMessage, SioEmit, Size,
 };
 use tokio::sync::{mpsc, oneshot};
 use tokio_tungstenite::WebSocketStream;
@@ -278,6 +281,11 @@ impl SessionHandle {
         self.call(SessionCmd::Send(m)).await
     }
 
+    /// Emits a Socket.IO event; `session.cmd_unsupported` on any other session.
+    pub async fn emit(&self, emit: SioEmit) -> Result<(), EngineError> {
+        self.call(SessionCmd::Emit(emit)).await
+    }
+
     /// Closes with `code` (default 1000) and `reason`; codes other than 1000 and
     /// 3000–4999 are refused.
     pub async fn close(
@@ -438,6 +446,9 @@ impl Run {
             sse_event,
             sse_id,
             rpc: None,
+            event: None,
+            ack_id: None,
+            op_id: None,
         };
         if let Some(entry) = self
             .entry
@@ -550,6 +561,9 @@ impl Run {
                         Some((SessionCmd::EndStream, reply)) => {
                             let _ = reply.send(Err(self.no_stream()));
                         }
+                        Some((SessionCmd::Emit(_), reply)) => {
+                            let _ = reply.send(Err(EngineError::SessionCmdUnsupported { cmd: "emit" }));
+                        }
                         None => return Err((None, None, CloseBy::Cancelled)),
                     },
                     () = &mut wait => break,
@@ -628,6 +642,9 @@ impl Run {
                     Some((SessionCmd::EndStream, reply)) => {
                         let _ = reply.send(Err(self.no_stream()));
                     }
+                    Some((SessionCmd::Emit(_), reply)) => {
+                        let _ = reply.send(Err(EngineError::SessionCmdUnsupported { cmd: "emit" }));
+                    }
                 },
                 () = tick => {
                     if ws.send(Message::Ping(Bytes::new())).await.is_err() {
@@ -699,6 +716,9 @@ impl Run {
                     Some((SessionCmd::EndStream, reply)) => {
                         let _ = reply.send(Err(self.no_stream()));
                     }
+                    Some((SessionCmd::Emit(_), reply)) => {
+                        let _ = reply.send(Err(EngineError::SessionCmdUnsupported { cmd: "emit" }));
+                    }
                 },
                 chunk = chunks.recv() => match chunk {
                     Some(Ok(bytes)) => {
@@ -764,7 +784,7 @@ impl Engine {
             RequestKind::Mcp => {
                 return crate::mcp::open(self, tab_id, id, ctx, events, cancel).await;
             }
-            RequestKind::Http | RequestKind::Graphql => {
+            RequestKind::Http | RequestKind::Graphql | RequestKind::Socketio => {
                 return Err(EngineError::SendKindUnsupported { kind });
             }
         }

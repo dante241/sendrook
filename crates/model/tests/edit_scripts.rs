@@ -24,6 +24,8 @@ fn request() -> Request {
         realtime: None,
         grpc: None,
         mcp: None,
+        graphql_ws: None,
+        socketio: None,
         auth: Auth::Inherit,
         settings: RequestSettings::default(),
         description: String::new(),

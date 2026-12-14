@@ -82,6 +82,8 @@ pub fn request(name: &str, kind: RequestKind, method: &str, url: &str) -> Reques
         realtime: None,
         grpc: None,
         mcp: None,
+        graphql_ws: None,
+        socketio: None,
         id: Id::new(),
         name: name.into(),
         method: method.into(),

@@ -1,5 +1,5 @@
-//! Request kinds beyond plain HTTP (GraphQL, WebSocket, SSE, gRPC, MCP) and the
-//! live-session DTOs.
+//! Request kinds beyond plain HTTP (GraphQL, WebSocket, SSE, gRPC, MCP, Socket.IO)
+//! and the live-session DTOs.
 
 use serde::{Deserialize, Serialize};
 
@@ -17,6 +17,8 @@ pub enum RequestKind {
     Sse,
     Grpc,
     Mcp,
+    #[serde(rename = "socketio")]
+    Socketio,
 }
 
 impl RequestKind {
@@ -30,8 +32,88 @@ impl RequestKind {
             Self::Http => None,
             Self::Graphql | Self::Websocket | Self::Sse => Some(7),
             Self::Grpc | Self::Mcp => Some(8),
+            Self::Socketio => Some(9),
         }
     }
+}
+
+/// How a GraphQL subscription reaches its server over WebSocket.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct GraphqlWsSpec {
+    /// WebSocket URL; empty = the request URL (`http`→`ws`, `https`→`wss`).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub url: String,
+    #[serde(default, skip_serializing_if = "GraphqlWsProtocol::is_auto")]
+    pub protocol: GraphqlWsProtocol,
+    /// JSON object text of the `connection_init` payload; may hold templates.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub init_payload: String,
+    #[serde(flatten)]
+    pub extra: Extra,
+}
+
+/// The GraphQL-over-WebSocket subprotocol: `Auto` lets the server choose.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "snake_case")]
+pub enum GraphqlWsProtocol {
+    #[default]
+    Auto,
+    /// `graphql-transport-ws` (the graphql-ws library).
+    TransportWs,
+    /// `graphql-ws` (subscriptions-transport-ws).
+    Legacy,
+}
+
+impl GraphqlWsProtocol {
+    pub fn is_auto(&self) -> bool {
+        matches!(self, Self::Auto)
+    }
+}
+
+/// A saved Socket.IO connection: path, CONNECT auth, listeners and saved emits.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct SocketioSpec {
+    /// Engine.IO path; empty = `/socket.io/`.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub path: String,
+    /// JSON object text sent with CONNECT; may hold templates.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub auth: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub listeners: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub messages: Vec<SavedEmit>,
+    /// `None` = reconnect on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reconnect: Option<bool>,
+    #[serde(flatten)]
+    pub extra: Extra,
+}
+
+/// A saved Socket.IO emit.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct SavedEmit {
+    pub name: String,
+    pub event: String,
+    /// JSON array text of the arguments (no templates).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub args: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub ack: bool,
+}
+
+/// One Socket.IO emit on a live session.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct SioEmit {
+    pub event: String,
+    /// JSON array text; empty = `[]`.
+    pub args: String,
+    pub ack: bool,
 }
 
 /// A saved gRPC call: where the descriptors come from, the method and the message.
@@ -372,6 +454,15 @@ pub struct SessionMessage {
     pub sse_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rpc: Option<RpcInfo>,
+    /// Socket.IO event name, or the graphql-ws message type.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub event: Option<String>,
+    /// Socket.IO ack id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ack_id: Option<u64>,
+    /// graphql-ws operation id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub op_id: Option<String>,
 }
 
 /// Whether a logged message was sent, received, or is a note of the session itself.
@@ -406,6 +497,8 @@ pub enum MessageKind {
     Rpc,
     /// A stderr line of a stdio server (≤ 4 KiB).
     Stderr,
+    /// A Socket.IO ack.
+    Ack,
 }
 
 /// Who ended a session.
@@ -438,6 +531,8 @@ pub enum SessionCmd {
     },
     /// Half-closes the request stream of a client/bidi gRPC call.
     EndStream,
+    /// Emits a Socket.IO event.
+    Emit(SioEmit),
 }
 
 /// Full body of one logged message.

@@ -111,6 +111,8 @@ fn request(name: &str, description: &str) -> Request {
         realtime: None,
         grpc: None,
         mcp: None,
+        graphql_ws: None,
+        socketio: None,
         id: Id::new(),
         name: name.into(),
         method: "POST".into(),

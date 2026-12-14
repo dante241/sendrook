@@ -281,6 +281,8 @@ impl Parser {
             realtime: None,
             grpc: None,
             mcp: None,
+            graphql_ws: None,
+            socketio: None,
             id: Id::new(),
             name: text(node.get("name")),
             method: method.to_owned(),

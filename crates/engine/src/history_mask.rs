@@ -77,6 +77,12 @@ pub(crate) fn mask_template(request: &mut Request) -> bool {
             }
         }
     }
+    if let Some(ws) = &mut request.graphql_ws {
+        hit |= mask_json_text(&mut ws.init_payload);
+    }
+    if let Some(sio) = &mut request.socketio {
+        hit |= mask_json_text(&mut sio.auth);
+    }
     hit
 }
 

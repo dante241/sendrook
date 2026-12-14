@@ -44,7 +44,7 @@ fn gql(query: &str, variables: &str, op: Option<&str>) -> Body {
 
 #[test]
 fn ac01_a_kind_strings_default_http_unwritten() {
-    assert_eq!(CURRENT_FORMAT_VERSION, 8);
+    assert_eq!(CURRENT_FORMAT_VERSION, 9);
     use RequestKind::*;
     for (k, s, v) in [(Http, "http", None), (Graphql, "graphql", Some(7))]
         .into_iter()
@@ -141,6 +141,9 @@ fn ac01_d_session_events_tagged_by_type_and_dtos_round_trip() {
         sse_event: None,
         sse_id: None,
         rpc: None,
+        event: None,
+        ack_id: None,
+        op_id: None,
     };
     let open = rt(&SessionEvent::Open { handshake });
     assert_eq!(

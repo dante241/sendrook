@@ -253,6 +253,8 @@ fn label(field: &TemplateField) -> (String, Option<u32>) {
         TemplateField::McpCommand => ("mcp.command".into(), None),
         TemplateField::McpArguments => ("mcp.arguments".into(), None),
         TemplateField::McpEnv { index, .. } => ("mcp.env.value".into(), Some(*index)),
+        TemplateField::GraphqlInitPayload => ("graphql_ws.init_payload".into(), None),
+        TemplateField::SocketioAuth => ("socketio.auth".into(), None),
         TemplateField::Auth { key } => (format!("auth.{key}"), None),
         TemplateField::Param { index, .. } => ("param.value".into(), Some(*index)),
         TemplateField::Header { index, .. } => ("header.value".into(), Some(*index)),

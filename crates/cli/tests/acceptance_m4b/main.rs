@@ -33,6 +33,8 @@ fn request_file(dir: &Path, base: &str) -> PathBuf {
         realtime: None,
         grpc: None,
         mcp: None,
+        graphql_ws: None,
+        socketio: None,
         id: Id::new(),
         name: "Ping".into(),
         method: "GET".into(),

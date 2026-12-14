@@ -7,6 +7,8 @@ use serde_json::json;
 mod m7a;
 #[path = "m3_model/m7b.rs"]
 mod m7b;
+#[path = "m3_model/m8a.rs"]
+mod m8a;
 
 fn variable(enabled: bool, prompt: bool, description: Option<&str>) -> Variable {
     Variable {

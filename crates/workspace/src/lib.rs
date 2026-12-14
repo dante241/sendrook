@@ -49,6 +49,9 @@ pub const PROTOCOLS_FORMAT_VERSION: u32 = 7;
 /// Manifest format version a workspace with a gRPC or MCP request needs
 /// (the `min_format_version` of those kinds).
 pub const RPC_FORMAT_VERSION: u32 = 8;
+/// Manifest format version a workspace with a Socket.IO request or a request with a
+/// `graphql_ws` block needs.
+pub const WS_DIALECTS_FORMAT_VERSION: u32 = 9;
 /// Directory of `<slug>.env.yaml` environment files, under the root.
 pub const ENVIRONMENTS_DIR: &str = "environments";
 pub const ENV_EXT: &str = ".env.yaml";
@@ -403,6 +406,9 @@ pub fn save_with(
     }
     if let Some(v) = kinds_format_version(ws) {
         format_version = format_version.max(v);
+    }
+    if uses_graphql_ws(ws) {
+        format_version = format_version.max(WS_DIALECTS_FORMAT_VERSION);
     }
     let manifest = ManifestFile {
         id: ws.id,
@@ -1508,6 +1514,17 @@ pub fn uses_protocols(ws: &Workspace) -> bool {
         items.iter().any(|i| match i {
             Item::Folder(f) => nested(&f.items),
             Item::Request(r) => !r.kind.is_http() || matches!(r.body, Body::Graphql { .. }),
+        })
+    }
+    ws.collections.iter().any(|c| nested(&c.items))
+}
+
+/// Some request, whatever its kind, has a `graphql_ws` block (format 9).
+pub fn uses_graphql_ws(ws: &Workspace) -> bool {
+    fn nested(items: &[Item]) -> bool {
+        items.iter().any(|i| match i {
+            Item::Folder(f) => nested(&f.items),
+            Item::Request(r) => r.graphql_ws.is_some(),
         })
     }
     ws.collections.iter().any(|c| nested(&c.items))

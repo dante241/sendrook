@@ -24,6 +24,7 @@ assert_cmd.workspace = true
 predicates.workspace = true
 rcgen.workspace = true
 rustls = { workspace = true, features = ["ring"] }
+sendrook-engine = { workspace = true, features = ["fixture"] }
 sendrook-grpc = { workspace = true, features = ["fixture"] }
 sendrook-mcp = { workspace = true, features = ["fixture"] }
 serde-saphyr.workspace = true

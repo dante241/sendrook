@@ -73,11 +73,12 @@ pub use monitor::{
 };
 pub use network::{CookieRow, CookieSnapshot, HostClientCert, NetworkSettings, ProxyMode};
 pub use protocol::{
-    CloseBy, GraphqlSchemaInfo, GrpcMethodInfo, GrpcMethodKind, GrpcServiceInfo, GrpcServices,
-    GrpcSource, GrpcSpec, GrpcStatus, McpCall, McpCallKind, McpCallResult, McpEntry, McpEra,
-    McpServerInfo, McpSpec, McpTransport, MessageBody, MessageDir, MessageFormat, MessageKind,
-    OutgoingMessage, RealtimeSpec, RequestKind, RpcInfo, SavedMessage, SessionCmd, SessionEvent,
-    SessionHandshake, SessionMessage,
+    CloseBy, GraphqlSchemaInfo, GraphqlWsProtocol, GraphqlWsSpec, GrpcMethodInfo, GrpcMethodKind,
+    GrpcServiceInfo, GrpcServices, GrpcSource, GrpcSpec, GrpcStatus, McpCall, McpCallKind,
+    McpCallResult, McpEntry, McpEra, McpServerInfo, McpSpec, McpTransport, MessageBody, MessageDir,
+    MessageFormat, MessageKind, OutgoingMessage, RealtimeSpec, RequestKind, RpcInfo, SavedEmit,
+    SavedMessage, SessionCmd, SessionEvent, SessionHandshake, SessionMessage, SioEmit,
+    SocketioSpec,
 };
 pub use resolved::{
     ResolvedBody, ResolvedHeader, ResolvedPart, ResolvedPartValue, ResolvedRequest,
@@ -129,7 +130,7 @@ use std::fmt;
 use std::str::FromStr;
 
 /// Highest manifest format version this build reads and writes.
-pub const CURRENT_FORMAT_VERSION: u32 = 8;
+pub const CURRENT_FORMAT_VERSION: u32 = 9;
 
 /// Format version a newly created workspace gets; raised only when a feature needs it.
 pub const CREATE_FORMAT_VERSION: u32 = 1;
@@ -344,6 +345,12 @@ pub struct Request {
     /// MCP transport and call; kept when the kind changes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mcp: Option<McpSpec>,
+    /// GraphQL subscription over WebSocket; kept when the kind changes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub graphql_ws: Option<GraphqlWsSpec>,
+    /// Socket.IO connection, listeners and saved emits; kept when the kind changes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub socketio: Option<SocketioSpec>,
     #[serde(default, skip_serializing_if = "Auth::is_inherit")]
     pub auth: Auth,
     #[serde(default, skip_serializing_if = "RequestSettings::is_empty")]
@@ -362,10 +369,11 @@ pub struct Request {
 #[cfg(feature = "gen")]
 impl Request {
     /// A new request with a fresh id: GraphQL is a `POST` with an empty GraphQL body,
-    /// WebSocket/SSE a `GET` with default realtime settings, HTTP an empty `GET`.
+    /// WebSocket/SSE a `GET` with default realtime settings, Socket.IO a `GET` with a
+    /// default spec, HTTP an empty `GET`.
     pub fn new_of_kind(name: &str, kind: RequestKind) -> Request {
         let (method, body, realtime) = match kind {
-            RequestKind::Http => ("GET", Body::None, None),
+            RequestKind::Http | RequestKind::Socketio => ("GET", Body::None, None),
             RequestKind::Graphql => ("POST", Body::graphql_empty(), None),
             RequestKind::Grpc | RequestKind::Mcp => ("POST", Body::None, None),
             RequestKind::Websocket | RequestKind::Sse => {
@@ -373,6 +381,7 @@ impl Request {
             }
         };
         let grpc = (kind == RequestKind::Grpc).then(GrpcSpec::default);
+        let socketio = (kind == RequestKind::Socketio).then(SocketioSpec::default);
         let mcp = (kind == RequestKind::Mcp).then(|| McpSpec {
             transport: McpTransport::stdio(""),
             call: None,
@@ -392,6 +401,8 @@ impl Request {
             realtime,
             grpc,
             mcp,
+            graphql_ws: None,
+            socketio,
             auth: Auth::Inherit,
             settings: RequestSettings::default(),
             description: String::new(),

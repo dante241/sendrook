@@ -123,6 +123,8 @@ async fn pages_within_budget(engine: Engine, history: bool) -> Id {
         realtime: None,
         grpc: None,
         mcp: None,
+        graphql_ws: None,
+        socketio: None,
         id: Id::new(),
         name: "big".into(),
         method: "GET".into(),

@@ -12,6 +12,7 @@
 mod support;
 
 mod cancel;
+mod dialect_ipc;
 mod export;
 mod gate;
 mod load;

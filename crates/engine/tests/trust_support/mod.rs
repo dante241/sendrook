@@ -40,6 +40,8 @@ pub fn request(name: &str, scripts: Scripts) -> Request {
         realtime: None,
         grpc: None,
         mcp: None,
+        graphql_ws: None,
+        socketio: None,
         id: Id::new(),
         name: name.into(),
         method: "GET".into(),

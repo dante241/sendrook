@@ -254,6 +254,8 @@ fn field_args(field: &TemplateField) -> (Cow<'static, str>, Option<u32>) {
         TemplateField::GrpcMessage => ("grpc.message", None),
         TemplateField::McpCommand => ("mcp.command", None),
         TemplateField::McpArguments => ("mcp.arguments", None),
+        TemplateField::GraphqlInitPayload => ("graphql_ws.init_payload", None),
+        TemplateField::SocketioAuth => ("socketio.auth", None),
         TemplateField::McpEnv { index, part } => (
             kv(part, ["mcp.env.key", "mcp.env.value", "mcp.env.value"]),
             Some(*index),
@@ -561,6 +563,13 @@ impl<'s> Ctx<'s, '_> {
             if let Some(call) = &mut mcp.call {
                 f(&mut call.arguments, TemplateField::McpArguments);
             }
+        }
+        if let Some(ws) = &mut request.graphql_ws {
+            f(&mut ws.url, TemplateField::Url);
+            f(&mut ws.init_payload, TemplateField::GraphqlInitPayload);
+        }
+        if let Some(sio) = &mut request.socketio {
+            f(&mut sio.auth, TemplateField::SocketioAuth);
         }
         auth_fields(&mut request.auth, &mut f);
     }
