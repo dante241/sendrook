@@ -2,7 +2,8 @@
 // locale from `lang` applied before ready, unknown and not-yet-built screens reported on `<html>`,
 // and no fixture code in a production build; the GraphQL and Realtime screens with their fidelity
 // pairs, responsive entries and sample data (AC-26.c, AC-26.d); the gRPC and MCP screens with their
-// fidelity pairs, responsive entries and fake IPC (AC-23.b–d, AC-24).
+// fidelity pairs, responsive entries and fake IPC (AC-23.b–d, AC-24); the MQTT and SOAP screens with their
+// responsive entries, sample data and fake IPC, and no `phase: "M8B"` mask left (AC-26.b–d).
 
 import { cleanup, waitFor } from '@testing-library/svelte';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -94,6 +95,8 @@ const TABLE: [string, string][] = [
   ['mcp', 'request-pane'],
   ['realtime-sio', 'request-pane'],
   ['graphql-subscribe', 'request-pane'],
+  ['realtime-mqtt', 'request-pane'],
+  ['soap', 'request-pane'],
 ];
 const TABLE_ROOT = new Map(TABLE);
 /** Screens of the table whose module exists. */
@@ -360,7 +363,7 @@ describe('GraphQL and Realtime screens', () => {
   it('AC-26.c: masks of the four new pairs carry only the allowed phases, each with a reason', () => {
     // This phase's own reasons, or the user decisions shipped before M7A that main-light masks with.
     const allowed = [
-      ...['native', 'M7A-D18', 'M7A-D20', 'M7A-D21', 'M7A-D23', 'M8B', 'M7B'],
+      ...['native', 'M7A-D18', 'M7A-D20', 'M7A-D21', 'M7A-D23', 'M7B'],
       ...['D57', 'D59', 'D62', 'D64', 'D63', 'D65', 'D70', 'D73', 'D39', 'M10', 'M12'],
     ];
     const ids = NEW_PAIRS.map(([id]) => id);
@@ -405,7 +408,9 @@ describe('GraphQL and Realtime screens', () => {
       ['Countries', 'graphql'],
       ['Chat stream', 'websocket'],
       ['Live prices', 'sse'],
-      ['SIO Notifications', 'socketio'],
+      ['Sensors', 'mqtt'],
+      ['Notifications', 'socketio'],
+      ['CurrencyConverter', 'soap'],
       ['Greeter.SayHello', 'grpc'],
       ['Local tools', 'mcp'],
     ]);
@@ -467,9 +472,9 @@ describe('gRPC and MCP screens', () => {
   });
 
   it('AC-23.c: masks of the two new pairs carry only the allowed phases, each with a reason', () => {
-    // Native chrome, the editor-bar move, the later Protocols rows, or the user decisions main-light masks with.
+    // Native chrome, the editor-bar move, or the user decisions main-light masks with.
     const allowed = [
-      ...['native', 'M7B-D42', 'M8B'],
+      ...['native', 'M7B-D42'],
       ...['D57', 'D59', 'D62', 'D64', 'D63', 'D65', 'D70', 'D73', 'D39', 'M7A-D65', 'M10', 'M12'],
     ];
     const ids = NEW_PAIRS.map(([id]) => id);
@@ -576,6 +581,74 @@ describe('gRPC and MCP screens', () => {
       },
       { timeout: 8000 },
     );
+  }, 60_000);
+});
+
+describe('MQTT and SOAP screens', () => {
+  const pairs = (): { id: string; masks: { phase?: string }[] }[] =>
+    JSON.parse(fs.readFileSync(`${repo}/tools/fidelity/screens.json`, 'utf8'));
+
+  it('AC-26.b: no `phase: "M8B"` mask is left', () => {
+    expect(pairs().flatMap((p) => p.masks.filter((m) => m.phase === 'M8B').map(() => p.id))).toEqual([]);
+  });
+
+  it('AC-27: the responsive gate renders realtime-mqtt and soap in English and Vietnamese', () => {
+    const ids = ['realtime-mqtt', 'realtime-mqtt-vi', 'soap', 'soap-vi'];
+    const got = responsiveScreens()
+      .filter((s) => ids.includes(s.id))
+      .map(({ id, screen, lang }) => ({ id, screen, lang }));
+    expect(got).toEqual([
+      { id: 'realtime-mqtt', screen: 'realtime-mqtt', lang: 'en' },
+      { id: 'realtime-mqtt-vi', screen: 'realtime-mqtt', lang: 'vi' },
+      { id: 'soap', screen: 'soap', lang: 'en' },
+      { id: 'soap-vi', screen: 'soap', lang: 'vi' },
+    ]);
+  });
+
+  const sessionMessages = () =>
+    vi
+      .mocked(emitEvent)
+      .mock.calls.filter(([name]) => name.startsWith('session://'))
+      .map(([, payload]) => payload as Record<string, any>)
+      .filter((p) => p.type === 'message');
+
+  it('realtime-mqtt plays the retained reading and the acked publish with their topic, QoS and packet id', async () => {
+    resetPage();
+    vi.mocked(emitEvent).mockClear();
+    expect((await outcomeOf('?fixture=realtime-mqtt&theme=light&lang=en')).ready, 'realtime-mqtt').toBe(true);
+    await waitFor(() => expect(sessionMessages().some((m) => m.event === 'PUBACK'), 'the PUBACK row').toBe(true), { timeout: 8000 });
+    const rows = sessionMessages().map((m) => [m.dir, m.event, m.topic ?? null, m.qos ?? null, m.retain ?? null, m.packet_id ?? null, m.preview]);
+    expect(rows).toEqual([
+      ['sent', 'CONNECT', null, null, null, null, expect.any(String)],
+      ['received', 'CONNACK', null, null, null, null, expect.any(String)],
+      ['sent', 'SUBSCRIBE', null, null, null, 1, '[{"filter":"sensors/#","qos":1}]'],
+      ['received', 'SUBACK', null, null, null, 1, '[1]'],
+      ['received', 'PUBLISH', 'sensors/temp', 1, true, null, '21.5'],
+      ['sent', 'PUBLISH', 'sensors/led', 1, true, 2, 'on'],
+      ['received', 'PUBACK', null, null, null, 2, ''],
+    ]);
+  }, 60_000);
+
+  it('soap answers soap_operations with the converter on a SOAP 1.1 and a SOAP 1.2 port', async () => {
+    resetPage();
+    expect((await outcomeOf('?fixture=soap&theme=light&lang=en')).ready, 'soap').toBe(true);
+    const { fixtureData } = await import('./fixture-data');
+    const converter = fixtureData('light', 'en')
+      .tree.nodes.find((n) => n.name === 'Protocols')
+      ?.children.find((c) => c.name === 'CurrencyConverter');
+    expect(converter, 'CurrencyConverter in the tree').toBeDefined();
+    const info: any = await ipc.call('soap_operations', { id: converter!.id, refresh: false, draft: null } as never);
+    expect(
+      info.services.map((s: any) => [s.name, s.ports.map((p: any) => [p.name, p.version, p.operations.map((o: any) => o.name)])]),
+    ).toEqual([
+      [
+        'CurrencyConverter',
+        [
+          ['CurrencyConverterSoap', 'soap11', ['ConvertCurrency', 'ListCurrencies']],
+          ['CurrencyConverterSoap12', 'soap12', ['ConvertCurrency', 'ListCurrencies']],
+        ],
+      ],
+    ]);
   }, 60_000);
 });
 

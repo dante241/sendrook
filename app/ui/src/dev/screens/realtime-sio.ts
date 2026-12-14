@@ -1,5 +1,5 @@
-// The main window on `SIO Notifications` (Socket.IO), the Realtime window for a Socket.IO request: the
-// sidebar with Demo and Protocols, `SIO Notifications` the one open request, connected (its session open
+// The main window on `Notifications` (Socket.IO), the Realtime window for a Socket.IO request: the
+// sidebar with Demo and Protocols, `Notifications` the one open request, connected (its session open
 // on `/admin` as sid `s-1`, its log played on `session://<tab>`: `join` emitted with ack 1, the ack and a
 // `notify`), and the saved `Join ops` picked into the composer (event `join`, args `["ops"]`, Ack on).
 import { tick } from 'svelte';

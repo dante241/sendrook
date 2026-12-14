@@ -496,6 +496,33 @@ describe('protocol panes', () => {
   it.each(byState(ALL_STATES))('the method kind tag reaches 4.5:1 in the services aside in %s', (_, s) => {
     expect(failures([['--badge-fg', '--badge-bg over --bg-2']], s, 4.5)).toEqual([]);
   });
+
+  // MQTT log: the topic, QoS and retained chips on a row (plain on the pane, every other row on
+  // --bg-toolbar, the selected row in the selected text) and the packet id label beside them.
+  it.each(byState(ALL_STATES))('the MQTT topic, QoS and retained chips and the packet id reach 4.5:1 in %s', (_, s) => {
+    const rowGrounds = ['--bg', '--bg-toolbar'];
+    expect(
+      failures(
+        [
+          ...rowGrounds.map((g) => ['--badge-fg', `--badge-bg over ${g}`] as const),
+          ['--sel-fg', '--badge-bg over --sel-bg over --bg'],
+          ...rowGrounds.map((g) => ['--link', g] as const),
+        ],
+        s,
+        4.5,
+      ),
+    ).toEqual([]);
+  });
+
+  // The SOAP version chip (SOAP 1.1 / SOAP 1.2) of a port in the Operations aside.
+  it.each(byState(ALL_STATES))('the SOAP port version chip reaches 4.5:1 in the operations aside in %s', (_, s) => {
+    expect(failures([['--badge-fg', '--badge-bg over --bg-2']], s, 4.5)).toEqual([]);
+  });
+
+  // The SOAP fault card over the response: its title and values in --fg, its labels in --fg-2, on --bg-3.
+  it.each(byState(ALL_STATES))('the SOAP fault card text reaches 4.5:1 in %s', (_, s) => {
+    expect(failures(pairs(['--fg', '--fg-2'], ['--bg-3']), s, 4.5)).toEqual([]);
+  });
 });
 
 describe('runner results', () => {

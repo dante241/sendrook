@@ -641,11 +641,12 @@
       {:else if useTree && tree === undefined}
         <Empty aria-busy="true">{t('viewer-loading')}</Empty>
       {:else if treeShown}
-        <VirtualLines bind:this={lines} total={treeRows.length} {wrap} row={treeRow} />
+        <!-- Unwrapped, long lines (an XML envelope) scroll sideways on purpose: `hscroll` marks that. -->
+        <VirtualLines bind:this={lines} total={treeRows.length} {wrap} hscroll={!wrap} row={treeRow} />
       {:else}
         {@const source = pages[textMode]}
         {#key textMode}
-          <VirtualLines bind:this={lines} total={source.total ?? 0} {wrap} row={textRow} onrange={(s, e) => source.ensure(s, e)} />
+          <VirtualLines bind:this={lines} total={source.total ?? 0} {wrap} hscroll={!wrap} row={textRow} onrange={(s, e) => source.ensure(s, e)} />
         {/key}
       {/if}
     </div>

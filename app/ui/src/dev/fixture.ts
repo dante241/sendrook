@@ -63,6 +63,8 @@ export const FIXTURE_SCREENS = [
   'mcp',
   'realtime-sio',
   'graphql-subscribe',
+  'realtime-mqtt',
+  'soap',
 ] as const;
 
 export type FixtureScreen = (typeof FIXTURE_SCREENS)[number];

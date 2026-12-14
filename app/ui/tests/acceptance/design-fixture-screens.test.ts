@@ -11,7 +11,8 @@ const SCREENS = Object.keys(MODULES)
   .map((path) => [path.replace(/^.*\/(.*)\.ts$/, '$1'), MODULES[path]] as const)
   .sort(([a], [b]) => a.localeCompare(b));
 
-/** Screens whose root the table fixes: the GraphQL, Realtime, gRPC, MCP, Socket.IO and GraphQL subscribe windows are ready on the request pane. */
+/** Screens whose root the table fixes: the GraphQL, Realtime, gRPC, MCP, Socket.IO, GraphQL subscribe, MQTT and SOAP
+ *  windows are ready on the request pane. */
 const TABLE: [screen: string, root: string][] = [
   ['graphql', 'request-pane'],
   ['realtime', 'request-pane'],
@@ -19,6 +20,8 @@ const TABLE: [screen: string, root: string][] = [
   ['mcp', 'request-pane'],
   ['realtime-sio', 'request-pane'],
   ['graphql-subscribe', 'request-pane'],
+  ['realtime-mqtt', 'request-pane'],
+  ['soap', 'request-pane'],
 ];
 
 const html = () => document.documentElement;

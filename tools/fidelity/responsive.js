@@ -72,6 +72,10 @@ export const SCREENS = [
   { id: 'realtime-sio-vi', screen: 'realtime-sio', theme: 'light', lang: 'vi' },
   { id: 'graphql-subscribe', screen: 'graphql-subscribe', theme: 'light', lang: 'en' },
   { id: 'graphql-subscribe-vi', screen: 'graphql-subscribe', theme: 'light', lang: 'vi' },
+  { id: 'realtime-mqtt', screen: 'realtime-mqtt', theme: 'light', lang: 'en' },
+  { id: 'realtime-mqtt-vi', screen: 'realtime-mqtt', theme: 'light', lang: 'vi' },
+  { id: 'soap', screen: 'soap', theme: 'light', lang: 'en' },
+  { id: 'soap-vi', screen: 'soap', theme: 'light', lang: 'vi' },
 ];
 export const SIZES = [
   [1024, 700],

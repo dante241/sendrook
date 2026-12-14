@@ -63,6 +63,9 @@ const SCREENS: [string, string][] = [
   // The Socket.IO and GraphQL subscribe screens.
   ['realtime-sio', 'realtime-editor'],
   ['graphql-subscribe', 'graphql-editor'],
+  // The MQTT and SOAP screens.
+  ['realtime-mqtt', 'realtime-editor'],
+  ['soap', 'soap-editor'],
 ];
 
 const html = () => document.documentElement;

@@ -2,8 +2,9 @@
 // (collections Demo, Users API, Protocols and Auth, `Post JSON` open), its environments, one sent
 // response with its tests, cookies, console entries, an import preview, an engine error and the
 // `payments-api` workspace whose scripts are not trusted, the GraphQL and Realtime artboards' schema,
-// response and session log, the Grpc and McpClient artboards' services, entries and session events, and
-// the IPC double that serves it. A screen changes what it needs through `ctx.mockIpc` and `ctx.data`.
+// response and session log, the Grpc and McpClient artboards' services, entries and session events, the
+// MQTT session log and the SOAP operations and response, and the IPC double that serves it. A screen
+// changes what it needs through `ctx.mockIpc` and `ctx.data`.
 
 import { emit } from '@tauri-apps/api/event';
 import type {
@@ -27,6 +28,7 @@ import type {
   Request_Serialize,
   ResponseView_Serialize,
   SessionMessage_Serialize,
+  SoapServices,
   TreeNode_Serialize,
   UserSettings_Serialize,
   WorkspaceTree_Serialize,
@@ -82,8 +84,12 @@ export interface FixtureData {
     grpc: { services: GrpcServices; log: SessionMessage_Serialize[]; status: GrpcStatus_Serialize };
     /** The McpClient artboard: the server, its entries by kind, the JSON-RPC log (oldest first) and the call's result. */
     mcp: { server: McpServerInfo_Serialize; entries: Record<McpCallKind, McpEntry_Serialize[]>; log: SessionMessage_Serialize[]; result: McpCallResult };
-    /** `SIO Notifications` connected on `/admin`: the session log, oldest first. */
+    /** `Notifications` connected on `/admin`: the session log, oldest first. */
     sio: { log: SessionMessage_Serialize[] };
+    /** `Sensors` connected to its broker: the session log, oldest first. */
+    mqtt: { log: SessionMessage_Serialize[] };
+    /** `CurrencyConverter`: its WSDL's operations, the envelope an operation fills in, and the 200 answer and its body. */
+    soap: { services: SoapServices; envelope: string; response: ResponseView_Serialize; body: string };
     /** `Countries` subscribed with `OnPrice`: the operation, the agreed subprotocol and its three `next` rows. */
     subscribe: { operation: string; subprotocol: string; log: SessionMessage_Serialize[] };
   };
@@ -114,6 +120,8 @@ export const ID = {
   tools: '01J0FIXTURER00000000000MCP',
   prices: '01J0FIXTURER00000000000SSE',
   sio: '01J0FIXTURER00000000000SIO',
+  mqtt: '01J0FIXTURER00000000000MQT',
+  soap: '01J0FIXTURER00000000000WSD',
   login: '01J0FIXTURER00000000000LGN',
   otp: '01J0FIXTURER00000000000OTP',
   dev: '01J0FIXTUREV00000000000DEV',
@@ -234,13 +242,38 @@ function requests(): Record<string, Request_Serialize> {
       },
     }),
     [ID.prices]: request(ID.prices, 'Live prices', 'GET', 'http://{{sseHost}}/sse/prices', { kind: 'sse' }),
-    [ID.sio]: request(ID.sio, 'SIO Notifications', 'GET', 'https://{{sioHost}}/admin', {
+    [ID.mqtt]: request(ID.mqtt, 'Sensors', 'GET', 'mqtts://{{brokerHost}}:8883', {
+      kind: 'mqtt',
+      mqtt: {
+        version: 'v5',
+        client_id: 'sendrook-1',
+        clean_start: true,
+        keep_alive_s: 60,
+        will: { topic: 'devices/sendrook-1/status', payload: 'offline', qos: 1, retain: true },
+        subscriptions: [{ filter: 'sensors/#', qos: 1 }],
+        messages: [{ name: 'LED on', topic: 'sensors/led', payload: 'on', qos: 1, retain: true }],
+        reconnect: true,
+      },
+    }),
+    [ID.sio]: request(ID.sio, 'Notifications', 'GET', 'https://{{sioHost}}/admin', {
       kind: 'socketio',
       socketio: {
         auth: '{ "token": "{{apiKey}}" }',
         listeners: ['notify', 'presence'],
         messages: [{ name: 'Join ops', event: 'join', args: '["ops"]', ack: true }],
       },
+    }),
+    [ID.soap]: request(ID.soap, 'CurrencyConverter', 'POST', 'http://{{soapHost}}/currency.asmx', {
+      kind: 'soap',
+      soap: {
+        wsdl: 'http://{{soapHost}}/currency.wsdl',
+        service: 'CurrencyConverter',
+        port: 'CurrencyConverterSoap',
+        operation: 'ConvertCurrency',
+        version: 'soap11',
+        action: SOAP_ACTION,
+      },
+      body: { type: 'raw', lang: 'xml', text: SOAP_ENVELOPE },
     }),
     [ID.greeter]: request(ID.greeter, 'Greeter.SayHello', 'POST', 'grpcs://{{grpcHost}}:443', {
       kind: 'grpc',
@@ -267,7 +300,7 @@ function requests(): Record<string, Request_Serialize> {
 const COLLECTIONS: [id: string, name: string, requests: string[]][] = [
   [ID.demo, 'Demo', [ID.getJson, ID.postJson, ID.pathParam]],
   [ID.users, 'Users API', [ID.list, ID.create, ID.update, ID.rename, ID.remove]],
-  [ID.protocols, 'Protocols', [ID.countries, ID.chat, ID.prices, ID.sio, ID.greeter, ID.tools]],
+  [ID.protocols, 'Protocols', [ID.countries, ID.chat, ID.prices, ID.mqtt, ID.sio, ID.soap, ID.greeter, ID.tools]],
   [ID.auth, 'Auth', [ID.login, ID.otp]],
 ];
 
@@ -689,7 +722,7 @@ const logRow = (
   ...(rpc ? { rpc } : {}),
 });
 
-/** `SIO Notifications` on `/admin` as sid `s-1`: `join` emitted with ack 1, its ack, then a `notify`. */
+/** `Notifications` on `/admin` as sid `s-1`: `join` emitted with ack 1, its ack, then a `notify`. */
 function sioLog(): SessionMessage_Serialize[] {
   return [
     { ...logRow(1, 'info', protoAt(23, 14, 2, 120), 'open', 's-1'), event: '/admin' },
@@ -697,6 +730,87 @@ function sioLog(): SessionMessage_Serialize[] {
     { ...logRow(3, 'received', protoAt(23, 14, 3, 452), 'ack', '["ok","ops"]'), ack_id: 1 },
     { ...logRow(4, 'received', protoAt(23, 14, 9, 7), 'event', '[{"room":"ops","n":1}]'), event: 'notify' },
   ];
+}
+
+/**
+ * `Sensors` on MQTT 5: CONNECT and its CONNACK, `sensors/#` subscribed at QoS 1 (packet 1) and granted, the
+ * retained `sensors/temp` reading, then `on` published retained to `sensors/led` at QoS 1 (packet 2) and acked.
+ */
+function mqttLog(): SessionMessage_Serialize[] {
+  return [
+    { ...logRow(1, 'sent', protoAt(23, 14, 20, 105), 'event', '{"client_id":"sendrook-1","clean_start":true,"keep_alive":60}'), event: 'CONNECT' },
+    { ...logRow(2, 'received', protoAt(23, 14, 20, 161), 'open', '{"version":"5","session_present":false}'), event: 'CONNACK' },
+    { ...logRow(3, 'sent', protoAt(23, 14, 20, 170), 'event', '[{"filter":"sensors/#","qos":1}]'), event: 'SUBSCRIBE', packet_id: 1 },
+    { ...logRow(4, 'received', protoAt(23, 14, 20, 214), 'ack', '[1]'), event: 'SUBACK', packet_id: 1 },
+    { ...logRow(5, 'received', protoAt(23, 14, 20, 220), 'text', '21.5'), event: 'PUBLISH', topic: 'sensors/temp', qos: 1, retain: true },
+    { ...logRow(6, 'sent', protoAt(23, 14, 41, 3), 'text', 'on'), event: 'PUBLISH', topic: 'sensors/led', qos: 1, retain: true, packet_id: 2 },
+    { ...logRow(7, 'received', protoAt(23, 14, 41, 49), 'ack', ''), event: 'PUBACK', packet_id: 2 },
+  ];
+}
+
+/** The SOAPAction of `ConvertCurrency`. */
+const SOAP_ACTION = 'http://cv.local/currency/ConvertCurrency';
+
+/** The SOAP 1.1 envelope of `ConvertCurrency`: 10 USD to EUR. */
+const SOAP_ENVELOPE = [
+  '<?xml version="1.0" encoding="utf-8"?>',
+  '<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/" xmlns:cur="http://cv.local/currency">',
+  '  <soap:Body>',
+  '    <cur:ConvertCurrency>',
+  '      <cur:from>USD</cur:from>',
+  '      <cur:to>EUR</cur:to>',
+  '      <cur:amount>10</cur:amount>',
+  '    </cur:ConvertCurrency>',
+  '  </soap:Body>',
+  '</soap:Envelope>',
+].join('\n');
+
+/** `CurrencyConverter`: service `CurrencyConverter` with a SOAP 1.1 and a SOAP 1.2 port, each converting
+ *  and listing currencies; the endpoint answers `ConvertCurrency` with 9.2 in 138 ms. */
+function soapSample(base: ResponseView_Serialize): FixtureData['protocols']['soap'] {
+  const host = 'soap.cv.local';
+  const address = `http://${host}/currency.asmx`;
+  const op = (name: string) => ({ name, action: `http://cv.local/currency/${name}`, style: 'document' as const, input: `{http://cv.local/currency}${name}` });
+  const port = (name: string, version: 'soap11' | 'soap12') => ({ name, version, address, operations: [op('ConvertCurrency'), op('ListCurrencies')] });
+  const body = [
+    '<?xml version="1.0" encoding="utf-8"?>',
+    '<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">',
+    '  <soap:Body>',
+    '    <ConvertCurrencyResponse xmlns="http://cv.local/currency">',
+    '      <ConvertCurrencyResult>9.2</ConvertCurrencyResult>',
+    '    </ConvertCurrencyResponse>',
+    '  </soap:Body>',
+    '</soap:Envelope>',
+  ].join('\n');
+  const len = new TextEncoder().encode(body).length;
+  const response = {
+    ...base,
+    url: address,
+    headers: [
+      ['content-type', 'text/xml; charset=utf-8'],
+      ['content-length', String(len)],
+      ['date', 'Sun, 13 Dec 2026 16:15:02 GMT'],
+      ['server', 'Microsoft-IIS/10.0'],
+      ['cache-control', 'private'],
+    ],
+    cookies: [],
+    size: { headers: 168, wire: len, body: len },
+    timing: { dns: 3_000, connect: 9_000, tls: 0, ttfb: 121_000, download: 5_000, total: 138_000 },
+    redirects: [],
+    tls: null,
+    sent: { ...base.sent, url: address },
+    body: { len, mime: 'text/xml', is_text: true, wire_len: null },
+    tests: [],
+  } as ResponseView_Serialize;
+  return {
+    services: {
+      fetched_unix_ms: protoAt(23, 14, 50),
+      services: [{ name: 'CurrencyConverter', ports: [port('CurrencyConverterSoap', 'soap11'), port('CurrencyConverterSoap12', 'soap12')] }],
+    },
+    envelope: SOAP_ENVELOPE,
+    response,
+    body,
+  };
 }
 
 /** `OnPrice` over graphql-transport-ws: three `next` messages of operation `1`, a second apart. */
@@ -829,7 +943,8 @@ function mcpSample(): FixtureData['protocols']['mcp'] {
 /**
  * Turns `data` into the protocol artboards' window: the sidebar holds `Demo` (Get JSON, Post JSON) and
  * `Protocols`, request `active` is the one open tab, with no unsaved edits, and `Development` defines the
- * protocol hosts (`countriesApi`, `chatHost`, `grpcHost`, `sioHost`). Serve IPC again (`mockIpc`) after it.
+ * protocol hosts (`countriesApi`, `chatHost`, `grpcHost`, `sioHost`, `brokerHost`, `soapHost`). Serve IPC
+ * again (`mockIpc`) after it.
  */
 export function protocolWindow(data: FixtureData, active: string): void {
   data.environments = {
@@ -844,6 +959,8 @@ export function protocolWindow(data: FixtureData, active: string): void {
               { key: 'chatHost', value: 'chat.cv.local', enabled: true },
               { key: 'grpcHost', value: 'grpc.cv.local', enabled: true },
               { key: 'sioHost', value: 'sio.cv.local', enabled: true },
+              { key: 'brokerHost', value: 'broker.cv.local', enabled: true },
+              { key: 'soapHost', value: 'soap.cv.local', enabled: true },
             ],
           }
         : e,
@@ -1089,6 +1206,8 @@ export function fixtureData(theme: FixtureTheme, lang: FixtureLang): FixtureData
       grpc: grpcSample(),
       mcp: mcpSample(),
       sio: { log: sioLog() },
+      mqtt: { log: mqttLog() },
+      soap: soapSample(res),
       subscribe: { operation: 'OnPrice', subprotocol: 'graphql-transport-ws', log: subscribeLog() },
     },
   };
@@ -1294,13 +1413,20 @@ export function fixtureIpc(data: FixtureData): FixtureHandlers {
     grpc_skeleton: () => '{\n  "name": "",\n  "times": 0,\n  "meta": {\n    "trace": "",\n    "tags": [],\n    "level": "LEVEL_UNSPECIFIED"\n  }\n}',
     mcp_list: (a) => data.protocols.mcp.entries[a.kind as McpCallKind] ?? [],
     mcp_call: () => data.protocols.mcp.result,
+    // SOAP: the WSDL answers the converter's operations, an operation the envelope it shows.
+    soap_operations: () => data.protocols.soap.services,
+    soap_envelope: () => data.protocols.soap.envelope,
     session_open: () => null,
     session_end: () => null,
     session_send: () => null,
     session_close: () => null,
     session_clear: () => null,
     session_message: (a) => {
-      const own = { [ID.sio]: data.protocols.sio.log, [ID.countries]: data.protocols.subscribe.log } as Record<string, SessionMessage_Serialize[]>;
+      const own = {
+        [ID.sio]: data.protocols.sio.log,
+        [ID.mqtt]: data.protocols.mqtt.log,
+        [ID.countries]: data.protocols.subscribe.log,
+      } as Record<string, SessionMessage_Serialize[]>;
       const row = (own[a.tabId] ?? data.protocols.log).find((m) => m.seq === a.seq);
       if (!row) throw { code: 'session.message_not_found', message: 'no such message', detail: {} };
       return { format: /^[{[]/.test(row.preview) ? 'json' : 'text', data: row.preview, size: row.size, truncated: false };
