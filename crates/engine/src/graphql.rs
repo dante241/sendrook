@@ -29,8 +29,125 @@ pub fn operation_type(
     query: &str,
     operation_name: Option<&str>,
 ) -> Result<OperationType, EngineError> {
-    let _ = (query, operation_name);
-    Ok(OperationType::Query)
+    let ops = operations(query);
+    let found = match operation_name {
+        Some(name) => ops.iter().find(|(n, _)| *n == Some(name)),
+        None if ops.len() == 1 => ops.first(),
+        None => None,
+    };
+    found
+        .map(|&(_, t)| t)
+        .ok_or_else(|| EngineError::GraphqlOperationNotFound {
+            name: operation_name.unwrap_or_default().to_owned(),
+        })
+}
+
+/// Significant tokens of a GraphQL document: names and brackets. Comments,
+/// strings, block strings and every other punctuator are skipped.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Token<'a> {
+    Name(&'a str),
+    Open(u8),
+    Close(u8),
+}
+
+fn tokens(doc: &str) -> impl Iterator<Item = Token<'_>> {
+    let b = doc.as_bytes();
+    let mut i = 0;
+    std::iter::from_fn(move || {
+        while i < b.len() {
+            let c = b[i];
+            match c {
+                b'#' => {
+                    while i < b.len() && b[i] != b'\n' && b[i] != b'\r' {
+                        i += 1;
+                    }
+                }
+                b'"' if b[i..].starts_with(b"\"\"\"") => {
+                    i += 3;
+                    while i < b.len() && !b[i..].starts_with(b"\"\"\"") {
+                        i += if b[i..].starts_with(b"\\\"\"\"") {
+                            4
+                        } else {
+                            1
+                        };
+                    }
+                    i += 3;
+                }
+                b'"' => {
+                    i += 1;
+                    while i < b.len() && !matches!(b[i], b'"' | b'\n' | b'\r') {
+                        i += if b[i] == b'\\' { 2 } else { 1 };
+                    }
+                    i += 1;
+                }
+                b'{' | b'(' => {
+                    i += 1;
+                    return Some(Token::Open(c));
+                }
+                b'}' | b')' => {
+                    i += 1;
+                    return Some(Token::Close(c));
+                }
+                b'_' | b'a'..=b'z' | b'A'..=b'Z' => {
+                    let start = i;
+                    while i < b.len() && (b[i] == b'_' || b[i].is_ascii_alphanumeric()) {
+                        i += 1;
+                    }
+                    return Some(Token::Name(&doc[start..i]));
+                }
+                _ => i += 1,
+            }
+        }
+        None
+    })
+}
+
+/// The operations of `doc` in order, with their names: the keyword of each
+/// top-level definition decides; fragments and type-system definitions are not
+/// operations.
+fn operations(doc: &str) -> Vec<(Option<&str>, OperationType)> {
+    let mut ops = Vec::new();
+    let mut depth = 0usize;
+    // Inside a definition, before its selection set closes.
+    let mut in_definition = false;
+    let mut iter = tokens(doc).peekable();
+    while let Some(token) = iter.next() {
+        match token {
+            Token::Open(c) => {
+                if depth == 0 && !in_definition && c == b'{' {
+                    ops.push((None, OperationType::Query));
+                    in_definition = true;
+                }
+                depth += 1;
+            }
+            Token::Close(c) => {
+                depth = depth.saturating_sub(1);
+                if depth == 0 && c == b'}' {
+                    in_definition = false;
+                }
+            }
+            Token::Name(word) if depth == 0 && !in_definition => {
+                in_definition = true;
+                let t = match word {
+                    "query" => OperationType::Query,
+                    "mutation" => OperationType::Mutation,
+                    "subscription" => OperationType::Subscription,
+                    _ => continue,
+                };
+                let name = match iter.peek() {
+                    Some(&Token::Name(n)) => {
+                        iter.next();
+                        Some(n)
+                    }
+                    _ => None,
+                };
+                ops.push((name, t));
+            }
+            Token::Name(_) => {}
+        }
+    }
+    ops
 }
 
 /// The introspection query of graphql-js (June 2018 spec, no descriptions of
