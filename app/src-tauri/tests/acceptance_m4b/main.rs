@@ -19,7 +19,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 use tauri::test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder};
 use tauri::webview::InvokeRequest;
-use tauri::{App, Listener, Manager, WebviewWindow};
+use tauri::{App, Manager, WebviewWindow};
 
 type Window = WebviewWindow<MockRuntime>;
 
@@ -211,10 +211,7 @@ impl Events {
 fn on_window(w: &Window, event: &str) -> Events {
     let ev = Events::default();
     let store = Arc::clone(&ev.0);
-    w.listen(event.to_string(), move |e| {
-        let v: Value = serde_json::from_str(e.payload()).unwrap_or(Value::Null);
-        store.lock().unwrap().push(v);
-    });
+    listen_live(w, event, move |v| store.lock().unwrap().push(v));
     ev
 }
 
@@ -630,4 +627,45 @@ fn ac13_j_response_diff_without_part_compares_bodies() {
     };
     assert_eq!(of("delete"), ["/a"], "{rows:?}");
     assert_eq!(of("insert"), ["/b"], "{rows:?}");
+}
+
+/// Registers `store` for the payloads of `event` on `w`; returns once the listener is
+/// live. Tauri queues a `listen` that meets an emit in progress on another thread and
+/// registers it only after a later emit that reaches some Rust listener; the app's
+/// background emits (`console://changed`, …) reach none, so a plain `listen` can stay
+/// unregistered forever. Each attempt is probed and replaced until one is live; probes
+/// never reach `store`.
+pub fn listen_live(w: &Window, event: &str, store: impl Fn(Value) + Send + Sync + 'static) {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use tauri::{Emitter, EventTarget, Listener};
+
+    const PROBE: &str = "acceptance://probe";
+    let store = Arc::new(store);
+    let target = EventTarget::webview_window(w.label());
+    loop {
+        let active = Arc::new(AtomicBool::new(true));
+        let armed = Arc::new(AtomicBool::new(false));
+        let (live, hit, sink) = (Arc::clone(&active), Arc::clone(&armed), Arc::clone(&store));
+        let id = w.listen(event.to_owned(), move |e| {
+            if !live.load(Ordering::SeqCst) {
+                return;
+            }
+            let v: Value = serde_json::from_str(e.payload()).unwrap_or(Value::Null);
+            if v == PROBE {
+                hit.store(true, Ordering::SeqCst);
+            } else {
+                sink(v);
+            }
+        });
+        for _ in 0..10 {
+            w.emit_to(target.clone(), event, PROBE).unwrap();
+            if armed.load(Ordering::SeqCst) {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        active.store(false, Ordering::SeqCst);
+        w.unlisten(id);
+    }
 }

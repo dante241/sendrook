@@ -20,7 +20,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use sendrook_model::Id;
 use serde_json::{Value, json};
-use tauri::{Listener, Manager};
+use tauri::Manager;
 
 // ---------------------------------------------------------------- server
 
@@ -244,10 +244,7 @@ pub fn start_args(run_id: &str, target: &Id, options: Value) -> Value {
 pub fn record(w: &Window, event: &str) -> Arc<Mutex<Vec<Value>>> {
     let sink = Arc::new(Mutex::new(Vec::new()));
     let events = sink.clone();
-    w.listen(event.to_string(), move |e| {
-        let v = serde_json::from_str(e.payload()).unwrap();
-        events.lock().unwrap().push(v);
-    });
+    listen_live(w, event, move |v| events.lock().unwrap().push(v));
     sink
 }
 

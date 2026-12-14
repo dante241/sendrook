@@ -17,7 +17,7 @@ use sendrook_model::{
 };
 use serde_json::{Value, json};
 use tauri::test::MockRuntime;
-use tauri::{App, Listener, Manager};
+use tauri::{App, Manager};
 
 pub use crate::support::*;
 
@@ -144,10 +144,7 @@ pub fn window(app: &App<MockRuntime>, label: &str) -> Window {
 fn on_window(w: &Window, event: &str) -> Arc<Mutex<Vec<Value>>> {
     let sink = Arc::new(Mutex::new(Vec::new()));
     let store = sink.clone();
-    w.listen(event.to_owned(), move |e| {
-        let v = serde_json::from_str(e.payload()).unwrap_or(Value::Null);
-        store.lock().unwrap().push(v);
-    });
+    crate::support::listen_live(w, event, move |v| store.lock().unwrap().push(v));
     sink
 }
 
