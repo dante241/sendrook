@@ -391,12 +391,12 @@ sio-emit_invalid = { $reason ->
     [reserved] This event name is reserved by Socket.IO
     [not_array] The arguments must be a JSON array
     *[empty] Enter an event name
-}
+    }
 sio-payload_too_large = The packet is { $bytes } bytes, above the server limit of { $max }
 sio-auth_invalid = The auth payload is not a JSON object (at { $line }:{ $column })
 session-cmd_unsupported = { $cmd ->
     [emit] This connection cannot emit Socket.IO events
     *[send] This connection does not send raw messages
-}
+    }
 sio-ack_timeout = No ack for message { $id } arrived in time
 import-value_coerced = A value at { $location } is not valid JSON and was kept as text

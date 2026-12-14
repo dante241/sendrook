@@ -367,12 +367,12 @@ sio-emit_invalid = { $reason ->
     [reserved] Tên event này do Socket.IO dành riêng
     [not_array] Tham số phải là một mảng JSON
     *[empty] Hãy nhập tên event
-}
+    }
 sio-payload_too_large = Gói dài { $bytes } byte, vượt giới hạn { $max } của server
 sio-auth_invalid = Auth payload không phải một object JSON (tại { $line }:{ $column })
 session-cmd_unsupported = { $cmd ->
     [emit] Kết nối này không emit được event Socket.IO
     *[send] Kết nối này không gửi message thô
-}
+    }
 sio-ack_timeout = Không nhận được ack cho message { $id } kịp thời
 import-value_coerced = Một giá trị tại { $location } không phải JSON hợp lệ nên được giữ dạng chữ
