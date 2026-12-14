@@ -20,13 +20,14 @@ use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 use tauri::test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder};
 use tauri::webview::InvokeRequest;
-use tauri::{App, Listener, Manager, WebviewWindow};
+use tauri::{App, Emitter, EventTarget, Listener, Manager, WebviewWindow};
 
 pub(crate) type Window = WebviewWindow<MockRuntime>;
 
@@ -308,12 +309,27 @@ pub(crate) fn files(dir: &Path) -> BTreeMap<String, Vec<u8>> {
 #[derive(Clone, Default)]
 pub(crate) struct Events(Arc<Mutex<Vec<Value>>>);
 
+/// Payload `on_window` emits to check its listener is live; never stored.
+const PROBE: &str = "acceptance://probe";
+
 impl Events {
-    fn sink(&self) -> impl Fn(tauri::Event) + Send + 'static {
+    /// Stores every event except probes while `active`; a probe sets `armed`.
+    fn sink(
+        &self,
+        active: Arc<AtomicBool>,
+        armed: Arc<AtomicBool>,
+    ) -> impl Fn(tauri::Event) + Send + 'static {
         let store = Arc::clone(&self.0);
         move |e| {
+            if !active.load(Ordering::SeqCst) {
+                return;
+            }
             let v: Value = serde_json::from_str(e.payload()).unwrap_or(Value::Null);
-            store.lock().unwrap().push(v);
+            if v == PROBE {
+                armed.store(true, Ordering::SeqCst);
+            } else {
+                store.lock().unwrap().push(v);
+            }
         }
     }
 
@@ -332,11 +348,30 @@ impl Events {
     }
 }
 
-/// Events delivered to listeners of window `w` (targeted at it, or global).
+/// Events delivered to listeners of window `w` (targeted at it, or global), from the
+/// moment this returns. Tauri queues a `listen` that meets an emit in progress on another
+/// thread and registers it only after a later emit that reaches some Rust listener; the
+/// app's background emits (`console://changed`, …) have none, so a plain `listen` can stay
+/// unregistered forever. Each attempt is probed and replaced until one is live.
 pub(crate) fn on_window(w: &Window, event: &str) -> Events {
     let ev = Events::default();
-    w.listen(event.to_string(), ev.sink());
-    ev
+    let target = EventTarget::webview_window(w.label());
+    loop {
+        let (active, armed) = (Arc::new(AtomicBool::new(true)), Arc::default());
+        let id = w.listen(
+            event.to_string(),
+            ev.sink(Arc::clone(&active), Arc::clone(&armed)),
+        );
+        for _ in 0..10 {
+            w.emit_to(target.clone(), event, PROBE).unwrap();
+            if armed.load(Ordering::SeqCst) {
+                return ev;
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        active.store(false, Ordering::SeqCst);
+        w.unlisten(id);
+    }
 }
 
 fn is_terminal(v: &Value) -> bool {

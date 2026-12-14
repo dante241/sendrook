@@ -493,6 +493,29 @@ fn retention_keeps_the_newest_256_entries_within_the_byte_budget() {
     assert_eq!(e["truncated"], true);
 }
 
+/// Every send's events reach the listener registered just before it while the console
+/// forwarder emits `console://changed` (which no Rust listener takes) on another thread.
+#[test]
+fn sends_amid_concurrent_console_changes_all_deliver_their_events() {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    let c = ctx();
+    let stop = Arc::new(AtomicBool::new(false));
+    let (w, halt) = (c.w().clone(), Arc::clone(&stop));
+    let noise = std::thread::spawn(move || {
+        while !halt.load(Ordering::SeqCst) {
+            ok(&w, "console_clear", json!({}));
+        }
+    });
+    for _ in 0..300 {
+        let ev = start_send(c.w(), &new_id(), &c.ws.request);
+        wait_terminal(&ev, Duration::from_secs(10));
+    }
+    stop.store(true, Ordering::SeqCst);
+    noise.join().unwrap();
+}
+
 #[test]
 fn copying_entries_returns_redacted_json_in_the_requested_order() {
     let c = ctx();
