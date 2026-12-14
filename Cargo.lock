@@ -5838,6 +5838,7 @@ dependencies = [
  "http-body-util",
  "hyper",
  "hyper-util",
+ "miette",
  "prost",
  "prost-reflect",
  "prost-types",
