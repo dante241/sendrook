@@ -10,6 +10,9 @@ use crate::wsdl::{Decl, Part, Pos, Qn, Schema, Type, TypeRef, Wsdl, XSD_NS, buil
 
 /// Depth at which nested complex elements stop as `<x/>`; the input element is depth 0.
 const MAX_DEPTH: usize = 3;
+/// Bytes of output after which complex elements stop as `<x/>`, so a wide type
+/// cannot make the sample huge.
+const MAX_SAMPLE_BYTES: usize = 1024 * 1024;
 /// Hops through simple-type bases before giving up on a default value.
 const MAX_BASE_HOPS: usize = 16;
 
@@ -159,7 +162,11 @@ impl<'a> Writer<'a> {
             Shape::Simple(value) => {
                 self.line(level, &format!("<{name}>{}</{name}>", escape(value)))
             }
-            Shape::Complex(children) if depth >= MAX_DEPTH || children.is_empty() => {
+            Shape::Complex(children)
+                if depth >= MAX_DEPTH
+                    || children.is_empty()
+                    || self.out.len() >= MAX_SAMPLE_BYTES =>
+            {
                 self.line(level, &format!("<{name}/>"))
             }
             Shape::Complex(children) => {

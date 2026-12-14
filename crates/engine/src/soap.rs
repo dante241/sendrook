@@ -11,6 +11,7 @@ use sendrook_soap::error::SoapError;
 use sendrook_soap::wsdl::{Loader, Location, WSDL_MAX_BYTES, Wsdl};
 use url::{Origin, Url};
 
+use crate::console_redact::{self, Secrets};
 use crate::drafts::current;
 use crate::send::{ExecutionResult, Ran, ScopeScripts, SendScope, canonical_root, checked};
 use crate::vars::effective_env;
@@ -89,7 +90,7 @@ impl Engine {
             }
             effective_env(&s.workspace, ctx, &files)
         };
-        let (resolved, _) = self.preview_resolved(id, ctx, &files).await?;
+        let (resolved, fills) = self.preview_resolved(id, ctx, &files).await?;
         let location = (resolved.soap.as_ref()).map_or("", |s| s.wsdl.trim());
         if location.is_empty() {
             return Err(EngineError::SoapWsdlMissing);
@@ -102,7 +103,7 @@ impl Engine {
             Ok(url) if matches!(url.scheme(), "http" | "https") => Location::Url(url),
             _ => Location::File(location.to_owned()),
         };
-        // Origins the request's auth may go to (D24).
+        // Origins the request's auth may go to: the request URL's and the root WSDL's.
         let mut trusted: Vec<Origin> = Url::parse(&resolved.request.url)
             .map(|u| u.origin())
             .into_iter()
@@ -110,19 +111,23 @@ impl Engine {
         if let Location::Url(url) = &root {
             trusted.push(url.origin());
         }
-        let mut loader = Loader::new(root);
-        while let Some(at) = loader.pending().into_iter().next() {
-            let bytes = match &at {
-                Location::Url(url) => {
-                    let auth = trusted.contains(&url.origin());
-                    Box::pin(self.soap_get(id, ctx, url, auth)).await?
-                }
-                Location::File(path) => self.soap_file(path.clone()).await?,
-            };
-            loader.add(&at, &bytes)?;
-        }
+        let load = async {
+            let mut loader = Loader::new(root);
+            while let Some(at) = loader.pending().into_iter().next() {
+                let bytes = match &at {
+                    Location::Url(url) => {
+                        let auth = trusted.contains(&url.origin());
+                        Box::pin(self.soap_get(id, ctx, url, auth)).await?
+                    }
+                    Location::File(path) => self.soap_file(path.clone()).await?,
+                };
+                loader.add(&at, &bytes)?;
+            }
+            Ok::<_, EngineError>(loader.finish()?)
+        };
+        let wsdl = load.await.map_err(|e| hide_location(e, &fills))?;
         let loaded = Arc::new(Loaded {
-            wsdl: loader.finish()?,
+            wsdl,
             fetched_unix_ms: SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .map_or(0, |d| d.as_millis() as u64),
@@ -198,4 +203,17 @@ impl Engine {
         });
         read.await?
     }
+}
+
+/// `e` naming its document like a console entry names a URL: without user info,
+/// sensitive query values and the secret values of the send (`fills`).
+fn hide_location(mut e: EngineError, fills: &[String]) -> EngineError {
+    if let EngineError::SoapWsdlFetchFailed { location, .. }
+    | EngineError::Soap(SoapError::WsdlInvalid { location, .. }) = &mut e
+    {
+        let mut secrets = Secrets::of(fills);
+        let (shown, _) = console_redact::url(location, &mut secrets);
+        *location = secrets.scrub(&shown).unwrap_or(shown);
+    }
+    e
 }

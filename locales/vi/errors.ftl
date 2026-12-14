@@ -394,7 +394,10 @@ mqtt-publish_lost = Message { $packet_id } chưa được xác nhận trước k
 soap-wsdl_invalid = WSDL { $location } không hợp lệ (tại { $line }:{ $column }): { $message }
 soap-wsdl_unsupported = WSDL dùng { $feature }, tính năng này chưa được hỗ trợ
 soap-wsdl_fetch_failed = Tải WSDL { $location } thất bại với mã { $status }
-soap-wsdl_too_large = WSDL dài { $bytes }, vượt giới hạn { $max }
+soap-wsdl_too_large = { $max ->
+        [32] WSDL nhập { $bytes } tài liệu, vượt giới hạn { $max } tài liệu
+       *[other] Tài liệu WSDL dài { $bytes } byte, vượt giới hạn { $max } byte
+    }
 soap-wsdl_missing = Hãy nhập URL hoặc file WSDL trước
 soap-operation_not_found = WSDL không có operation { $operation }
 soap-no_soap_port = WSDL không có port SOAP

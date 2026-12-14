@@ -271,3 +271,51 @@ fn location_and_wsdl_derive_the_contract_traits() {
     traits::<Location>();
     assert!(!format!("{:?}", loaded()).is_empty());
 }
+
+/// A schema whose root holds `depth - 1` nested `<a>` elements.
+fn nested_schema(depth: usize) -> String {
+    format!(
+        r#"<xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema">{}{}</xsd:schema>"#,
+        "<a>".repeat(depth - 1),
+        "</a>".repeat(depth - 1)
+    )
+}
+
+#[test]
+fn document_nested_deeper_than_256_is_wsdl_invalid() {
+    let mut loader = Loader::new(url("deep.xsd"));
+    let err = loader
+        .add(&url("deep.xsd"), nested_schema(10_000).as_bytes())
+        .unwrap_err();
+    assert_eq!(err.code(), "soap.wsdl_invalid");
+    assert!(args(&err)["message"].contains("256"), "{err:?}");
+
+    let mut loader = Loader::new(url("ok.xsd"));
+    loader
+        .add(&url("ok.xsd"), nested_schema(256).as_bytes())
+        .unwrap();
+}
+
+#[test]
+fn file_root_with_dot_and_empty_segments_loads_once_through_an_import_cycle() {
+    // common.xsd imports the root back: currency → types → common → currency.
+    let common = COMMON_XSD.replace(
+        "elementFormDefault=\"qualified\">",
+        "elementFormDefault=\"qualified\">\n  <xsd:import schemaLocation=\"currency.wsdl\"/>",
+    );
+    assert_ne!(common, COMMON_XSD, "the cycle import was not inserted");
+    let file = |name: &str| Location::File(format!("wsdl/{name}"));
+    let mut docs = currency_docs(file);
+    docs.insert(file("common.xsd"), common);
+    let root = Location::File("./wsdl//currency.wsdl".into());
+    docs.insert(root.clone(), docs[&file("currency.wsdl")].clone());
+    let (loader, seen) = drive(root, &docs);
+    let requested: Vec<&Location> = seen.iter().filter_map(|p| p.first()).collect();
+    assert_eq!(
+        requested,
+        [file("currency.wsdl"), file("types.xsd"), file("common.xsd")]
+            .iter()
+            .collect::<Vec<_>>()
+    );
+    assert_eq!(loader.finish().unwrap().services().services.len(), 1);
+}

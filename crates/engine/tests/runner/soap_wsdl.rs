@@ -3,12 +3,14 @@
 
 use sendrook_engine::fixture::soap::{self, SoapFixture, SoapOptions};
 use sendrook_engine::{CancellationToken, Engine, EngineError, EngineShared};
+use sendrook_i18n::Translator;
 use sendrook_model::{
-    Auth, HistoryQuery, HostClientCert, Id, Item, NetworkSettings, ProxyMode, Request, RequestKind,
-    SendContext, SoapServices, SoapSpec, SoapStyle, SoapVersion,
+    Auth, HistoryQuery, HostClientCert, Id, Item, KeyValue, NetworkSettings, ProxyMode, Request,
+    RequestKind, SendContext, SoapServices, SoapSpec, SoapStyle, SoapVersion,
 };
 use sendrook_script::Limits;
 use sendrook_soap::envelope;
+use sendrook_soap::error::SoapError;
 use sendrook_soap::fixture::{COMMON_XSD, CURRENCY_WSDL, TYPES_XSD};
 use sendrook_soap::wsdl::{Loader, Location};
 use tempfile::TempDir;
@@ -47,21 +49,24 @@ struct Ws {
 }
 
 async fn open_ws(base: &str, requests: Vec<Request>) -> Ws {
-    open_ws_with(base, base, requests, None).await
+    open_ws_with(base, base, requests, None, vec![]).await
 }
 
-/// [`open_ws`] with `Other` on `other_base` and the user's network settings.
+/// [`open_ws`] with `Other` on `other_base`, the user's network settings and the
+/// collection's header rows.
 async fn open_ws_with(
     base: &str,
     other_base: &str,
     requests: Vec<Request>,
     network: Option<NetworkSettings>,
+    headers: Vec<KeyValue>,
 ) -> Ws {
     let ids = (requests.iter()).map(|r| (r.name.clone(), r.id)).collect();
-    let c = collection(
+    let mut c = collection(
         "Protocols",
         requests.into_iter().map(Item::Request).collect(),
     );
+    c.headers = headers;
     let mut ws = workspace(vec![c]);
     let local = environment("Local", vec![var("soapBase", base)]);
     let other = environment("Other", vec![var("soapBase", other_base)]);
@@ -273,6 +278,7 @@ async fn ac20_d_wsdl_location_is_interpolated_with_the_selected_environment() {
             "{{soapBase}}/currency.wsdl",
         )],
         None,
+        vec![],
     )
     .await;
     w.operations("CurrencyConverter", false).await.unwrap();
@@ -354,6 +360,7 @@ async fn ac20_f_pac_proxy_carries_the_wsdl_get() {
             "{{soapBase}}/currency.wsdl",
         )],
         Some(network),
+        vec![],
     )
     .await;
     w.operations("CurrencyConverter", false).await.unwrap();
@@ -397,6 +404,7 @@ async fn ac20_f_extra_ca_and_client_cert_apply_to_the_wsdl_get() {
             "{{soapBase}}/currency.wsdl",
         )],
         Some(network),
+        vec![],
     )
     .await;
     let e = w.operations("CurrencyConverter", false).await.unwrap_err();
@@ -535,4 +543,79 @@ async fn ac20_k_import_on_another_origin_gets_no_authorization() {
         "{:?}",
         on_b[0]
     );
+}
+
+/// Header rows the request carries as written or inherits (a collection-level
+/// `Authorization`, a typed `Cookie`) stay on the request's origins, like the auth.
+#[tokio::test]
+async fn ac20_k_typed_and_inherited_credentials_stay_off_another_origin() {
+    let b = serve_async(|_| Reply::new(404, "")).await;
+    let types_on_b = format!("location=\"{}/types.xsd\"", b.base);
+    let a = serve_async(move |hit| match hit.path() {
+        "/currency.wsdl" => Reply::new(
+            200,
+            CURRENCY_WSDL.replace("location=\"types.xsd\"", &types_on_b),
+        )
+        .header("Content-Type", "text/xml; charset=utf-8"),
+        _ => Reply::new(404, ""),
+    })
+    .await;
+    let mut r = soap_request("CurrencyConverter", "{{soapBase}}/currency.wsdl");
+    r.headers = vec![KeyValue::new("Cookie", "sid=typed")];
+    let collection_auth = vec![KeyValue::new("Authorization", "Bearer team-token")];
+    let w = open_ws_with(&a.base, &a.base, vec![r], None, collection_auth).await;
+
+    let e = w.operations("CurrencyConverter", false).await.unwrap_err();
+    assert_eq!(e.code(), "soap.wsdl_fetch_failed");
+    assert_eq!(arg(&e, "status"), "404");
+
+    let on_a = a.hits();
+    assert_eq!(on_a.len(), 1, "{on_a:?}");
+    assert_eq!(
+        on_a[0].header("authorization").as_deref(),
+        Some("Bearer team-token")
+    );
+    assert_eq!(on_a[0].header("cookie").as_deref(), Some("sid=typed"));
+
+    let on_b = b.hits();
+    assert_eq!(on_b.len(), 1, "{on_b:?}");
+    assert_eq!(on_b[0].path(), "/types.xsd");
+    for name in ["authorization", "cookie"] {
+        assert_eq!(on_b[0].header(name), None, "{name} on {:?}", on_b[0]);
+    }
+}
+
+/// The location a loader error names hides the user info and sensitive query values of
+/// the WSDL URL, like the URL of a console entry.
+#[tokio::test]
+async fn wsdl_error_location_hides_user_info_and_query_secrets() {
+    let server = soap::spawn(SoapOptions::default());
+    let base = server.base();
+    let wsdl = base.replacen("://", "://u:pw-s3cret@", 1) + "/missing.wsdl?token=tk-s3cret";
+    let w = open_ws(&base, vec![soap_request("Missing", &wsdl)]).await;
+
+    let e = w.operations("Missing", false).await.unwrap_err();
+    assert_eq!(e.code(), "soap.wsdl_fetch_failed");
+    let location = arg(&e, "location");
+    assert!(!location.contains("s3cret"), "{location}");
+    assert!(location.contains("/missing.wsdl"), "{location}");
+}
+
+/// `soap.wsdl_too_large` names documents for the document limit and bytes for the size
+/// limit.
+#[test]
+fn wsdl_too_large_text_names_its_unit() {
+    let text = |lang: &str, bytes: u64, max: u64| {
+        let e = EngineError::from(SoapError::WsdlTooLarge { bytes, max });
+        Translator::new(lang).error(e.code(), &e.args())
+    };
+    let docs = text("en", 33, 32);
+    assert!(docs.contains("33 documents"), "{docs}");
+    let size = text("en", 9_437_184, 8_388_608);
+    assert!(
+        size.contains("9437184 bytes") && size.contains("8388608 bytes"),
+        "{size}"
+    );
+    assert!(text("vi", 33, 32).contains("33 tài liệu"));
+    assert!(text("vi", 9_437_184, 8_388_608).contains("9437184 byte"));
 }

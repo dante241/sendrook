@@ -227,3 +227,39 @@ fn skeleton_of_an_undeclared_element_is_wsdl_invalid() {
     .unwrap_err();
     assert_eq!(err.code(), "soap.wsdl_invalid");
 }
+
+#[test]
+fn wide_recursive_type_keeps_the_sample_small_and_well_formed() {
+    // `RateInfo` with 500 children of type `RateInfo`: about 250 000 lines unbounded.
+    let children: String = (0..500)
+        .map(|i| format!("<xsd:element name=\"Child{i}\" type=\"tns:RateInfo\"/>"))
+        .collect();
+    let common = COMMON_XSD.replace(
+        "<xsd:element name=\"Source\" type=\"xsd:string\"/>",
+        &children,
+    );
+    assert_ne!(common, COMMON_XSD, "the children were not inserted");
+    let docs = [
+        (
+            url("currency.wsdl"),
+            CURRENCY_WSDL.replace("{{address}}", BASE),
+        ),
+        (url("types.xsd"), TYPES_XSD.to_owned()),
+        (url("common.xsd"), common),
+    ];
+    let mut loader = Loader::new(url("currency.wsdl"));
+    while let Some(next) = loader.pending().first().cloned() {
+        let (_, text) = docs.iter().find(|(at, _)| *at == next).unwrap();
+        loader.add(&next, text.as_bytes()).unwrap();
+    }
+    let wsdl = loader.finish().unwrap();
+    let xml = skeleton(
+        &wsdl,
+        "CurrencyConverter",
+        "CurrencyConverterSoap",
+        "ConvertCurrency",
+    )
+    .unwrap();
+    assert!(xml.len() < 2 * 1024 * 1024, "{} bytes", xml.len());
+    root_namespace(&xml);
+}

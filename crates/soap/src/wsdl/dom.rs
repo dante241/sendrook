@@ -10,6 +10,10 @@ use crate::error::SoapError;
 /// `(namespace, local name)`; the namespace is empty when none applies.
 pub(crate) type Qn = (String, String);
 
+/// Element nesting a document may have; deeper is `soap.wsdl_invalid`, which bounds
+/// every recursion over the tree.
+pub(crate) const MAX_DEPTH: usize = 256;
+
 /// Attributes whose value is a QName, resolved in the scope of their element.
 const QNAME_ATTRS: [&str; 6] = ["element", "type", "ref", "base", "message", "binding"];
 
@@ -111,6 +115,11 @@ pub(crate) fn read(bytes: &[u8], location: &str) -> Result<Node, SoapError> {
             _ => continue,
         };
         if open {
+            if stack.len() >= MAX_DEPTH {
+                return Err(node
+                    .pos
+                    .invalid(format!("elements nested deeper than {MAX_DEPTH}")));
+            }
             stack.push(node);
         } else if let Some(parent) = stack.last_mut() {
             parent.children.push(node);

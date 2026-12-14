@@ -359,6 +359,13 @@ fn named(list: &[&str], name: &str) -> bool {
     list.iter().any(|n| n.eq_ignore_ascii_case(name))
 }
 
+/// Whether request header `h` may go to an origin other than the request's: not a
+/// credential (`Authorization`, `Cookie`, `Proxy-Authorization`), not `Host`, not an
+/// auth row.
+pub fn cross_origin_kept(h: &ResolvedHeader) -> bool {
+    !named(&CROSS_ORIGIN_DROPPED, &h.name) && h.origin.kind != HeaderOriginKind::Auth
+}
+
 impl Hop {
     fn follow(&mut self, next: Url, status: u16) {
         let to_get = match status {
@@ -372,9 +379,7 @@ impl Hop {
             self.headers.retain(|h| !named(&BODY_HEADERS, &h.name));
         }
         if next.origin() != self.url.origin() {
-            self.headers.retain(|h| {
-                !named(&CROSS_ORIGIN_DROPPED, &h.name) && h.origin.kind != HeaderOriginKind::Auth
-            });
+            self.headers.retain(cross_origin_kept);
             self.auth = WireAuth::None;
             self.digest = None;
         }

@@ -84,7 +84,8 @@ pub(crate) struct SendScope {
     pub(crate) body: Option<Body>,
     /// `Some`: a `GET` of this URL instead of the request's, without a body.
     pub(crate) get: Option<String>,
-    /// `false`: sent without the auth of the request and its parents.
+    /// `false`: sent without the auth of the request and its parents, and without the
+    /// header rows a redirect drops on another origin (typed or inherited).
     pub(crate) auth: bool,
 }
 
@@ -155,7 +156,10 @@ pub(crate) struct Prepared {
     /// The interpolated SOAP spec (`wsdl`).
     #[cfg_attr(
         not(test),
-        expect(dead_code, reason = "the WSDL loader is the only caller")
+        expect(
+            dead_code,
+            reason = "interpolated for parity with mqtt; the WSDL loader reads Resolved.soap"
+        )
     )]
     pub(crate) soap: Option<SoapSpec>,
     /// A SOAP request sending its envelope: a Fault response is reported.
@@ -656,7 +660,7 @@ impl Engine {
             mut warnings,
             workspace_cert,
             mut secrets,
-            template,
+            mut template,
             auth,
             auth_owner,
             grpc_message,
@@ -668,6 +672,16 @@ impl Engine {
             envelope,
             ..
         } = resolved;
+        if !scope.auth {
+            // Positions stay paired with the written header names of the template.
+            let kept: Vec<bool> = (request.headers.iter())
+                .map(sendrook_http::cross_origin_kept)
+                .collect();
+            let mut flags = kept.iter();
+            request.headers.retain(|_| flags.next() == Some(&true));
+            let mut flags = kept.iter();
+            template.headers.retain(|_| flags.next() != Some(&false));
+        }
         // A stdio server is named by its command line (secrets masked like any URL).
         if let Some(McpTransport::Stdio { command, .. }) = mcp.as_ref().map(|m| &m.transport) {
             request.url = format!("stdio:{command}");

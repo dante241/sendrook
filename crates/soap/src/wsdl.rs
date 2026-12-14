@@ -50,24 +50,31 @@ impl Location {
                 {
                     return Ok(Self::Url(url));
                 }
-                let mut parts: Vec<&str> = match path.rsplit_once('/') {
-                    Some((dir, _)) if !rel.starts_with('/') => dir.split('/').collect(),
-                    _ => Vec::new(),
+                let dir = match path.rsplit_once('/') {
+                    Some((dir, _)) if !rel.starts_with('/') => dir,
+                    _ => "",
                 };
-                for seg in rel.split('/') {
-                    match seg {
-                        "" | "." => {}
-                        ".." if parts.last().is_some_and(|p| *p != "..") => {
-                            parts.pop();
-                        }
-                        _ => parts.push(seg),
-                    }
-                }
-                parts.retain(|p| !p.is_empty() && *p != ".");
-                Ok(Self::File(parts.join("/")))
+                Ok(Self::File(normalised(dir, rel)))
             }
         }
     }
+}
+
+/// `rel` under `dir`, `/`-separated, with `.`, `..` and empty segments resolved.
+fn normalised(dir: &str, rel: &str) -> String {
+    let mut parts: Vec<&str> = (dir.split('/'))
+        .filter(|p| !p.is_empty() && *p != ".")
+        .collect();
+    for seg in rel.split('/') {
+        match seg {
+            "" | "." => {}
+            ".." if parts.last().is_some_and(|p| *p != "..") => {
+                parts.pop();
+            }
+            _ => parts.push(seg),
+        }
+    }
+    parts.join("/")
 }
 
 impl fmt::Display for Location {
@@ -89,6 +96,11 @@ pub struct Loader {
 
 impl Loader {
     pub fn new(root: Location) -> Self {
+        // Named like the import targets that may lead back to it.
+        let root = match root {
+            Location::File(path) if !path.starts_with('/') => Location::File(normalised("", &path)),
+            root => root,
+        };
         Self {
             seen: HashSet::from([root.clone()]),
             pending: vec![root],

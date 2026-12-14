@@ -418,7 +418,10 @@ mqtt-publish_lost = Message { $packet_id } was not acknowledged before the conne
 soap-wsdl_invalid = The WSDL { $location } is not valid (at { $line }:{ $column }): { $message }
 soap-wsdl_unsupported = The WSDL uses { $feature }, which is not supported
 soap-wsdl_fetch_failed = Loading the WSDL { $location } failed with status { $status }
-soap-wsdl_too_large = The WSDL is { $bytes }, above the limit of { $max }
+soap-wsdl_too_large = { $max ->
+        [32] The WSDL imports { $bytes } documents, above the limit of { $max }
+       *[other] The WSDL document is { $bytes } bytes, above the limit of { $max } bytes
+    }
 soap-wsdl_missing = Enter a WSDL URL or file first
 soap-operation_not_found = The WSDL has no operation { $operation }
 soap-no_soap_port = The WSDL has no SOAP port
