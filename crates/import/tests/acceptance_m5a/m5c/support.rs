@@ -71,6 +71,8 @@ pub fn request(name: &str, url: &str, assertions: Vec<Assertion>) -> Request {
         mcp: None,
         graphql_ws: None,
         socketio: None,
+        mqtt: None,
+        soap: None,
         id: Id::new(),
         name: name.into(),
         method: "GET".into(),

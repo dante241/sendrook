@@ -4,6 +4,22 @@
 //!
 //! Run: `cargo test -p sendrook-engine --test runner` (one topic: append `<module>::`).
 
+#[cfg(feature = "fixture")]
+mod m8b_skip;
+#[cfg(feature = "fixture")]
+mod mqtt_connect;
+#[cfg(feature = "fixture")]
+mod mqtt_history;
+#[cfg(feature = "fixture")]
+mod mqtt_lifecycle;
+#[cfg(feature = "fixture")]
+mod mqtt_pubsub;
+#[cfg(feature = "fixture")]
+mod soap_export;
+#[cfg(feature = "fixture")]
+mod soap_send;
+#[cfg(feature = "fixture")]
+mod soap_wsdl;
 mod support;
 
 mod chart_axis;

@@ -3,7 +3,8 @@ use serde_json::Value;
 
 use crate::{
     Assertion, Auth, Body, Extra, GraphqlWsSpec, GrpcSpec, KeyValue, McpSpec, McpTransport,
-    RawLang, RealtimeSpec, Request, RequestKind, RequestSettings, Scripts, SocketioSpec, url,
+    MqttSpec, RawLang, RealtimeSpec, Request, RequestKind, RequestSettings, Scripts, SoapSpec,
+    SocketioSpec, url,
 };
 
 /// One user edit of a request, applied by [`Request::apply`].
@@ -30,6 +31,8 @@ pub enum RequestEdit {
     Mcp(Option<McpSpec>),
     GraphqlWs(Option<GraphqlWsSpec>),
     Socketio(Option<SocketioSpec>),
+    Mqtt(Option<MqttSpec>),
+    Soap(Option<SoapSpec>),
 }
 
 impl Request {
@@ -78,6 +81,8 @@ impl Request {
             RequestEdit::Mcp(v) => self.mcp = v,
             RequestEdit::GraphqlWs(v) => self.graphql_ws = v,
             RequestEdit::Socketio(v) => self.socketio = v,
+            RequestEdit::Mqtt(v) => self.mqtt = v,
+            RequestEdit::Soap(v) => self.soap = v,
         }
     }
 
@@ -85,8 +90,9 @@ impl Request {
     /// empty) and sends `POST`; HTTP lowers a GraphQL body to pretty Raw JSON;
     /// WebSocket/SSE keep body and method and get default realtime settings; gRPC gets
     /// a default spec and MCP a transport chosen by the URL scheme (HTTP for
-    /// `http(s)://`, else stdio); Socket.IO a default spec, keeping body and method.
-    /// Specs already there are kept, whatever the kind.
+    /// `http(s)://`, else stdio); Socket.IO and MQTT a default spec, keeping body and
+    /// method; SOAP sends `POST` with the empty envelope unless the body is already
+    /// Raw XML, and gets a default spec. Specs already there are kept, whatever the kind.
     fn change_kind(&mut self, kind: RequestKind) {
         if kind == self.kind {
             return;
@@ -117,6 +123,22 @@ impl Request {
             }
             RequestKind::Socketio => {
                 self.socketio.get_or_insert_with(SocketioSpec::default);
+            }
+            RequestKind::Mqtt => {
+                self.mqtt.get_or_insert_with(MqttSpec::default);
+            }
+            RequestKind::Soap => {
+                if !matches!(
+                    self.body,
+                    Body::Raw {
+                        lang: RawLang::Xml,
+                        ..
+                    }
+                ) {
+                    self.body = Body::soap_empty();
+                }
+                self.method = "POST".into();
+                self.soap.get_or_insert_with(SoapSpec::default);
             }
             RequestKind::Mcp => {
                 let web = ["http://", "https://"].iter().any(|s| {

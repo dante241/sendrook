@@ -290,6 +290,8 @@ impl Parser {
             mcp: None,
             graphql_ws: None,
             socketio: None,
+            mqtt: None,
+            soap: None,
             id: Id::new(),
             name: text(node.get("name")),
             method: method.to_owned(),

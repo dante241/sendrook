@@ -327,7 +327,7 @@ send-kind_unsupported = Không gửi được request { $kind } theo cách này
 export-kind_unsupported = Không export được request { $kind } theo cách này
 http-cancelled = Request đã bị huỷ
 session-post_skipped = Script sau phản hồi và assertion không chạy với kết nối sống
-run-kind_skipped = Đã bỏ qua một request { $kind }; lần chạy chỉ gửi request HTTP và GraphQL
+run-kind_skipped = Đã bỏ qua một request { $kind }; lần chạy chỉ gửi request HTTP, GraphQL và SOAP
 export-kind_skipped = Một request { $kind } không được đưa vào bản export
 grpc-h2_required = Server không dùng HTTP/2, mà gRPC cần HTTP/2
 grpc-reflection_unavailable = Server không hỗ trợ reflection ({ $status }); hãy thêm file .proto của nó
@@ -372,7 +372,30 @@ sio-payload_too_large = Gói dài { $bytes } byte, vượt giới hạn { $max }
 sio-auth_invalid = Payload xác thực không phải một object JSON (tại { $line }:{ $column })
 session-cmd_unsupported = { $cmd ->
     [emit] Kết nối này không emit được event Socket.IO
+    [publish] Kết nối này không publish được message MQTT
+    [subscribe] Kết nối này không subscribe được topic MQTT
+    [unsubscribe] Kết nối này không unsubscribe được topic MQTT
     *[send] Kết nối này không gửi message thô
     }
 sio-ack_timeout = Không nhận được ack cho message { $id } kịp thời
 import-value_coerced = Một giá trị tại { $location } không phải JSON hợp lệ nên được giữ dạng chữ
+mqtt-connect_refused = Broker MQTT từ chối kết nối ({ $code }: { $reason })
+mqtt-connack_timeout = Broker MQTT không chấp nhận kết nối trong { $ms } ms
+mqtt-packet_invalid = Broker gửi một gói không phải MQTT hợp lệ: { $preview }
+mqtt-payload_too_large = Gói MQTT dài { $bytes } byte, vượt giới hạn { $max }
+mqtt-ping_timeout = Broker MQTT không trả lời ping trong { $ms } ms
+mqtt-topic_invalid = { $topic } không phải topic hợp lệ để publish
+mqtt-filter_invalid = { $filter } không phải bộ lọc topic hợp lệ
+mqtt-qos_invalid = QoS { $qos } không hợp lệ; hãy dùng 0, 1 hoặc 2
+mqtt-client_id_required = MQTT 3.1.1 cần client ID khi tắt clean session
+mqtt-auth_unsupported = MQTT chỉ gửi xác thực Basic dưới dạng tên người dùng và mật khẩu; xác thực { $auth } không được gửi
+mqtt-version_fallback = Broker không hỗ trợ MQTT 5; đã kết nối bằng MQTT 3.1.1
+mqtt-publish_lost = Message { $packet_id } chưa được xác nhận trước khi kết nối đóng
+soap-wsdl_invalid = WSDL { $location } không hợp lệ (tại { $line }:{ $column }): { $message }
+soap-wsdl_unsupported = WSDL dùng { $feature }, tính năng này chưa được hỗ trợ
+soap-wsdl_fetch_failed = Tải WSDL { $location } thất bại với mã { $status }
+soap-wsdl_too_large = WSDL dài { $bytes }, vượt giới hạn { $max }
+soap-wsdl_missing = Hãy nhập URL hoặc file WSDL trước
+soap-operation_not_found = WSDL không có operation { $operation }
+soap-no_soap_port = WSDL không có port SOAP
+soap-fault = Lỗi SOAP { $code }: { $reason } { $detail }

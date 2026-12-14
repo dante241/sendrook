@@ -18,3 +18,4 @@ acceptance = []
 
 [dev-dependencies]
 proptest.workspace = true
+sendrook-soap = { workspace = true, features = ["fixture"] }

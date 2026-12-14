@@ -25,6 +25,8 @@ fn request(n: usize) -> Request {
         mcp: None,
         graphql_ws: None,
         socketio: None,
+        mqtt: None,
+        soap: None,
         id: Id::new(),
         name: format!("request {n}"),
         method: "GET".into(),

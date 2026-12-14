@@ -21,6 +21,8 @@ fn dead_request(tmp: &Path) -> PathBuf {
         mcp: None,
         graphql_ws: None,
         socketio: None,
+        mqtt: None,
+        soap: None,
         id: Id::new(),
         name: "x".into(),
         method: "GET".into(),

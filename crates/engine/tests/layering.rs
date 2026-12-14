@@ -105,6 +105,7 @@ fn allowed() -> BTreeMap<&'static str, BTreeSet<&'static str>> {
         ("sendrook-template", BTreeSet::from(["sendrook-model"])),
         ("sendrook-store", BTreeSet::from(["sendrook-model"])),
         ("sendrook-script", BTreeSet::from(["sendrook-model"])),
+        ("sendrook-soap", BTreeSet::from(["sendrook-model"])),
         (
             "sendrook-grpc",
             BTreeSet::from(["sendrook-model", "sendrook-http"]),
@@ -127,6 +128,7 @@ fn allowed() -> BTreeMap<&'static str, BTreeSet<&'static str>> {
                 "sendrook-script",
                 "sendrook-grpc",
                 "sendrook-mcp",
+                "sendrook-soap",
             ]),
         ),
         (
@@ -151,6 +153,7 @@ const FORBIDDEN_IN_PURE: &[(&str, &str)] = &[
     ("sendrook-auth", "tokio"),
     ("sendrook-store", "tokio"),
     ("sendrook-script", "tokio"),
+    ("sendrook-soap", "tokio"),
 ];
 
 /// Crates `sendrook-template` must not reach, directly or transitively (AC-08.b).
@@ -711,5 +714,83 @@ fn ac04b_rquickjs_is_a_workspace_dependency_without_parallel() {
             let features = node["features"].to_string();
             assert!(!features.contains("parallel"), "{id}: {features}");
         }
+    }
+}
+
+// ---- AC-04.c: sendrook-soap sits right above the model, used by the engine only ----
+
+/// Direct normal (non-dev, non-build) dependency names of `pkg`.
+fn normal_deps<'a>(meta: &'a serde_json::Value, pkg: &str) -> BTreeSet<&'a str> {
+    package(meta, pkg)["dependencies"]
+        .as_array()
+        .expect("dependencies array")
+        .iter()
+        .filter(|d| d["kind"].is_null())
+        .map(|d| d["name"].as_str().expect("dependency name"))
+        .collect()
+}
+
+#[test]
+fn ac04_c_soap_in_the_layering_matrix_used_by_the_engine_only() {
+    let allowed = allowed();
+    assert_eq!(allowed["sendrook-soap"], BTreeSet::from(["sendrook-model"]));
+    assert!(FORBIDDEN_IN_PURE.contains(&("sendrook-soap", "tokio")));
+    assert_eq!(
+        allowed["sendrook-http"],
+        BTreeSet::from(["sendrook-model", "sendrook-auth"])
+    );
+    let users: Vec<_> = allowed
+        .iter()
+        .filter(|(_, deps)| deps.contains("sendrook-soap"))
+        .map(|(name, _)| *name)
+        .collect();
+    assert_eq!(users, ["sendrook-engine"]);
+
+    let meta = cargo_metadata(true);
+    assert!(
+        normal_deps(&meta, "sendrook-engine").contains("sendrook-soap"),
+        "sendrook-engine must depend on sendrook-soap"
+    );
+    let http: BTreeSet<_> = normal_deps(&meta, "sendrook-http")
+        .into_iter()
+        .filter(|d| d.starts_with("sendrook-"))
+        .collect();
+    assert_eq!(http, BTreeSet::from(["sendrook-model", "sendrook-auth"]));
+    for adapter in ["sendrook-cli", "sendrook-app"] {
+        let direct = normal_deps(&meta, adapter);
+        for dep in ["sendrook-soap", "rumqttc"] {
+            assert!(!direct.contains(dep), "{adapter} depends on {dep}");
+        }
+    }
+}
+
+#[test]
+fn ac04_c_soap_reaches_only_the_model_and_no_tokio() {
+    let meta = cargo_metadata(false);
+    let workspace: Vec<_> = normal_deps(&meta, "sendrook-soap")
+        .into_iter()
+        .filter(|d| d.starts_with("sendrook-"))
+        .collect();
+    assert_eq!(workspace, ["sendrook-model"]);
+    let closure = normal_closure(&meta, "sendrook-soap", &[]);
+    let reached: Vec<_> = closure
+        .iter()
+        .filter(|n| n.starts_with("sendrook-") && *n != "sendrook-model")
+        .collect();
+    assert!(reached.is_empty(), "sendrook-soap reaches {reached:?}");
+    assert!(!closure.contains("tokio"), "sendrook-soap reaches tokio");
+}
+
+#[test]
+fn ac04_c_soap_on_tokio_or_adapters_on_soap_fail_layering() {
+    let meta = cargo_metadata(true);
+    let packages = meta["packages"].as_array().expect("packages array");
+    let found = violations(&tampered(packages, "sendrook-soap", "tokio"));
+    let expected = "sendrook-soap must stay pure but depends on tokio".to_owned();
+    assert!(found.contains(&expected), "got {found:?}");
+    for user in ["sendrook-cli", "sendrook-app", "sendrook-http"] {
+        let found = violations(&tampered(packages, user, "sendrook-soap"));
+        let expected = format!("{user} -> sendrook-soap is not allowed");
+        assert!(found.contains(&expected), "{user}: got {found:?}");
     }
 }

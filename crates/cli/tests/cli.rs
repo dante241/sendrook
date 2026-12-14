@@ -67,6 +67,8 @@ fn request(url: &str) -> Request {
         mcp: None,
         graphql_ws: None,
         socketio: None,
+        mqtt: None,
+        soap: None,
         id: Id::new(),
         name: "x".into(),
         method: "GET".into(),

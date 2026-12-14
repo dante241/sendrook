@@ -1,0 +1,1 @@
+//! SOAP server for tests.

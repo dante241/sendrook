@@ -204,6 +204,10 @@ fn message(event: Option<&str>, ack_id: Option<u64>, op_id: Option<&str>) -> Ses
         event: event.map(str::to_string),
         ack_id,
         op_id: op_id.map(str::to_string),
+        topic: None,
+        qos: None,
+        retain: None,
+        packet_id: None,
     }
 }
 

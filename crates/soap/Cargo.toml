@@ -1,0 +1,18 @@
+[package]
+name = "sendrook-soap"
+description = "Sendrook SOAP support: WSDL loading, sample envelopes and fault parsing, without IO"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+sendrook-model.workspace = true
+quick-xml = { workspace = true, default-features = false }
+thiserror.workspace = true
+url.workspace = true
+
+[features]
+# Sample WSDL documents for tests of other crates.
+fixture = []

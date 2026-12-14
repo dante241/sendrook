@@ -209,6 +209,8 @@ impl Parser {
             mcp: None,
             graphql_ws: None,
             socketio: None,
+            mqtt: None,
+            soap: None,
             id: Id::new(),
             method,
             url,

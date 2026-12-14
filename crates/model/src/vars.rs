@@ -222,6 +222,14 @@ pub enum TemplateField {
     GraphqlInitPayload,
     /// The CONNECT auth payload of a Socket.IO request.
     SocketioAuth,
+    /// The client id of an MQTT request.
+    MqttClientId,
+    /// The last-will topic of an MQTT request.
+    MqttWillTopic,
+    /// The last-will payload of an MQTT request.
+    MqttWillPayload,
+    /// The WSDL location of a SOAP request.
+    SoapWsdl,
 }
 
 /// A template warning located in a field; `start..end` in the field text.

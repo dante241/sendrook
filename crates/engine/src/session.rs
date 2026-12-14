@@ -5,6 +5,7 @@
 mod dialect;
 mod graphql_ws;
 pub(crate) mod history;
+mod mqtt;
 mod socketio;
 
 use std::collections::{HashMap, VecDeque};
@@ -20,9 +21,9 @@ use sendrook_http::sse::{MAX_EVENT_BYTES, Parser, SseEvent};
 use sendrook_http::{HttpError, Io, ws};
 use sendrook_model::{
     CloseBy, Diagnostic, ErrorInfo, GraphqlWsProtocol, HeaderOrigin, Id, MessageBody, MessageDir,
-    MessageFormat, MessageKind, OutgoingMessage, RequestKind, ResolvedHeader, Response,
-    ResponseBody, SendContext, SessionCmd, SessionEvent, SessionHandshake, SessionMessage, SioEmit,
-    Size,
+    MessageFormat, MessageKind, MqttPublish, MqttSubscribe, OutgoingMessage, RequestKind,
+    ResolvedHeader, Response, ResponseBody, SendContext, SessionCmd, SessionEvent,
+    SessionHandshake, SessionMessage, SioEmit, Size,
 };
 use tokio::sync::{mpsc, oneshot};
 use tokio_tungstenite::WebSocketStream;
@@ -294,6 +295,23 @@ impl SessionHandle {
         self.call(SessionCmd::Emit(emit)).await
     }
 
+    /// Publishes an MQTT message and returns once its packet is written;
+    /// `session.cmd_unsupported` on any other session.
+    pub async fn publish(&self, publish: MqttPublish) -> Result<(), EngineError> {
+        self.call(SessionCmd::Publish(publish)).await
+    }
+
+    /// Subscribes to an MQTT topic filter; `session.cmd_unsupported` on any other session.
+    pub async fn subscribe(&self, subscribe: MqttSubscribe) -> Result<(), EngineError> {
+        self.call(SessionCmd::Subscribe(subscribe)).await
+    }
+
+    /// Unsubscribes from an MQTT topic filter; `session.cmd_unsupported` on any other
+    /// session.
+    pub async fn unsubscribe(&self, filter: String) -> Result<(), EngineError> {
+        self.call(SessionCmd::Unsubscribe { filter }).await
+    }
+
     /// Closes with `code` (default 1000) and `reason`; codes other than 1000 and
     /// 3000–4999 are refused.
     pub async fn close(
@@ -413,6 +431,9 @@ fn dialect_setup(p: &mut Prepared, kind: Kind) -> Result<Setup, EngineError> {
     let protocol = |h: &ResolvedHeader| h.name.eq_ignore_ascii_case("sec-websocket-protocol");
     match kind {
         Kind::Plain => Ok(Setup::Plain),
+        Kind::Mqtt => Err(EngineError::SendKindUnsupported {
+            kind: RequestKind::Mqtt,
+        }),
         Kind::GraphqlWs => {
             let spec = p.graphql_ws.take().unwrap_or_default();
             let init_payload =
@@ -477,6 +498,10 @@ struct Tags {
     event: Option<String>,
     ack_id: Option<u64>,
     op_id: Option<String>,
+    topic: Option<String>,
+    qos: Option<u8>,
+    retain: Option<bool>,
+    packet_id: Option<u16>,
 }
 
 /// How a session's read/write loop ended.
@@ -552,6 +577,10 @@ impl Run {
             event: tags.event,
             ack_id: tags.ack_id,
             op_id: tags.op_id,
+            topic: tags.topic,
+            qos: tags.qos,
+            retain: tags.retain,
+            packet_id: tags.packet_id,
         };
         if let Some(entry) = self
             .entry
@@ -581,6 +610,36 @@ impl Run {
         }
     }
 
+    /// Why an MQTT command `cmd` is refused while the session reconnects.
+    fn mqtt_refused(&self, cmd: &'static str) -> EngineError {
+        match self.dialect {
+            Dialect::Mqtt(_) => EngineError::SessionNotOpen,
+            _ => EngineError::SessionCmdUnsupported { cmd },
+        }
+    }
+
+    /// Writes the step a dialect made of a command and answers it; `Some` when the
+    /// session ends.
+    async fn answer(
+        &self,
+        ws: &mut Ws,
+        stepped: Result<Step, EngineError>,
+        reply: oneshot::Sender<Result<(), EngineError>>,
+        pending: &mut Option<SessionHandshake>,
+    ) -> Option<End> {
+        match stepped {
+            Err(e) => {
+                let _ = reply.send(Err(e));
+                None
+            }
+            Ok(step) => {
+                let end = self.step(ws, step, pending).await;
+                let _ = reply.send(Ok(()));
+                end
+            }
+        }
+    }
+
     /// Writes what a dialect step says, logs its rows and handles its event; `Some` when
     /// the session ends. `pending` is the handshake `Open` waits with.
     async fn step(
@@ -593,6 +652,7 @@ impl Run {
         for out in step.out {
             let written = match out {
                 WsOut::Text(text) => ws.send(Message::text(text)).await,
+                WsOut::Binary(data) => ws.send(Message::binary(data)).await,
                 WsOut::Close(code, reason) => {
                     closed = Some((code, reason.clone()));
                     let close = CloseFrame {
@@ -641,9 +701,17 @@ impl Run {
                 event: row.event,
                 ack_id: row.ack_id,
                 op_id: row.op_id,
+                topic: row.topic,
+                qos: row.qos,
+                retain: row.retain,
+                packet_id: row.packet_id,
                 ..Tags::default()
             };
-            (self.logged(row.dir, row.kind, false, Bytes::from(row.raw), tags)).await;
+            let data = match row.binary {
+                true => Bytes::from(STANDARD.decode(&row.raw).unwrap_or_default()),
+                false => Bytes::from(row.raw),
+            };
+            (self.logged(row.dir, row.kind, row.binary, data, tags)).await;
         }
     }
 
@@ -758,6 +826,15 @@ impl Run {
                         Some((SessionCmd::Emit(_), reply)) => {
                             let _ = reply.send(Err(self.emit_refused()));
                         }
+                        Some((SessionCmd::Publish(_), reply)) => {
+                            let _ = reply.send(Err(self.mqtt_refused("publish")));
+                        }
+                        Some((SessionCmd::Subscribe(_), reply)) => {
+                            let _ = reply.send(Err(self.mqtt_refused("subscribe")));
+                        }
+                        Some((SessionCmd::Unsubscribe { .. }, reply)) => {
+                            let _ = reply.send(Err(self.mqtt_refused("unsubscribe")));
+                        }
                         None => return Err((None, None, CloseBy::Cancelled)),
                     },
                     () = &mut wait => break,
@@ -839,17 +916,27 @@ impl Run {
                         return End::Closed(Some(code), reason, CloseBy::Client);
                     }
                     Some((SessionCmd::Emit(emit), reply)) => {
-                        match self.dialect.on_emit(&emit, Instant::now()) {
-                            Err(e) => {
-                                let _ = reply.send(Err(e));
-                            }
-                            Ok(step) => {
-                                let end = self.step(ws, step, pending).await;
-                                let _ = reply.send(Ok(()));
-                                if let Some(end) = end {
-                                    return end;
-                                }
-                            }
+                        let stepped = self.dialect.on_emit(&emit, Instant::now());
+                        if let Some(end) = self.answer(ws, stepped, reply, pending).await {
+                            return end;
+                        }
+                    }
+                    Some((SessionCmd::Publish(publish), reply)) => {
+                        let stepped = self.dialect.on_publish(&publish, Instant::now());
+                        if let Some(end) = self.answer(ws, stepped, reply, pending).await {
+                            return end;
+                        }
+                    }
+                    Some((SessionCmd::Subscribe(subscribe), reply)) => {
+                        let stepped = self.dialect.on_subscribe(&subscribe, Instant::now());
+                        if let Some(end) = self.answer(ws, stepped, reply, pending).await {
+                            return end;
+                        }
+                    }
+                    Some((SessionCmd::Unsubscribe { filter }, reply)) => {
+                        let stepped = self.dialect.on_unsubscribe(&filter, Instant::now());
+                        if let Some(end) = self.answer(ws, stepped, reply, pending).await {
+                            return end;
                         }
                     }
                     Some((SessionCmd::Send(m), reply)) => {
@@ -990,6 +1077,18 @@ impl Run {
                     Some((SessionCmd::Emit(_), reply)) => {
                         let _ = reply.send(Err(EngineError::SessionCmdUnsupported { cmd: "emit" }));
                     }
+                    Some((SessionCmd::Publish(_), reply)) => {
+                        let e = EngineError::SessionCmdUnsupported { cmd: "publish" };
+                        let _ = reply.send(Err(e));
+                    }
+                    Some((SessionCmd::Subscribe(_), reply)) => {
+                        let e = EngineError::SessionCmdUnsupported { cmd: "subscribe" };
+                        let _ = reply.send(Err(e));
+                    }
+                    Some((SessionCmd::Unsubscribe { .. }, reply)) => {
+                        let e = EngineError::SessionCmdUnsupported { cmd: "unsubscribe" };
+                        let _ = reply.send(Err(e));
+                    }
                 },
                 chunk = chunks.recv() => match chunk {
                     Some(Ok(bytes)) => {
@@ -1065,7 +1164,10 @@ impl Engine {
             RequestKind::Mcp => {
                 return crate::mcp::open(self, tab_id, id, ctx, events, cancel).await;
             }
-            RequestKind::Http => return Err(EngineError::SendKindUnsupported { kind }),
+            // MQTT sessions are not dialed yet; SOAP is sent like HTTP.
+            RequestKind::Http | RequestKind::Mqtt | RequestKind::Soap => {
+                return Err(EngineError::SendKindUnsupported { kind });
+            }
         }
         let realtime = request.realtime.unwrap_or_default();
         // Socket.IO reconnects unless turned off; a subscription never does.

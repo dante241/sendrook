@@ -773,7 +773,7 @@ mod m7a {
 
     #[test]
     fn ac02_e_unknown_kind_is_parse_warning_for_that_file_only() {
-        one_bad_file_is_a_warning(|p| insert_after_name(p, "kind: soap"));
+        one_bad_file_is_a_warning(|p| insert_after_name(p, "kind: carrier_pigeon"));
     }
 
     #[test]

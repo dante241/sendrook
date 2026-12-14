@@ -316,6 +316,8 @@ async fn ac06_no_name_servers_is_dns_error_without_network() {
 
 // ---------------------------------------------------------------- WebSocket handshake
 
+#[path = "send_transport/stream_connect.rs"]
+mod stream_connect;
 #[path = "send_transport/ws_connect.rs"]
 mod ws_connect;
 

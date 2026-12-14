@@ -72,6 +72,11 @@ impl GqlState {
             event: Some(kind.to_owned()).filter(|k| !k.is_empty()),
             ack_id: None,
             op_id,
+            binary: false,
+            topic: None,
+            qos: None,
+            retain: None,
+            packet_id: None,
         };
         match kind {
             "next" | "data" => {
@@ -179,6 +184,11 @@ fn send(step: &mut Step, frame: String, kind: MessageKind, event: &str, op_id: O
         event: Some(event.to_owned()),
         ack_id: None,
         op_id: op_id.map(str::to_owned),
+        binary: false,
+        topic: None,
+        qos: None,
+        retain: None,
+        packet_id: None,
     });
     step.out.push(WsOut::Text(frame));
 }

@@ -204,7 +204,7 @@ impl<'a> Driver<'a> {
                     console: false,
                     jar: Some(cookies::fresh_jar()),
                     scripts: ScopeScripts::Skip,
-                    body: None,
+                    ..SendScope::default()
                 })
                 .collect(),
         }

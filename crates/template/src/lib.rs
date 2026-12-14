@@ -256,6 +256,10 @@ fn field_args(field: &TemplateField) -> (Cow<'static, str>, Option<u32>) {
         TemplateField::McpArguments => ("mcp.arguments", None),
         TemplateField::GraphqlInitPayload => ("graphql_ws.init_payload", None),
         TemplateField::SocketioAuth => ("socketio.auth", None),
+        TemplateField::MqttClientId => ("mqtt.client_id", None),
+        TemplateField::MqttWillTopic => ("mqtt.will.topic", None),
+        TemplateField::MqttWillPayload => ("mqtt.will.payload", None),
+        TemplateField::SoapWsdl => ("soap.wsdl", None),
         TemplateField::McpEnv { index, part } => (
             kv(part, ["mcp.env.key", "mcp.env.value", "mcp.env.value"]),
             Some(*index),
@@ -570,6 +574,16 @@ impl<'s> Ctx<'s, '_> {
         }
         if let Some(sio) = &mut request.socketio {
             f(&mut sio.auth, TemplateField::SocketioAuth);
+        }
+        if let Some(mqtt) = &mut request.mqtt {
+            f(&mut mqtt.client_id, TemplateField::MqttClientId);
+            if let Some(will) = &mut mqtt.will {
+                f(&mut will.topic, TemplateField::MqttWillTopic);
+                f(&mut will.payload, TemplateField::MqttWillPayload);
+            }
+        }
+        if let Some(soap) = &mut request.soap {
+            f(&mut soap.wsdl, TemplateField::SoapWsdl);
         }
         auth_fields(&mut request.auth, &mut f);
     }

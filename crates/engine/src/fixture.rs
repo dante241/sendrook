@@ -15,7 +15,9 @@
 )]
 
 pub mod graphql_ws;
+pub mod mqtt;
 pub mod sio;
+pub mod soap;
 
 #[cfg(test)]
 mod tests;

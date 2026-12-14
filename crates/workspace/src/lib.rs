@@ -52,6 +52,9 @@ pub const RPC_FORMAT_VERSION: u32 = 8;
 /// Manifest format version a workspace with a Socket.IO request or a request with a
 /// `graphql_ws` block needs.
 pub const WS_DIALECTS_FORMAT_VERSION: u32 = 9;
+/// Manifest format version a workspace with an MQTT or SOAP request needs (the
+/// `min_format_version` of those kinds).
+pub const MQTT_SOAP_FORMAT_VERSION: u32 = 10;
 /// Directory of `<slug>.env.yaml` environment files, under the root.
 pub const ENVIRONMENTS_DIR: &str = "environments";
 pub const ENV_EXT: &str = ".env.yaml";

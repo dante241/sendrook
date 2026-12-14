@@ -303,6 +303,7 @@ impl Engine {
                 operation_name: Some("IntrospectionQuery".to_owned()),
                 extra: Extra::new(),
             }),
+            ..SendScope::default()
         };
         let cancel = CancellationToken::new();
         let result = (self.run_scoped(id, ctx, cancel, None, &scope, &mut Ran::default())).await?;

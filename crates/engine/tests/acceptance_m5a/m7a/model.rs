@@ -154,6 +154,10 @@ fn ac01_d_session_event_json_by_type_and_round_trips() {
         event: None,
         ack_id: None,
         op_id: None,
+        topic: None,
+        qos: None,
+        retain: None,
+        packet_id: None,
     };
     let v = serde_json::to_value(SessionEvent::Message(msg.clone())).unwrap();
     assert_eq!(v["type"], json!("message"));

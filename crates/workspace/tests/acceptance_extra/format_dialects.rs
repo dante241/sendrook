@@ -149,7 +149,7 @@ fn ac02_d_http_kind_with_leftover_socketio_block_stays_at_7() {
 
 #[test]
 fn ac02_e_versions_are_9_and_newer_manifest_is_read_only() {
-    assert_eq!(CURRENT_FORMAT_VERSION, 9);
+    assert_eq!(CURRENT_FORMAT_VERSION, 10);
     assert_eq!(WS_DIALECTS_FORMAT_VERSION, 9);
 
     let dir = tempfile::tempdir().unwrap();
@@ -185,13 +185,19 @@ fn ac02_e_versions_are_9_and_newer_manifest_is_read_only() {
 /// `m2_model.rs` / `scripts_types.rs`) run in this task's verify (`cargo test -p
 /// sendrook-model`, `--test acceptance_extra`); here: what they move to.
 #[test]
-fn ac02_f_newest_kind_is_socketio_and_rpc_version_stays_8() {
+fn ac02_f_socketio_stays_9_and_rpc_version_stays_8() {
     use RequestKind::*;
     assert_eq!(RPC_FORMAT_VERSION, 8);
     assert_eq!(Grpc.min_format_version(), Some(8));
     assert_eq!(Mcp.min_format_version(), Some(8));
-    assert_eq!(Socketio.min_format_version(), Some(CURRENT_FORMAT_VERSION));
-    let kinds = [Http, Graphql, Websocket, Sse, Grpc, Mcp, Socketio];
+    assert_eq!(
+        Socketio.min_format_version(),
+        Some(WS_DIALECTS_FORMAT_VERSION)
+    );
+    assert_eq!(Mqtt.min_format_version(), Some(CURRENT_FORMAT_VERSION));
+    let kinds = [
+        Http, Graphql, Websocket, Sse, Grpc, Mcp, Socketio, Mqtt, Soap,
+    ];
     let newest = kinds.iter().filter_map(|k| k.min_format_version()).max();
     assert_eq!(newest, Some(CURRENT_FORMAT_VERSION));
 }

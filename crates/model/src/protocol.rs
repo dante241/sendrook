@@ -1,5 +1,5 @@
-//! Request kinds beyond plain HTTP (GraphQL, WebSocket, SSE, gRPC, MCP, Socket.IO)
-//! and the live-session DTOs.
+//! Request kinds beyond plain HTTP (GraphQL, WebSocket, SSE, gRPC, MCP, Socket.IO,
+//! MQTT, SOAP) and the live-session DTOs.
 
 use serde::{Deserialize, Serialize};
 
@@ -19,6 +19,8 @@ pub enum RequestKind {
     Mcp,
     #[serde(rename = "socketio")]
     Socketio,
+    Mqtt,
+    Soap,
 }
 
 impl RequestKind {
@@ -33,8 +35,227 @@ impl RequestKind {
             Self::Graphql | Self::Websocket | Self::Sse => Some(7),
             Self::Grpc | Self::Mcp => Some(8),
             Self::Socketio => Some(9),
+            Self::Mqtt | Self::Soap => Some(10),
         }
     }
+}
+
+fn is_zero(v: &u8) -> bool {
+    *v == 0
+}
+
+/// A saved MQTT connection: version, session settings, last will, subscriptions
+/// and saved publishes.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct MqttSpec {
+    #[serde(default, skip_serializing_if = "MqttVersion::is_v5")]
+    pub version: MqttVersion,
+    /// May hold templates; empty = assigned by the broker (v5).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub client_id: String,
+    /// `None` = `true`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clean_start: Option<bool>,
+    /// `None` = 60, `0` = off.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub keep_alive_s: Option<u16>,
+    /// v5 only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session_expiry_s: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub will: Option<MqttWill>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub subscriptions: Vec<MqttSubscription>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub messages: Vec<SavedPublish>,
+    /// `None` = reconnect on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reconnect: Option<bool>,
+    #[serde(flatten)]
+    pub extra: Extra,
+}
+
+/// The MQTT protocol version a connection speaks.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "snake_case")]
+pub enum MqttVersion {
+    #[default]
+    V5,
+    /// MQTT 3.1.1.
+    V311,
+}
+
+impl MqttVersion {
+    pub fn is_v5(&self) -> bool {
+        matches!(self, Self::V5)
+    }
+}
+
+/// The last will the broker publishes when the connection drops.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct MqttWill {
+    /// May hold templates.
+    pub topic: String,
+    /// May hold templates.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub payload: String,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub qos: u8,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub retain: bool,
+}
+
+/// A topic filter subscribed on connect.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct MqttSubscription {
+    pub filter: String,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub qos: u8,
+}
+
+/// A saved MQTT publish.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct SavedPublish {
+    pub name: String,
+    pub topic: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub payload: String,
+    #[serde(default, skip_serializing_if = "MessageFormat::is_text")]
+    pub format: MessageFormat,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub qos: u8,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub retain: bool,
+}
+
+/// One MQTT publish on a live session; the payload is not interpolated.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct MqttPublish {
+    pub topic: String,
+    pub payload: OutgoingMessage,
+    pub qos: u8,
+    pub retain: bool,
+}
+
+/// One MQTT subscribe on a live session.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct MqttSubscribe {
+    pub filter: String,
+    pub qos: u8,
+}
+
+/// A SOAP 1.1 envelope with an empty body.
+pub const SOAP11_EMPTY_ENVELOPE: &str = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\">\n  <soap:Body>\n  </soap:Body>\n</soap:Envelope>\n";
+
+/// A saved SOAP call: where the WSDL is and the operation chosen from it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct SoapSpec {
+    /// URL or workspace-relative path; may hold templates.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub wsdl: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub service: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub port: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub operation: String,
+    #[serde(default, skip_serializing_if = "SoapVersion::is_soap11")]
+    pub version: SoapVersion,
+    /// SOAPAction, copied when an operation is chosen.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub action: String,
+    #[serde(flatten)]
+    pub extra: Extra,
+}
+
+impl SoapSpec {
+    /// Headers a SOAP request gets unless the user sets or disables them.
+    pub fn auto_headers(&self) -> Vec<(&'static str, String)> {
+        match self.version {
+            SoapVersion::Soap11 => vec![
+                ("Content-Type", "text/xml; charset=utf-8".to_owned()),
+                ("SOAPAction", format!("\"{}\"", self.action)),
+            ],
+            SoapVersion::Soap12 if self.action.is_empty() => vec![(
+                "Content-Type",
+                "application/soap+xml; charset=utf-8".to_owned(),
+            )],
+            SoapVersion::Soap12 => vec![(
+                "Content-Type",
+                format!(
+                    "application/soap+xml; charset=utf-8; action=\"{}\"",
+                    self.action
+                ),
+            )],
+        }
+    }
+}
+
+/// The SOAP envelope version.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "snake_case")]
+pub enum SoapVersion {
+    #[default]
+    Soap11,
+    Soap12,
+}
+
+impl SoapVersion {
+    pub fn is_soap11(&self) -> bool {
+        matches!(self, Self::Soap11)
+    }
+}
+
+/// Services of a loaded WSDL.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct SoapServices {
+    pub fetched_unix_ms: u64,
+    pub services: Vec<SoapServiceInfo>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct SoapServiceInfo {
+    pub name: String,
+    pub ports: Vec<SoapPortInfo>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct SoapPortInfo {
+    pub name: String,
+    pub version: SoapVersion,
+    pub address: String,
+    pub operations: Vec<SoapOperationInfo>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct SoapOperationInfo {
+    pub name: String,
+    pub action: String,
+    pub style: SoapStyle,
+    /// The input element as `{ns}Local`.
+    pub input: String,
+}
+
+/// The binding style of a SOAP operation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "snake_case")]
+pub enum SoapStyle {
+    Document,
+    Rpc,
 }
 
 /// How a GraphQL subscription reaches its server over WebSocket.
@@ -374,14 +595,21 @@ pub struct SavedMessage {
 }
 
 /// How the text of a message is read: sent as is, checked as JSON, or decoded from base64.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "snake_case")]
 pub enum MessageFormat {
+    #[default]
     Text,
     Json,
     /// Base64 text.
     Binary,
+}
+
+impl MessageFormat {
+    pub fn is_text(&self) -> bool {
+        matches!(self, Self::Text)
+    }
 }
 
 /// Introspected schema of a GraphQL endpoint.
@@ -463,6 +691,18 @@ pub struct SessionMessage {
     /// graphql-ws operation id.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub op_id: Option<String>,
+    /// MQTT topic.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub topic: Option<String>,
+    /// MQTT QoS.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub qos: Option<u8>,
+    /// MQTT retain flag.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retain: Option<bool>,
+    /// MQTT packet id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub packet_id: Option<u16>,
 }
 
 /// Whether a logged message was sent, received, or is a note of the session itself.
@@ -533,6 +773,14 @@ pub enum SessionCmd {
     EndStream,
     /// Emits a Socket.IO event.
     Emit(SioEmit),
+    /// Publishes an MQTT message.
+    Publish(MqttPublish),
+    /// Subscribes to an MQTT topic filter.
+    Subscribe(MqttSubscribe),
+    /// Unsubscribes from an MQTT topic filter.
+    Unsubscribe {
+        filter: String,
+    },
 }
 
 /// Full body of one logged message.

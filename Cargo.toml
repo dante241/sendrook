@@ -22,6 +22,7 @@ sendrook-store = { path = "crates/store", version = "0.1.0" }
 sendrook-script = { path = "crates/script", version = "0.1.0" }
 sendrook-grpc = { path = "crates/grpc", version = "0.1.0" }
 sendrook-mcp = { path = "crates/mcp", version = "0.1.0" }
+sendrook-soap = { path = "crates/soap", version = "0.1.0" }
 
 anyhow = "1"
 age = "0.13"
@@ -72,10 +73,12 @@ prost-reflect = { version = "0.16", features = ["serde"] }
 prost-types = "0.14"
 protox = { version = "0.10", default-features = false }
 proxy-watch = { version = "0.3", default-features = false, features = ["resolve", "linux-gnome", "linux-kde", "pac-quickjs", "tokio"] }
+quick-xml = { version = "0.42", default-features = false }
 rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring", "pem"] }
 regex = "1"
 ring = "0.17"
 rquickjs = "0.14"
+rumqttc = { version = "=0.25.1", default-features = false }
 rusqlite = { version = "0.43", default-features = false, features = ["bundled"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
 rustls-pki-types = "1"

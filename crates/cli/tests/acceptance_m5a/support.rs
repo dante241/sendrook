@@ -148,6 +148,8 @@ fn request(name: &str, method: &str, url: &str, body: Body, s: Scripts) -> Reque
         mcp: None,
         graphql_ws: None,
         socketio: None,
+        mqtt: None,
+        soap: None,
         id: Id::new(),
         name: name.into(),
         method: method.into(),

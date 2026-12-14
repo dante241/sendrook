@@ -53,7 +53,11 @@ impl Engine {
         let kind = current(&s, id)?.request.kind;
         if matches!(
             kind,
-            RequestKind::Websocket | RequestKind::Grpc | RequestKind::Mcp | RequestKind::Socketio
+            RequestKind::Websocket
+                | RequestKind::Grpc
+                | RequestKind::Mcp
+                | RequestKind::Socketio
+                | RequestKind::Mqtt
         ) {
             return Err(EngineError::ExportKindUnsupported { kind });
         }

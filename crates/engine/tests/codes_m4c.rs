@@ -15,6 +15,8 @@ mod m7a;
 mod m7b;
 #[path = "codes_m4c/m8a.rs"]
 mod m8a;
+#[path = "codes_m4c/m8b.rs"]
+mod m8b;
 
 const NEW_ERROR_CODES: &[&str] = &["import.bru_syntax"];
 

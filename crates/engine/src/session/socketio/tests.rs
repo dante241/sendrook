@@ -14,6 +14,7 @@ fn texts(step: &Step) -> Vec<String> {
         .map(|o| match o {
             WsOut::Text(t) => t.clone(),
             WsOut::Close(code, _) => format!("close {code}"),
+            WsOut::Binary(b) => format!("binary {}", b.len()),
         })
         .collect()
 }

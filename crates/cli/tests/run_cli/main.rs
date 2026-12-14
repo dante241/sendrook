@@ -12,6 +12,7 @@ mod dialect_send;
 mod exit;
 mod html;
 mod load;
+mod m8b_send;
 mod report_io;
 mod reports;
 mod rpc_send;

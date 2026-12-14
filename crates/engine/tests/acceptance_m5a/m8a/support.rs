@@ -75,6 +75,8 @@ pub fn request(name: &str, kind: RequestKind, method: &str, url: &str) -> Reques
         mcp: None,
         graphql_ws: None,
         socketio: None,
+        mqtt: None,
+        soap: None,
         id: Id::new(),
         name: name.into(),
         method: method.into(),

@@ -221,6 +221,10 @@ fn row(event: Option<&str>, ack_id: Option<u64>, op_id: Option<&str>) -> Session
         event: event.map(Into::into),
         ack_id,
         op_id: op_id.map(Into::into),
+        topic: None,
+        qos: None,
+        retain: None,
+        packet_id: None,
     }
 }
 

@@ -31,6 +31,8 @@ fn request(description: &str) -> Request {
         mcp: None,
         graphql_ws: None,
         socketio: None,
+        mqtt: None,
+        soap: None,
         auth: Auth::Inherit,
         settings: RequestSettings::default(),
         description: description.into(),
@@ -221,7 +223,7 @@ fn ac29_window_and_tab_unknown_fields_survive_and_unknown_pane_degrades() {
 fn format_versions_read_current_create_one() {
     // The newest version this build reads is the one the newest request kinds need.
     assert_eq!(
-        RequestKind::Socketio.min_format_version(),
+        RequestKind::Mqtt.min_format_version(),
         Some(CURRENT_FORMAT_VERSION)
     );
     assert_eq!(CREATE_FORMAT_VERSION, 1);
@@ -466,6 +468,10 @@ const RPC_RUST_DEPS: [&str; 9] = [
     "tower",
 ];
 
+/// Added by MQTT and SOAP requests: the MQTT packet codec, the XML parser and the
+/// SOAP crate.
+const MQTT_SOAP_RUST_DEPS: [&str; 3] = ["rumqttc", "quick-xml", "sendrook-soap"];
+
 #[test]
 fn ac30_d_dep_parser_handles_toml_forms() {
     let text = r#"
@@ -568,6 +574,7 @@ fn ac30_d_new_rust_deps_are_exactly_the_m2_set_in_workspace_dependencies() {
         .chain(AUTOMATION_RUST_DEPS)
         .chain(PROTOCOL_RUST_DEPS)
         .chain(RPC_RUST_DEPS)
+        .chain(MQTT_SOAP_RUST_DEPS)
         .collect();
     assert_eq!(added, expected);
 }

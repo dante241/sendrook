@@ -76,9 +76,11 @@ pub use protocol::{
     CloseBy, GraphqlSchemaInfo, GraphqlWsProtocol, GraphqlWsSpec, GrpcMethodInfo, GrpcMethodKind,
     GrpcServiceInfo, GrpcServices, GrpcSource, GrpcSpec, GrpcStatus, McpCall, McpCallKind,
     McpCallResult, McpEntry, McpEra, McpServerInfo, McpSpec, McpTransport, MessageBody, MessageDir,
-    MessageFormat, MessageKind, OutgoingMessage, RealtimeSpec, RequestKind, RpcInfo, SavedEmit,
-    SavedMessage, SessionCmd, SessionEvent, SessionHandshake, SessionMessage, SioEmit,
-    SocketioSpec,
+    MessageFormat, MessageKind, MqttPublish, MqttSpec, MqttSubscribe, MqttSubscription,
+    MqttVersion, MqttWill, OutgoingMessage, RealtimeSpec, RequestKind, RpcInfo,
+    SOAP11_EMPTY_ENVELOPE, SavedEmit, SavedMessage, SavedPublish, SessionCmd, SessionEvent,
+    SessionHandshake, SessionMessage, SioEmit, SoapOperationInfo, SoapPortInfo, SoapServiceInfo,
+    SoapServices, SoapSpec, SoapStyle, SoapVersion, SocketioSpec,
 };
 pub use resolved::{
     ResolvedBody, ResolvedHeader, ResolvedPart, ResolvedPartValue, ResolvedRequest,
@@ -130,7 +132,7 @@ use std::fmt;
 use std::str::FromStr;
 
 /// Highest manifest format version this build reads and writes.
-pub const CURRENT_FORMAT_VERSION: u32 = 9;
+pub const CURRENT_FORMAT_VERSION: u32 = 10;
 
 /// Format version a newly created workspace gets; raised only when a feature needs it.
 pub const CREATE_FORMAT_VERSION: u32 = 1;
@@ -351,6 +353,12 @@ pub struct Request {
     /// Socket.IO connection, listeners and saved emits; kept when the kind changes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub socketio: Option<SocketioSpec>,
+    /// MQTT connection, subscriptions and saved publishes; kept when the kind changes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mqtt: Option<MqttSpec>,
+    /// SOAP WSDL and operation; kept when the kind changes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub soap: Option<SoapSpec>,
     #[serde(default, skip_serializing_if = "Auth::is_inherit")]
     pub auth: Auth,
     #[serde(default, skip_serializing_if = "RequestSettings::is_empty")]
@@ -369,11 +377,15 @@ pub struct Request {
 #[cfg(feature = "gen")]
 impl Request {
     /// A new request with a fresh id: GraphQL is a `POST` with an empty GraphQL body,
-    /// WebSocket/SSE a `GET` with default realtime settings, Socket.IO a `GET` with a
-    /// default spec, HTTP an empty `GET`.
+    /// WebSocket/SSE a `GET` with default realtime settings, Socket.IO and MQTT a `GET`
+    /// with a default spec, SOAP a `POST` of the empty envelope with a default spec,
+    /// HTTP an empty `GET`.
     pub fn new_of_kind(name: &str, kind: RequestKind) -> Request {
         let (method, body, realtime) = match kind {
-            RequestKind::Http | RequestKind::Socketio => ("GET", Body::None, None),
+            RequestKind::Http | RequestKind::Socketio | RequestKind::Mqtt => {
+                ("GET", Body::None, None)
+            }
+            RequestKind::Soap => ("POST", Body::soap_empty(), None),
             RequestKind::Graphql => ("POST", Body::graphql_empty(), None),
             RequestKind::Grpc | RequestKind::Mcp => ("POST", Body::None, None),
             RequestKind::Websocket | RequestKind::Sse => {
@@ -382,6 +394,8 @@ impl Request {
         };
         let grpc = (kind == RequestKind::Grpc).then(GrpcSpec::default);
         let socketio = (kind == RequestKind::Socketio).then(SocketioSpec::default);
+        let mqtt = (kind == RequestKind::Mqtt).then(MqttSpec::default);
+        let soap = (kind == RequestKind::Soap).then(SoapSpec::default);
         let mcp = (kind == RequestKind::Mcp).then(|| McpSpec {
             transport: McpTransport::stdio(""),
             call: None,
@@ -403,6 +417,8 @@ impl Request {
             mcp,
             graphql_ws: None,
             socketio,
+            mqtt,
+            soap,
             auth: Auth::Inherit,
             settings: RequestSettings::default(),
             description: String::new(),
@@ -483,6 +499,11 @@ pub enum Body {
 impl Body {
     fn is_none(&self) -> bool {
         matches!(self, Self::None)
+    }
+
+    /// Raw XML holding [`SOAP11_EMPTY_ENVELOPE`].
+    pub fn soap_empty() -> Self {
+        Self::raw(RawLang::Xml, SOAP11_EMPTY_ENVELOPE)
     }
 
     pub fn raw(lang: RawLang, text: impl Into<String>) -> Self {

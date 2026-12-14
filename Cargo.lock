@@ -1870,6 +1870,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1c66915cc5391097de7a2b0b972e8505aa33c0df401fd3a6811dbdb32881ba48"
 
 [[package]]
+name = "fixedbitset"
+version = "0.5.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5905ec755cc8386d7928353e4d356d2be3e89e81e5ca01fe630a1ca4d08dc175"
+
+[[package]]
 name = "flagset"
 version = "0.4.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1948,6 +1954,17 @@ checksum = "1918b65d96df47d3591bed19c5cca17e3fa5d0707318e4b5ef2eae01764df7e5"
 dependencies = [
  "borrow-or-share",
  "ref-cast",
+]
+
+[[package]]
+name = "flume"
+version = "0.11.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "da0e4dd2a88388a1f4ccc7c9ce104604dab68d9f408dc34cd45823d5a9069095"
+dependencies = [
+ "futures-core",
+ "futures-sink",
+ "spin",
 ]
 
 [[package]]
@@ -5310,6 +5327,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "rumqttc"
+version = "0.25.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0feff8d882bff0b2fddaf99355a10336d43dd3ed44204f85ece28cf9626ab519"
+dependencies = [
+ "bytes",
+ "fixedbitset",
+ "flume",
+ "futures-util",
+ "log",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-stream",
+ "tokio-util",
+]
+
+[[package]]
 name = "rusqlite"
 version = "0.43.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5724,6 +5758,7 @@ dependencies = [
  "sendrook-grpc",
  "sendrook-mcp",
  "sendrook-model",
+ "sendrook-soap",
  "serde",
  "serde_json",
  "specta",
@@ -5769,6 +5804,7 @@ dependencies = [
  "sendrook-grpc",
  "sendrook-mcp",
  "sendrook-model",
+ "sendrook-soap",
  "serde-saphyr",
  "serde_json",
  "tempfile",
@@ -5801,6 +5837,7 @@ dependencies = [
  "rcgen",
  "regex",
  "ring",
+ "rumqttc",
  "rustls",
  "sendrook-auth",
  "sendrook-grpc",
@@ -5810,6 +5847,7 @@ dependencies = [
  "sendrook-mcp",
  "sendrook-model",
  "sendrook-script",
+ "sendrook-soap",
  "sendrook-store",
  "sendrook-template",
  "sendrook-workspace",
@@ -5916,6 +5954,7 @@ version = "0.1.0"
 dependencies = [
  "proptest",
  "sendrook-model",
+ "sendrook-soap",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -5958,6 +5997,16 @@ version = "0.1.0"
 dependencies = [
  "rquickjs",
  "sendrook-model",
+]
+
+[[package]]
+name = "sendrook-soap"
+version = "0.1.0"
+dependencies = [
+ "quick-xml",
+ "sendrook-model",
+ "thiserror 2.0.21",
+ "url",
 ]
 
 [[package]]
@@ -6477,6 +6526,9 @@ name = "spin"
 version = "0.9.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3763264f6b73151db08c50ff20d7d8a0b8796e021cdea7ceedad07b80155fa0e"
+dependencies = [
+ "lock_api",
+]
 
 [[package]]
 name = "spki"

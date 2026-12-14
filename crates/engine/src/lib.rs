@@ -46,6 +46,7 @@ mod sensitive;
 mod session;
 mod sessions;
 mod settings;
+mod soap;
 mod source;
 pub mod transform;
 mod trust;
@@ -304,6 +305,8 @@ pub struct Engine {
     graphql_schemas: Arc<graphql::SchemaCache>,
     /// gRPC descriptor pools of the open workspace.
     grpc_pools: Arc<grpc::PoolCache>,
+    /// Loaded WSDLs of the open workspace.
+    soap_wsdls: Arc<soap::SoapCache>,
     /// Live WebSocket/SSE/gRPC/MCP sessions of the open workspace.
     live_sessions: session::Registry,
 }
@@ -432,6 +435,7 @@ impl Engine {
             schemas: assertions::schema::SchemaCache::default(),
             graphql_schemas: Arc::default(),
             grpc_pools: Arc::default(),
+            soap_wsdls: Arc::default(),
             live_sessions: session::Registry::default(),
         }
     }
@@ -455,6 +459,7 @@ impl Engine {
             schemas: self.schemas.clone(),
             graphql_schemas: Arc::clone(&self.graphql_schemas),
             grpc_pools: Arc::clone(&self.grpc_pools),
+            soap_wsdls: Arc::clone(&self.soap_wsdls),
             live_sessions: self.live_sessions.clone(),
         }
     }
@@ -583,6 +588,7 @@ impl Engine {
         publish(&self.paths, &s);
         self.cookies.open(s.workspace.id);
         self.graphql_schemas.clear();
+        self.soap_wsdls.clear();
         self.grpc_pools.clear();
         self.live_sessions.close_all();
         *slot = Some(s);

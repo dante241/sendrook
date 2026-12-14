@@ -54,7 +54,7 @@ fn mcp_http() -> McpSpec {
 
 #[test]
 fn ac01_a_kind_strings_and_format_version() {
-    assert_eq!(CURRENT_FORMAT_VERSION, 9);
+    assert_eq!(CURRENT_FORMAT_VERSION, 10);
     use RequestKind::*;
     let table = [
         (Http, "http", None),
@@ -234,6 +234,10 @@ fn ac01_f_session_events_message_kinds_rpc_and_end_stream() {
         event: None,
         ack_id: None,
         op_id: None,
+        topic: None,
+        qos: None,
+        retain: None,
+        packet_id: None,
     };
     let kinds = [
         (MessageKind::Data, "data"),

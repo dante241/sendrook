@@ -26,7 +26,7 @@ use serde_json::{Value, json};
 #[test]
 fn ac01_d_current_format_version_is_the_newest_kind_version() {
     assert_eq!(
-        RequestKind::Socketio.min_format_version(),
+        RequestKind::Mqtt.min_format_version(),
         Some(CURRENT_FORMAT_VERSION)
     );
 }

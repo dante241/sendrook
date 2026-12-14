@@ -470,8 +470,9 @@ pub(super) fn graphql_json(query: &str, variables: &str, operation_name: Option<
     serde_json::to_string(&wire).unwrap_or_default()
 }
 
-/// WebSocket, SSE, gRPC, MCP and Socket.IO requests have no place in a collection export: left
-/// out with one `export.kind_skipped` each. `parent` is the location of the node holding `r`.
+/// WebSocket, SSE, gRPC, MCP, Socket.IO and MQTT requests have no place in a collection
+/// export: left out with one `export.kind_skipped` each. `parent` is the location of the
+/// node holding `r`.
 pub(super) fn kind_skipped(r: &Request, parent: &str) -> Option<Diagnostic> {
     let kind = match r.kind {
         RequestKind::Websocket => "websocket",
@@ -479,7 +480,8 @@ pub(super) fn kind_skipped(r: &Request, parent: &str) -> Option<Diagnostic> {
         RequestKind::Grpc => "grpc",
         RequestKind::Mcp => "mcp",
         RequestKind::Socketio => "socketio",
-        RequestKind::Http | RequestKind::Graphql => return None,
+        RequestKind::Mqtt => "mqtt",
+        RequestKind::Http | RequestKind::Graphql | RequestKind::Soap => return None,
     };
     let location = format!("{parent} / {}", r.name);
     Some(

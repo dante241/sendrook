@@ -9,6 +9,7 @@
 //! `session_ipc`; `graphql_schema` and live sessions (AC-06.h, AC-18.a–f) →
 //! `session_live`.
 
+mod m8b_ipc;
 mod support;
 
 mod cancel;

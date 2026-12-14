@@ -125,6 +125,8 @@ async fn pages_within_budget(engine: Engine, history: bool) -> Id {
         mcp: None,
         graphql_ws: None,
         socketio: None,
+        mqtt: None,
+        soap: None,
         id: Id::new(),
         name: "big".into(),
         method: "GET".into(),

@@ -27,6 +27,7 @@ rustls = { workspace = true, features = ["ring"] }
 sendrook-engine = { workspace = true, features = ["fixture"] }
 sendrook-grpc = { workspace = true, features = ["fixture"] }
 sendrook-mcp = { workspace = true, features = ["fixture"] }
+sendrook-soap = { workspace = true, features = ["fixture"] }
 serde-saphyr.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true

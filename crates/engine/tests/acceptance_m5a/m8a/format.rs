@@ -134,7 +134,7 @@ fn snapshot(dir: &Path) -> Vec<(String, Vec<u8>)> {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn ac02_e_constants_and_newer_manifest_read_only() {
-    assert_eq!(CURRENT_FORMAT_VERSION, 9);
+    assert_eq!(CURRENT_FORMAT_VERSION, 10);
     assert_eq!(sendrook_workspace::WS_DIALECTS_FORMAT_VERSION, 9);
     let fx = dialects().await;
     let manifest = fx.root.join("sendrook.yaml");

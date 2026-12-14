@@ -121,6 +121,23 @@ pub(crate) fn scan(req: &Request, auth: &Auth) -> Vec<TemplateIssue> {
         }
         _ => {}
     }
+    if let (RequestKind::Mqtt, Some(mqtt)) = (req.kind, &req.mqtt) {
+        let client_id = capped(&mqtt.client_id);
+        out_field(&mut out, TemplateField::MqttClientId, client_id, None);
+        if let Some(will) = &mqtt.will {
+            out_field(
+                &mut out,
+                TemplateField::MqttWillTopic,
+                capped(&will.topic),
+                None,
+            );
+            let payload = capped(&will.payload);
+            out_field(&mut out, TemplateField::MqttWillPayload, payload, None);
+        }
+    }
+    if let (RequestKind::Soap, Some(soap)) = (req.kind, &req.soap) {
+        out_field(&mut out, TemplateField::SoapWsdl, capped(&soap.wsdl), None);
+    }
     for key in AUTH_KEYS {
         if let Some(value) = auth_secret(auth, key) {
             let field = TemplateField::Auth {
@@ -270,6 +287,10 @@ fn label(field: &TemplateField) -> (String, Option<u32>) {
         TemplateField::McpEnv { index, .. } => ("mcp.env.value".into(), Some(*index)),
         TemplateField::GraphqlInitPayload => ("graphql_ws.init_payload".into(), None),
         TemplateField::SocketioAuth => ("socketio.auth".into(), None),
+        TemplateField::MqttClientId => ("mqtt.client_id".into(), None),
+        TemplateField::MqttWillTopic => ("mqtt.will.topic".into(), None),
+        TemplateField::MqttWillPayload => ("mqtt.will.payload".into(), None),
+        TemplateField::SoapWsdl => ("soap.wsdl".into(), None),
         TemplateField::Auth { key } => (format!("auth.{key}"), None),
         TemplateField::Param { index, .. } => ("param.value".into(), Some(*index)),
         TemplateField::Header { index, .. } => ("header.value".into(), Some(*index)),
@@ -379,6 +400,16 @@ fn field_mut<'a>(req: &'a mut Request, field: &TemplateField) -> Option<&'a mut 
         (TemplateField::GraphqlInitPayload, _) => {
             req.graphql_ws.as_mut().map(|g| &mut g.init_payload)
         }
+        (TemplateField::MqttClientId, _) => req.mqtt.as_mut().map(|m| &mut m.client_id),
+        (TemplateField::MqttWillTopic, _) => {
+            let will = req.mqtt.as_mut()?.will.as_mut()?;
+            Some(&mut will.topic)
+        }
+        (TemplateField::MqttWillPayload, _) => {
+            let will = req.mqtt.as_mut()?.will.as_mut()?;
+            Some(&mut will.payload)
+        }
+        (TemplateField::SoapWsdl, _) => req.soap.as_mut().map(|s| &mut s.wsdl),
         _ => None,
     }
 }

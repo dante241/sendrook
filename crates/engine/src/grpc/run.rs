@@ -304,6 +304,10 @@ impl Session {
             event: None,
             ack_id: None,
             op_id: None,
+            topic: None,
+            qos: None,
+            retain: None,
+            packet_id: None,
         };
         record.push(&m, &data);
         self.emit(SessionEvent::Message(m)).await;
@@ -400,6 +404,18 @@ impl Session {
                     }
                     Some((SessionCmd::Emit(_), reply)) => {
                         let e = EngineError::SessionCmdUnsupported { cmd: "emit" };
+                        let _ = reply.send(Err(e));
+                    }
+                    Some((SessionCmd::Publish(_), reply)) => {
+                        let e = EngineError::SessionCmdUnsupported { cmd: "publish" };
+                        let _ = reply.send(Err(e));
+                    }
+                    Some((SessionCmd::Subscribe(_), reply)) => {
+                        let e = EngineError::SessionCmdUnsupported { cmd: "subscribe" };
+                        let _ = reply.send(Err(e));
+                    }
+                    Some((SessionCmd::Unsubscribe { .. }, reply)) => {
+                        let e = EngineError::SessionCmdUnsupported { cmd: "unsubscribe" };
                         let _ = reply.send(Err(e));
                     }
                 },

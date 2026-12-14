@@ -4,11 +4,13 @@
 use std::time::{Duration, Instant};
 
 use sendrook_model::{
-    Body, CloseBy, GraphqlWsProtocol, MessageDir, MessageKind, Request, RequestKind, SioEmit,
+    Body, CloseBy, GraphqlWsProtocol, MessageDir, MessageKind, MqttPublish, MqttSubscribe, Request,
+    RequestKind, SioEmit,
 };
 use tokio_util::bytes::Bytes;
 
 use super::graphql_ws::GqlState;
+use super::mqtt::MqttState;
 use super::socketio::SioState;
 use crate::EngineError;
 use crate::graphql::{OperationType, operation_type};
@@ -25,6 +27,8 @@ pub(crate) enum Kind {
     Plain,
     Socketio,
     GraphqlWs,
+    #[expect(dead_code, reason = "the MQTT dialect is the only caller")]
+    Mqtt,
 }
 
 impl Kind {
@@ -33,6 +37,9 @@ impl Kind {
     pub(crate) fn of(request: &Request) -> Result<Kind, EngineError> {
         match request.kind {
             RequestKind::Socketio => Ok(Kind::Socketio),
+            RequestKind::Mqtt => Err(EngineError::SendKindUnsupported {
+                kind: RequestKind::Mqtt,
+            }),
             RequestKind::Graphql => {
                 let unsupported = EngineError::SendKindUnsupported {
                     kind: RequestKind::Graphql,
@@ -131,6 +138,8 @@ pub(crate) enum Dialect {
     Plain,
     Socketio(Box<SioState>),
     GraphqlWs(GqlState),
+    #[expect(dead_code, reason = "the MQTT dialect is the only caller")]
+    Mqtt(Box<MqttState>),
 }
 
 /// What one input to a dialect produced.
@@ -145,6 +154,9 @@ pub(crate) struct Step {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum WsOut {
     Text(String),
+    /// A binary frame on a WebSocket; the bytes as they are on a raw stream.
+    #[expect(dead_code, reason = "the MQTT dialect is the only caller")]
+    Binary(Vec<u8>),
     Close(u16, String),
 }
 
@@ -161,6 +173,12 @@ pub(crate) struct Row {
     pub event: Option<String>,
     pub ack_id: Option<u64>,
     pub op_id: Option<String>,
+    /// `raw` is base64 of the bytes.
+    pub binary: bool,
+    pub topic: Option<String>,
+    pub qos: Option<u8>,
+    pub retain: Option<bool>,
+    pub packet_id: Option<u16>,
 }
 
 impl Dialect {
@@ -174,6 +192,7 @@ impl Dialect {
             Dialect::Plain => Step::default(),
             Dialect::Socketio(s) => s.start(now),
             Dialect::GraphqlWs(g) => g.start(now),
+            Dialect::Mqtt(_) => Step::default(),
         }
     }
 
@@ -182,6 +201,7 @@ impl Dialect {
             Dialect::Plain => Step::default(),
             Dialect::Socketio(s) => s.on_text(text, now),
             Dialect::GraphqlWs(g) => g.on_text(text, now),
+            Dialect::Mqtt(_) => Step::default(),
         }
     }
 
@@ -190,7 +210,14 @@ impl Dialect {
             Dialect::Plain => Step::default(),
             Dialect::Socketio(s) => s.on_binary(data, now),
             Dialect::GraphqlWs(g) => g.on_binary(data, now),
+            Dialect::Mqtt(_) => Step::default(),
         }
+    }
+
+    /// Bytes read from a raw stream.
+    #[expect(dead_code, reason = "the MQTT dialect is the only caller")]
+    pub(crate) fn on_bytes(&mut self, _data: &[u8], _now: Instant) -> Step {
+        Step::default()
     }
 
     /// `session.cmd_unsupported` except on Socket.IO.
@@ -201,12 +228,40 @@ impl Dialect {
         }
     }
 
+    /// `session.cmd_unsupported` on dialects that do not speak MQTT.
+    pub(crate) fn on_publish(
+        &mut self,
+        _publish: &MqttPublish,
+        _now: Instant,
+    ) -> Result<Step, EngineError> {
+        Err(EngineError::SessionCmdUnsupported { cmd: "publish" })
+    }
+
+    /// `session.cmd_unsupported` on dialects that do not speak MQTT.
+    pub(crate) fn on_subscribe(
+        &mut self,
+        _subscribe: &MqttSubscribe,
+        _now: Instant,
+    ) -> Result<Step, EngineError> {
+        Err(EngineError::SessionCmdUnsupported { cmd: "subscribe" })
+    }
+
+    /// `session.cmd_unsupported` on dialects that do not speak MQTT.
+    pub(crate) fn on_unsubscribe(
+        &mut self,
+        _filter: &str,
+        _now: Instant,
+    ) -> Result<Step, EngineError> {
+        Err(EngineError::SessionCmdUnsupported { cmd: "unsubscribe" })
+    }
+
     /// The user closes the session: what the protocol says before the close frame.
     pub(crate) fn on_close(&mut self) -> Step {
         match self {
             Dialect::Plain => Step::default(),
             Dialect::Socketio(s) => s.on_close(),
             Dialect::GraphqlWs(g) => g.on_close(),
+            Dialect::Mqtt(_) => Step::default(),
         }
     }
 
@@ -216,6 +271,7 @@ impl Dialect {
             Dialect::Plain => Step::default(),
             Dialect::Socketio(s) => s.on_tick(now),
             Dialect::GraphqlWs(g) => g.on_tick(now),
+            Dialect::Mqtt(_) => Step::default(),
         }
     }
 
@@ -224,6 +280,7 @@ impl Dialect {
             Dialect::Plain => None,
             Dialect::Socketio(s) => s.deadline(),
             Dialect::GraphqlWs(g) => g.deadline(),
+            Dialect::Mqtt(_) => None,
         }
     }
 

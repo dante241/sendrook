@@ -35,6 +35,8 @@ fn request_file(dir: &Path, base: &str) -> PathBuf {
         mcp: None,
         graphql_ws: None,
         socketio: None,
+        mqtt: None,
+        soap: None,
         id: Id::new(),
         name: "Ping".into(),
         method: "GET".into(),

@@ -11,10 +11,10 @@ use sendrook_http::{CookieJar, HttpError, Outcome, SendOptions};
 use sendrook_model::{
     Auth, AutoHeader, Body, ConsoleScriptLog, Diagnostic, EffectiveSettings, ErrorInfo,
     GraphqlWsSpec, HeaderOrigin, HeaderOriginKind, Id, Item, KeyValue, McpSpec, McpTransport,
-    PartValue, RawLang, Request, RequestDraft, RequestKind, RequestSettings, ResolvedBody,
-    ResolvedHeader, ResolvedPart, ResolvedPartValue, ResolvedRequest, Response, ResponseBody,
-    Scripts, SendContext, SentRequest, SocketioSpec, TestResult, UserSettings, Variables, WireAuth,
-    Workspace, url,
+    MqttSpec, PartValue, RawLang, Request, RequestDraft, RequestEdit, RequestKind, RequestSettings,
+    ResolvedBody, ResolvedHeader, ResolvedPart, ResolvedPartValue, ResolvedRequest, Response,
+    ResponseBody, Scripts, SendContext, SentRequest, SoapSpec, SocketioSpec, TestResult,
+    UserSettings, Variables, WireAuth, Workspace, url,
 };
 use sendrook_script::{
     Phase, ScriptInfo, ScriptJob, ScriptRequest, ScriptResponse, ScriptVars, SendRequestSpec,
@@ -63,10 +63,10 @@ pub(crate) fn is_subscription(request: &Request) -> bool {
 }
 
 /// The `kind` arg under which runs, load tests and monitors skip `request`; `None` for
-/// the HTTP and GraphQL requests they send.
+/// the HTTP, GraphQL and SOAP requests they send.
 pub(crate) fn skipped_kind(request: &Request) -> Option<&'static str> {
     match request.kind {
-        RequestKind::Http => None,
+        RequestKind::Http | RequestKind::Soap => None,
         RequestKind::Graphql => is_subscription(request).then_some(SUBSCRIPTION_KIND),
         kind => Some(kind_name(kind)),
     }
@@ -82,6 +82,10 @@ pub(crate) struct SendScope {
     pub(crate) scripts: ScopeScripts,
     /// `Some`: sent with this body instead of the request's, as `POST`.
     pub(crate) body: Option<Body>,
+    /// `Some`: a `GET` of this URL instead of the request's, without a body.
+    pub(crate) get: Option<String>,
+    /// `false`: sent without the auth of the request and its parents.
+    pub(crate) auth: bool,
 }
 
 /// Whether the scripts of a send run behind the trust gate or not at all.
@@ -99,6 +103,8 @@ impl Default for SendScope {
             jar: None,
             scripts: ScopeScripts::Gate,
             body: None,
+            get: None,
+            auth: true,
         }
     }
 }
@@ -144,6 +150,18 @@ pub(crate) struct Prepared {
     pub(crate) graphql_ws: Option<GraphqlWsSpec>,
     /// The interpolated Socket.IO spec (`auth`), for the dialect sessions.
     pub(crate) socketio: Option<SocketioSpec>,
+    /// The interpolated MQTT spec (`client_id`, `will.topic`, `will.payload`).
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "the MQTT dialect is the only caller")
+    )]
+    pub(crate) mqtt: Option<MqttSpec>,
+    /// The interpolated SOAP spec (`wsdl`).
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "the WSDL loader is the only caller")
+    )]
+    pub(crate) soap: Option<SoapSpec>,
 }
 
 impl Prepared {
@@ -222,6 +240,8 @@ pub(crate) struct Resolved {
     mcp: Option<McpSpec>,
     graphql_ws: Option<GraphqlWsSpec>,
     socketio: Option<SocketioSpec>,
+    mqtt: Option<MqttSpec>,
+    soap: Option<SoapSpec>,
 }
 
 /// What the errors of a send name instead of the resolved values, which may hold
@@ -387,6 +407,7 @@ impl Engine {
                     | RequestKind::Grpc
                     | RequestKind::Mcp
                     | RequestKind::Socketio
+                    | RequestKind::Mqtt
             ) {
                 return Err(EngineError::SendKindUnsupported { kind });
             }
@@ -559,12 +580,16 @@ impl Engine {
             let kind = current(&s, id)?.request.kind;
             let live = matches!(
                 kind,
-                RequestKind::Websocket | RequestKind::Sse | RequestKind::Socketio
+                RequestKind::Websocket
+                    | RequestKind::Sse
+                    | RequestKind::Socketio
+                    | RequestKind::Mqtt
             );
             let grpc = kind == RequestKind::Grpc;
             let mcp = kind == RequestKind::Mcp;
             let replaced;
-            if scope.body.is_some() || live || grpc || mcp {
+            let rescoped = scope.body.is_some() || scope.get.is_some() || !scope.auth;
+            if rescoped || live || grpc || mcp {
                 let mut request = match work {
                     Some(w) => w.request.clone(),
                     None => current(&s, id)?.request,
@@ -572,6 +597,15 @@ impl Engine {
                 if let Some(body) = &scope.body {
                     request.body = body.clone();
                     request.method = "POST".into();
+                }
+                if let Some(url) = &scope.get {
+                    request.params.clear();
+                    request.apply(RequestEdit::Url(url.clone()));
+                    request.body = Body::None;
+                    request.method = "GET".into();
+                }
+                if !scope.auth {
+                    request.auth = Auth::None;
                 }
                 if live {
                     request.body = Body::None;
@@ -628,6 +662,8 @@ impl Engine {
             mcp,
             graphql_ws,
             socketio,
+            mqtt,
+            soap,
             ..
         } = resolved;
         // A stdio server is named by its command line (secrets masked like any URL).
@@ -740,6 +776,8 @@ impl Engine {
             mcp,
             graphql_ws,
             socketio,
+            mqtt,
+            soap,
         })))
     }
 
@@ -1696,9 +1734,12 @@ fn resolve(
         grpc_message: request.grpc.map(|g| g.message),
         mcp: request.mcp,
         // Interpolated with the rest of the request (`sendrook_template`: `url` like the
-        // request URL, `init_payload`, `auth`); their secret values are in `secrets`.
+        // request URL, `init_payload`, `auth`, the MQTT client id and will, the WSDL
+        // location); their secret values are in `secrets`.
         graphql_ws: request.graphql_ws,
         socketio: request.socketio,
+        mqtt: request.mqtt,
+        soap: request.soap,
     })
 }
 
@@ -1958,12 +1999,13 @@ fn find_in(
 
 #[cfg(test)]
 mod tests {
-    use sendrook_model::{NewItem, ParentRef, RequestEdit, WorkspaceTemplate};
+    use sendrook_model::{NewItem, ParentRef, WorkspaceTemplate};
 
     use super::*;
 
-    /// `graphql_ws.url` and `init_payload` and `socketio.auth` come out of `prepare`
-    /// interpolated in the request's scope, and their secret values are in `secrets`.
+    /// `graphql_ws.url` and `init_payload`, `socketio.auth`, the MQTT client id and
+    /// will and `soap.wsdl` come out of `prepare` interpolated in the request's scope,
+    /// and their secret values are in `secrets`.
     #[tokio::test(flavor = "multi_thread")]
     async fn prepare_interpolates_dialect_specs_and_keeps_their_secrets() {
         let dir = tempfile::tempdir().unwrap();
@@ -1990,10 +2032,26 @@ mod tests {
             init_payload: "{\"t\": \"{{process.env.TOKEN}}\"}".into(),
             ..GraphqlWsSpec::default()
         };
+        let mqtt = MqttSpec {
+            client_id: "dev-{{process.env.TOKEN}}".into(),
+            will: Some(sendrook_model::MqttWill {
+                topic: "devices/{{process.env.TOKEN}}/status".into(),
+                payload: "off {{process.env.TOKEN}}".into(),
+                qos: 0,
+                retain: false,
+            }),
+            ..MqttSpec::default()
+        };
+        let soap = SoapSpec {
+            wsdl: "http://{{process.env.HOST}}/currency.wsdl".into(),
+            ..SoapSpec::default()
+        };
         let edits = [
             RequestEdit::Url("http://{{process.env.HOST}}/admin".into()),
             RequestEdit::Socketio(Some(sio)),
             RequestEdit::GraphqlWs(Some(gql)),
+            RequestEdit::Mqtt(Some(mqtt)),
+            RequestEdit::Soap(Some(soap)),
         ];
         for edit in edits {
             engine.edit_request(id, edit).await.unwrap();
@@ -2022,6 +2080,101 @@ mod tests {
         let gql = p.graphql_ws.unwrap();
         assert_eq!(gql.url, "ws://127.0.0.1:9/graphql");
         assert_eq!(gql.init_payload, "{\"t\": \"s3cret-7\"}");
+        let mqtt = p.mqtt.unwrap();
+        assert_eq!(mqtt.client_id, "dev-s3cret-7");
+        let will = mqtt.will.unwrap();
+        assert_eq!(
+            (will.topic.as_str(), will.payload.as_str()),
+            ("devices/s3cret-7/status", "off s3cret-7")
+        );
+        assert_eq!(p.soap.unwrap().wsdl, "http://127.0.0.1:9/currency.wsdl");
         assert!(p.secrets.iter().any(|s| s == "s3cret-7"), "{:?}", p.secrets);
+    }
+
+    /// `SendScope.get` sends a `GET` of its URL without the request's body or query;
+    /// `SendScope.auth: false` leaves the request's auth off.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn prepare_scope_get_replaces_url_and_auth_false_drops_auth() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("ws");
+        let engine = Engine::new().unwrap();
+        (engine.create_workspace(&root, "ws", WorkspaceTemplate::Empty))
+            .await
+            .unwrap();
+        let (c, _) = engine
+            .create_item(ParentRef::Workspace, NewItem::Collection, "c", None)
+            .await
+            .unwrap();
+        let parent = ParentRef::Collection(c);
+        let (id, _) = (engine.create_request(parent, "Soap", None, RequestKind::Soap))
+            .await
+            .unwrap();
+        let basic = Auth::Basic(sendrook_model::BasicAuth {
+            username: "sensor".into(),
+            password: "pw".into(),
+            extra: Default::default(),
+        });
+        let edits = [
+            RequestEdit::Url("http://127.0.0.1:9/currency.asmx?op=1".into()),
+            RequestEdit::Auth(basic),
+        ];
+        for edit in edits {
+            engine.edit_request(id, edit).await.unwrap();
+        }
+        let prepared = |scope: SendScope| {
+            let engine = &engine;
+            async move {
+                let ctx = SendContext::default();
+                let files = engine.send_files().await.unwrap();
+                let s = engine.session().await.unwrap();
+                let plan = chain::plan(&s, id, &ctx, &files).unwrap();
+                drop(s);
+                let mut parsed = Parsed::default();
+                let cancel = CancellationToken::new();
+                let ready = engine
+                    .prepare(
+                        id,
+                        &ctx,
+                        &files,
+                        &cancel,
+                        None,
+                        &plan,
+                        &mut parsed,
+                        ScriptGate::None,
+                        &scope,
+                    )
+                    .await
+                    .unwrap();
+                let Prepare::Ready(p) = ready else {
+                    panic!("prepare was cancelled")
+                };
+                p
+            }
+        };
+        let has_auth = |p: &Prepared| {
+            (p.request.headers.iter()).any(|h| h.name.eq_ignore_ascii_case("authorization"))
+        };
+
+        let p = prepared(SendScope::default()).await;
+        assert_eq!(p.request.method, "POST");
+        assert!(has_auth(&p), "{:?}", p.request.headers);
+
+        let url = "http://127.0.0.1:9/currency.wsdl";
+        let p = prepared(SendScope {
+            get: Some(url.into()),
+            auth: false,
+            ..SendScope::default()
+        })
+        .await;
+        assert_eq!(
+            (p.request.method.as_str(), full_url(&p.request).as_str()),
+            ("GET", url)
+        );
+        assert!(
+            matches!(p.request.body, ResolvedBody::None),
+            "{:?}",
+            p.request.body
+        );
+        assert!(!has_auth(&p), "{:?}", p.request.headers);
     }
 }

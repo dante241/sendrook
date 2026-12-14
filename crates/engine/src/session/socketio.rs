@@ -512,6 +512,11 @@ fn row(dir: MessageDir, kind: MessageKind, preview: &str, raw: &str) -> Row {
         event: None,
         ack_id: None,
         op_id: None,
+        binary: false,
+        topic: None,
+        qos: None,
+        retain: None,
+        packet_id: None,
     }
 }
 

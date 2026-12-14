@@ -18,7 +18,8 @@ use crate::sensitive::QUERY;
 
 /// Masks the credentials typed into `request` (the URL userinfo password, sensitive
 /// header, query, form, auth and stdio environment values, sensitive JSON fields of a
-/// raw body, a saved text message, a gRPC message or MCP call arguments); `{{…}}`
+/// raw body, a saved text message or publish, an MQTT will payload, a gRPC message or
+/// MCP call arguments, the userinfo password and query of a WSDL URL); `{{…}}`
 /// templates hold no value and stay. True when anything was masked.
 pub(crate) fn mask_template(request: &mut Request) -> bool {
     let mut hit = false;
@@ -82,6 +83,19 @@ pub(crate) fn mask_template(request: &mut Request) -> bool {
     }
     if let Some(sio) = &mut request.socketio {
         hit |= mask_json_text(&mut sio.auth);
+    }
+    if let Some(mqtt) = &mut request.mqtt {
+        if let Some(will) = &mut mqtt.will {
+            hit |= mask_json_text(&mut will.payload);
+        }
+        let saved = mqtt.messages.iter_mut();
+        for m in saved.filter(|m| m.format != MessageFormat::Binary) {
+            hit |= mask_json_text(&mut m.payload);
+        }
+    }
+    if let Some(soap) = &mut request.soap {
+        hit |= mask_url_userinfo(&mut soap.wsdl);
+        hit |= mask_url_query(&mut soap.wsdl);
     }
     hit
 }

@@ -231,6 +231,10 @@ fn message(rpc: Option<RpcInfo>) -> SessionMessage {
         event: None,
         ack_id: None,
         op_id: None,
+        topic: None,
+        qos: None,
+        retain: None,
+        packet_id: None,
     }
 }
 

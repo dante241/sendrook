@@ -351,7 +351,7 @@ send-kind_unsupported = A { $kind } request cannot be sent this way
 export-kind_unsupported = A { $kind } request cannot be exported this way
 http-cancelled = The request was cancelled
 session-post_skipped = Post-response scripts and assertions do not run for live connections
-run-kind_skipped = A { $kind } request was skipped; runs send HTTP and GraphQL requests only
+run-kind_skipped = A { $kind } request was skipped; runs send HTTP, GraphQL and SOAP requests only
 export-kind_skipped = A { $kind } request was left out of the export
 grpc-h2_required = The server does not speak HTTP/2, which gRPC needs
 grpc-reflection_unavailable = The server does not offer reflection ({ $status }); add its .proto files instead
@@ -396,7 +396,30 @@ sio-payload_too_large = The packet is { $bytes } bytes, above the server limit o
 sio-auth_invalid = The auth payload is not a JSON object (at { $line }:{ $column })
 session-cmd_unsupported = { $cmd ->
     [emit] This connection cannot emit Socket.IO events
+    [publish] This connection cannot publish MQTT messages
+    [subscribe] This connection cannot subscribe to MQTT topics
+    [unsubscribe] This connection cannot unsubscribe from MQTT topics
     *[send] This connection does not send raw messages
     }
 sio-ack_timeout = No ack for message { $id } arrived in time
 import-value_coerced = A value at { $location } is not valid JSON and was kept as text
+mqtt-connect_refused = The MQTT broker refused the connection ({ $code }: { $reason })
+mqtt-connack_timeout = The MQTT broker did not accept the connection within { $ms } ms
+mqtt-packet_invalid = The broker sent a packet that is not valid MQTT: { $preview }
+mqtt-payload_too_large = The MQTT packet is { $bytes } bytes, above the limit of { $max }
+mqtt-ping_timeout = The MQTT broker did not answer a ping within { $ms } ms
+mqtt-topic_invalid = { $topic } is not a valid topic to publish to
+mqtt-filter_invalid = { $filter } is not a valid topic filter
+mqtt-qos_invalid = QoS { $qos } is not valid; use 0, 1 or 2
+mqtt-client_id_required = MQTT 3.1.1 needs a client ID when clean session is off
+mqtt-auth_unsupported = MQTT sends only Basic auth as user name and password; { $auth } auth was not sent
+mqtt-version_fallback = The broker does not speak MQTT 5; connected with MQTT 3.1.1
+mqtt-publish_lost = Message { $packet_id } was not acknowledged before the connection closed
+soap-wsdl_invalid = The WSDL { $location } is not valid (at { $line }:{ $column }): { $message }
+soap-wsdl_unsupported = The WSDL uses { $feature }, which is not supported
+soap-wsdl_fetch_failed = Loading the WSDL { $location } failed with status { $status }
+soap-wsdl_too_large = The WSDL is { $bytes }, above the limit of { $max }
+soap-wsdl_missing = Enter a WSDL URL or file first
+soap-operation_not_found = The WSDL has no operation { $operation }
+soap-no_soap_port = The WSDL has no SOAP port
+soap-fault = SOAP fault { $code }: { $reason } { $detail }

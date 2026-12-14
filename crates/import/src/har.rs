@@ -99,6 +99,8 @@ impl Importer<'_> {
             mcp: None,
             graphql_ws: None,
             socketio: None,
+            mqtt: None,
+            soap: None,
             id: Id::new(),
             name: request_name,
             method,

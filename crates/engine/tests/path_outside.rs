@@ -134,6 +134,8 @@ fn request(url: &str, body: Body) -> Request {
         mcp: None,
         graphql_ws: None,
         socketio: None,
+        mqtt: None,
+        soap: None,
         id: Id::new(),
         name: "req".into(),
         method: "POST".into(),

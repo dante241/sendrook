@@ -9,6 +9,12 @@ mod m7a;
 mod m7b;
 #[path = "m3_model/m8a.rs"]
 mod m8a;
+#[path = "m3_model/m8b.rs"]
+#[expect(
+    clippy::doc_lazy_continuation,
+    reason = "a doc line of the red-audited m8b.rs starts with `+`"
+)]
+mod m8b;
 
 fn variable(enabled: bool, prompt: bool, description: Option<&str>) -> Variable {
     Variable {

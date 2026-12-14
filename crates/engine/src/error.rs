@@ -11,6 +11,7 @@ use sendrook_model::{
     Diagnostic, FilterLanguage, Id, PromptField, RequestKind, ScriptCensus, TrustOrigin,
 };
 use sendrook_script::{Limits, Phase, ScriptError};
+use sendrook_soap::error::SoapError;
 use sendrook_workspace::WorkspaceError;
 
 use crate::secrets::SecretError;
@@ -31,6 +32,8 @@ pub enum EngineError {
     Grpc(#[from] GrpcError),
     #[error(transparent)]
     Mcp(#[from] McpError),
+    #[error(transparent)]
+    Soap(#[from] SoapError),
     #[error("item {0} not found")]
     NotFound(Id),
     #[error("no workspace or request file is open")]
@@ -343,6 +346,28 @@ pub enum EngineError {
     SioAuthInvalid { line: usize, column: usize },
     #[error("this session does not support {cmd}")]
     SessionCmdUnsupported { cmd: &'static str },
+    #[error("the MQTT broker refused the connection ({code}): {reason}")]
+    MqttConnectRefused { code: u8, reason: String },
+    #[error("no CONNACK within {ms} ms")]
+    MqttConnackTimeout { ms: u64 },
+    #[error("invalid MQTT packet: {preview}")]
+    MqttPacketInvalid { preview: String },
+    #[error("MQTT packet of {bytes} bytes is above the limit of {max}")]
+    MqttPayloadTooLarge { bytes: u64, max: u64 },
+    #[error("no PINGRESP for {ms} ms")]
+    MqttPingTimeout { ms: u64 },
+    #[error("invalid MQTT topic {topic}")]
+    MqttTopicInvalid { topic: String },
+    #[error("invalid MQTT topic filter {filter}")]
+    MqttFilterInvalid { filter: String },
+    #[error("invalid MQTT QoS {qos}")]
+    MqttQosInvalid { qos: u8 },
+    #[error("MQTT 3.1.1 needs a client id unless clean session is on")]
+    MqttClientIdRequired,
+    #[error("fetching the WSDL {location} failed with status {status}")]
+    SoapWsdlFetchFailed { location: String, status: u16 },
+    #[error("the request has no WSDL")]
+    SoapWsdlMissing,
 }
 
 /// The `kind` arg of a refused or skipped GraphQL subscription (not a `RequestKind`).
@@ -358,6 +383,8 @@ pub(crate) fn kind_name(kind: RequestKind) -> &'static str {
         RequestKind::Grpc => "grpc",
         RequestKind::Mcp => "mcp",
         RequestKind::Socketio => "socketio",
+        RequestKind::Mqtt => "mqtt",
+        RequestKind::Soap => "soap",
     }
 }
 
@@ -588,6 +615,22 @@ pub const ERROR_CODES: &[&str] = &[
     "sio.payload_too_large",
     "sio.auth_invalid",
     "session.cmd_unsupported",
+    "mqtt.connect_refused",
+    "mqtt.connack_timeout",
+    "mqtt.packet_invalid",
+    "mqtt.payload_too_large",
+    "mqtt.ping_timeout",
+    "mqtt.topic_invalid",
+    "mqtt.filter_invalid",
+    "mqtt.qos_invalid",
+    "mqtt.client_id_required",
+    "soap.wsdl_invalid",
+    "soap.wsdl_unsupported",
+    "soap.wsdl_fetch_failed",
+    "soap.wsdl_too_large",
+    "soap.wsdl_missing",
+    "soap.operation_not_found",
+    "soap.no_soap_port",
 ];
 
 /// Every `Diagnostic` code (warnings) produced by the model, workspace, import and engine.
@@ -679,6 +722,10 @@ pub const WARNING_CODES: &[&str] = &[
     "import.grpc_proto_not_imported",
     "sio.ack_timeout",
     "import.value_coerced",
+    "mqtt.auth_unsupported",
+    "mqtt.version_fallback",
+    "mqtt.publish_lost",
+    "soap.fault",
 ];
 
 impl EngineError {
@@ -690,6 +737,7 @@ impl EngineError {
             Self::Format(e) => e.code(),
             Self::Grpc(e) => e.code(),
             Self::Mcp(e) => e.code(),
+            Self::Soap(e) => e.code(),
             Self::NotFound(_) => "engine.not_found",
             Self::NoWorkspace => "engine.no_workspace",
             Self::BlockingInAsync => "engine.blocking_in_async",
@@ -833,6 +881,17 @@ impl EngineError {
             Self::SioPayloadTooLarge { .. } => "sio.payload_too_large",
             Self::SioAuthInvalid { .. } => "sio.auth_invalid",
             Self::SessionCmdUnsupported { .. } => "session.cmd_unsupported",
+            Self::MqttConnectRefused { .. } => "mqtt.connect_refused",
+            Self::MqttConnackTimeout { .. } => "mqtt.connack_timeout",
+            Self::MqttPacketInvalid { .. } => "mqtt.packet_invalid",
+            Self::MqttPayloadTooLarge { .. } => "mqtt.payload_too_large",
+            Self::MqttPingTimeout { .. } => "mqtt.ping_timeout",
+            Self::MqttTopicInvalid { .. } => "mqtt.topic_invalid",
+            Self::MqttFilterInvalid { .. } => "mqtt.filter_invalid",
+            Self::MqttQosInvalid { .. } => "mqtt.qos_invalid",
+            Self::MqttClientIdRequired => "mqtt.client_id_required",
+            Self::SoapWsdlFetchFailed { .. } => "soap.wsdl_fetch_failed",
+            Self::SoapWsdlMissing => "soap.wsdl_missing",
         }
     }
 
@@ -845,6 +904,7 @@ impl EngineError {
             Self::Format(e) => return e.args(),
             Self::Grpc(e) => return e.args(),
             Self::Mcp(e) => return e.args(),
+            Self::Soap(e) => return e.args(),
             Self::NotFound(id) => vec![("id", id.to_string())],
             Self::Runtime(e) => vec![("message", e.to_string())],
             Self::Internal(message) => vec![("message", message.clone())],
@@ -870,17 +930,33 @@ impl EngineError {
             Self::GraphqlOperationNotFound { name } => vec![("name", name.clone())],
             Self::GraphqlAckTimeout { ms }
             | Self::SioConnectTimeout { ms }
-            | Self::SioPingTimeout { ms } => vec![("ms", ms.to_string())],
+            | Self::SioPingTimeout { ms }
+            | Self::MqttConnackTimeout { ms }
+            | Self::MqttPingTimeout { ms } => vec![("ms", ms.to_string())],
             Self::GraphqlSubscriptionRejected { code, reason } => {
                 vec![("code", code.to_string()), ("reason", reason.clone())]
+            }
+            Self::MqttConnectRefused { code, reason } => {
+                vec![("code", code.to_string()), ("reason", reason.clone())]
+            }
+            Self::MqttTopicInvalid { topic } => vec![("topic", topic.clone())],
+            Self::MqttFilterInvalid { filter } => vec![("filter", filter.clone())],
+            Self::MqttQosInvalid { qos } => vec![("qos", qos.to_string())],
+            Self::SoapWsdlFetchFailed { location, status } => {
+                vec![
+                    ("location", location.clone()),
+                    ("status", status.to_string()),
+                ]
             }
             Self::GraphqlSubscriptionError { message } | Self::SioConnectError { message } => {
                 vec![("message", message.clone())]
             }
             Self::SioHandshakeFailed { status } => vec![("status", status.to_string())],
-            Self::SioPacketInvalid { preview } => vec![("preview", preview.clone())],
+            Self::SioPacketInvalid { preview } | Self::MqttPacketInvalid { preview } => {
+                vec![("preview", preview.clone())]
+            }
             Self::SioEmitInvalid { reason } => vec![("reason", (*reason).to_owned())],
-            Self::SioPayloadTooLarge { bytes, max } => {
+            Self::SioPayloadTooLarge { bytes, max } | Self::MqttPayloadTooLarge { bytes, max } => {
                 vec![("bytes", bytes.to_string()), ("max", max.to_string())]
             }
             Self::SessionCmdUnsupported { cmd } => vec![("cmd", (*cmd).to_owned())],
@@ -1101,6 +1177,8 @@ impl EngineError {
             | Self::SessionNotOpen
             | Self::SessionReceiveOnly
             | Self::SioOpenInvalid
+            | Self::MqttClientIdRequired
+            | Self::SoapWsdlMissing
             | Self::HistoryIo(_) => vec![],
         };
         pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()

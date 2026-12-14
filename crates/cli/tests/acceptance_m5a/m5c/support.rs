@@ -98,6 +98,8 @@ fn request(name: &str, url: &str, assertions: Vec<Assertion>, post: &str) -> Req
         mcp: None,
         graphql_ws: None,
         socketio: None,
+        mqtt: None,
+        soap: None,
         id: Id::new(),
         name: name.into(),
         method: "GET".into(),

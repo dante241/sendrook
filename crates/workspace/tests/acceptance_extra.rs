@@ -5,6 +5,8 @@
 mod common;
 #[path = "acceptance_extra/format_dialects.rs"]
 mod format_dialects;
+#[path = "acceptance_extra/format_mqtt_soap.rs"]
+mod format_mqtt_soap;
 #[path = "acceptance_extra/format_rpc.rs"]
 mod format_rpc;
 

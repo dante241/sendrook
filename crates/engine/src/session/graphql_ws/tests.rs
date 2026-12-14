@@ -17,7 +17,7 @@ fn texts(step: &Step) -> Vec<&str> {
     (step.out.iter())
         .filter_map(|o| match o {
             WsOut::Text(t) => Some(t.as_str()),
-            WsOut::Close(..) => None,
+            WsOut::Close(..) | WsOut::Binary(_) => None,
         })
         .collect()
 }

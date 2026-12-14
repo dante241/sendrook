@@ -904,6 +904,16 @@ fn field_text(request: &Request, field: TemplateField) -> Option<&str> {
             request.graphql_ws.as_ref().map(|w| w.init_payload.as_str())
         }
         (TemplateField::SocketioAuth, _) => request.socketio.as_ref().map(|s| s.auth.as_str()),
+        (TemplateField::MqttClientId, _) => request.mqtt.as_ref().map(|m| m.client_id.as_str()),
+        (TemplateField::MqttWillTopic, _) => {
+            let will = request.mqtt.as_ref()?.will.as_ref()?;
+            Some(will.topic.as_str())
+        }
+        (TemplateField::MqttWillPayload, _) => {
+            let will = request.mqtt.as_ref()?.will.as_ref()?;
+            Some(will.payload.as_str())
+        }
+        (TemplateField::SoapWsdl, _) => request.soap.as_ref().map(|s| s.wsdl.as_str()),
         _ => None,
     }
 }
