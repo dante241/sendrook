@@ -9,6 +9,8 @@ mod support;
 mod chart_axis;
 mod data_scope;
 #[cfg(feature = "fixture")]
+mod dialect_converge;
+#[cfg(feature = "fixture")]
 mod dialect_history;
 #[cfg(feature = "fixture")]
 mod dialect_seam;

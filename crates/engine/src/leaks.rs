@@ -6,7 +6,7 @@ use std::sync::LazyLock;
 use regex::{Regex, RegexSet};
 use sendrook_model::{
     Auth, Body, Diagnostic, Extra, Id, Item, KeyValue, KvPart, PartValue, Request, RequestDraft,
-    SecretScope, TemplateField, TemplateIssue, Variable, Workspace,
+    RequestKind, SecretScope, TemplateField, TemplateIssue, Variable, Workspace,
 };
 use sendrook_template::tokenize;
 
@@ -105,6 +105,21 @@ pub(crate) fn scan(req: &Request, auth: &Auth) -> Vec<TemplateIssue> {
             );
         }
         Body::None | Body::Binary { .. } => {}
+    }
+    match (req.kind, &req.socketio, &req.graphql_ws) {
+        (RequestKind::Socketio, Some(sio), _) => {
+            out_field(
+                &mut out,
+                TemplateField::SocketioAuth,
+                capped(&sio.auth),
+                None,
+            );
+        }
+        (RequestKind::Graphql, _, Some(gql)) => {
+            let payload = capped(&gql.init_payload);
+            out_field(&mut out, TemplateField::GraphqlInitPayload, payload, None);
+        }
+        _ => {}
     }
     for key in AUTH_KEYS {
         if let Some(value) = auth_secret(auth, key) {
@@ -360,6 +375,10 @@ fn field_mut<'a>(req: &'a mut Request, field: &TemplateField) -> Option<&'a mut 
         (TemplateField::BinaryPath, Body::Binary { path, .. }) => Some(path),
         (TemplateField::GraphqlQuery, Body::Graphql { query, .. }) => Some(query),
         (TemplateField::GraphqlVariables, Body::Graphql { variables, .. }) => Some(variables),
+        (TemplateField::SocketioAuth, _) => req.socketio.as_mut().map(|s| &mut s.auth),
+        (TemplateField::GraphqlInitPayload, _) => {
+            req.graphql_ws.as_mut().map(|g| &mut g.init_payload)
+        }
         _ => None,
     }
 }

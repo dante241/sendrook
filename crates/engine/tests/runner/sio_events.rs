@@ -289,7 +289,7 @@ async fn ac13_a_b_binary_event_is_one_row_with_inlined_attachment_and_its_text_p
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn ac13_placeholder_without_its_attachment_is_packet_invalid() {
+async fn ac13_c_placeholder_without_its_attachment_is_packet_invalid() {
     // The placeholder names attachment 1 but the packet carries one attachment (0).
     let packet = r#"451-/admin,["file",{"_placeholder":true,"num":1}]"#;
     let origin = scripted(

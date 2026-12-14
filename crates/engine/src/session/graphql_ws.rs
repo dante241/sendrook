@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use sendrook_model::{CloseBy, MessageDir, MessageKind};
 use serde_json::Value;
 
-use super::dialect::{DialectEvent, Row, Step, WsOut};
+use super::dialect::{DialectEvent, Row, Step, WsOut, error_text};
 use super::info;
 use crate::EngineError;
 
@@ -68,6 +68,7 @@ impl GqlState {
             kind: MessageKind::Text,
             preview: text.to_owned(),
             raw: text.to_owned(),
+            size: text.len() as u64,
             event: Some(kind.to_owned()).filter(|k| !k.is_empty()),
             ack_id: None,
             op_id,
@@ -100,7 +101,7 @@ impl GqlState {
             "complete" => self.end(&mut step, CloseBy::Server),
             "error" | "connection_error" => {
                 let error = EngineError::GraphqlSubscriptionError {
-                    message: message(&frame["payload"]),
+                    message: error_text(&message(&frame["payload"])),
                 };
                 self.end(
                     &mut step,
@@ -174,6 +175,7 @@ fn send(step: &mut Step, frame: String, kind: MessageKind, event: &str, op_id: O
         kind,
         preview: frame.clone(),
         raw: frame.clone(),
+        size: frame.len() as u64,
         event: Some(event.to_owned()),
         ack_id: None,
         op_id: op_id.map(str::to_owned),

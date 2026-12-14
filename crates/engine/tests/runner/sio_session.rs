@@ -330,9 +330,8 @@ async fn ac09_d_one_open_after_connect_with_an_info_open_row() {
         frames_with(&server, "40"),
         [r#"40/admin,{"token":"k-7d1e"}"#]
     );
-    let open = (live.rows().into_iter())
-        .find(is_info_open)
-        .unwrap_or_else(|| panic!("no info open row: {:?}", live.seen));
+    // AC-09.d: the info open row follows `Open`.
+    let open = live.row(is_info_open).await;
     assert_eq!(open.event.as_deref(), Some("/admin"));
     assert_eq!(open.preview, "s-1");
     live.drain(Duration::from_millis(500)).await;
@@ -523,6 +522,8 @@ async fn ac14_a_lost_server_reconnects_and_connects_again_with_auth() {
         ]
     );
     assert_eq!(live.opens(), 2);
+    // AC-14.a: the info open row of the second connection follows its `Open`.
+    live.row(|m| is_info_open(m) && m.preview == "s-2").await;
     let opens: Vec<String> = (live.rows().into_iter())
         .filter(is_info_open)
         .map(|m| m.preview)

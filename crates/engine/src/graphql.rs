@@ -24,11 +24,12 @@ pub enum OperationType {
 }
 
 /// The type of the operation of `query` that a send runs: the one named
-/// `operation_name`, else the only one.
+/// `operation_name`, else the only one. An empty name is no name.
 pub fn operation_type(
     query: &str,
     operation_name: Option<&str>,
 ) -> Result<OperationType, EngineError> {
+    let operation_name = operation_name.filter(|n| !n.is_empty());
     let ops = operations(query);
     let found = match operation_name {
         Some(name) => ops.iter().find(|(n, _)| *n == Some(name)),

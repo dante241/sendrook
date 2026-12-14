@@ -281,14 +281,19 @@ async fn ac05_b_to_f_modern_subscription_inits_subscribes_streams_and_completes_
     let server = gql();
     let mut live = open(prices(&server.url()), vec![], false).await;
 
-    // AC-05.c: Open after connection_ack, never before.
+    // AC-05.c: Open after connection_ack arrived, never before; the ack row follows Open.
     let (before, handshake) = live.opened().await;
     assert_eq!(
         handshake.subprotocol.as_deref(),
         Some("graphql-transport-ws")
     );
-    let ack = find(&before, MessageDir::Received, "connection_ack");
-    assert_eq!(ack.kind, MessageKind::Text);
+    assert!(
+        !before
+            .iter()
+            .any(|m| is_event(m, MessageDir::Received, "connection_ack")),
+        "{before:?}"
+    );
+    assert!(!server.frames().is_empty());
 
     // AC-05.b, AC-05.d: the first two frames.
     let sent = frames(&server, 2).await;
@@ -310,6 +315,8 @@ async fn ac05_b_to_f_modern_subscription_inits_subscribes_streams_and_completes_
         .rows_until(3, |m| is_event(m, MessageDir::Received, "next"))
         .await;
     let all: Vec<SessionMessage> = before.iter().chain(&after).cloned().collect();
+    let ack = find(&after, MessageDir::Received, "connection_ack");
+    assert_eq!(ack.kind, MessageKind::Text);
     let subscribe = find(&all, MessageDir::Sent, "subscribe");
     assert_eq!(subscribe.kind, MessageKind::Text);
     assert_eq!(subscribe.op_id.as_deref(), Some("1"));

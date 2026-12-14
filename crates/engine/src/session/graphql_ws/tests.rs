@@ -308,3 +308,42 @@ fn close_stops_the_running_operation() {
     assert!(s.on_close().out.is_empty());
     assert_eq!(s.deadline(), None);
 }
+
+#[test]
+fn server_close_4400_to_4999_rejects_the_subscription_with_its_code() {
+    let dialect = crate::session::dialect::Dialect::GraphqlWs(acked(false));
+    for code in [4400, 4401, 4403, 4429, 4500, 4999] {
+        let e = dialect.server_close(Some(code), "No").unwrap();
+        assert_eq!(e.code(), "graphql.subscription_rejected");
+        let args = e.args();
+        assert_eq!(args["code"], code.to_string());
+        assert_eq!(args["reason"], "No");
+    }
+    for code in [None, Some(1000), Some(1001), Some(4000), Some(4399)] {
+        assert!(dialect.server_close(code, "").is_none(), "{code:?}");
+    }
+    let long = "r".repeat(5000);
+    let e = dialect.server_close(Some(4500), &long).unwrap();
+    assert_eq!(e.args()["reason"].chars().count(), 1024);
+}
+
+#[test]
+fn error_message_is_cut() {
+    let mut s = acked(false);
+    let long = "m".repeat(5000);
+    let frame = format!(r#"{{"id":"1","type":"error","payload":[{{"message":"{long}"}}]}}"#);
+    let (code, args) = error_end(&s.on_text(&frame, Instant::now()));
+    assert_eq!(code, "graphql.subscription_error");
+    let message = &args.iter().find(|(k, _)| k == "message").unwrap().1;
+    assert_eq!(message.chars().count(), 1024);
+}
+
+#[test]
+fn ws_scheme_maps_http_and_keeps_non_ascii_urls_whole() {
+    use crate::session::dialect::ws_scheme;
+    assert_eq!(ws_scheme("HTTPS://a/graphql"), "wss://a/graphql");
+    assert_eq!(ws_scheme("http://a"), "ws://a");
+    for url in ["日本.example/graphql", "ht日本", "h"] {
+        assert_eq!(ws_scheme(url), url);
+    }
+}

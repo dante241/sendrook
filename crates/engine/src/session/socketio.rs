@@ -6,8 +6,10 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use sendrook_model::{CloseBy, MessageDir, MessageKind, SioEmit};
 use serde_json::Value;
+use tokio_util::bytes::Bytes;
 
-use super::dialect::{DialectEvent, Row, Step, WsOut};
+use super::PREVIEW_BYTES;
+use super::dialect::{DialectEvent, Row, Step, WsOut, error_text};
 use crate::EngineError;
 
 #[cfg(test)]
@@ -51,7 +53,7 @@ struct Binary {
     id: Option<u64>,
     data: Value,
     count: usize,
-    attachments: Vec<Vec<u8>>,
+    attachments: Vec<Bytes>,
     bytes: u64,
 }
 
@@ -112,7 +114,7 @@ impl SioState {
         }
         match text.as_bytes().first() {
             Some(b'2') if text.len() == 1 => {
-                self.ping_due = Some(now + self.ping_wait);
+                self.ping_due = now.checked_add(self.ping_wait);
                 let mut step = Step {
                     out: vec![WsOut::Text("3".into())],
                     ..Step::default()
@@ -154,8 +156,9 @@ impl SioState {
         self.max_payload = open["maxPayload"]
             .as_u64()
             .unwrap_or(SIO_DEFAULT_MAX_PAYLOAD);
-        self.ping_wait = Duration::from_millis(interval + timeout);
-        self.ping_due = Some(now + self.ping_wait);
+        self.ping_wait = Duration::from_millis(interval.saturating_add(timeout));
+        // Beyond the clock's range: never overdue.
+        self.ping_due = now.checked_add(self.ping_wait);
         self.phase = Phase::Connecting;
         let connect = format!("40{}{}", self.prefix(), self.auth.as_deref().unwrap_or(""));
         Step {
@@ -199,8 +202,8 @@ impl SioState {
             (b'4', Phase::Connecting) => {
                 let data = packet.data.unwrap_or(Value::Null);
                 let message = match &data {
-                    Value::String(s) => s.clone(),
-                    _ => data["message"].as_str().unwrap_or_default().to_owned(),
+                    Value::String(s) => error_text(s),
+                    _ => error_text(data["message"].as_str().unwrap_or_default()),
                 };
                 Step {
                     rows: vec![text_row(MessageDir::Received, text)],
@@ -219,7 +222,7 @@ impl SioState {
                 let ack = packet.kind == b'3';
                 match packet.data {
                     Some(data @ Value::Array(_)) => {
-                        self.received(text.to_owned(), ack, packet.id, data)
+                        self.received(text.to_owned(), ack, packet.id, data, 0)
                     }
                     _ => invalid(text),
                 }
@@ -247,7 +250,7 @@ impl SioState {
         }
     }
 
-    pub(crate) fn on_binary(&mut self, data: &[u8], _now: Instant) -> Step {
+    pub(crate) fn on_binary(&mut self, data: &Bytes, _now: Instant) -> Step {
         let Some(mut binary) = self.binary.take() else {
             return invalid("");
         };
@@ -259,7 +262,7 @@ impl SioState {
             };
             return end(e, false);
         }
-        binary.attachments.push(data.to_vec());
+        binary.attachments.push(data.clone());
         self.attached(binary)
     }
 
@@ -272,11 +275,20 @@ impl SioState {
         if !inline(&mut binary.data, &binary.attachments) {
             return invalid(&binary.raw);
         }
-        self.received(binary.raw, binary.ack, binary.id, binary.data)
+        let (raw, ack, id) = (binary.raw, binary.ack, binary.id);
+        self.received(raw, ack, id, binary.data, binary.bytes)
     }
 
-    /// The row of an event or ack with its args `data` (a JSON array).
-    fn received(&mut self, raw: String, ack: bool, id: Option<u64>, data: Value) -> Step {
+    /// The row of an event or ack with its args `data` (a JSON array) and `attached`
+    /// bytes of binary attachments.
+    fn received(
+        &mut self,
+        raw: String,
+        ack: bool,
+        id: Option<u64>,
+        data: Value,
+        attached: u64,
+    ) -> Step {
         let Value::Array(mut args) = data else {
             return invalid(&raw);
         };
@@ -301,6 +313,7 @@ impl SioState {
         let row = Row {
             event,
             ack_id: id,
+            size: raw.len() as u64 + attached,
             ..row(MessageDir::Received, kind, &preview, &raw)
         };
         Step {
@@ -389,14 +402,15 @@ impl SioState {
             if at > now {
                 return true;
             }
-            step.rows.push(Row {
-                event: Some("sio.ack_timeout".into()),
-                ack_id: Some(id),
-                ..row(MessageDir::Info, MessageKind::Ack, "", "")
-            });
+            step.rows.push(ack_timeout(id));
             false
         });
         step
+    }
+
+    /// The connection was lost: a timeout row for each ack still awaited.
+    pub(crate) fn on_lost(&mut self) -> Vec<Row> {
+        self.acks.drain(..).map(|(id, _)| ack_timeout(id)).collect()
     }
 
     /// When `on_tick` is next due.
@@ -465,8 +479,9 @@ fn parse(packet: &str) -> Option<Packet> {
 }
 
 /// Replaces each `{"_placeholder": true, "num": n}` with attachment `n` as
-/// `{"_binary": {"size", "base64"}}`; false when `n` names no attachment.
-fn inline(value: &mut Value, attachments: &[Vec<u8>]) -> bool {
+/// `{"_binary": {"size", "base64"}}`, the base64 of no more leading bytes than a
+/// preview shows; false when `n` names no attachment.
+fn inline(value: &mut Value, attachments: &[Bytes]) -> bool {
     match value {
         Value::Array(items) => items.iter_mut().all(|v| inline(v, attachments)),
         Value::Object(map) if map.get("_placeholder") == Some(&Value::Bool(true)) => {
@@ -476,8 +491,9 @@ fn inline(value: &mut Value, attachments: &[Vec<u8>]) -> bool {
             else {
                 return false;
             };
+            let shown = &data[..data.len().min(PREVIEW_BYTES / 4 * 3)];
             *value = serde_json::json!({
-                "_binary": { "size": data.len(), "base64": STANDARD.encode(data) }
+                "_binary": { "size": data.len(), "base64": STANDARD.encode(shown) }
             });
             true
         }
@@ -492,6 +508,7 @@ fn row(dir: MessageDir, kind: MessageKind, preview: &str, raw: &str) -> Row {
         kind,
         preview: preview.to_owned(),
         raw: raw.to_owned(),
+        size: raw.len() as u64,
         event: None,
         ack_id: None,
         op_id: None,
@@ -501,6 +518,15 @@ fn row(dir: MessageDir, kind: MessageKind, preview: &str, raw: &str) -> Row {
 /// A protocol frame logged as it is.
 fn text_row(dir: MessageDir, frame: &str) -> Row {
     row(dir, MessageKind::Text, frame, frame)
+}
+
+/// The info row of an ack that will not come.
+fn ack_timeout(id: u64) -> Row {
+    Row {
+        event: Some("sio.ack_timeout".into()),
+        ack_id: Some(id),
+        ..row(MessageDir::Info, MessageKind::Ack, "", "")
+    }
 }
 
 /// The session ends with `e`.

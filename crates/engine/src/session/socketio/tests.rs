@@ -199,19 +199,137 @@ fn binary_event_inlines_its_attachments_into_one_row() {
     let mut s = joined(now);
     let packet = r#"451-/admin,["file",{"_placeholder":true,"num":0}]"#;
     assert!(s.on_text(packet, now).rows.is_empty());
-    let step = s.on_binary(&[1, 2, 3], now);
+    let step = s.on_binary(&Bytes::from_static(&[1, 2, 3]), now);
     assert_eq!(step.rows.len(), 1);
     assert_eq!(
         step.rows[0].preview,
         r#"[{"_binary":{"size":3,"base64":"AQID"}}]"#
     );
     assert_eq!(step.rows[0].raw, packet);
+    // The wire size: the text packet and its attachment.
+    assert_eq!(step.rows[0].size, 3 + packet.len() as u64);
     let step = s.on_text(r#"451-/admin,["file",{"_placeholder":true,"num":1}]"#, now);
     assert!(step.event.is_none());
     assert_eq!(
-        code(&s.on_binary(&[1], now)),
+        code(&s.on_binary(&Bytes::from_static(&[1]), now)),
         ("sio.packet_invalid".into(), false)
     );
+}
+
+#[test]
+fn binary_ack_answers_its_emit_with_one_ack_row() {
+    let now = Instant::now();
+    let mut s = joined(now);
+    s.on_emit(&emit("upload", "[]", true), now).unwrap();
+    let packet = r#"461-/admin,1[{"_placeholder":true,"num":0}]"#;
+    assert!(s.on_text(packet, now).rows.is_empty());
+    let step = s.on_binary(&Bytes::from_static(&[9, 9]), now);
+    let r = &step.rows[0];
+    assert_eq!((r.kind, r.ack_id), (MessageKind::Ack, Some(1)));
+    assert_eq!(r.preview, r#"[{"_binary":{"size":2,"base64":"CQk="}}]"#);
+    assert_eq!(r.size, 2 + packet.len() as u64);
+    // Answered: no timeout row later.
+    assert!(s.on_tick(now + SIO_ACK_WAIT).rows.is_empty());
+}
+
+#[test]
+fn attachment_count_and_bytes_are_limited() {
+    let now = Instant::now();
+    let mut s = joined(now);
+    let at_limit = format!(r#"45{SIO_MAX_ATTACHMENTS}-/admin,["file"]"#);
+    assert!(s.on_text(&at_limit, now).event.is_none());
+    let mut s = joined(now);
+    let over = format!(r#"45{}-/admin,["file"]"#, SIO_MAX_ATTACHMENTS + 1);
+    assert_eq!(
+        code(&s.on_text(&over, now)),
+        ("sio.packet_invalid".into(), false)
+    );
+
+    let mut s = joined(now);
+    s.on_text(r#"452-/admin,["file"]"#, now);
+    let half = SIO_MAX_ATTACHMENT_BYTES as usize / 2;
+    assert!(
+        s.on_binary(&Bytes::from(vec![0; half]), now)
+            .event
+            .is_none()
+    );
+    let step = s.on_binary(&Bytes::from(vec![0; half + 1]), now);
+    let Some(DialectEvent::End {
+        by: CloseBy::Error { error },
+        reconnect: false,
+    }) = step.event
+    else {
+        panic!("{step:?}");
+    };
+    assert_eq!(error.code, "ws.message_too_large");
+    let bytes = (SIO_MAX_ATTACHMENT_BYTES + 1).to_string();
+    assert_eq!(error.detail["bytes"], bytes);
+    assert_eq!(error.detail["max"], SIO_MAX_ATTACHMENT_BYTES.to_string());
+}
+
+#[test]
+fn large_attachment_previews_only_its_leading_bytes() {
+    let now = Instant::now();
+    let mut s = joined(now);
+    s.on_text(r#"451-/admin,["file",{"_placeholder":true,"num":0}]"#, now);
+    let step = s.on_binary(&Bytes::from(vec![7; 1_000_000]), now);
+    let preview: Value = serde_json::from_str(&step.rows[0].preview).unwrap();
+    let binary = &preview[0]["_binary"];
+    assert_eq!(binary["size"], 1_000_000);
+    assert_eq!(binary["base64"].as_str().unwrap().len(), PREVIEW_BYTES);
+}
+
+#[test]
+fn ping_interval_plus_timeout_overflow_does_not_panic() {
+    let now = Instant::now();
+    let mut s = SioState::new("/".into(), None, Duration::from_secs(5));
+    s.start(now);
+    let open = format!(
+        r#"0{{"sid":"e-1","pingInterval":{},"pingTimeout":1}}"#,
+        u64::MAX
+    );
+    assert_eq!(texts(&s.on_text(&open, now)), ["40"]);
+    s.on_text(r#"40{"sid":"s-1"}"#, now);
+    assert_eq!(texts(&s.on_text("2", now)), ["3"]);
+    // Saturated: no ping timeout within any real wait.
+    assert!(
+        s.deadline()
+            .is_none_or(|at| at > now + Duration::from_secs(3600))
+    );
+    assert!(s.on_tick(now + Duration::from_secs(3600)).event.is_none());
+}
+
+#[test]
+fn lost_connection_times_out_the_awaited_acks() {
+    let now = Instant::now();
+    let mut s = joined(now);
+    s.on_emit(&emit("slow", "[]", true), now).unwrap();
+    let rows: Vec<_> = (s.on_lost().iter())
+        .map(|r| (r.kind, r.ack_id, r.event.clone()))
+        .collect();
+    assert_eq!(
+        rows,
+        [(MessageKind::Ack, Some(1), Some("sio.ack_timeout".into()))]
+    );
+    assert!(s.on_lost().is_empty());
+}
+
+#[test]
+fn connect_error_message_is_cut() {
+    let now = Instant::now();
+    let mut s = SioState::new("/".into(), None, Duration::from_secs(5));
+    s.start(now);
+    s.on_text(OPEN, now);
+    let long = "x".repeat(5000);
+    let step = s.on_text(&format!(r#"44{{"message":"{long}"}}"#), now);
+    let Some(DialectEvent::End {
+        by: CloseBy::Error { error },
+        ..
+    }) = step.event
+    else {
+        panic!("{step:?}");
+    };
+    assert_eq!(error.detail["message"].chars().count(), 1024);
 }
 
 #[test]

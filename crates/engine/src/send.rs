@@ -141,10 +141,8 @@ pub(crate) struct Prepared {
     pub(crate) mcp: Option<McpSpec>,
     /// The interpolated GraphQL-over-WebSocket spec (`url`, `init_payload`), for the
     /// dialect sessions.
-    #[allow(dead_code)]
     pub(crate) graphql_ws: Option<GraphqlWsSpec>,
     /// The interpolated Socket.IO spec (`auth`), for the dialect sessions.
-    #[allow(dead_code)]
     pub(crate) socketio: Option<SocketioSpec>,
 }
 

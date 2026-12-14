@@ -8,7 +8,7 @@ pub(crate) mod history;
 mod socketio;
 
 use std::collections::{HashMap, VecDeque};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -19,9 +19,10 @@ use futures_util::{SinkExt, StreamExt};
 use sendrook_http::sse::{MAX_EVENT_BYTES, Parser, SseEvent};
 use sendrook_http::{HttpError, Io, ws};
 use sendrook_model::{
-    CloseBy, Diagnostic, ErrorInfo, HeaderOrigin, Id, MessageBody, MessageDir, MessageFormat,
-    MessageKind, OutgoingMessage, RequestKind, ResolvedHeader, Response, ResponseBody, SendContext,
-    SessionCmd, SessionEvent, SessionHandshake, SessionMessage, SioEmit, Size,
+    CloseBy, Diagnostic, ErrorInfo, GraphqlWsProtocol, HeaderOrigin, Id, MessageBody, MessageDir,
+    MessageFormat, MessageKind, OutgoingMessage, RequestKind, ResolvedHeader, Response,
+    ResponseBody, SendContext, SessionCmd, SessionEvent, SessionHandshake, SessionMessage, SioEmit,
+    Size,
 };
 use tokio::sync::{mpsc, oneshot};
 use tokio_tungstenite::WebSocketStream;
@@ -42,7 +43,7 @@ use crate::send::Prepared;
 use crate::send::{Prepare, SendScope};
 use crate::vars::ancestry_of;
 use crate::{Engine, EngineError};
-use dialect::{Dialect, DialectEvent, Kind, Step, WsOut};
+use dialect::{Dialect, DialectEvent, Kind, Row, Step, WsOut};
 use graphql_ws::GqlState;
 use sendrook_model::ResolvedBody;
 use socketio::SioState;
@@ -394,6 +395,7 @@ fn shown(binary: bool, data: &[u8], max: usize) -> (String, usize) {
 enum Setup {
     Plain,
     GraphqlWs {
+        protocol: GraphqlWsProtocol,
         init_payload: Option<String>,
         payload: String,
     },
@@ -434,6 +436,7 @@ fn dialect_setup(p: &mut Prepared, kind: Kind) -> Result<Setup, EngineError> {
                 origin: HeaderOrigin::auto(),
             });
             Ok(Setup::GraphqlWs {
+                protocol: spec.protocol,
                 init_payload,
                 payload,
             })
@@ -467,6 +470,8 @@ fn dialect_setup(p: &mut Prepared, kind: Kind) -> Result<Setup, EngineError> {
 struct Tags {
     /// Shown instead of the bytes.
     preview: Option<String>,
+    /// The wire size when it is more than the bytes.
+    size: Option<u64>,
     sse_event: Option<String>,
     sse_id: Option<String>,
     event: Option<String>,
@@ -501,6 +506,8 @@ struct Run {
     last_event_id: Mutex<Option<String>>,
     /// The protocol over the current WebSocket.
     dialect: Dialect,
+    /// Reconnect attempts since the session last opened: the back-off step.
+    attempts: AtomicU32,
 }
 
 impl Run {
@@ -538,7 +545,7 @@ impl Run {
             at_unix_us,
             kind,
             preview,
-            size: data.len() as u64,
+            size: tags.size.unwrap_or(data.len() as u64),
             sse_event: tags.sse_event,
             sse_id: tags.sse_id,
             rpc: None,
@@ -599,29 +606,22 @@ impl Run {
                 return Some(End::Dropped);
             }
         }
-        for row in step.rows {
-            let tags = Tags {
-                preview: Some(row.preview),
-                event: row.event,
-                ack_id: row.ack_id,
-                op_id: row.op_id,
-                ..Tags::default()
-            };
-            (self.logged(row.dir, row.kind, false, Bytes::from(row.raw), tags)).await;
-        }
-        match step.event? {
-            DialectEvent::Open { .. } => {
-                if let Some(handshake) = pending.take() {
-                    let subprotocol = handshake.subprotocol.clone().unwrap_or_default();
-                    let graphql = matches!(self.dialect, Dialect::GraphqlWs(_));
-                    self.emit(SessionEvent::Open { handshake }).await;
-                    if graphql {
-                        let data = Bytes::from(subprotocol);
-                        (self.message(MessageDir::Info, MessageKind::Open, false, data)).await;
-                    }
+        // `Open` first, then the rows of the step that opened (as a plain WebSocket does).
+        if matches!(step.event, Some(DialectEvent::Open { .. })) {
+            self.attempts.store(0, Ordering::Relaxed);
+            if let Some(handshake) = pending.take() {
+                let subprotocol = handshake.subprotocol.clone().unwrap_or_default();
+                let graphql = matches!(self.dialect, Dialect::GraphqlWs(_));
+                self.emit(SessionEvent::Open { handshake }).await;
+                if graphql {
+                    let data = Bytes::from(subprotocol);
+                    (self.message(MessageDir::Info, MessageKind::Open, false, data)).await;
                 }
-                None
             }
+        }
+        self.rows(step.rows).await;
+        match step.event? {
+            DialectEvent::Open { .. } => None,
             DialectEvent::End {
                 reconnect: true, ..
             } if self.reconnect => Some(End::Dropped),
@@ -629,6 +629,21 @@ impl Run {
                 let (code, reason) = closed.unzip();
                 Some(End::Closed(code, reason.filter(|r| !r.is_empty()), by))
             }
+        }
+    }
+
+    /// Logs the rows of a dialect.
+    async fn rows(&self, rows: Vec<Row>) {
+        for row in rows {
+            let tags = Tags {
+                preview: Some(row.preview),
+                size: Some(row.size),
+                event: row.event,
+                ack_id: row.ack_id,
+                op_id: row.op_id,
+                ..Tags::default()
+            };
+            (self.logged(row.dir, row.kind, false, Bytes::from(row.raw), tags)).await;
         }
     }
 
@@ -660,6 +675,7 @@ impl Run {
             // A dialect opens once its own handshake completes.
             let mut pending = None;
             if self.dialect.is_plain() {
+                self.attempts.store(0, Ordering::Relaxed);
                 // The open row reads the subprotocol the server agreed to (empty when none).
                 let subprotocol = Bytes::from(handshake.subprotocol.clone().unwrap_or_default());
                 self.emit(SessionEvent::Open { handshake }).await;
@@ -672,6 +688,10 @@ impl Run {
                 Conn::Ws(mut ws) => self.pump(&mut ws, &mut cmds, &mut pending).await,
                 Conn::Sse(mut chunks) => self.pump_sse(&mut chunks, &mut cmds).await,
             };
+            if matches!(end, End::Dropped) {
+                let lost = self.dialect.on_lost();
+                self.rows(lost).await;
+            }
             match end {
                 End::Closed(code, reason, by) => break (code, reason, by),
                 End::Dropped if self.reconnect => match self.redial(&mut cmds).await {
@@ -703,15 +723,14 @@ impl Run {
     }
 
     /// Reconnects after a lost connection until it gets a response, the user
-    /// disconnects or the session is cancelled. WebSocket backs off 1, 2, 4 … 30 s; SSE
-    /// waits the latest `retry` of the server.
+    /// disconnects or the session is cancelled. WebSocket backs off 1, 2, 4 … 30 s, from
+    /// 1 s again only once the session opened; SSE waits the latest `retry` of the server.
     async fn redial(
         &self,
         cmds: &mut mpsc::Receiver<Cmd>,
     ) -> Result<Connected, (Option<u16>, Option<String>, CloseBy)> {
-        let mut attempt = 0u32;
         loop {
-            attempt += 1;
+            let attempt = self.attempts.fetch_add(1, Ordering::Relaxed) + 1;
             let delay_ms = match self.kind {
                 RequestKind::Sse => self.retry_ms.load(Ordering::Relaxed),
                 _ => 1000 * BACKOFF_S[(attempt as usize - 1).min(BACKOFF_S.len() - 1)],
@@ -918,6 +937,11 @@ impl Run {
                         self.message(MessageDir::Received, MessageKind::Close, false, data).await;
                         // Sends the close reply tungstenite queued.
                         let _ = ws.flush().await;
+                        // A Socket.IO server that closes the transport (a restart) is a
+                        // lost connection; only its `41` closes the session.
+                        if matches!(self.dialect, Dialect::Socketio(_)) && self.reconnect {
+                            return End::Dropped;
+                        }
                         let by = match self.dialect.server_close(code, &reason) {
                             Some(e) => CloseBy::Error { error: info(&e) },
                             None => CloseBy::Server,
@@ -1098,6 +1122,7 @@ impl Engine {
             retry_ms: AtomicU64::new(SSE_DEFAULT_RETRY_MS),
             last_event_id: Mutex::new(None),
             dialect: Dialect::Plain,
+            attempts: AtomicU32::new(0),
         };
         self.handle.spawn(run.drive(connected, inbox));
         Ok(SessionHandle::new(
@@ -1261,11 +1286,15 @@ impl Engine {
         let dialect = match setup {
             Setup::Plain => Dialect::Plain,
             Setup::GraphqlWs {
+                protocol,
                 init_payload,
                 payload,
             } => {
-                // No subprotocol in the 101: graphql-transport-ws.
-                let legacy = subprotocol.as_deref() == Some("graphql-ws");
+                // No subprotocol in the 101: the one asked for, graphql-transport-ws on auto.
+                let legacy = match subprotocol.as_deref() {
+                    Some(agreed) => agreed == "graphql-ws",
+                    None => protocol == GraphqlWsProtocol::Legacy,
+                };
                 Dialect::GraphqlWs(GqlState::new(legacy, init_payload, payload))
             }
             Setup::Socketio {
