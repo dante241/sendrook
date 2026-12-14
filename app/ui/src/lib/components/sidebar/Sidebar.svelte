@@ -36,7 +36,7 @@
   import ItemConfigDialog from '../config/ItemConfigDialog.svelte';
   import { matchFilter, splitByRanges, type FilterMatch } from './filter';
 
-  const REQUEST_KINDS: readonly RequestKind[] = ['http', 'graphql', 'websocket', 'sse'];
+  const REQUEST_KINDS: readonly RequestKind[] = ['http', 'graphql', 'websocket', 'sse', 'grpc', 'mcp'];
 
   // The sidebar: section switcher, request filter, and the request tree with expand/collapse,
   // multi-selection, inline rename, context menu, drag and drop.

@@ -59,7 +59,7 @@
   import { docsTarget, treeSelection, view } from './lib/stores/view';
   import { findNode, newRequestName, requestKindOf, workspace } from './lib/stores/workspace';
   import { connect as connectSession, disconnect as disconnectSession, sessions } from './lib/stores/session';
-  import { loadGraphqlEditor, loadRealtimeEditor, sendComposer } from './lib/components/protocols';
+  import { loadGraphqlEditor, loadGrpcEditor, loadMcpEditor, loadRealtimeEditor, sendComposer } from './lib/components/protocols';
   import { dropTrustQuestion, sendWithTrust, trustQuestion } from './lib/trust';
   import { listenDrop, type DropEvent } from './lib/import/drop';
   import { APPEARANCE_CHANGED, applyPlatform, revealWindow } from './lib/styles/appearance';
@@ -888,7 +888,7 @@
             response={$inspector ? response : undefined}
           />
         {:else}
-          {#await kind === 'graphql' ? loadGraphqlEditor() : loadRealtimeEditor() then Editor}
+          {#await kind === 'graphql' ? loadGraphqlEditor() : kind === 'grpc' ? loadGrpcEditor() : kind === 'mcp' ? loadMcpEditor() : loadRealtimeEditor() then Editor}
             <Editor id={requestId} tabId={tab} initial={shown.draft} response={$inspector ? response : undefined} />
           {/await}
         {/if}

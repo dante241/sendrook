@@ -353,7 +353,7 @@ describe('send and cancel by kind', () => {
 });
 
 describe('kind from the HTTP pop-ups', () => {
-  const KINDS = ['http', 'graphql', 'websocket', 'sse'] as const;
+  const KINDS = ['http', 'graphql', 'websocket', 'sse', 'grpc', 'mcp'] as const;
 
   function selectOf(testid: string): HTMLSelectElement {
     const el = one(testid)!;
@@ -369,7 +369,7 @@ describe('kind from the HTTP pop-ups', () => {
     await fireEvent.change(select, { target: { value: option.value } });
   }
 
-  it('ac20_d_method_popup_lists_the_four_kinds_after_the_methods', async () => {
+  it('ac20_d_method_popup_lists_the_six_kinds_after_the_methods', async () => {
     await boot();
     await paneOf(JSON_REQ);
     const labels = Array.from(selectOf('method-select').options).map((o) => o.textContent?.trim() ?? '');

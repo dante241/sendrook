@@ -52,7 +52,7 @@
   type Section = 'query' | 'variables' | 'headers' | 'auth' | 'scripts' | 'settings' | 'docs';
   type GraphqlBody = Extract<Body_Deserialize, { type: 'graphql' }>;
 
-  const REQUEST_KINDS: readonly RequestKind[] = ['http', 'graphql', 'websocket', 'sse'];
+  const REQUEST_KINDS: readonly RequestKind[] = ['http', 'graphql', 'websocket', 'sse', 'grpc', 'mcp'];
   /** Typing settles this long before the text is sent to the draft. */
   const EDIT_DELAY_MS = 300;
   /** From this window width the docs sit in an aside beside the editor; below, behind the Docs tab. */
@@ -133,8 +133,11 @@
     })),
   );
 
-  // Short labels (`GQL`), as the method pop-up of an HTTP request shows `GET`.
-  const kindOptions = $derived(REQUEST_KINDS.map((k) => ({ value: k, label: k === 'http' ? t('request-kind-http') : kindLook(k, '').short })));
+  // The face reads the badge label (`GQL`), as the method pop-up of an HTTP request shows `GET`; the
+  // other kinds are spelled out, as in that pop-up.
+  const kindOptions = $derived(
+    REQUEST_KINDS.map((k) => ({ value: k, label: k === 'graphql' ? kindLook(k, '').short : t(`request-kind-${k}`) })),
+  );
   const operationOptions = $derived.by(() => {
     const named = [...new Map(operations.filter((o) => o.name).map((o) => [o.name, o])).values()];
     const options = named.map((o) => ({ value: o.name, label: `${o.type} ${o.name}`, disabled: false }));

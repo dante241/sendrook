@@ -21,7 +21,7 @@ const COUNTRIES = id('R1');
 const JSON_REQ = id('R2');
 const CREATED = id('R9');
 
-const KINDS = ['http', 'graphql', 'websocket', 'sse'] as const;
+const KINDS = ['http', 'graphql', 'websocket', 'sse', 'grpc', 'mcp'] as const;
 
 function requests(): Record<string, Json> {
   return {
@@ -106,7 +106,7 @@ beforeEach(() => setLang('en'));
 afterEach(() => setLang('en'));
 
 describe('New Request submenu', () => {
-  it('ac20_a_plus_button_offers_the_four_kinds_and_graphql_creates_and_opens_it', async () => {
+  it('ac20_a_plus_button_offers_the_six_kinds_and_graphql_creates_and_opens_it', async () => {
     await boot();
     await fireEvent.click(await row(PROTOCOLS));
     const before = menus.length;
@@ -128,7 +128,7 @@ describe('New Request submenu', () => {
     await waitFor(() => expect(opened()).toContain(CREATED));
   });
 
-  it('ac20_a_right_click_new_request_offers_the_four_kinds', async () => {
+  it('ac20_a_right_click_new_request_offers_the_six_kinds', async () => {
     await boot();
     const { menu } = await openMenu(await row(PROTOCOLS));
     const sub = submenuWith(
@@ -183,7 +183,7 @@ describe('palette New Request commands', () => {
 describe('Request Kind submenu', () => {
   const ids = KINDS.map((k) => `ctx-request-kind-${k}`);
 
-  it('ac20_c_request_row_offers_the_four_kinds_with_the_current_one_checked', async () => {
+  it('ac20_c_request_row_offers_the_six_kinds_with_the_current_one_checked', async () => {
     await boot();
     const { menu } = await openMenu(await row(COUNTRIES));
     const sub = submenuWith(menu.items, ids);

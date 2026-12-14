@@ -25,6 +25,10 @@ export const loadGraphqlEditor = loader(() => import('./GraphqlEditor.svelte'));
 
 export const loadRealtimeEditor = loader(() => import('./RealtimeEditor.svelte'));
 
+export const loadGrpcEditor = loader(() => import('./GrpcEditor.svelte'));
+
+export const loadMcpEditor = loader(() => import('./McpEditor.svelte'));
+
 /** The composer of each tab, so Send (Mod+Enter) sends what it holds. */
 const composers = new Map<string, () => Promise<void>>();
 
