@@ -1,15 +1,22 @@
 //! The graphql-ws (graphql-transport-ws and legacy graphql-ws) client state machine: pure, no IO.
-#![allow(dead_code)]
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
-use sendrook_model::SioEmit;
+use sendrook_model::{CloseBy, MessageDir, MessageKind};
+use serde_json::Value;
 
-use super::dialect::Step;
+use super::dialect::{DialectEvent, Row, Step, WsOut};
+use super::info;
 use crate::EngineError;
 
 #[cfg(test)]
 mod tests;
+
+/// How long the server has to answer `connection_init` with `connection_ack`.
+pub(crate) const GQL_ACK_WAIT: Duration = Duration::from_secs(10);
+
+/// The id of the session's one operation.
+const OP_ID: &str = "1";
 
 /// The state of one session.
 #[derive(Debug, Default)]
@@ -20,6 +27,10 @@ pub(crate) struct GqlState {
     init_payload: Option<String>,
     /// The operation: JSON `{query, variables?, operationName?}`.
     payload: String,
+    /// When `connection_ack` is due, while it is awaited.
+    ack_due: Option<Instant>,
+    /// The operation was sent and not yet stopped.
+    subscribed: bool,
 }
 
 impl GqlState {
@@ -29,43 +40,159 @@ impl GqlState {
             legacy,
             init_payload,
             payload,
+            ..GqlState::default()
         }
     }
 
-    /// After the WebSocket opened.
+    /// After the WebSocket opened: `connection_init`, then the wait for its ack.
     pub(crate) fn start(&mut self, now: Instant) -> Step {
-        let _ = now;
-        Step::default()
+        let frame = match &self.init_payload {
+            // Checked to be a JSON object before the network.
+            Some(payload) => format!(r#"{{"type":"connection_init","payload":{payload}}}"#),
+            None => r#"{"type":"connection_init"}"#.to_owned(),
+        };
+        self.ack_due = Some(now + GQL_ACK_WAIT);
+        let mut step = Step::default();
+        send(&mut step, frame, MessageKind::Text, "connection_init", None);
+        step
     }
 
     pub(crate) fn on_text(&mut self, text: &str, now: Instant) -> Step {
-        let _ = (text, now);
-        Step::default()
+        let _ = now;
+        let mut step = Step::default();
+        let frame: Value = serde_json::from_str(text).unwrap_or_default();
+        let kind = frame["type"].as_str().unwrap_or_default();
+        let op_id = frame["id"].as_str().map(str::to_owned);
+        let mut row = Row {
+            dir: MessageDir::Received,
+            kind: MessageKind::Text,
+            preview: text.to_owned(),
+            raw: text.to_owned(),
+            event: Some(kind.to_owned()).filter(|k| !k.is_empty()),
+            ack_id: None,
+            op_id,
+        };
+        match kind {
+            "next" | "data" => {
+                row.kind = MessageKind::Data;
+                row.preview = frame["payload"].to_string();
+            }
+            "ping" | "ka" => row.kind = MessageKind::Ping,
+            "pong" => row.kind = MessageKind::Pong,
+            _ => {}
+        }
+        step.rows.push(row);
+        match kind {
+            "connection_ack" if self.ack_due.take().is_some() => {
+                let verb = if self.legacy { "start" } else { "subscribe" };
+                let frame = format!(
+                    r#"{{"id":"{OP_ID}","type":"{verb}","payload":{}}}"#,
+                    self.payload
+                );
+                send(&mut step, frame, MessageKind::Text, verb, Some(OP_ID));
+                self.subscribed = true;
+                step.event = Some(DialectEvent::Open { sid: None });
+            }
+            "ping" if !self.legacy => {
+                let pong = r#"{"type":"pong"}"#.to_owned();
+                send(&mut step, pong, MessageKind::Pong, "pong", None);
+            }
+            "complete" => self.end(&mut step, CloseBy::Server),
+            "error" | "connection_error" => {
+                let error = EngineError::GraphqlSubscriptionError {
+                    message: message(&frame["payload"]),
+                };
+                self.end(
+                    &mut step,
+                    CloseBy::Error {
+                        error: info(&error),
+                    },
+                );
+            }
+            _ => {}
+        }
+        step
     }
 
+    /// graphql-ws speaks text only: binary frames are ignored.
     pub(crate) fn on_binary(&mut self, data: &[u8], now: Instant) -> Step {
         let _ = (data, now);
         Step::default()
     }
 
-    pub(crate) fn on_emit(&mut self, emit: &SioEmit, now: Instant) -> Result<Step, EngineError> {
-        let _ = (emit, now);
-        Ok(Step::default())
-    }
-
-    /// After the WebSocket closed.
+    /// The user closes the session: `complete` (legacy: `stop`) for a running
+    /// operation; the session writes the close frame (1000 by default).
     pub(crate) fn on_close(&mut self) -> Step {
-        Step::default()
+        self.ack_due = None;
+        let mut step = Step::default();
+        if std::mem::take(&mut self.subscribed) {
+            let verb = if self.legacy { "stop" } else { "complete" };
+            let frame = format!(r#"{{"id":"{OP_ID}","type":"{verb}"}}"#);
+            send(&mut step, frame, MessageKind::Text, verb, Some(OP_ID));
+        }
+        step
     }
 
-    /// At [`Self::deadline`].
+    /// At [`Self::deadline`]: no `connection_ack` in time.
     pub(crate) fn on_tick(&mut self, now: Instant) -> Step {
-        let _ = now;
-        Step::default()
+        let mut step = Step::default();
+        if self.ack_due.is_some_and(|due| due <= now) {
+            self.ack_due = None;
+            let error = EngineError::GraphqlAckTimeout {
+                ms: GQL_ACK_WAIT.as_millis() as u64,
+            };
+            self.end(
+                &mut step,
+                CloseBy::Error {
+                    error: info(&error),
+                },
+            );
+        }
+        step
     }
 
     /// When `on_tick` is next due.
     pub(crate) fn deadline(&self) -> Option<Instant> {
-        None
+        self.ack_due
+    }
+
+    /// The protocol ended the session: close 1000, never reconnect.
+    fn end(&mut self, step: &mut Step, by: CloseBy) {
+        self.subscribed = false;
+        step.out.push(WsOut::Close(1000, String::new()));
+        step.event = Some(DialectEvent::End {
+            by,
+            reconnect: false,
+        });
+    }
+}
+
+/// Writes `frame` and logs it as a sent `kind` row of type `event`.
+fn send(step: &mut Step, frame: String, kind: MessageKind, event: &str, op_id: Option<&str>) {
+    step.rows.push(Row {
+        dir: MessageDir::Sent,
+        kind,
+        preview: frame.clone(),
+        raw: frame.clone(),
+        event: Some(event.to_owned()),
+        ack_id: None,
+        op_id: op_id.map(str::to_owned),
+    });
+    step.out.push(WsOut::Text(frame));
+}
+
+/// The message of an error payload: `{message}` (legacy), `[{message}, …]` (modern,
+/// joined by `; `), a string, or else the payload as JSON.
+fn message(payload: &Value) -> String {
+    match payload {
+        Value::String(s) => s.clone(),
+        Value::Object(o) => match o.get("message") {
+            Some(Value::String(m)) => m.clone(),
+            _ => payload.to_string(),
+        },
+        Value::Array(errors) if !errors.is_empty() => {
+            (errors.iter()).map(message).collect::<Vec<_>>().join("; ")
+        }
+        _ => payload.to_string(),
     }
 }
