@@ -762,9 +762,10 @@ impl Engine {
     ) -> Result<(ExecutionResult, Ran), EngineError> {
         let limits = self.shared.options.script_limits;
         let script_cancel = cancel.clone();
-        let prepared = self
-            .prepare(id, ctx, files, &cancel, tab, plan, parsed, gate, scope)
-            .await?;
+        // Boxed: inline, this ~30 KB future is copied into every frame up the send
+        // chain, which overflows a debug thread's 2 MiB stack.
+        let prepared =
+            Box::pin(self.prepare(id, ctx, files, &cancel, tab, plan, parsed, gate, scope)).await?;
         let Prepared {
             request,
             opts,
