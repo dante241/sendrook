@@ -2,7 +2,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use prost_reflect::DescriptorPool;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::{proto, skeleton};
 
