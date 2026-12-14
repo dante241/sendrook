@@ -52,12 +52,13 @@ Luật AR-01/03 được kiểm bằng test `cargo metadata` trong CI (fail nế
 Workspace { id, name, format_version, settings }
  └─ Collection { id, name, auth?, scripts, variables }
      └─ Item = Folder { id, name, auth?, scripts, variables, children: [Item] }
-             | Request { id, name, kind, method, url, params, headers, body, auth?, scripts, settings }
+             | Request { id, name, kind, method, url, params, headers, body, auth?, scripts, settings,
+                         realtime?, grpc?, mcp?, graphql_ws?, socketio? }
 Environment { id, name, variables: [Variable] }
 Variable { key, value, enabled, secret: bool, description? }
 Auth = Inherit | None | Basic | Bearer | ApiKey | Digest | OAuth2 { grant, ... }
-Body = None | Raw { lang, text } | FormUrlEncoded [..] | Multipart [..] | Binary { path } | GraphQL { query, variables }
-RequestKind = Http | GraphQL | WebSocket | Sse | Grpc
+Body = None | Raw { lang, text } | FormUrlEncoded [..] | Multipart [..] | Binary { path } | GraphQL { query, variables, operation_name }
+RequestKind = Http | GraphQL | WebSocket | Sse | Grpc | Mcp | Socketio
 ```
 
 | ID | Luật |

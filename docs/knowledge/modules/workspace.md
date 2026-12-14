@@ -103,7 +103,7 @@ assertions:
 ## Protocols + `format_version: 7`
 ```yaml
 # collections/team-api/countries.req.yaml
-kind: graphql               # http (default, not written) | graphql | websocket | sse | grpc | mcp
+kind: graphql               # http (default, not written) | graphql | websocket | sse | grpc | mcp | socketio
 method: POST
 url: https://countries.example/graphql
 body:
@@ -152,8 +152,40 @@ mcp:
     arguments: '{"pattern": "*.md"}'
 ```
 - `grpc` / `mcp` are plain serde fields of `Request` (`GrpcSpec`, `McpSpec`, [model.md](model.md#request-kinds--live-sessions-protocolrs)); each keeps unknown keys in `extra`.
-- `CURRENT_FORMAT_VERSION` = 8. The version a kind needs is `RequestKind::min_format_version` (7 for GraphQL / WebSocket / SSE, 8 for gRPC / MCP); `kinds_format_version` takes the highest over every request and `save` raises the manifest to it (`RPC_FORMAT_VERSION` = 8). It is keyed on `kind`, not on the blocks: a `grpc:` / `mcp:` block left on a request turned back into HTTP does not raise the version (the block is kept for switching back).
+- The version a kind needs is `RequestKind::min_format_version` (7 for GraphQL / WebSocket / SSE, 8 for gRPC / MCP, 9 for Socket.IO); `kinds_format_version` takes the highest over every request and `save` raises the manifest to it (`RPC_FORMAT_VERSION` = 8). It is keyed on `kind`, not on the blocks: a `grpc:` / `mcp:` block left on a request turned back into HTTP does not raise the version (the block is kept for switching back).
 - An app older than format 8 opens such a workspace read-only (`workspace.format_too_new` on save).
+
+## Socket.IO, GraphQL subscriptions + `format_version: 9`
+```yaml
+# collections/live/notifications.req.yaml
+kind: socketio
+url: '{{sioUrl}}/admin'          # the URL path is the namespace
+socketio:
+  path: /socket.io/              # written only when set; empty = /socket.io/
+  auth: '{"token": "{{apiKey}}"}' # JSON object text sent with CONNECT, may hold templates
+  listeners: [notify]
+  messages:                      # saved emits
+    - name: join
+      event: join
+      args: '["room-1"]'         # JSON array text, no templates
+      ack: true
+  reconnect: false               # written only when set; absent = on
+---
+# collections/live/prices.req.yaml
+kind: graphql
+method: POST
+url: https://api.example.com/graphql
+body:
+  type: graphql
+  query: "subscription OnPrice { price { value } }"
+graphql_ws:                      # any kind may carry it; only a subscription uses it
+  url: wss://api.example.com/graphql # empty = the request URL with ws/wss
+  protocol: legacy               # auto (default, not written) | transport_ws | legacy
+  init_payload: '{"authorization": "Bearer {{apiKey}}"}'
+```
+- `socketio` / `graphql_ws` are plain serde fields of `Request` (`SocketioSpec`, `GraphqlWsSpec`, [model.md](model.md#request-kinds--live-sessions-protocolrs)); each keeps unknown keys in `extra`.
+- `CURRENT_FORMAT_VERSION` = 9. `save` raises the manifest to `WS_DIALECTS_FORMAT_VERSION` (9) for a `kind: socketio` request (through `kinds_format_version`) or for any request with a `graphql_ws` block (`uses_graphql_ws`, whatever its kind: a GraphQL subscription itself needs no more than 7). Raise-only: removing the last one leaves 9.
+- An app older than format 9 opens such a workspace read-only (`workspace.format_too_new` on save).
 
 ## Want to change X → touch
 | Want | Change |
@@ -165,7 +197,7 @@ mcp:
 | New warning | build a `Diagnostic` with a stable code + args → `WARNING_CODES` + `errors.ftl` (see [i18n.md](i18n.md)) |
 | Where dropped files go | a `TrashBin` impl passed to `save_with` (the engine holds it, see [engine.md](engine.md)) |
 | New script field | `Scripts` (model, [model.md](model.md)) → `uses_scripts` if it needs format 5 → `NodeFile.scripts` for containers |
-| New request kind / protocol field | model `RequestKind` (+ its `min_format_version`) / `RealtimeSpec` / `GrpcSpec` / `McpSpec` (keep `extra`) — a field inside an existing kind needs no new version; a new kind that older apps cannot read needs a new `*_FORMAT_VERSION`, `CURRENT_FORMAT_VERSION` bumped and its `min_format_version`; add to `uses_protocols` only when the new thing can appear on an HTTP request |
+| New request kind / protocol field | model `RequestKind` (+ its `min_format_version`) / `RealtimeSpec` / `GrpcSpec` / `McpSpec` / `SocketioSpec` / `GraphqlWsSpec` (keep `extra`) — a field inside an existing kind's block needs no new version; a new kind that older apps cannot read needs a new `*_FORMAT_VERSION` (like `WS_DIALECTS_FORMAT_VERSION`), `CURRENT_FORMAT_VERSION` bumped and its `min_format_version`; a new block any kind may carry needs its own `uses_*` check in `save_with` (like `uses_graphql_ws`); add to `uses_protocols` only when the new thing can appear on an HTTP request |
 | New assertion field / target | `Assertion` / `AssertTarget` (model; keep `extra`) — format 6 already covers any row; a new on-disk meaning needs a new `*_FORMAT_VERSION` + `uses_*` check in `save_with` |
 
 ## Traps
