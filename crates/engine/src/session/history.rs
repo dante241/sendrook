@@ -60,15 +60,32 @@ impl Entry {
         }
     }
 
-    /// Appends the line of `m` (raw bytes `data`): JSON text masked, binary as base64.
+    /// Appends the line of `m` (raw bytes `data`): JSON text masked, binary as base64;
+    /// a dialect's `event`, `ack_id` and `op_id` when the message has them.
     pub(crate) fn push(&mut self, m: &SessionMessage, binary: bool, data: &[u8]) {
         let mut text = shown(binary, data, self.max).0;
         if !binary && let Some(masked) = mask_json(text.as_bytes(), false) {
             text = String::from_utf8_lossy(&masked).into_owned();
         }
         self.learned.scrub_in_place(&mut text);
+        let mut tags = String::new();
+        if let Some(event) = &m.event {
+            tags += &format!(
+                ",\"event\":{}",
+                serde_json::to_string(event).unwrap_or_default()
+            );
+        }
+        if let Some(ack_id) = m.ack_id {
+            tags += &format!(",\"ack_id\":{ack_id}");
+        }
+        if let Some(op_id) = &m.op_id {
+            tags += &format!(
+                ",\"op_id\":{}",
+                serde_json::to_string(op_id).unwrap_or_default()
+            );
+        }
         let line = format!(
-            "{{\"seq\":{},\"dir\":{},\"at\":{},\"kind\":{},\"size\":{},\"text\":{}}}",
+            "{{\"seq\":{},\"dir\":{},\"at\":{},\"kind\":{},\"size\":{}{tags},\"text\":{}}}",
             m.seq,
             serde_json::to_string(&m.dir).unwrap_or_default(),
             m.at_unix_us,

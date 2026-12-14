@@ -1284,7 +1284,11 @@ impl Engine {
                 timing: timing.clone(),
                 warnings: warnings.clone(),
             };
-            history::Entry::new(sending, seen, keep, head)
+            let mut entry = history::Entry::new(sending, seen, keep, head);
+            // The secret values of the request, `init_payload` and `auth` included,
+            // masked from the first line on.
+            entry.learn(&p.secrets);
+            entry
         });
         let handshake = SessionHandshake {
             sent,
