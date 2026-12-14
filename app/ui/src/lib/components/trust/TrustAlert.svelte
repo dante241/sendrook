@@ -23,6 +23,8 @@
       .join(', '),
   );
 
+  const commands = $derived(trust.census.commands ?? 0);
+
   function onkeydown(e: KeyboardEvent) {
     // Return picks Trust unless the focus is on another answer, which Return presses itself.
     const on = (e.target as HTMLElement).closest('button');
@@ -51,10 +53,15 @@
       <span class="badge"><Icon name="triangle-alert" size={16} label={t('trust-badge')} onTile /></span>
     </span>
   {/snippet}
-  <p class="body" data-testid="trust-alert-body">
-    {t('trust-body', { origin: trust.origin, total: trust.census.total, parts })}
-  </p>
-  <p class="hint">{t('trust-hint')}</p>
+  <!-- Scripts and local MCP commands are counted apart; a count of zero is not mentioned. -->
+  <div class="body" data-testid="trust-alert-body">
+    {#if trust.census.total > 0 || commands === 0}
+      <p>{t('trust-body', { origin: trust.origin, total: trust.census.total, parts })}</p>
+    {/if}
+    {#if commands > 0}<p>{t('trust-part-commands', { count: commands })}</p>{/if}
+  </div>
+  {#if trust.census.total > 0 || commands === 0}<p class="hint">{t('trust-hint')}</p>{/if}
+  {#if commands > 0}<p class="hint">{t('trust-hint-commands')}</p>{/if}
 </Alert>
 
 <style>
@@ -82,6 +89,14 @@
     margin: 0;
     font-size: var(--fs-small);
     line-height: var(--lh-relaxed);
+  }
+  .body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s1);
+  }
+  .body p {
+    margin: 0;
   }
   .hint {
     color: var(--fg-2);

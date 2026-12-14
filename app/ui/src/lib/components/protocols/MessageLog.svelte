@@ -3,7 +3,8 @@
   // bottom, and the selected message in full beside it. The `realtime` variant (WebSocket, SSE) reads
   // direction, time, message and size, with a text filter, a direction switch and Clear (the view and
   // the engine's log); the `grpc` variant reads `#`, message and `+ms` (the time since the row before,
-  // the first row's since `origin`), its end row the call's final status. The owner may add a foot
+  // the first row's since `origin`), its end row the call's final status; the `jsonrpc` variant (MCP)
+  // reads direction, method or a summary of the answer, id and ms. The owner may add a foot
   // under the rows (the composer) and a side part under the message (Connection); the aside shows as
   // soon as it has either.
   import { untrack, type Snippet } from 'svelte';
@@ -40,6 +41,7 @@
 
   let { tabId, rows, closed = null, clear: clearAll, onClear, foot, side, variant = 'realtime', origin = null }: Props = $props();
   const grpc = $derived(variant === 'grpc');
+  const jsonrpc = $derived(variant === 'jsonrpc');
 
   type Dir = 'all' | 'sent' | 'received';
   const DIRS = [
@@ -104,6 +106,23 @@
     return { lines: prettyBody(data).split('\n'), json };
   });
 
+  /** `jsonrpc`: the method (with the called name) of a request, `result · <first key>` / `error · <code>` of an answer. */
+  function summary(m: SessionMessage): string {
+    if (m.kind !== 'rpc') return text(m);
+    let body: { params?: { name?: unknown }; result?: unknown } | null = null;
+    try {
+      body = JSON.parse(m.preview);
+    } catch {
+      // A preview cut short: the method and id still read.
+    }
+    const method = m.rpc?.method;
+    if (method) return typeof body?.params?.name === 'string' ? `${method} ${body.params.name}` : method;
+    if (m.rpc?.error_code != null) return `error · ${m.rpc.error_code}`;
+    const result = body?.result;
+    const first = result && typeof result === 'object' ? Object.keys(result)[0] : undefined;
+    return first ? `result · ${first}` : 'result · …';
+  }
+
   function text(m: SessionMessage): string {
     if (m.dir !== 'info') return m.preview;
     if (m.kind === 'open') return t('realtime-log-open', { agreed: m.preview ? 'yes' : 'no', protocol: m.preview });
@@ -114,6 +133,8 @@
 
   async function select(m: SessionMessage) {
     selectedSeq = m.seq;
+    // `jsonrpc` keeps the narrow log column of the MCP editor: the row's title holds the whole line.
+    if (jsonrpc) return;
     try {
       const body = await ipc.call('session_message', { tabId, seq: m.seq });
       if (selectedSeq === m.seq) detail = { message: m, body };
@@ -143,9 +164,9 @@
   }
 </script>
 
-<div class={['log', grpc && 'grpc']} data-testid="message-log" data-variant={variant}>
+<div class={['log', grpc && 'grpc', jsonrpc && 'jsonrpc']} data-testid="message-log" data-variant={variant}>
   <div class="main">
-    {#if !grpc}
+    {#if variant === 'realtime'}
       <div class="bar">
         <span class="filter"
           ><SearchField bind:value={query} placeholderKey="realtime-log-filter" icon={false} testid="message-log-filter" /></span
@@ -160,6 +181,11 @@
         <span>#</span>
         <span>{t('grpc-tab-message')}</span>
         <span class="size">{t('grpc-log-col-delta')}</span>
+      {:else if jsonrpc}
+        <span></span>
+        <span>{t('mcp-log-col-method')}</span>
+        <span>{t('mcp-log-col-id')}</span>
+        <span class="size">{t('mcp-log-col-ms')}</span>
       {:else}
         <span></span>
         <span>{t('realtime-log-col-time')}</span>
@@ -195,6 +221,12 @@
               <span class="seq mono">{m.dir === 'info' ? '' : m.seq}</span>
               <span class={['text', m.dir !== 'info' && 'mono']} title={text(m)}>{text(m)}</span>
               <span class="size mono">{deltas.get(m.seq) ?? ''}</span>
+            {:else if jsonrpc}
+              {@const rpc = m.kind === 'rpc' ? m.rpc : null}
+              <span class="mark" aria-hidden="true">{MARK[m.dir]}</span>
+              <span class={['text', m.dir !== 'info' && 'mono']} title={m.preview || summary(m)}>{summary(m)}</span>
+              <span class="id mono">{rpc ? (rpc.id ?? '—') : ''}</span>
+              <span class="size mono">{rpc ? (rpc.elapsed_ms ?? '—') : ''}</span>
             {:else}
               <span class="mark" aria-hidden="true">{MARK[m.dir]}</span>
               <span class="time mono">{formatTime(m.at_unix_us, currentLang())}</span>
@@ -265,6 +297,16 @@
   .grpc .head,
   .grpc .row {
     grid-template-columns: calc(var(--s1) * 17) minmax(0, 1fr) calc(var(--s5) * 3);
+  }
+  /* `jsonrpc`: direction, method or summary, id, ms. */
+  .jsonrpc .head,
+  .jsonrpc .row {
+    grid-template-columns: calc(var(--s1) * 8.5) minmax(0, 1fr) calc(var(--s5) * 2) calc(var(--s5) * 2);
+  }
+  .id {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .grpc .row > .seq,
   .grpc .head > :first-child {
