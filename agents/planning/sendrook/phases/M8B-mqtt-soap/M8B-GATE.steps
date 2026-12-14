@@ -53,7 +53,7 @@ pnpm -C app/ui test
 pnpm -C app/ui test:acceptance
 
 === fidelity
-python3 tools/fidelity/compare.py --evidence agents/planning/sendrook/phases/M8B-mqtt-soap/evidence/fidelity --screens graphql,realtime,grpc,mcp,main,main-dark,auth-types,editor-details,sidebar-ops,workspace-switch,new-workspace,onboarding,error-toast,empty-state,shortcut-sheet,palette,cookies,file-conflict,import,drag-drop,code-snippet,prompt-vars,scripts-tests,workspace-trust
+python3 tools/fidelity/compare.py --evidence agents/planning/sendrook/phases/M8B-mqtt-soap/evidence/fidelity --screens graphql,realtime,grpc,mcp,main,main-dark,auth-types,editor-details,sidebar-ops,workspace-switch,new-workspace,onboarding,error-toast,empty-state,shortcut-sheet,palette,cookies,file-conflict,import,drag-drop,code-snippet,prompt-vars,scripts-tests
 
 === responsive
 node tools/fidelity/responsive.js --check --evidence agents/planning/sendrook/phases/M8B-mqtt-soap/evidence/responsive

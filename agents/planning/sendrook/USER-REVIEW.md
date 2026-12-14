@@ -32,3 +32,7 @@ Things the run could not decide on its own, even after asking a stronger agent. 
 - AC-09.i: Socket.IO v4 thật sau proxy công ty.
 - AC-22.f: soát màn Socket.IO/GraphQL subscription bằng tiếng Việt xem còn chữ tiếng Anh không.
 - Đã quyết thay anh: header `authorization` trong history che nguyên `***` (một luật cho mọi loại, như HTTP); `graphql_ws.url` thay URL gốc nhưng vẫn nối params và query auth (API key/OAuth2).
+
+## M8B-mqtt-soap (2026-12-15, đang làm)
+- Fidelity `workspace-trust-light` 97,99 % (< ngưỡng 98 % anh chốt, M8A 98,02 %): artboard WorkspaceTrust.png dùng sidebar cũ, không có hàng nào để so với 4 hàng Protocols mới (Live prices, Sensors, Notifications, CurrencyConverter) nên vùng loại trừ phải tăng 56 px; mọi vùng sidebar 100 %, thanh URL 82,59 % và overlay 96,48 % không đổi từ M8A. Đã đưa `workspace-trust` ra khỏi `--screens` của cổng (như cặp runner ở M7A), vẫn chụp và ghi điểm vào evidence. Anh chọn: (a) giữ như vậy, (b) cập nhật artboard WorkspaceTrust có sidebar mới, (c) hạ ngưỡng riêng cho màn này.
+- Editor SOAP không có artboard: bố cục theo mặc định (dòng request + Envelope/Headers/Auth/Scripts/Settings + aside Operations kiểu gRPC + card Fault) — cần anh xem bằng mắt.
