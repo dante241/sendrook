@@ -34,6 +34,8 @@ pub(crate) enum Packet {
         keep_alive: u16,
         login: Option<(String, String)>,
         will: Option<(String, Vec<u8>, QoS, bool)>,
+        /// v5 Session Expiry Interval in seconds (3.1.1 has none).
+        session_expiry: Option<u32>,
     },
     ConnAck {
         session_present: bool,
@@ -42,6 +44,8 @@ pub(crate) enum Packet {
         /// Read with the 3.1.1 codec (also a 3.1.1 answer to a 5 CONNECT).
         v311: bool,
         assigned_client_id: Option<String>,
+        /// v5 Server Keep Alive: the keep-alive the client must use instead of its own.
+        server_keep_alive: Option<u16>,
     },
     Publish {
         topic: String,
@@ -89,6 +93,28 @@ pub(crate) enum Packet {
     Disconnect {
         reason: u8,
     },
+}
+
+impl Packet {
+    /// The packet type as the MQTT spec names it, e.g. `CONNECT`.
+    pub(crate) fn name(&self) -> &'static str {
+        match self {
+            Packet::Connect { .. } => "CONNECT",
+            Packet::ConnAck { .. } => "CONNACK",
+            Packet::Publish { .. } => "PUBLISH",
+            Packet::PubAck { .. } => "PUBACK",
+            Packet::PubRec { .. } => "PUBREC",
+            Packet::PubRel { .. } => "PUBREL",
+            Packet::PubComp { .. } => "PUBCOMP",
+            Packet::Subscribe { .. } => "SUBSCRIBE",
+            Packet::SubAck { .. } => "SUBACK",
+            Packet::Unsubscribe { .. } => "UNSUBSCRIBE",
+            Packet::UnsubAck { .. } => "UNSUBACK",
+            Packet::PingReq => "PINGREQ",
+            Packet::PingResp => "PINGRESP",
+            Packet::Disconnect { .. } => "DISCONNECT",
+        }
+    }
 }
 
 /// Reads one packet from the front of `buf`. A frame that is not complete yet leaves
@@ -156,12 +182,14 @@ fn from4(p: v4::Packet) -> Option<Packet> {
             will: c
                 .last_will
                 .map(|w| (w.topic, w.message.to_vec(), qos4(w.qos), w.retain)),
+            session_expiry: None,
         },
         v4::Packet::ConnAck(c) => Packet::ConnAck {
             session_present: c.session_present,
             code: c.code as u8,
             v311: true,
             assigned_client_id: None,
+            server_keep_alive: None,
         },
         v4::Packet::Publish(p) => Packet::Publish {
             topic: p.topic,
@@ -234,13 +262,21 @@ fn from5(p: v5::Packet) -> Option<Packet> {
                 )),
                 None => None,
             },
+            session_expiry: c.properties.and_then(|p| p.session_expiry_interval),
         },
-        v5::Packet::ConnAck(c) => Packet::ConnAck {
-            session_present: c.session_present,
-            code: code_of(&CONNACK, c.code)?,
-            v311: false,
-            assigned_client_id: c.properties.and_then(|p| p.assigned_client_identifier),
-        },
+        v5::Packet::ConnAck(c) => {
+            let (assigned_client_id, server_keep_alive) = match c.properties {
+                Some(p) => (p.assigned_client_identifier, p.server_keep_alive),
+                None => (None, None),
+            };
+            Packet::ConnAck {
+                session_present: c.session_present,
+                code: code_of(&CONNACK, c.code)?,
+                v311: false,
+                assigned_client_id,
+                server_keep_alive,
+            }
+        }
         v5::Packet::Publish(p) => Packet::Publish {
             topic: String::from_utf8(p.topic.to_vec()).ok()?,
             payload: p.payload,
@@ -410,6 +446,7 @@ fn to5(p: &Packet) -> Option<v5::Packet> {
             keep_alive,
             login,
             will,
+            session_expiry,
             ..
         } => v5::Packet::Connect(
             v5::Connect {
@@ -418,6 +455,7 @@ fn to5(p: &Packet) -> Option<v5::Packet> {
                 clean_start: *clean,
                 properties: Some(v5::ConnectProperties {
                     topic_alias_max: Some(0),
+                    session_expiry_interval: *session_expiry,
                     ..v5::ConnectProperties::new()
                 }),
             },
@@ -430,28 +468,31 @@ fn to5(p: &Packet) -> Option<v5::Packet> {
             session_present,
             code,
             assigned_client_id,
+            server_keep_alive,
             ..
         } => v5::Packet::ConnAck(v5::ConnAck {
             session_present: *session_present,
             code: value_of(&CONNACK, *code)?,
-            properties: assigned_client_id.as_ref().map(|id| v5::ConnAckProperties {
-                session_expiry_interval: None,
-                receive_max: None,
-                max_qos: None,
-                retain_available: None,
-                max_packet_size: None,
-                assigned_client_identifier: Some(id.clone()),
-                topic_alias_max: None,
-                reason_string: None,
-                user_properties: Vec::new(),
-                wildcard_subscription_available: None,
-                subscription_identifiers_available: None,
-                shared_subscription_available: None,
-                server_keep_alive: None,
-                response_information: None,
-                server_reference: None,
-                authentication_method: None,
-                authentication_data: None,
+            properties: (assigned_client_id.is_some() || server_keep_alive.is_some()).then(|| {
+                v5::ConnAckProperties {
+                    session_expiry_interval: None,
+                    receive_max: None,
+                    max_qos: None,
+                    retain_available: None,
+                    max_packet_size: None,
+                    assigned_client_identifier: assigned_client_id.clone(),
+                    topic_alias_max: None,
+                    reason_string: None,
+                    user_properties: Vec::new(),
+                    wildcard_subscription_available: None,
+                    subscription_identifiers_available: None,
+                    shared_subscription_available: None,
+                    server_keep_alive: *server_keep_alive,
+                    response_information: None,
+                    server_reference: None,
+                    authentication_method: None,
+                    authentication_data: None,
+                }
             }),
         }),
         Packet::Publish {
@@ -693,10 +734,10 @@ fn invalid(frame: &[u8]) -> EngineError {
     EngineError::MqttPacketInvalid { preview }
 }
 
-/// A packet the codec refuses to write.
+/// A packet the codec refuses to write: its type only, as a CONNECT carries the password.
 fn unwritable(p: &Packet, e: &dyn std::fmt::Debug) -> EngineError {
     EngineError::MqttPacketInvalid {
-        preview: format!("{p:?}: {e:?}")
+        preview: format!("{}: {e:?}", p.name())
             .chars()
             .take(PREVIEW_BYTES * 3)
             .collect(),

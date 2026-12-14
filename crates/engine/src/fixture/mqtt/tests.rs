@@ -145,6 +145,18 @@ fn connect5(id: &str, clean: bool) -> v5::Packet {
     )
 }
 
+/// [`connect5`] with a Session Expiry Interval.
+fn connect5_expiring(id: &str, clean: bool, expiry: u32) -> v5::Packet {
+    let v5::Packet::Connect(mut connect, will, login) = connect5(id, clean) else {
+        unreachable!()
+    };
+    connect.properties = Some(v5::ConnectProperties {
+        session_expiry_interval: Some(expiry),
+        ..v5::ConnectProperties::new()
+    });
+    v5::Packet::Connect(connect, will, login)
+}
+
 fn with_will(packet: v5::Packet, topic: &str, payload: &str, retain: bool) -> v5::Packet {
     let v5::Packet::Connect(connect, _, login) = packet else {
         unreachable!()
@@ -447,7 +459,28 @@ async fn assigned_client_id_and_remembered_session() {
     assert_eq!(fx.packets()[0].client_id.as_deref(), Some(""));
 
     let mut c = Client::tcp(&fx).await;
-    assert!(!c.connect5(connect5("keep", false)).await.session_present);
+    assert!(
+        !c.connect5(connect5_expiring("keep", false, 60))
+            .await
+            .session_present
+    );
+    c.subscribe5(1, &[("sensors/#", 0)]).await;
+    c.publish5().await;
+    c.write(&[0xE0, 0x00]).await;
+    assert!(c.closed().await);
+
+    let mut c = Client::tcp(&fx).await;
+    assert!(c.connect5(connect5("keep", false)).await.session_present);
+    c.write(&[0xE0, 0x00]).await;
+    assert!(c.closed().await);
+
+    // That connection set no expiry (0): its session ended with it.
+    let mut c = Client::tcp(&fx).await;
+    assert!(
+        !c.connect5(connect5_expiring("keep", false, 60))
+            .await
+            .session_present
+    );
     c.subscribe5(1, &[("sensors/#", 0)]).await;
     c.publish5().await;
     c.write(&[0xE0, 0x00]).await;

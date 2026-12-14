@@ -24,6 +24,10 @@ use codec::{Packet, QoS};
 /// The keep-alive of a spec that sets none, in seconds.
 const DEFAULT_KEEP_ALIVE_S: u16 = 60;
 
+/// The v5 session expiry of a spec with `clean_start: false` that sets none: the session
+/// never expires, as a 3.1.1 session without clean session.
+const KEPT_SESSION_EXPIRY_S: u32 = u32::MAX;
+
 /// The CONNECT of a session: the spec interpolated and checked, and its login.
 pub(crate) struct Connect {
     v5: bool,
@@ -32,12 +36,15 @@ pub(crate) struct Connect {
     keep_alive: u16,
     login: Option<(String, String)>,
     will: Option<(String, Vec<u8>, QoS, bool)>,
+    /// v5 only; written on 3.1.1 it is dropped.
+    session_expiry: Option<u32>,
     subscriptions: Vec<(String, QoS)>,
 }
 
 impl Connect {
     /// The CONNECT of `spec` (v5 unless it asks for 3.1.1 or `v311` says the broker fell
     /// back): `mqtt.topic_invalid` for a will topic that is not a topic name,
+    /// `mqtt.filter_invalid` for a subscription that is not a topic filter,
     /// `mqtt.qos_invalid`, `mqtt.client_id_required`.
     pub(crate) fn new(
         spec: MqttSpec,
@@ -54,15 +61,24 @@ impl Connect {
             None => None,
         };
         let subscriptions = (spec.subscriptions.into_iter())
-            .map(|s| Ok((s.filter, qos(s.qos)?)))
+            .map(|s| match topic_filter(&s.filter) {
+                true => Ok((s.filter, qos(s.qos)?)),
+                false => Err(EngineError::MqttFilterInvalid { filter: s.filter }),
+            })
             .collect::<Result<_, EngineError>>()?;
+        let clean = spec.clean_start.unwrap_or(true);
+        let session_expiry = match (spec.session_expiry_s, clean) {
+            (None, false) => Some(KEPT_SESSION_EXPIRY_S),
+            (expiry, _) => expiry,
+        };
         let connect = Connect {
             v5: spec.version.is_v5() && !v311,
             client_id: spec.client_id,
-            clean: spec.clean_start.unwrap_or(true),
+            clean,
             keep_alive: spec.keep_alive_s.unwrap_or(DEFAULT_KEEP_ALIVE_S),
             login,
             will,
+            session_expiry,
             subscriptions,
         };
         connect.check()?;
@@ -94,6 +110,7 @@ impl Connect {
             keep_alive: self.keep_alive,
             login: self.login.clone(),
             will: self.will.clone(),
+            session_expiry: self.session_expiry,
         };
         let mut out = BytesMut::new();
         codec::write(&packet, self.v5, &mut out)?;
@@ -169,10 +186,12 @@ pub(crate) fn connack(
         code,
         v311,
         assigned_client_id,
+        server_keep_alive,
     } = packet
     else {
+        // The type only: a CONNECT echoed back carries the password.
         return Err(EngineError::MqttPacketInvalid {
-            preview: format!("{packet:?}").chars().take(96).collect(),
+            preview: format!("{} instead of CONNACK", packet.name()),
         });
     };
     let unsupported = match v311 {
@@ -196,10 +215,16 @@ pub(crate) fn connack(
     if let Some(id) = &assigned_client_id {
         summary.insert("assigned_client_id".into(), id.clone().into());
     }
+    if let Some(s) = server_keep_alive {
+        summary.insert("server_keep_alive".into(), s.into());
+    }
     let text = Value::Object(summary).to_string();
-    let properties = (assigned_client_id.iter())
+    let mut properties: Vec<(String, String)> = (assigned_client_id.iter())
         .map(|id| ("assigned_client_identifier".to_owned(), id.clone()))
         .collect();
+    if let Some(s) = server_keep_alive {
+        properties.push(("server_keep_alive".to_owned(), s.to_string()));
+    }
     let state = MqttState {
         v5: !v311,
         buf: buf.split(),
@@ -211,7 +236,9 @@ pub(crate) fn connack(
         aliases: HashMap::new(),
         incoming: HashSet::new(),
         session_present,
-        keep_alive: Duration::from_secs(connect.keep_alive.into()),
+        resumed: false,
+        // A v5 broker's Server Keep Alive replaces the client's.
+        keep_alive: Duration::from_secs(server_keep_alive.unwrap_or(connect.keep_alive).into()),
         last_sent: Instant::now(),
         ping_sent: None,
     };
@@ -241,15 +268,18 @@ pub(crate) struct MqttState {
     sid: Option<String>,
     /// The filters subscribed to, kept across connections in [`MqttMemory`].
     subs: Vec<MqttSubscribe>,
-    /// Publishes with QoS 1 or 2 the broker has not completed, by packet id; kept across
-    /// connections in [`MqttMemory`].
-    unacked: Vec<(u16, MqttPublish)>,
+    /// Publishes with QoS 1 or 2 the broker has not completed, by packet id, and whether
+    /// their PUBREL was sent (QoS 2 after PUBREC); kept across connections in
+    /// [`MqttMemory`].
+    unacked: Vec<(u16, MqttPublish, bool)>,
     /// The topics the broker bound to topic aliases.
     aliases: HashMap<u16, String>,
     /// QoS 2 publishes received and not yet released by the broker's PUBREL.
     incoming: HashSet<u16>,
     /// The broker kept the session of an earlier connection.
     session_present: bool,
+    /// An earlier connection of this run was lost: this one resumes it.
+    resumed: bool,
     /// PINGREQ after this long without a packet sent; zero turns keep-alive off.
     keep_alive: Duration,
     /// When the client last wrote a packet.
@@ -259,9 +289,10 @@ pub(crate) struct MqttState {
 }
 
 impl MqttState {
-    /// The session is open. Without a kept session it subscribes to the spec's filters
-    /// and those of earlier connections, and drops the publishes the broker never
-    /// completed (an `mqtt.publish_lost` row each); with one it resends them with `dup`.
+    /// The session is open. Without a kept session, or on the run's first connection, it
+    /// subscribes to the spec's filters and those of earlier connections, and drops the
+    /// publishes the broker never completed (an `mqtt.publish_lost` row each); a lost
+    /// connection whose session the broker kept resends them instead.
     pub(crate) fn start(&mut self, now: Instant) -> Step {
         self.last_sent = now;
         let mut step = Step {
@@ -271,7 +302,7 @@ impl MqttState {
             ..Step::default()
         };
         let filters = std::mem::take(&mut self.subscriptions);
-        let started = match self.session_present {
+        let started = match self.session_present && self.resumed {
             true => self.resend(&mut step),
             false => self.restart(filters, &mut step),
         };
@@ -292,7 +323,7 @@ impl MqttState {
         mut filters: Vec<(String, QoS)>,
         step: &mut Step,
     ) -> Result<(), EngineError> {
-        for (pkid, _) in std::mem::take(&mut self.unacked) {
+        for (pkid, _, _) in std::mem::take(&mut self.unacked) {
             self.ids.release(pkid);
             step.rows.push(Row {
                 packet_id: Some(pkid),
@@ -318,9 +349,20 @@ impl MqttState {
         Ok(())
     }
 
-    /// The broker kept the session: every publish in flight goes again, `dup` set.
-    fn resend(&mut self, step: &mut Step) -> Result<(), EngineError> {
-        for (pkid, p) in &self.unacked {
+    /// The broker kept the session: every publish in flight goes again, `dup` set, and a
+    /// QoS 2 publish whose PUBREL was sent gets its PUBREL again instead.
+    fn resend(&self, step: &mut Step) -> Result<(), EngineError> {
+        for (pkid, p, released) in &self.unacked {
+            if *released {
+                self.answer(
+                    Packet::PubRel {
+                        pkid: *pkid,
+                        reason: 0,
+                    },
+                    step,
+                )?;
+                continue;
+            }
             let (payload, binary) = payload(&p.payload)?;
             let packet = Packet::Publish {
                 topic: p.topic.clone(),
@@ -350,6 +392,7 @@ impl MqttState {
     /// Takes the subscriptions, pending publishes and packet ids of the previous
     /// connection.
     pub(crate) fn resume(&mut self, memory: &mut MqttMemory) {
+        self.resumed = memory.lost;
         self.subs = std::mem::take(&mut memory.subs);
         self.unacked = std::mem::take(&mut memory.unacked);
         self.ids = std::mem::take(&mut memory.ids);
@@ -358,6 +401,7 @@ impl MqttState {
     /// The connection is lost: its subscriptions, pending publishes and packet ids go to
     /// `memory`.
     pub(crate) fn keep(&mut self, memory: &mut MqttMemory) {
+        memory.lost = true;
         memory.subs = std::mem::take(&mut self.subs);
         memory.unacked = std::mem::take(&mut self.unacked);
         memory.ids = std::mem::take(&mut self.ids);
@@ -470,7 +514,7 @@ impl MqttState {
         self.last_sent = now;
         let packet_id = (pkid != 0).then_some(pkid);
         if let Some(id) = packet_id {
-            self.unacked.push((id, p.clone()));
+            self.unacked.push((id, p.clone(), false));
         }
         let message = Message {
             topic: &p.topic,
@@ -672,7 +716,13 @@ impl MqttState {
                     size,
                 ));
                 match reason < 0x80 {
-                    true => self.answer(Packet::PubRel { pkid, reason: 0 }, step)?,
+                    true => {
+                        self.answer(Packet::PubRel { pkid, reason: 0 }, step)?;
+                        // Resent as PUBREL, never as PUBLISH again.
+                        for (id, _, released) in &mut self.unacked {
+                            *released |= *id == pkid;
+                        }
+                    }
                     // A refused QoS 2 publish ends with its PUBREC.
                     false => self.done(pkid),
                 }
@@ -782,7 +832,7 @@ impl MqttState {
     }
 
     /// Writes the ack `packet` of the client and logs it.
-    fn answer(&mut self, packet: Packet, step: &mut Step) -> Result<(), EngineError> {
+    fn answer(&self, packet: Packet, step: &mut Step) -> Result<(), EngineError> {
         let (event, pkid) = match &packet {
             Packet::PubAck { pkid, .. } => ("PUBACK", *pkid),
             Packet::PubRec { pkid, .. } => ("PUBREC", *pkid),
@@ -802,7 +852,7 @@ impl MqttState {
     /// The exchange of the client's publish `pkid` completed.
     fn done(&mut self, pkid: u16) {
         self.ids.release(pkid);
-        self.unacked.retain(|(id, _)| *id != pkid);
+        self.unacked.retain(|(id, _, _)| *id != pkid);
     }
 }
 

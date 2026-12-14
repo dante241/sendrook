@@ -140,7 +140,9 @@ fn ac06_h_client_packets_round_trip_in_v4_and_v5() {
                     QoS::AtLeastOnce,
                     true,
                 )),
+                session_expiry: None,
             },
+            // 3.1.1 has no session expiry.
             Packet::Connect {
                 v5,
                 client_id: String::new(),
@@ -148,6 +150,7 @@ fn ac06_h_client_packets_round_trip_in_v4_and_v5() {
                 keep_alive: 0,
                 login: None,
                 will: None,
+                session_expiry: v5.then_some(3600),
             },
             publish("sensors/hum", b"55", QoS::AtMostOnce, 0, None),
             publish("sensors/hum", &[0xff, 0xfe], QoS::AtLeastOnce, 3, None),
@@ -193,6 +196,7 @@ fn v5_connect_announces_topic_alias_maximum_zero() {
             keep_alive: 60,
             login: None,
             will: None,
+            session_expiry: None,
         },
         true,
     );

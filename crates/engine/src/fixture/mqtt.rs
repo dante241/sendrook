@@ -71,6 +71,8 @@ pub struct MqttRecord {
     pub password: Option<String>,
     /// Topic, payload, QoS, retain.
     pub will: Option<(String, Vec<u8>, u8, bool)>,
+    /// v5 CONNECT: the Session Expiry Interval, in seconds.
+    pub session_expiry: Option<u32>,
     pub topic: Option<String>,
     pub payload: Vec<u8>,
     pub qos: Option<u8>,
@@ -99,6 +101,8 @@ struct Conn {
     /// Set once CONNACK accepted the client.
     client_id: Option<String>,
     will: Option<MqttRecord>,
+    /// v5 with session expiry 0: the session ends with the connection.
+    expires: bool,
 }
 
 #[derive(Default)]
@@ -400,6 +404,7 @@ async fn serve(broker: Arc<Broker>, tcp: TcpStream) {
                 version: 0,
                 client_id: None,
                 will: None,
+                expires: false,
             },
         );
         id
@@ -521,6 +526,8 @@ impl Session {
                 Event::Out(Some(out)) => self.send(out).await,
             };
             if !open {
+                // Before the close, so a client that saw it reconnects to the expired state.
+                self.expire(&mut self.broker.state());
                 self.link.close().await;
                 return;
             }
@@ -623,6 +630,7 @@ impl Session {
             conn.version = rec.version;
             conn.client_id = Some(id);
             conn.will = will;
+            conn.expires = rec.version == 5 && rec.session_expiry.unwrap_or(0) == 0;
             (present, assigned)
         };
         self.reply(Reply::ConnAck {
@@ -764,11 +772,28 @@ impl Session {
     fn client_id(&self) -> Option<String> {
         self.broker.state().conns.get(&self.id)?.client_id.clone()
     }
+
+    /// Ends the client's session when it expires with this connection and no other
+    /// connection holds it.
+    fn expire(&self, state: &mut State) {
+        let Some(conn) = state.conns.get(&self.id).filter(|c| c.expires) else {
+            return;
+        };
+        let Some(id) = conn.client_id.clone() else {
+            return;
+        };
+        let held = (state.conns.iter())
+            .any(|(k, c)| *k != self.id && c.client_id.as_deref() == Some(id.as_str()));
+        if !held {
+            state.sessions.remove(&id);
+        }
+    }
 }
 
 impl Drop for Session {
     fn drop(&mut self) {
         let mut state = self.broker.state();
+        self.expire(&mut state);
         let Some(conn) = state.conns.remove(&self.id) else {
             return;
         };
@@ -1055,6 +1080,7 @@ fn from5(packet: v5::Packet) -> Result<MqttRecord, ()> {
             username: login.as_ref().map(|l| l.username.clone()),
             password: login.map(|l| l.password),
             will: will.map(|w| (text(&w.topic), w.message.to_vec(), w.qos as u8, w.retain)),
+            session_expiry: c.properties.and_then(|p| p.session_expiry_interval),
             ..record(5, "CONNECT")
         },
         v5::Packet::Publish(p) => MqttRecord {

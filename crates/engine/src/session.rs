@@ -138,11 +138,13 @@ struct MqttMemory {
     /// A connection opened: the session's history entry exists, a refused reconnect
     /// writes none.
     opened: AtomicBool,
+    /// A connection was lost: the next one resumes the session.
+    lost: bool,
     /// The filters subscribed to, while no connection holds them.
     subs: Vec<MqttSubscribe>,
-    /// Publishes with QoS 1 or 2 not completed, by packet id, while no connection holds
-    /// them.
-    unacked: Vec<(u16, MqttPublish)>,
+    /// Publishes with QoS 1 or 2 not completed, by packet id, and whether their PUBREL
+    /// was sent, while no connection holds them.
+    unacked: Vec<(u16, MqttPublish, bool)>,
     /// The packet ids in flight, so a resent publish keeps its id.
     ids: mqtt::PacketIds,
 }
@@ -952,7 +954,11 @@ impl Run {
             }
             Ok(step) => {
                 let end = self.step(link, step, pending).await;
-                let _ = reply.send(Ok(()));
+                // A write that failed sent nothing.
+                let _ = reply.send(match end {
+                    Some(End::Dropped) => Err(EngineError::SessionNotOpen),
+                    _ => Ok(()),
+                });
                 end
             }
         }
@@ -1357,9 +1363,12 @@ impl Run {
                         self.message(MessageDir::Received, MessageKind::Close, false, data).await;
                         // Sends the close reply tungstenite queued.
                         let _ = ws.flush().await;
-                        // A Socket.IO server that closes the transport (a restart) is a
-                        // lost connection; only its `41` closes the session.
-                        if matches!(self.dialect, Dialect::Socketio(_)) && self.reconnect {
+                        // A Socket.IO or MQTT server that closes the transport (a restart)
+                        // is a lost connection; only its `41` or DISCONNECT closes the
+                        // session.
+                        if matches!(self.dialect, Dialect::Socketio(_) | Dialect::Mqtt(_))
+                            && self.reconnect
+                        {
                             return End::Dropped;
                         }
                         let by = match self.dialect.server_close(code, &reason) {

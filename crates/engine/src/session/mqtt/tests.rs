@@ -1,8 +1,14 @@
-use bytes::BytesMut;
-use sendrook_model::{MqttSpec, MqttVersion, MqttWill};
+use std::time::{Duration, Instant};
 
+use bytes::BytesMut;
+use sendrook_model::{
+    MessageFormat, MqttPublish, MqttSpec, MqttSubscription, MqttVersion, MqttWill, OutgoingMessage,
+};
+
+use super::codec::{self, Packet};
 use super::{Answer, Connect, MqttState, connack, topic_filter, userinfo};
 use crate::EngineError;
+use crate::session::MqttMemory;
 use crate::session::dialect::{DialectEvent, WsOut};
 
 /// A v5 session right after its CONNACK.
@@ -217,6 +223,159 @@ fn falling_back_with_an_empty_client_id_and_no_clean_start_is_refused() {
         Connect::new(v311, false, None),
         Err(EngineError::MqttClientIdRequired)
     ));
+}
+
+/// The state after `connect` got the CONNACK `bytes`.
+fn accepted(connect: &Connect, bytes: &[u8]) -> MqttState {
+    match connack(connect, &mut BytesMut::from(bytes)).unwrap() {
+        Some(Answer::Accepted(a)) => a.state,
+        _ => panic!("not accepted"),
+    }
+}
+
+/// v5 CONNACK, success, session present, no properties.
+const KEPT: [u8; 5] = [0x20, 0x03, 0x01, 0x00, 0x00];
+
+fn events(step: &super::Step) -> Vec<&str> {
+    (step.rows.iter())
+        .filter_map(|r| r.event.as_deref())
+        .collect()
+}
+
+#[test]
+fn a_released_qos2_publish_goes_again_as_pubrel_and_never_as_publish() {
+    let now = Instant::now();
+    let mut state = open();
+    let _ = state.start(now);
+    let publish = |topic: &str| MqttPublish {
+        topic: topic.into(),
+        payload: OutgoingMessage {
+            format: MessageFormat::Text,
+            text: "x".into(),
+        },
+        qos: 2,
+        retain: false,
+    };
+    let _ = state.on_publish(&publish("a/released"), now).unwrap();
+    let _ = state.on_publish(&publish("a/pending"), now).unwrap();
+    // PUBREC id 1 → PUBREL id 1.
+    let rec = state.on_bytes(&[0x50, 0x02, 0x00, 0x01], now);
+    assert_eq!(rec.out, [WsOut::Binary(vec![0x62, 0x02, 0x00, 0x01])]);
+    let mut memory = MqttMemory::default();
+    state.keep(&mut memory);
+
+    let mut again = accepted(&v5(), &KEPT);
+    again.resume(&mut memory);
+    let step = again.start(now);
+    assert_eq!(events(&step), ["PUBREL", "PUBLISH"], "{:?}", step.rows);
+    assert_eq!(step.out[0], WsOut::Binary(vec![0x62, 0x02, 0x00, 0x01]));
+    assert_eq!(step.rows[1].packet_id, Some(2));
+    // PUBLISH QoS 2 with dup set.
+    let WsOut::Binary(resent) = &step.out[1] else {
+        panic!("{:?}", step.out);
+    };
+    assert_eq!(resent[0], 0x30 | 0x08 | 0x04);
+}
+
+#[test]
+fn v5_connect_carries_the_session_expiry_and_keeps_a_session_without_clean_start() {
+    let expiry = |clean_start: Option<bool>, session_expiry_s: Option<u32>| {
+        let spec = MqttSpec {
+            client_id: "c".into(),
+            clean_start,
+            session_expiry_s,
+            ..MqttSpec::default()
+        };
+        let bytes = Connect::new(spec, false, None).unwrap().bytes().unwrap();
+        match codec::read(&mut BytesMut::from(&bytes[..]), true).unwrap() {
+            Some(Packet::Connect { session_expiry, .. }) => session_expiry,
+            other => panic!("{other:?}"),
+        }
+    };
+    assert_eq!(expiry(None, None), None);
+    assert_eq!(expiry(Some(true), Some(30)), Some(30));
+    assert_eq!(expiry(Some(false), Some(0)), Some(0));
+    assert_eq!(expiry(Some(false), None), Some(u32::MAX));
+}
+
+#[test]
+fn the_server_keep_alive_replaces_the_client_keep_alive() {
+    // CONNACK with property 0x13 Server Keep Alive = 5.
+    let bytes = [0x20, 0x06, 0x00, 0x00, 0x03, 0x13, 0x00, 0x05];
+    let Some(Answer::Accepted(a)) = connack(&v5(), &mut BytesMut::from(&bytes[..])).unwrap() else {
+        panic!("not accepted");
+    };
+    assert!(
+        a.properties
+            .contains(&("server_keep_alive".to_owned(), "5".to_owned())),
+        "{:?}",
+        a.properties
+    );
+    let summary: serde_json::Value = serde_json::from_str(&a.row.preview).unwrap();
+    assert_eq!(summary["server_keep_alive"], 5);
+    let mut state = a.state;
+    let start = Instant::now();
+    let _ = state.start(start);
+    assert_eq!(state.deadline().unwrap() - start, Duration::from_secs(5));
+}
+
+#[test]
+fn a_saved_subscription_that_is_not_a_filter_is_refused_before_the_network() {
+    for filter in ["sens+ors", "sensors/#/x", ""] {
+        let spec = MqttSpec {
+            subscriptions: vec![MqttSubscription {
+                filter: filter.into(),
+                qos: 1,
+            }],
+            ..MqttSpec::default()
+        };
+        match Connect::new(spec, false, None) {
+            Err(EngineError::MqttFilterInvalid { filter: f }) => assert_eq!(f, filter),
+            Err(e) => panic!("{filter:?}: {}", e.code()),
+            Ok(_) => panic!("{filter:?} accepted"),
+        }
+    }
+}
+
+#[test]
+fn the_first_connection_subscribes_the_spec_filters_even_to_a_kept_session() {
+    let spec = MqttSpec {
+        client_id: "c".into(),
+        clean_start: Some(false),
+        subscriptions: vec![MqttSubscription {
+            filter: "sensors/#".into(),
+            qos: 1,
+        }],
+        ..MqttSpec::default()
+    };
+    let connect = Connect::new(spec, false, None).unwrap();
+    let mut memory = MqttMemory::default();
+    let mut first = accepted(&connect, &KEPT);
+    first.resume(&mut memory);
+    let step = first.start(Instant::now());
+    assert_eq!(events(&step), ["SUBSCRIBE"], "{:?}", step.rows);
+    assert_eq!(step.rows[0].preview, r#"[{"filter":"sensors/#","qos":1}]"#);
+
+    // A reconnect to the session the broker kept subscribes nothing again.
+    first.keep(&mut memory);
+    let mut again = accepted(&connect, &KEPT);
+    again.resume(&mut memory);
+    let step = again.start(Instant::now());
+    assert!(step.out.is_empty(), "{:?}", step.rows);
+}
+
+#[test]
+fn a_connect_echoed_instead_of_the_connack_never_shows_the_password() {
+    let c = Connect::new(
+        MqttSpec::default(),
+        false,
+        Some(("u".into(), "s3cret-pw".into())),
+    )
+    .unwrap();
+    let e = answer(&c, &c.bytes().unwrap()).err().unwrap();
+    assert_eq!(e.code(), "mqtt.packet_invalid");
+    let preview = &e.args()["preview"];
+    assert_eq!(preview, "CONNECT instead of CONNACK");
 }
 
 #[test]

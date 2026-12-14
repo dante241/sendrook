@@ -9,6 +9,8 @@ mod m8b_skip;
 #[cfg(feature = "fixture")]
 mod mqtt_connect;
 #[cfg(feature = "fixture")]
+mod mqtt_converge;
+#[cfg(feature = "fixture")]
 mod mqtt_history;
 #[cfg(feature = "fixture")]
 mod mqtt_lifecycle;
