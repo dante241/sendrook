@@ -54,13 +54,16 @@
     view?.contentDOM.setAttribute('aria-label', t('apidesign-editor-label', { name }));
   });
 
+  // A reveal asked for before the editor existed (e.g. from the Docs Preview) applies once it does; each is
+  // applied once, then cleared.
   $effect(() => {
     const at = $revealed;
-    const v = untrack(() => view);
+    const v = view;
     if (!at || !v) return;
     const pos = offsetOf(v.state.doc, at.line, at.column);
     v.dispatch({ selection: { anchor: pos }, effects: EditorView.scrollIntoView(pos, { y: 'center' }) });
     v.focus();
+    revealed.set(null);
   });
 
   onMount(() => {

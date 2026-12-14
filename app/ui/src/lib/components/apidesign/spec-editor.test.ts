@@ -12,7 +12,7 @@ import ApiDesignWindow from '../../../ApiDesignWindow.svelte';
 import type { SpecEntry_Serialize, SpecLint_Serialize } from '../../bindings';
 import { setLang, t, tCode } from '../../i18n';
 import { startApiDesignMenuBridge } from '../../menu-bridge';
-import { current, lint, openSpec, selectedProblem, specs, view } from '../../stores/apidesign';
+import { current, lint, openSpec, reveal, revealed, selectedProblem, specs, view } from '../../stores/apidesign';
 import { notify } from '../../stores/notify';
 import { userSettings } from '../../../test/app-backend';
 import { calls, emitEvent, mockCommands } from '../../../test/ipc-mock';
@@ -139,6 +139,7 @@ beforeEach(async () => {
   lint.set(null);
   view.set('editor');
   selectedProblem.set(null);
+  revealed.set(null);
   disk = new Map([
     [USERS, { text: ARTBOARD, revision: 'r1' }],
     [PETS, { text: '{"openapi": "3.0.3"}', revision: 'p1' }],
@@ -415,6 +416,15 @@ describe('ac26 spec changed on disk', () => {
     expect(calls('spec_read').length).toBe(reads);
     expect(byTestId('spec-changed-bar')).toBeNull();
     expect(v.state.doc.toString()).toBe(`${ARTBOARD}x`);
+  });
+});
+
+describe('spec editor reveal', () => {
+  it('a_reveal_asked_before_the_editor_mounts_moves_the_cursor_once_it_does', async () => {
+    reveal(14, 7);
+    const v = await openWindow();
+    await vi.waitFor(() => expect(v.state.selection.main.head).toBe(v.state.doc.line(14).from + 6));
+    expect(get(revealed)).toBeNull();
   });
 });
 
