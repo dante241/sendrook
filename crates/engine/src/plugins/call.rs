@@ -14,15 +14,11 @@ use crate::{CancellationToken, Engine, EngineError};
 /// The async side's state of one plugin call.
 pub(crate) struct HostCtx {
     pub(crate) plugin: String,
-    #[expect(dead_code, reason = "network and variable requests read it (M11B T10)")]
     pub(crate) grants: PluginGrants,
-    #[expect(dead_code, reason = "network and variable requests read it (M11B T10)")]
     pub(crate) manifest: PluginManifest,
     /// The request being sent (auth, template functions); `None` for importers.
-    #[expect(dead_code, reason = "network and variable requests read it (M11B T10)")]
     pub(crate) request: Option<(Id, SendContext)>,
     /// Requests sent so far in this call.
-    #[expect(dead_code, reason = "network requests count them (M11B T10)")]
     pub(crate) requests: usize,
     pub(crate) warnings: Vec<Diagnostic>,
     /// Values to mask in the logs and the console of the send.

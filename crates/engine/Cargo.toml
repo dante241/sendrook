@@ -82,6 +82,7 @@ tempfile.workspace = true
 tokio = { workspace = true, features = ["full", "test-util"] }
 tokio-rustls = { workspace = true, features = ["ring"] }
 tokio-tungstenite = { workspace = true, features = ["handshake"] }
+tracing.workspace = true
 
 [features]
 fixture = [

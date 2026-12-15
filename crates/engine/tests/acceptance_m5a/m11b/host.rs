@@ -26,9 +26,20 @@
 //! | AC-20.c | `ac20_c_secret_fields_are_masked_in_the_logged_input` |
 //! | AC-20.d | `ac20_d_masking_happens_before_cutting` |
 
-use sendrook_model::{ConsoleLevel, KeyValue, PluginGrants, RequestEdit};
+use sendrook_model::{ConsoleLevel, Id, KeyValue, PluginGrants, RequestEdit};
 
 use super::support::*;
+
+/// "Send R" from a tab (only those go to history); gives the lines plugin `plugin`
+/// logged, read from the console entry `name` of the send.
+async fn tab_send(w: &W, id: Id, name: &str, plugin: &str) -> Vec<String> {
+    let cancel = sendrook_engine::CancellationToken::new();
+    must(w.engine().send_for_tab("t1", id, w.ctx(), cancel).await);
+    let prefix = format!("{plugin}: ");
+    (entry(w.engine(), id, name).script_logs.iter())
+        .filter_map(|l| l.text.strip_prefix(&prefix).map(str::to_owned))
+        .collect()
+}
 
 /// W with fixture `auth_http` (`vars`, `__URL__` = `url`) installed with `g` and set
 /// as the auth of `Get me`.
@@ -72,7 +83,7 @@ async fn ac17_a_plugin_request_skips_workspace_auth_cookies_and_history() {
     let url = w.s.url("/echo?set=1");
     let w = http_w(w, &url, &[], ALL).await;
     let before = history_count(w.engine()).await;
-    let sent = w.completed(w.get_me).await;
+    let logs = tab_send(&w, w.get_me, "Get me", "auth-http").await;
 
     let plugin = w.s.got_at("/echo", "set=1");
     assert_eq!(plugin.len(), 1, "{:?}", w.s.got());
@@ -90,7 +101,6 @@ async fn ac17_a_plugin_request_skips_workspace_auth_cookies_and_history() {
         main[0].headers
     );
 
-    let logs = sent.plugin_logs("auth-http");
     assert!(
         logs[0].starts_with(r#"{"ok":{"status":200,"truncated":false,"#),
         "{logs:?}"
@@ -221,10 +231,9 @@ async fn ac18_b_plugin_variables_stay_in_memory_and_masked() {
     let files = w.files();
     let writes = w.m.secrets.writes();
     w.completed(w.get_me).await;
-    let sent_b = w.completed(b).await;
+    tab_send(&w, b, "B", "auth-vars").await;
     assert_eq!(w.files(), files, "files under W changed");
     assert_eq!(w.m.secrets.writes(), writes, "secret store written");
-    assert_eq!(sent_header(&sent_b.sent, "X-T"), Some("***"));
     let e = entry(w.engine(), b, "B");
     assert_eq!(sent_header(e.sent.as_ref().unwrap(), "X-T"), Some("***"));
     let h = history(w.engine(), b).await;
@@ -273,8 +282,8 @@ async fn ac18_e_other_keys_need_secrets_prefix_keys_do_not() {
 #[tokio::test]
 async fn ac19_a_secret_values_reach_the_guest_masked_in_logs() {
     let w = vars_w(&[], ALL).await;
-    let sent = w.completed(w.get_me).await;
-    assert_eq!(sent.plugin_logs("auth-vars")[1], r#"{"ok":"***"}"#);
+    let logs = tab_send(&w, w.get_me, "Get me", "auth-vars").await;
+    assert_eq!(logs[1], r#"{"ok":"***"}"#);
     let e = entry(w.engine(), w.get_me, "Get me");
     assert!(!entry_json(&e).contains("s3cret"));
     let h = history(w.engine(), w.get_me).await;

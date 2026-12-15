@@ -298,8 +298,13 @@ fn scopes(
                 .ok_or_else(|| EngineError::EnvNotFound(id.to_string()))?,
         ),
     };
+    let mut global = overlaid(&ws.variables, &overlay.globals);
+    // What a plugin set is secret wherever it is used.
+    for row in global.iter_mut() {
+        row.secret |= overlay.plugin_keys.contains(&row.key);
+    }
     let scopes = VarScopes {
-        global: overlaid(&ws.variables, &overlay.globals),
+        global,
         collection: overlaid(
             &anc.collection.variables,
             overlay
@@ -363,9 +368,11 @@ fn plain_row(key: &str, value: &str) -> Variable {
 /// session (`None` = unset), above the file rows until the session ends: they are
 /// never written to the workspace files. `environments` (per environment) holds the
 /// `pm.environment` values of an engine that keeps script writes in memory.
+/// `plugin_keys` names the globals a plugin set (`<prefix>.*`): secret when resolved.
 #[derive(Debug, Default)]
 pub(crate) struct ScriptOverlay {
     pub(crate) globals: BTreeMap<String, Option<String>>,
+    pub(crate) plugin_keys: BTreeSet<String>,
     pub(crate) collections: BTreeMap<Id, BTreeMap<String, Option<String>>>,
     pub(crate) environments: BTreeMap<Id, BTreeMap<String, Option<String>>>,
 }

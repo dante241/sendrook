@@ -477,8 +477,15 @@ const SPEC_RUST_DEPS: [&str; 2] = ["granit-parser", "sendrook-spec"];
 const GIT_RUST_DEPS: [&str; 2] = ["gix", "sendrook-git"];
 
 /// Added by WASM plugins: the sandbox, the module reader, the text-format
-/// compiler of the test fixtures and the plugin crate.
-const PLUGIN_RUST_DEPS: [&str; 4] = ["wasmtime", "wasmparser", "wat", "sendrook-plugin"];
+/// compiler of the test fixtures, the plugin crate and `tracing` (engine dev-dep: the
+/// tests capture its events to prove no secret is logged, AC-19.c).
+const PLUGIN_RUST_DEPS: [&str; 5] = [
+    "wasmtime",
+    "wasmparser",
+    "wat",
+    "sendrook-plugin",
+    "tracing",
+];
 
 #[test]
 fn ac30_d_dep_parser_handles_toml_forms() {
