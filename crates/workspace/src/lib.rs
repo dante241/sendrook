@@ -1625,8 +1625,18 @@ pub fn uses_graphql_ws(ws: &Workspace) -> bool {
 
 /// Some collection, folder or request uses a plugin auth (format 11).
 pub fn uses_plugin_auth(ws: &Workspace) -> bool {
-    let _ = ws;
-    false
+    fn plugin(a: &Auth) -> bool {
+        matches!(a, Auth::Plugin(_))
+    }
+    fn nested(items: &[Item]) -> bool {
+        items.iter().any(|i| match i {
+            Item::Folder(f) => plugin(&f.auth) || nested(&f.items),
+            Item::Request(r) => plugin(&r.auth),
+        })
+    }
+    ws.collections
+        .iter()
+        .any(|c| plugin(&c.auth) || nested(&c.items))
 }
 
 /// Highest `min_format_version` of any request's `kind`.
