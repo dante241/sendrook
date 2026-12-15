@@ -13,7 +13,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { calls, emitEvent, mockCommands, setWindowLabel } from '../test/ipc-mock';
 import { defineCommands } from './commands';
-import { startApiDesignMenuBridge, startGitMenuBridge, startMenuBridge, startRunnerMenuBridge } from './menu-bridge';
+import { startApiDesignMenuBridge, startExtensionsMenuBridge, startGitMenuBridge, startMenuBridge, startRunnerMenuBridge } from './menu-bridge';
 import { registerEditor } from './stores/apidesign';
 import { notify } from './stores/notify';
 import { settings } from './stores/settings';
@@ -267,6 +267,37 @@ describe('git window menu bridge', () => {
     stop = null;
     await menu('close-tab');
     expect(calls('window_close')).toEqual([]);
+  });
+});
+
+describe('extensions window menu bridge', () => {
+  const local = { save: vi.fn(), send: vi.fn() };
+
+  async function menu(command: string) {
+    await emitEvent('menu://command', { command }, 'extensions');
+    await flush();
+  }
+
+  beforeEach(async () => {
+    mockCommands({ window_run_command: () => null, window_close: () => null });
+    setWindowLabel('extensions');
+    for (const f of Object.values(local)) f.mockClear();
+    defineCommands(Object.fromEntries(Object.entries(local).map(([id, run]) => [id, { run }])));
+    stop = await startExtensionsMenuBridge();
+    await flush();
+  });
+
+  it('closes on close-tab, hands app commands to the main window, undoes text and ignores request commands', async () => {
+    const exec = vi.spyOn(document, 'execCommand').mockReturnValue(true);
+    await menu('close-tab');
+    await menu('new-request');
+    await menu('save');
+    await menu('redo');
+    expect(calls('window_close')).toHaveLength(1);
+    expect(calls('window_run_command')).toEqual([{ command: 'new-request' }]);
+    expect(Object.values(local).every((f) => f.mock.calls.length === 0)).toBe(true);
+    expect(exec).toHaveBeenCalledWith('redo');
+    exec.mockRestore();
   });
 });
 

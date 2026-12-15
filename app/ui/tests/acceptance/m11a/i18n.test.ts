@@ -102,7 +102,7 @@ const CODES: Record<string, string> = {
 const codeKey = (code: string) => code.replace('.', '-');
 
 /** Generic args so messages with placeables format in both languages. */
-const ANY = { ...ARGS, mode: 'dark', count: 2, workspace: 'Shop', kind: 'request' };
+const ANY = { ...ARGS, mode: 'dark', count: 2, workspace: 'Shop', kind: 'request', modes: 'both', source: 'Built-in', author: 'Ada' };
 
 /** The new contract keys present in en, the reserved prefixes and `extensions.ftl` included. */
 function newKeys(): string[] {

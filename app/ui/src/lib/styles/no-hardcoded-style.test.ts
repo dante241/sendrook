@@ -68,6 +68,9 @@ const RUNTIME_GEOMETRY: Record<string, string[]> = {
   'lib/components/runner/RunResults.svelte': ['inline-size'],
   'lib/components/sent/TimelinePanel.svelte': ['margin-inline-start', 'inline-size'],
   'lib/components/sidebar/Sidebar.svelte': ['padding-inline-start'],
+  // A theme's own colours: its swatch and its dot in the Extensions sidebar.
+  'lib/components/extensions/ThemeSwatch.svelte': ['--swatch-side', '--swatch-main'],
+  'lib/components/extensions/ExtSidebar.svelte': ['--theme-dot'],
   'lib/components/template/TemplateOverlay.svelte': ['translate'],
   // The suggestion list opens under the input it completes.
   'lib/components/template/TemplateSuggest.svelte': ['left', 'top'],

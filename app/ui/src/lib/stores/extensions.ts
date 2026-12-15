@@ -1,0 +1,244 @@
+import { open, save } from '@tauri-apps/plugin-dialog';
+import { get, writable, type Readable } from 'svelte/store';
+import type { ExtensionsSelect, ThemeCatalog, ThemeInfo, ThemePreview, TemplateList, TemplatesChanged } from '../bindings';
+import { t } from '../i18n';
+import { errorInfo, ipc, listenWindow } from '../ipc';
+import { THEMES_CHANGED } from '../styles/window-look';
+import { notify } from './notify';
+import { settings } from './settings';
+
+// State of the Extensions window: the theme catalog, the workspace's templates and the selected sidebar
+// row, as an item `theme:<id>` or `template:<path>`. An item asked for before both lists arrived waits
+// for them; an unknown item selects the theme in use, `themes` that theme and `templates` the first
+// template. When the selected row leaves its list the first row of its section takes its place.
+// `resetExtensions` starts a new generation: answers of reads sent before it are dropped.
+
+export const THEME_FILE_EXT = '.sendrook-theme.json';
+export const TEMPLATES_CHANGED = 'templates://changed';
+export const EXTENSIONS_SELECT = 'extensions://select';
+
+/** A theme file chosen in the open dialog with its preview, until it is installed or dismissed. */
+export interface PendingTheme {
+  path: string;
+  preview: ThemePreview;
+}
+
+const catalog = writable<ThemeCatalog | null>(null);
+const templates = writable<TemplateList | null>(null);
+const current = writable<string | null>(null);
+const pending = writable<PendingTheme | null>(null);
+
+export const themeCatalog: Readable<ThemeCatalog | null> = { subscribe: catalog.subscribe };
+export const templateList: Readable<TemplateList | null> = { subscribe: templates.subscribe };
+export const selected: Readable<string | null> = { subscribe: current.subscribe };
+export const themePreview: Readable<PendingTheme | null> = { subscribe: pending.subscribe };
+
+export const themeItem = (id: string) => `theme:${id}`;
+export const templateItem = (path: string) => `template:${path}`;
+
+let generation = 0;
+/** Number of the latest template read sent; an older one answering late is dropped. */
+let templateReads = 0;
+/** Whether the template list was read (or failed to be). */
+let templatesRead = false;
+/** The item asked for while the lists were still on their way; `undefined` when none waits. */
+let wanted: string | null | undefined;
+
+/** Sidebar items in order: the themes, then the templates. */
+export function extensionItems(c: ThemeCatalog | null, l: TemplateList | null): string[] {
+  return [...(c?.themes ?? []).map((x) => themeItem(x.id)), ...(l?.items ?? []).map((x) => templateItem(x.path))];
+}
+
+/** What `item` selects in `c` and `l`. */
+function resolve(item: string | null, c: ThemeCatalog, l: TemplateList | null): string {
+  const inUse = themeItem(c.active.info.id);
+  if (item === 'templates') return l?.items[0] ? templateItem(l.items[0].path) : inUse;
+  return item !== null && extensionItems(c, l).includes(item) ? item : inUse;
+}
+
+/** Applies a waiting item, or replaces a selection that left its list, once both lists are known. */
+function reconcile(): void {
+  const c = get(catalog);
+  const l = get(templates);
+  if (!c || !templatesRead) return;
+  if (wanted !== undefined) {
+    current.set(resolve(wanted, c, l));
+    wanted = undefined;
+    return;
+  }
+  const now = get(current);
+  if (now !== null && extensionItems(c, l).includes(now)) return;
+  const first = now?.startsWith('template:') ? l?.items[0] : undefined;
+  current.set(first ? templateItem(first.path) : themeItem((c.themes[0] ?? c.active.info).id));
+}
+
+/** Selects `item` (`theme:<id>`, `template:<path>`, `themes`, `templates`; `null` = the theme in use). */
+export function selectExtension(item: string | null): void {
+  wanted = item;
+  reconcile();
+}
+
+/** Moves the selection `delta` rows through the sidebar, stopping at its ends. */
+export function moveSelection(delta: number): void {
+  const items = extensionItems(get(catalog), get(templates));
+  const at = items.indexOf(get(current) ?? '');
+  const next = items[Math.min(items.length - 1, Math.max(0, at + delta))];
+  if (next !== undefined) current.set(next);
+}
+
+async function loadThemes(): Promise<void> {
+  const gen = generation;
+  try {
+    const next = await ipc.call('theme_list');
+    if (gen !== generation) return;
+    catalog.set(next);
+    reconcile();
+  } catch (e) {
+    if (gen === generation) notify.error(errorInfo(e));
+  }
+}
+
+/** Reads the template list again; a failure is reported and keeps the list shown. */
+export async function loadTemplates(): Promise<void> {
+  const gen = generation;
+  const read = ++templateReads;
+  try {
+    const next = await ipc.call('template_list');
+    if (gen !== generation || read !== templateReads) return;
+    templates.set(next);
+  } catch (e) {
+    if (gen !== generation || read !== templateReads) return;
+    notify.error(errorInfo(e));
+  }
+  templatesRead = true;
+  reconcile();
+}
+
+/** Reads the themes and the templates, then selects `item` (see `selectExtension`). */
+export async function loadExtensions(item: string | null = null): Promise<void> {
+  wanted = item;
+  await Promise.all([loadThemes(), loadTemplates()]);
+}
+
+/**
+ * Follows `themes://changed` (the catalog it carries), `templates://changed` (the list is read again) and
+ * `extensions://select` (a row the app asks for). Resolves with the function that stops all three.
+ */
+export async function followExtensions(): Promise<() => void> {
+  const stops = await Promise.all([
+    ipc.listen<ThemeCatalog>(THEMES_CHANGED, (next) => {
+      catalog.set(next);
+      reconcile();
+    }),
+    listenWindow<TemplatesChanged>(TEMPLATES_CHANGED, () => void loadTemplates()),
+    listenWindow<ExtensionsSelect>(EXTENSIONS_SELECT, (e) => {
+      if (e.item) selectExtension(e.item);
+    }),
+  ]);
+  return () => stops.forEach((stop) => stop());
+}
+
+/** Forgets every list, the selection and the preview; late answers are dropped. */
+export function resetExtensions(): void {
+  generation++;
+  templateReads++;
+  templatesRead = false;
+  wanted = undefined;
+  catalog.set(null);
+  templates.set(null);
+  current.set(null);
+  pending.set(null);
+}
+
+/** Makes theme `id` the one in use (`color_theme`); the catalog follows through `themes://changed`. */
+export function useTheme(id: string): Promise<void> {
+  return settings.update((s) => ({ ...s, color_theme: id }));
+}
+
+/** Saves theme `info` where the user says; a cancelled dialog does nothing. */
+export async function exportTheme(info: ThemeInfo): Promise<void> {
+  const file = info.source.type === 'file' ? info.source.file : `${info.id.replace(/^[^:]*:/, '')}${THEME_FILE_EXT}`;
+  try {
+    const path = await save({ defaultPath: file, filters: themeFilters(), title: t('extensions-export-title') });
+    if (path) await ipc.call('theme_export', { id: info.id, path });
+  } catch (e) {
+    notify.error(errorInfo(e));
+  }
+}
+
+/** Removes theme file `id`; what the engine could not do cleanly (no Trash) is reported. */
+export async function removeTheme(id: string): Promise<void> {
+  try {
+    const removed = await ipc.call('theme_remove', { id });
+    for (const w of removed.warnings) notify.error({ code: w.code, message: w.message, detail: w.args ?? {} });
+  } catch (e) {
+    notify.error(errorInfo(e));
+  }
+}
+
+function themeFilters() {
+  return [{ name: t('extensions-theme-file-filter'), extensions: [THEME_FILE_EXT.slice(1)] }];
+}
+
+/** Asks for a file to install, then previews it (see `installFromFile`); a cancelled dialog does nothing. */
+export async function chooseExtensionFile(): Promise<void> {
+  const path = await open({ multiple: false, directory: false, filters: themeFilters(), title: t('extensions-theme-file-title') });
+  if (typeof path === 'string') await installFromFile(path);
+}
+
+/**
+ * Starts installing the file at `path` by its kind. Theme files are the only kind the open dialog
+ * offers, so any other file goes to the theme preview too, which reports it as not a valid theme.
+ */
+export async function installFromFile(path: string): Promise<void> {
+  await previewTheme(path);
+}
+
+async function previewTheme(path: string): Promise<void> {
+  try {
+    pending.set({ path, preview: await ipc.call('theme_preview', { path }) });
+  } catch (e) {
+    notify.error(errorInfo(e), { titleKey: 'extensions-preview-failed' });
+  }
+}
+
+/** Closes the preview without installing. */
+export function dismissPreview(): void {
+  pending.set(null);
+}
+
+/** Installs the previewed theme file (over the theme it replaces when `replace`) and selects it. */
+export async function installPreviewed(replace: boolean): Promise<void> {
+  const p = get(pending);
+  if (!p) return;
+  pending.set(null);
+  try {
+    const info = await ipc.call('theme_install', { path: p.path, replace });
+    // The row shows at once; the catalog `themes://changed` carries puts it in its place.
+    catalog.update((c) => (c && !c.themes.some((x) => x.id === info.id) ? { ...c, themes: [...c.themes, info] } : c));
+    selectExtension(themeItem(info.id));
+  } catch (e) {
+    notify.error(errorInfo(e));
+  }
+}
+
+/** Renames the template at `path`, then keeps it selected under its new path. */
+export async function renameTemplate(path: string, name: string): Promise<void> {
+  try {
+    const info = await ipc.call('template_rename', { path, name });
+    wanted = templateItem(info.path);
+    await loadTemplates();
+  } catch (e) {
+    notify.error(errorInfo(e));
+  }
+}
+
+/** Moves the template at `path` to the Trash; the first template takes its place in the selection. */
+export async function deleteTemplate(path: string): Promise<void> {
+  try {
+    await ipc.call('template_delete', { path });
+    await loadTemplates();
+  } catch (e) {
+    notify.error(errorInfo(e));
+  }
+}

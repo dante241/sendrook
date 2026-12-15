@@ -122,10 +122,11 @@ export function startApiDesignMenuBridge(): Promise<() => void> {
 }
 
 /**
- * A menu item clicked in the Git window: Close closes the window, app commands go to the main window,
- * Undo / Redo act in the focused text (the commit message); request commands do nothing there.
+ * A menu item clicked in the Git or the Extensions window: Close closes the window, app commands go to
+ * the main window, Undo / Redo act in the focused text (the commit message, a name being typed); request
+ * commands do nothing there.
  */
-function runInGit(command: string): Promise<unknown> | void {
+function runInToolWindow(command: string): Promise<unknown> | void {
   if (command === 'close-tab') return ipc.call('window_close');
   if (APP_COMMANDS.has(command)) return ipc.call('window_run_command', { command });
   if (command === 'undo' || command === 'redo') document.execCommand(command);
@@ -137,6 +138,14 @@ function runInGit(command: string): Promise<unknown> | void {
  */
 export function startGitMenuBridge(): Promise<() => void> {
   return listenWindow<MenuCommand>('menu://command', (e) => {
-    void runInGit(e.command)?.catch((err: unknown) => notify.error(errorInfo(err)));
+    void runInToolWindow(e.command)?.catch((err: unknown) => notify.error(errorInfo(err)));
   });
+}
+
+/**
+ * The Extensions window's side of the menu: the Git window's, as it too shows no request.
+ * Resolves with the function that stops listening.
+ */
+export function startExtensionsMenuBridge(): Promise<() => void> {
+  return startGitMenuBridge();
 }

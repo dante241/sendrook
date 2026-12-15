@@ -768,11 +768,15 @@
   .forced {
     padding: 0 var(--s3) var(--s2);
   }
+  /* The kit PopUp's `.pop` class is styled only by the kit (ui-consistency guard), so the wrapper holds the
+     160 px minimum and the pop-up fills it. */
   .theme-pick {
-    display: contents;
-  }
-  .theme-pick > :global(.pop) {
+    display: flex;
     min-inline-size: calc(var(--s1) * 40);
+  }
+  .theme-pick > :global(*) {
+    flex: 1;
+    min-inline-size: 0;
   }
   .trusted-clip {
     border-radius: inherit;
