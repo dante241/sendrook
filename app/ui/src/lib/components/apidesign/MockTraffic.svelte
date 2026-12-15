@@ -4,15 +4,12 @@
   // more is coloured, as an error.
   import type { MockHitSource } from '../../bindings';
   import { t } from '../../i18n';
-  import { traffic } from '../../stores/mock';
+  import { TRAFFIC_MAX, traffic } from '../../stores/mock';
   import Empty from '../../ui/Empty.svelte';
   import MethodBadge from '../../ui/MethodBadge.svelte';
   import Table from '../../ui/Table.svelte';
 
   let { id }: { id: string } = $props();
-
-  /** How many hits the mock store keeps per mock. */
-  const LAST = 5;
 
   const SOURCE_KEY: Record<Exclude<MockHitSource['kind'], 'example'>, string> = {
     spec_example: 'apidesign-mock-hit-spec-example',
@@ -34,7 +31,7 @@
   <div class="bar">
     <b class="title">{t('apidesign-mock-traffic')}</b>
     <span class="sp"></span>
-    <span class="cap" data-testid="mock-traffic-last">{t('apidesign-mock-traffic-last', { count: LAST })}</span>
+    <span class="cap" data-testid="mock-traffic-last">{t('apidesign-mock-traffic-last', { count: TRAFFIC_MAX })}</span>
   </div>
   {#if hits.length === 0}
     <Empty data-testid="mock-traffic-empty">{t('apidesign-mock-traffic-none')}</Empty>

@@ -106,6 +106,24 @@ fn template_strict_reads_singular_for_one_warning() {
     assert!(vi.contains("1 cảnh báo") && !vi.contains("lỗi"), "{vi}");
 }
 
+/// The CLI mock lines read "1 example" / "1 operation", and plural for other counts.
+#[test]
+fn cli_mock_counts_use_the_plural_variant() {
+    let en = Translator::new("en");
+    let listen = |ops: &str, ex: &str| {
+        en.message(
+            "cli-mock-listening",
+            &args(&[("url", "http://127.0.0.1:4010"), ("operations", ops), ("examples", ex)]),
+        )
+    };
+    let one = listen("1", "1");
+    assert!(one.ends_with("(1 operation, 1 example)"), "{one}");
+    let many = listen("0", "2");
+    assert!(many.ends_with("(0 operations, 2 examples)"), "{many}");
+    let reload = en.message("cli-mock-reload", &args(&[("operations", "1"), ("examples", "3")]));
+    assert_eq!(reload, "Reloaded: 1 operation, 3 examples");
+}
+
 /// `vars.env_file_invalid` names the broken line when the engine sends one.
 #[test]
 fn env_file_invalid_names_the_line_when_given() {

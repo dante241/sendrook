@@ -124,9 +124,21 @@ cli-mock-port = Port on 127.0.0.1 (default 4010; 0 picks a free port)
 cli-mock-latency = Delay before every response, in milliseconds (0 to 60000)
 cli-mock-error-rate = Percentage of requests answered with an injected 500 error (0 to 100, for example 5 or 5%)
 cli-mock-seed = Seed of the error draws, for a repeatable sequence
-cli-mock-listening = Mock server listening on { $url } ({ $operations } operations, { $examples } examples)
+cli-mock-listening = Mock server listening on { $url } ({ $operations ->
+    [one] { $operations } operation
+   *[other] { $operations } operations
+  }, { $examples ->
+    [one] { $examples } example
+   *[other] { $examples } examples
+  })
 cli-mock-hit = { $method } { $path } { $status } ({ $source }, { $ms } ms)
-cli-mock-reload = Reloaded: { $operations } operations, { $examples } examples
+cli-mock-reload = Reloaded: { $operations ->
+    [one] { $operations } operation
+   *[other] { $operations } operations
+  }, { $examples ->
+    [one] { $examples } example
+   *[other] { $examples } examples
+  }
 cli-mock-reload-failed = Reload failed, still serving the previous version: { $error }
 cli-mock-stopped = Mock server stopped
 cli-mock-source-example = example { $name }

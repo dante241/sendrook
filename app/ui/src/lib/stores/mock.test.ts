@@ -173,6 +173,27 @@ describe('mock store', () => {
     expect(get(mockFor('specs/docs.yaml'))?.info?.running).toBe(true);
   });
 
+  it('a_double_toggle_without_a_saved_mock_creates_one_row_and_starts_once', async () => {
+    let running = false;
+    engine({
+      mock_server_list: () => [],
+      mock_list: () => [],
+      mock_server_create: (a) => saved('docs', a.path),
+      mock_start: (a) => {
+        if (running) throw { code: 'mock.already_running', message: 'running', detail: {} };
+        running = true;
+        return info(a.id, true);
+      },
+    });
+    await loadMocks();
+    await Promise.all([toggleMock('specs/docs.yaml'), toggleMock('specs/docs.yaml')]);
+    expect(get(mocks).map((r) => r.saved.id)).toEqual(['docs']);
+    expect(calls('mock_start')).toEqual([{ id: 'docs' }]);
+    expect(get(barErrors).has('specs/docs.yaml')).toBe(false);
+    expect(get(notify.errors)).toEqual([]);
+    expect(row('docs')?.info?.running).toBe(true);
+  });
+
   it('toggle_of_a_running_mock_stops_it_and_drops_its_traffic', async () => {
     engine({ mock_stop: () => true });
     await loadMocks();

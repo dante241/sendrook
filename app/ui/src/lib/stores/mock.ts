@@ -11,13 +11,15 @@ import { notify } from './notify';
 export type MockRow = { saved: SavedMock; info: MockInfo | null };
 
 /** How many hits the traffic of one mock keeps. */
-const TRAFFIC_MAX = 5;
+export const TRAFFIC_MAX = 5;
 const KNOBS_DEBOUNCE_MS = 300;
 
 const rows = writable<MockRow[]>([]);
 const hits = writable<Map<string, MockHit[]>>(new Map());
 const errors = writable<Map<string, ErrorInfo>>(new Map());
 const knobTimers = new Map<string, ReturnType<typeof setTimeout>>();
+/** Spec paths whose `toggleMock` is in flight; a second toggle meanwhile is ignored. */
+const toggling = new Set<string>();
 
 export const mocks: Readable<MockRow[]> = { subscribe: rows.subscribe };
 /** The last hits of each running mock by mock id, oldest first, one per `seq`. */
@@ -117,17 +119,23 @@ export async function loadMocks(): Promise<void> {
 
 /** Starts the mock of spec `path` (saving one on first use), or stops it when it runs. */
 export async function toggleMock(path: string): Promise<void> {
-  await act(path, async () => {
-    let row = get(rows).find((r) => specPath(r.saved) === path);
-    if (!row) {
-      const saved = await ipc.call('mock_server_create', { path });
-      row = { saved, info: null };
-      const added = row;
-      rows.update((all) => [...all, added]);
-    }
-    if (row.info) await stop(row.saved.id);
-    else setInfo(await ipc.call('mock_start', { id: row.saved.id }));
-  });
+  if (toggling.has(path)) return;
+  toggling.add(path);
+  try {
+    await act(path, async () => {
+      let row = get(rows).find((r) => specPath(r.saved) === path);
+      if (!row) {
+        const saved = await ipc.call('mock_server_create', { path });
+        row = { saved, info: null };
+        const added = row;
+        rows.update((all) => (all.some((r) => r.saved.id === saved.id) ? all : [...all, added]));
+      }
+      if (row.info) await stop(row.saved.id);
+      else setInfo(await ipc.call('mock_start', { id: row.saved.id }));
+    });
+  } finally {
+    toggling.delete(path);
+  }
 }
 
 async function stop(id: string): Promise<void> {
