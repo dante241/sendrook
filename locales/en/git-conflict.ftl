@@ -3,7 +3,7 @@
 git-conflict-subtitle = Merge conflict · { $commits ->
     [one] pulled { $commits } commit
    *[other] pulled { $commits } commits
-} from { $remote }
+    } from { $remote }
 git-conflict-hint = Resolve field by field. Only the request this file describes is affected.
 git-conflict-field = Field
 git-conflict-mine = Mine ({ $branch })

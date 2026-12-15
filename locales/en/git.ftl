@@ -13,7 +13,7 @@ git-commit-placeholder = Commit message
 git-commit-files = { $count ->
     [one] Commit { $count } File
    *[other] Commit { $count } Files
-}
+  }
 git-commit-merge = Commit Merge
 git-sync-push = Push
 git-sync-pull = Pull
