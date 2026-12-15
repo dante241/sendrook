@@ -109,3 +109,17 @@ editor-inherited-disable = Tắt
 editor-inherited-disable-label = Tắt { $name } trong request này
 editor-header-leak = { $name } trông như một khoá thật gõ dạng văn bản thường. Nó sẽ bị commit lên Git.
 editor-header-leak-move = Chuyển thành biến bí mật
+
+## Snippets
+editor-kv-menu-save-snippet = Lưu header thành snippet…
+editor-kv-menu-insert-snippet = Chèn snippet
+editor-kv-menu-insert-snippet-none = Chưa có snippet header
+editor-snippet-save-title = Lưu thành snippet
+editor-snippet-name = Tên snippet
+editor-snippet-save = Lưu
+editor-snippet-cancel = Huỷ
+editor-snippet-exists = Thay snippet đang có?
+editor-snippet-replace = Thay thế
+editor-snippet-saved = Đã lưu snippet “{ $name }”
+editor-snippet-no-body = Hãy đặt con trỏ trong trình sửa body trước
+editor-snippet-pick-group = Snippet body

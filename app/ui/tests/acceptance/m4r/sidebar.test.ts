@@ -168,7 +168,7 @@ describe('commands', () => {
       if (menus.length === before) throw new Error('no + menu');
       return menus[menus.length - 1];
     });
-    expect(menuIds(plus)).toEqual(['new-menu-request', 'new-menu-folder', 'new-menu-collection']);
+    expect(menuIds(plus)).toEqual(['new-menu-request', 'new-menu-template', 'new-menu-folder', 'new-menu-collection']);
     const http = (menuItem(plus, 'new-menu-request').items ?? []).find((e) => 'id' in e && e.id === 'new-menu-request-http');
     if (!http || !('action' in http)) throw new Error('no new-menu-request-http');
     await http.action();

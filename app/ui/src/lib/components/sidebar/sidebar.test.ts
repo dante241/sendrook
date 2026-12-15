@@ -195,6 +195,7 @@ describe('native context menu', () => {
     'ctx-request-kind',
     'ctx-rename',
     'ctx-duplicate',
+    'ctx-save-template',
     'ctx-move-up',
     'ctx-move-down',
     'ctx-open-beside',
@@ -215,9 +216,10 @@ describe('native context menu', () => {
   it('folder and collection rows drop the request-only entries, add Configure…; a collection adds its docs', async () => {
     await mount();
     const rest = ALL.filter(
-      (id) => !['ctx-copy-curl', 'ctx-request-kind', 'ctx-open-beside', 'ctx-open-window', 'ctx-load-test'].includes(id),
+      (id) =>
+        !['ctx-copy-curl', 'ctx-request-kind', 'ctx-save-template', 'ctx-open-beside', 'ctx-open-window', 'ctx-load-test'].includes(id),
     ).flatMap((id) =>
-      id === 'ctx-new-request' ? [id, 'ctx-new-folder'] : [id],
+      id === 'ctx-new-request' ? [id, 'ctx-new-template', 'ctx-new-folder'] : [id],
     );
     const noImport = (items: MenuEntry[]) =>
       entryIds(items).filter((id) => id !== 'ctx-import' && id !== 'ctx-export');
@@ -253,6 +255,7 @@ describe('native context menu', () => {
       'ctx-request-kind': t('ctx-request-kind'),
       'ctx-rename': t('sidebar-rename'),
       'ctx-duplicate': t('sidebar-duplicate'),
+      'ctx-save-template': t('ctx-save-template'),
       'ctx-move-up': t('sidebar-move-up'),
       'ctx-move-down': t('sidebar-move-down'),
       'ctx-open-beside': t('sidebar-open-beside'),
@@ -368,7 +371,7 @@ describe('creating folders and collections', () => {
     await fireEvent.click(byTestId('sidebar-new-request'));
     await waitFor(() => expect(menus).toHaveLength(1));
     const items = menus[0];
-    expect(entryIds(items)).toEqual(['new-menu-request', 'new-menu-folder', 'new-menu-collection']);
+    expect(entryIds(items)).toEqual(['new-menu-request', 'new-menu-template', 'new-menu-folder', 'new-menu-collection']);
     const folder = items.find((e) => 'id' in e && e.id === 'new-menu-folder');
     if (!folder || !('action' in folder)) throw new Error('no new-menu-folder');
     await folder.action();

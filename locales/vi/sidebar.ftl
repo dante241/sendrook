@@ -73,3 +73,17 @@ sidebar-run-collection = Chạy collection…
 sidebar-run-folder = Chạy thư mục…
 sidebar-run-empty = { $label } (không có request)
 sidebar-load-test = Kiểm thử tải…
+
+## Templates
+new-menu-template = Tạo từ mẫu
+new-menu-template-none = Chưa có mẫu
+new-menu-template-manage = Quản lý mẫu…
+ctx-new-template = Tạo từ mẫu
+ctx-save-template = Lưu thành mẫu…
+sidebar-save-template-title = Lưu thành mẫu
+sidebar-save-template-name = Tên mẫu
+sidebar-save-template-save = Lưu
+sidebar-save-template-cancel = Huỷ
+sidebar-save-template-exists = Thay mẫu đang có?
+sidebar-save-template-replace = Thay thế
+sidebar-save-template-saved = Đã lưu mẫu “{ $name }”

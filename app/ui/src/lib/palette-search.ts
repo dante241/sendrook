@@ -1,4 +1,4 @@
-import type { TreeNode } from './bindings';
+import type { TemplateInfo, TreeNode } from './bindings';
 
 export type PaletteRequest = { id: string; name: string; url: string; method: string; path: string[] };
 export type PaletteCommand = { id: string; label: string; keywords?: string[] };
@@ -6,7 +6,8 @@ export type PaletteCommand = { id: string; label: string; keywords?: string[] };
 export type PaletteEnv = { id: string | null; name: string };
 export type PaletteItem =
   | { kind: 'request'; request: PaletteRequest; score: number }
-  | { kind: 'command'; command: PaletteCommand; score: number };
+  | { kind: 'command'; command: PaletteCommand; score: number }
+  | { kind: 'template'; template: TemplateInfo; score: number };
 
 /** What a query asks for: `>` commands only, `@` environments only, else requests and commands. */
 export function paletteMode(query: string): { mode: 'all' | 'commands' | 'env'; text: string } {
@@ -91,8 +92,10 @@ function score(tokens: string[], fields: string[]): number {
 }
 
 const collator = new Intl.Collator();
-const label = (item: PaletteItem) => (item.kind === 'request' ? item.request.name : item.command.label);
-const itemId = (item: PaletteItem) => (item.kind === 'request' ? item.request.id : item.command.id);
+const label = (item: PaletteItem) =>
+  item.kind === 'request' ? item.request.name : item.kind === 'template' ? item.template.name : item.command.label;
+const itemId = (item: PaletteItem) =>
+  item.kind === 'request' ? item.request.id : item.kind === 'template' ? item.template.path : item.command.id;
 
 function compare(a: PaletteItem, b: PaletteItem): number {
   if (a.score !== b.score) return b.score - a.score;
@@ -107,7 +110,8 @@ const tokensOf = (text: string) => normalize(text).split(/\s+/).filter(Boolean);
 
 /**
  * Fuzzy palette search. Whitespace-separated tokens must each match (subsequence,
- * accent/case-insensitive) the name or URL; score = sum of token scores.
+ * accent/case-insensitive) the name or URL; score = sum of token scores. Request templates match by
+ * name and only once something is typed.
  * `>` prefix → commands only; empty query → the first `limit` requests in the given (tree) order,
  * then every command.
  */
@@ -116,6 +120,7 @@ export function searchPalette(
   requests: readonly PaletteRequest[],
   commands: readonly PaletteCommand[],
   limit = 50,
+  templates: readonly TemplateInfo[] = [],
 ): { items: PaletteItem[]; total: number } {
   const { mode, text } = paletteMode(query);
   const commandsOnly = mode === 'commands';
@@ -138,6 +143,10 @@ export function searchPalette(
       const s = score(tokens, [norm(request.name), norm(request.url)]);
       if (s > 0) matches.push({ kind: 'request', request, score: s });
     }
+    for (const template of templates) {
+      const s = score(tokens, [norm(template.name)]);
+      if (s > 0) matches.push({ kind: 'template', template, score: s });
+    }
   }
 
   return { items: topK(matches, limit), total: matches.length };
@@ -147,6 +156,12 @@ export function searchPalette(
 export function searchEnvironments(text: string, envs: readonly PaletteEnv[]): PaletteEnv[] {
   const tokens = tokensOf(text);
   return tokens.length === 0 ? [...envs] : envs.filter((e) => score(tokens, [norm(e.name)]) > 0);
+}
+
+/** Templates whose name matches every token of `text` (as in `searchPalette`), in the given order. */
+export function searchTemplates(text: string, templates: readonly TemplateInfo[]): TemplateInfo[] {
+  const tokens = tokensOf(text);
+  return tokens.length === 0 ? [...templates] : templates.filter((t) => score(tokens, [norm(t.name)]) > 0);
 }
 
 /** Best `limit` items in order without fully sorting large result sets. */

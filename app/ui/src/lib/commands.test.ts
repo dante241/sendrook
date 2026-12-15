@@ -98,6 +98,10 @@ const EXPECTED_IDS = [
   'monitors',
   'api-design',
   'git-open',
+  'extensions-open',
+  'template-save',
+  'snippet-save-body',
+  'snippet-insert',
 ];
 
 /** Every IPC command invoked since the last `trackIpc()`. */
@@ -702,5 +706,9 @@ const _typed: CommandId[] = [
   'monitors',
   'api-design',
   'git-open',
+  'extensions-open',
+  'template-save',
+  'snippet-save-body',
+  'snippet-insert',
 ];
 void _typed;

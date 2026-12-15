@@ -63,11 +63,11 @@ vi.mock('@tauri-apps/plugin-dialog', () => dialog);
 // M2 adds move up/down (AC-22.c), open beside (AC-10.a) and open in new window (UC58) to request rows;
 // M4 adds the code snippet (AC-14.d); M4R adds expand/collapse all before Delete (D38); M6B adds
 // "Load Test…" after the window entries (D49).
-const SIDEBAR_IDS = ['ctx-copy-curl', 'ctx-copy-snippet', 'ctx-copy-path', 'ctx-reveal', 'ctx-new-request', 'ctx-request-kind', 'ctx-rename', 'ctx-duplicate', 'ctx-move-up', 'ctx-move-down', 'ctx-open-beside', 'ctx-open-window', 'ctx-load-test', 'expand-all', 'collapse-all', 'ctx-delete'];
-const SIDEBAR_KEYS = ['sidebar-copy-curl', 'sidebar-copy-snippet', 'sidebar-copy-path', 'sidebar-reveal', 'sidebar-new-request', 'ctx-request-kind', 'sidebar-rename', 'sidebar-duplicate', 'sidebar-move-up', 'sidebar-move-down', 'sidebar-open-beside', 'sidebar-open-window', 'sidebar-load-test', 'sidebar-expand-all', 'sidebar-collapse-all', 'sidebar-delete'];
+const SIDEBAR_IDS = ['ctx-copy-curl', 'ctx-copy-snippet', 'ctx-copy-path', 'ctx-reveal', 'ctx-new-request', 'ctx-request-kind', 'ctx-rename', 'ctx-duplicate', 'ctx-save-template', 'ctx-move-up', 'ctx-move-down', 'ctx-open-beside', 'ctx-open-window', 'ctx-load-test', 'expand-all', 'collapse-all', 'ctx-delete'];
+const SIDEBAR_KEYS = ['sidebar-copy-curl', 'sidebar-copy-snippet', 'sidebar-copy-path', 'sidebar-reveal', 'sidebar-new-request', 'ctx-request-kind', 'sidebar-rename', 'sidebar-duplicate', 'ctx-save-template', 'sidebar-move-up', 'sidebar-move-down', 'sidebar-open-beside', 'sidebar-open-window', 'sidebar-load-test', 'sidebar-expand-all', 'sidebar-collapse-all', 'sidebar-delete'];
 // M2 adds open beside (AC-10.a), open in new window (AC-28.h) and detach (AC-28.e) to the tab menu.
 const TAB_IDS = ['tab-pin', 'tab-close-others', 'tab-close-right', 'tab-close-all', 'tab-open-beside', 'tab-open-window', 'tab-detach'];
-const KV_IDS = ['kv-copy-key', 'kv-copy-value', 'kv-toggle', 'kv-move-up', 'kv-move-down', 'kv-describe', 'kv-delete'];
+const KV_IDS = ['kv-copy-key', 'kv-copy-value', 'kv-toggle', 'kv-move-up', 'kv-move-down', 'kv-describe', 'kv-delete', 'kv-save-snippet', 'kv-insert-snippet'];
 const VIEWER_IDS = ['viewer-copy', 'viewer-save', 'viewer-find', 'viewer-wrap'];
 const NEW_KEYS = [
   'editor-kv-menu-copy-key',
@@ -265,9 +265,9 @@ describe('sidebar menu', () => {
     // also take a new (nested) folder right after "new request". M5C runs them in the Runner (AC-17.b);
     // M6B load-tests them right after "run" (D49).
     const tail = ['expand-all', 'collapse-all', 'ctx-delete'];
-    const placed = ['ctx-copy-curl', 'ctx-copy-snippet', 'ctx-request-kind', 'ctx-open-beside', 'ctx-open-window', 'ctx-load-test', ...tail];
+    const placed = ['ctx-copy-curl', 'ctx-copy-snippet', 'ctx-request-kind', 'ctx-open-beside', 'ctx-open-window', 'ctx-load-test', 'ctx-save-template', ...tail];
     const base = SIDEBAR_IDS.filter((id) => !placed.includes(id)).flatMap((id) =>
-      id === 'ctx-new-request' ? [id, 'ctx-new-folder', 'ctx-import', 'ctx-export'] : [id],
+      id === 'ctx-new-request' ? [id, 'ctx-new-template', 'ctx-new-folder', 'ctx-import', 'ctx-export'] : [id],
     );
     expect(menuIds((await openMenu(await row(ID.auth))).menu)).toEqual([...base, 'ctx-run', 'ctx-load-test', 'configure', ...tail]);
     expect(menuIds((await openMenu(await row(ID.users))).menu)).toEqual([

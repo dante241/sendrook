@@ -293,6 +293,8 @@ describe('commands in the palette', () => {
       'api-design',
       // M10 AC-22.e
       'git-open',
+      // M11A AC-26.d, AC-26.g, AC-27.c, AC-27.d
+      'extensions-open', 'template-save', 'snippet-save-body', 'snippet-insert',
     ];
     expect([...COMMAND_IDS].sort()).toEqual([...planned].sort());
     for (const c of commandList()) {

@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { TreeNode } from './bindings';
+import type { TemplateInfo, TreeNode } from './bindings';
 import {
   flattenRequests,
   paletteMode,
   searchEnvironments,
   searchPalette,
+  searchTemplates,
   type PaletteCommand,
   type PaletteItem,
   type PaletteRequest,
@@ -278,5 +279,46 @@ describe('modes and environments', () => {
     expect(searchEnvironments('prod', envs).map((e) => e.id)).toEqual(['p']);
     expect(searchEnvironments('MOI TRUONG', envs).map((e) => e.id)).toEqual(['t']);
     expect(searchEnvironments('zzz', envs)).toEqual([]);
+  });
+});
+
+describe('request templates in the palette', () => {
+  const tpl = (name: string, path = `templates/${name}.req.yaml`): TemplateInfo => ({
+    path,
+    name,
+    kind: 'request',
+    method: 'GET',
+    url: null,
+    request_kind: 'http',
+    headers: 0,
+    has_body: false,
+    description: null,
+  });
+  const templateNames = (items: PaletteItem[]) => items.flatMap((i) => (i.kind === 'template' ? [i.template.name] : []));
+
+  it('a template is found by its name, accents and case aside, beside requests that match too', () => {
+    const { items, total } = searchPalette('PAGIN', [req('Paginate users')], [], 50, [tpl('Paginated GET'), tpl('Đăng nhập')]);
+    expect(templateNames(items)).toEqual(['Paginated GET']);
+    expect(requestItems(items).map((r) => r.name)).toEqual(['Paginate users']);
+    expect(total).toBe(2);
+    expect(templateNames(searchPalette('dang nhap', [], [], 50, [tpl('Paginated GET'), tpl('Đăng nhập')]).items)).toEqual(['Đăng nhập']);
+  });
+
+  it('templates are not listed before anything is typed, nor among commands only', () => {
+    const templates = [tpl('Paginated GET')];
+    expect(templateNames(searchPalette('', [req('A')], [], 50, templates).items)).toEqual([]);
+    expect(templateNames(searchPalette('>pagin', [], [], 50, templates).items)).toEqual([]);
+  });
+
+  it('two templates with the same name keep a stable order by path', () => {
+    const items = searchPalette('get', [], [], 50, [tpl('Get', 'templates/b.req.yaml'), tpl('Get', 'templates/a.req.yaml')]).items;
+    expect(items.flatMap((i) => (i.kind === 'template' ? [i.template.path] : []))).toEqual(['templates/a.req.yaml', 'templates/b.req.yaml']);
+  });
+
+  it('searchTemplates keeps the given order and every template on an empty query', () => {
+    const list = [tpl('Tenant headers'), tpl('JSON body')];
+    expect(searchTemplates('  ', list).map((t) => t.name)).toEqual(['Tenant headers', 'JSON body']);
+    expect(searchTemplates('json', list).map((t) => t.name)).toEqual(['JSON body']);
+    expect(searchTemplates('zzz', list)).toEqual([]);
   });
 });

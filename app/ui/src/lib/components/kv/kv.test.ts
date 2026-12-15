@@ -76,6 +76,7 @@ vi.mock('@tauri-apps/api/menu', () => ({
     }),
   },
   CheckMenuItem: { new: vi.fn(async () => ({ close: vi.fn(async () => {}) })) },
+  Submenu: { new: vi.fn(async () => ({ close: vi.fn(async () => {}) })) },
 }));
 
 const REQ = '01HXKVTAB00000000000000R1';
@@ -385,7 +386,18 @@ describe('key-value table', () => {
 
 type MenuItem = Extract<MenuEntry, { action: unknown }>;
 
-const KV_MENU_IDS = ['kv-copy-key', 'kv-copy-value', 'kv-toggle', 'kv-move-up', 'kv-move-down', 'kv-describe', 'kv-delete'];
+/** The Headers table's row menu, whose last two entries are the header snippets. */
+const KV_MENU_IDS = [
+  'kv-copy-key',
+  'kv-copy-value',
+  'kv-toggle',
+  'kv-move-up',
+  'kv-move-down',
+  'kv-describe',
+  'kv-delete',
+  'kv-save-snippet',
+  'kv-insert-snippet',
+];
 
 describe('key-value row context menu', () => {
   /** Menus handed to the native backend, newest last. */

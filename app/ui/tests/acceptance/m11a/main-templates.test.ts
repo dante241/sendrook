@@ -201,7 +201,7 @@ describe('AC-26 Save as Template', () => {
     await runEntry(menu.items as Json[], 'ctx-save-template');
     expect((await promptInput()).value).toBe('List users');
     await answerPrompt();
-    await waitFor(() => expect(callsOf('template_save_request')).toEqual([{ request_id: ID.list, name: 'List users', replace: false }]));
+    await waitFor(() => expect(callsOf('template_save_request')).toEqual([{ requestId: ID.list, name: 'List users', replace: false }]));
   });
 
   it('ac26_d_palette_template_save_saves_the_active_request', async () => {
@@ -210,7 +210,7 @@ describe('AC-26 Save as Template', () => {
     await runFromPalette('template-save', '>');
     expect((await promptInput()).value).toBe('List users');
     await answerPrompt('Users list');
-    await waitFor(() => expect(callsOf('template_save_request')).toEqual([{ request_id: ID.list, name: 'Users list', replace: false }]));
+    await waitFor(() => expect(callsOf('template_save_request')).toEqual([{ requestId: ID.list, name: 'Users list', replace: false }]));
   });
 
   const clash = () => ({
@@ -231,8 +231,8 @@ describe('AC-26 Save as Template', () => {
     await fireEvent.click(replace!);
     await waitFor(() =>
       expect(callsOf('template_save_request')).toEqual([
-        { request_id: ID.list, name: 'List users', replace: false },
-        { request_id: ID.list, name: 'List users', replace: true },
+        { requestId: ID.list, name: 'List users', replace: false },
+        { requestId: ID.list, name: 'List users', replace: true },
       ]),
     );
   });

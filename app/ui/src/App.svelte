@@ -26,6 +26,8 @@
   import StatusBar from './lib/components/layout/StatusBar.svelte';
   import WindowToolbar from './lib/components/layout/WindowToolbar.svelte';
   import ErrorCard from './lib/ui/ErrorCard.svelte';
+  import Alert from './lib/ui/Alert.svelte';
+  import PromptDialog from './lib/ui/PromptDialog.svelte';
   import ToolbarButton from './lib/ui/ToolbarButton.svelte';
   import Onboarding from './lib/components/onboarding/Onboarding.svelte';
   import CommandPalette from './lib/components/palette/CommandPalette.svelte';
@@ -40,9 +42,9 @@
   import SwitchConfirm from './lib/components/workspace/SwitchConfirm.svelte';
   import Welcome from './lib/components/workspace/Welcome.svelte';
   import { openFolder } from './lib/components/workspace/switching';
-  import type { Appearance, Pane, ParentRef, Platform, RequestDraft_Serialize, RequestKind, Theme, ThemeCatalog } from './lib/bindings';
+  import type { Appearance, ErrorInfo, Pane, ParentRef, Platform, RequestDraft_Serialize, RequestKind, Theme, ThemeCatalog } from './lib/bindings';
   import { defineCommands, executeCommand, type Availability, type CommandId } from './lib/commands';
-  import { lang, t } from './lib/i18n';
+  import { lang, t, tCode } from './lib/i18n';
   import { errorInfo, ipc, listenWindow } from './lib/ipc';
   import { startMenuBridge } from './lib/menu-bridge';
   import { startMonitorAlerts } from './lib/monitor-alerts';
@@ -52,6 +54,19 @@
   import { draftKinds } from './lib/stores/draft-kinds';
   import { env } from './lib/stores/env';
   import { followGit, loadGit, resetGit } from './lib/stores/git';
+  import {
+    askTemplateName,
+    followTemplates,
+    loadTemplates,
+    openExtensions,
+    requestTemplates,
+    resetTemplates,
+    saveTemplate,
+    snippetPick,
+    snippets,
+    templateAsk,
+    type TemplateAsk,
+  } from './lib/stores/templates';
   import { clampRatio, layout, MAX_RATIO, MIN_RATIO } from './lib/stores/layout';
   import { inspector } from './lib/stores/inspector';
   import { responses } from './lib/stores/responses';
@@ -440,6 +455,50 @@
     if (id) tabs.openPinned(id);
   }
 
+  /** Builds a request from template `path` where New Request would put one, and opens it pinned. */
+  async function newFromTemplate(path: string) {
+    await opening;
+    const parent = workspace.parentFor(focused()?.requestId ?? null);
+    if (!parent) return;
+    const id = await workspace.instantiate(path, parent);
+    if (id) tabs.openPinned(id);
+  }
+
+  /** Fluent keys of the name prompt and the replace alert of a template save, by what is saved. */
+  const SAVE_KEYS = {
+    request: {
+      title: 'sidebar-save-template-title',
+      label: 'sidebar-save-template-name',
+      ok: 'sidebar-save-template-save',
+      cancel: 'sidebar-save-template-cancel',
+      exists: 'sidebar-save-template-exists',
+      replace: 'sidebar-save-template-replace',
+    },
+    snippet: {
+      title: 'editor-snippet-save-title',
+      label: 'editor-snippet-name',
+      ok: 'editor-snippet-save',
+      cancel: 'editor-snippet-cancel',
+      exists: 'editor-snippet-exists',
+      replace: 'editor-snippet-replace',
+    },
+  } as const;
+
+  /** A save refused because the name is taken, waiting for Replace or Cancel. */
+  let clash = $state<{ ask: TemplateAsk; name: string; error: ErrorInfo } | null>(null);
+
+  async function saveAs(ask: TemplateAsk, name: string, replace: boolean) {
+    askTemplateName(null);
+    clash = null;
+    const error = await saveTemplate(ask, name, replace);
+    if (!error) return;
+    if (!replace && error.code === 'request_template.exists') clash = { ask, name, error };
+    else notify.error(error);
+  }
+
+  /** Body snippets, offered while a body editor chooses one in the palette. */
+  const bodySnippets = $derived($snippets.filter((s) => s.has_body));
+
   // Settings changes show at once and `settings.update` queues and reports its own saves, so these
   // handlers don't wait for the save: a quick second Mod+B / theme pick must not be dropped as running.
   function setTheme(theme: Theme) {
@@ -450,6 +509,8 @@
   const NO_TAB: Availability = { enabled: false, reasonKey: 'app-cmd-no-tab' };
   const withTab = () => (focused() ? ON : NO_TAB);
   const NO_WORKSPACE: Availability = { enabled: false, reasonKey: 'app-cmd-no-workspace' };
+  /** The body snippet commands act on a focused body editor, which adds its own handlers. */
+  const NO_BODY: Availability = { enabled: false, reasonKey: 'editor-snippet-no-body' };
   /** Moving a tab to another window waits for its send to finish. */
   const movable = (): Availability => {
     const f = focused();
@@ -710,6 +771,16 @@
       available: () => (get(workspace).tree ? ON : NO_WORKSPACE),
       run: () => ipc.call('window_open_git'),
     },
+    'extensions-open': { run: () => openExtensions(null) },
+    'template-save': {
+      available: withTab,
+      run: () => {
+        const { requestId } = focused()!;
+        askTemplateName({ kind: 'request', requestId, name: findNode(get(workspace).tree, requestId)?.name ?? '' });
+      },
+    },
+    'snippet-save-body': { available: () => NO_BODY, run: () => {} },
+    'snippet-insert': { available: () => NO_BODY, run: () => {} },
   } satisfies Partial<Record<CommandId, unknown>>);
 
   // ---------------------------------------------------------------- boot
@@ -794,6 +865,8 @@
     }).then((stop) => (destroyed ? stop() : (stopReveal = stop)));
     let stopGit: (() => void) | undefined;
     void followGit().then((stop) => (destroyed ? stop() : (stopGit = stop)));
+    let stopTemplates: (() => void) | undefined;
+    void followTemplates().then((stop) => (destroyed ? stop() : (stopTemplates = stop)));
     // An inactive window greys its chrome (selection, title) as macOS does. Coming back to the front
     // reads the Git status again: a commit or checkout made outside the app shows at once.
     const root = document.documentElement;
@@ -820,6 +893,7 @@
       stopAlerts?.();
       stopReveal?.();
       stopGit?.();
+      stopTemplates?.();
       stopFocus?.();
       stopDrop?.();
       root.removeAttribute('data-window-inactive');
@@ -849,6 +923,11 @@
     // Nothing of the previous workspace's status may show over the new one, even a read still on its way.
     resetGit();
     void loadGit();
+  });
+  $effect(() => {
+    // The templates of the previous workspace never show over the new one's.
+    resetTemplates();
+    if (workspaceRoot) void loadTemplates();
   });
 
   const envSnapshot = env.snapshot;
@@ -957,13 +1036,20 @@
 {/snippet}
 
 <CommandPalette
-  open={paletteOpen}
+  open={paletteOpen || $snippetPick !== null}
   bind:query={paletteQuery}
   requests={paletteRequests}
   environments={$envSnapshot}
   overrides={$settings?.shortcuts ?? {}}
+  templates={$requestTemplates}
+  snippets={$snippetPick ? bodySnippets : null}
   onopenrequest={showRequest}
-  onclose={() => (paletteOpen = false)}
+  ontemplate={(path) => void newFromTemplate(path)}
+  onsnippet={(path) => get(snippetPick)?.(path)}
+  onclose={() => {
+    paletteOpen = false;
+    get(snippetPick)?.(null);
+  }}
 />
 
 <div class="win" data-testid="window">
@@ -1090,6 +1176,33 @@
 
 <ErrorCard />
 <ConfirmDialog />
+{#if $templateAsk}
+  {@const ask = $templateAsk}
+  {@const keys = SAVE_KEYS[ask.kind]}
+  <PromptDialog
+    open
+    titleKey={keys.title}
+    labelKey={keys.label}
+    okKey={keys.ok}
+    cancelKey={keys.cancel}
+    value={ask.kind === 'request' ? ask.name : ''}
+    onsubmit={(name) => void saveAs(ask, name, false)}
+    oncancel={() => askTemplateName(null)}
+  />
+{/if}
+{#if clash}
+  {@const { ask, name, error } = clash}
+  {@const keys = SAVE_KEYS[ask.kind]}
+  <Alert
+    titleKey={keys.exists}
+    message={tCode(error.code, error.detail ?? {})}
+    onclose={() => (clash = null)}
+    actions={[
+      { labelKey: keys.cancel, variant: 'normal', cancel: true, run: () => (clash = null) },
+      { labelKey: keys.replace, variant: 'default', run: () => void saveAs(ask, name, true) },
+    ]}
+  />
+{/if}
 <SwitchConfirm />
 {#if newWorkspaceOpen}
   <NewWorkspaceSheet

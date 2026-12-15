@@ -148,7 +148,7 @@ describe('AC-27 Headers table', () => {
     const items = insertItems(menu);
     expect(labelsOf(items)).toEqual(['Tenant headers']);
     await items[0].action();
-    await waitFor(() => expect(callsOf('template_insert_snippet')).toEqual([{ request_id: ID.list, path: TENANT }]));
+    await waitFor(() => expect(callsOf('template_insert_snippet')).toEqual([{ requestId: ID.list, path: TENANT }]));
     await kvRow('X-Tenant');
     await kvRow('x-request-source');
     expect(callsOf('request_edit').filter((c) => c.edit?.Headers)).toEqual([]);

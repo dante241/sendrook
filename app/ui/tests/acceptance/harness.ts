@@ -445,6 +445,7 @@ function handlers(w: World): Record<string, (args: Json) => unknown> {
       return null;
     },
     workspace_dirty: () => [...new Set([...w.dirty, ...Object.keys(drafts)])],
+    template_list: () => ({ workspace: null, items: [], warnings: [] }),
     workspace_relative_path: (a) => String(a.path).replace(/^\/w\//, ''),
     workspace_file_size: () => 1229,
     item_create: () => [ID.list, tree()],

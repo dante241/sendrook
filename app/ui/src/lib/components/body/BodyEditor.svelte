@@ -1,9 +1,10 @@
 <script lang="ts">
   import { open } from '@tauri-apps/plugin-dialog';
-  import { untrack } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import { EditorView } from '@codemirror/view';
   import type { Body_Serialize, KeyValue_Serialize, MultipartPart_Serialize, RawLang, VariableContext } from '../../bindings';
   import { createEditor } from '../../cm';
+  import { registerCommands } from '../../commands';
   import { classifyToken, updateVariableContext, variableExtensions } from '../../cm/variables';
   import { t } from '../../i18n';
   import { formatSize } from '../../i18n/format';
@@ -12,6 +13,7 @@
   import { workspace } from '../../stores/workspace';
   import { vars } from '../../stores/vars';
   import { notify } from '../../stores/notify';
+  import { askTemplateName, pickBodySnippet } from '../../stores/templates';
   import Button from '../../ui/Button.svelte';
   import Card from '../../ui/Card.svelte';
   import Empty from '../../ui/Empty.svelte';
@@ -142,6 +144,7 @@
     caret = { line: 1, col: 1 };
     return () => {
       flush();
+      releaseSnippets();
       view?.destroy();
       view = null;
     };
@@ -191,6 +194,56 @@
       body = raw;
       edit(id, raw);
     }
+  }
+
+  // ---------------------------------------------------------------- snippets
+
+  /** Removes the body snippet commands this editor added, while it has them. */
+  let stopSnippets: (() => void) | null = null;
+
+  /** Focus entering the text editor gives the palette's body snippet commands to it. */
+  function onFocusIn() {
+    if (stopSnippets || !view) return;
+    stopSnippets = registerCommands({
+      'snippet-save-body': { run: saveSnippet },
+      'snippet-insert': { run: insertSnippet },
+    });
+    document.addEventListener('focusin', onFocusElsewhere);
+  }
+
+  /** The commands stay while focus is in a dialog opened over the editor (the palette, a prompt). */
+  function onFocusElsewhere(e: FocusEvent) {
+    const at = e.target instanceof Element ? e.target : null;
+    if (at && (host?.contains(at) || at.closest('[role="dialog"], [role="alertdialog"]'))) return;
+    releaseSnippets();
+  }
+
+  function releaseSnippets() {
+    stopSnippets?.();
+    stopSnippets = null;
+    document.removeEventListener('focusin', onFocusElsewhere);
+  }
+
+  onDestroy(releaseSnippets);
+
+  /** Saves the selected text, else the whole text, as a body snippet (its name asked first). */
+  function saveSnippet() {
+    if (!view) return;
+    const { from, to } = view.state.selection.main;
+    const text = from === to ? view.state.doc.toString() : view.state.sliceDoc(from, to);
+    askTemplateName({ kind: 'snippet', headers: [], body: text });
+  }
+
+  /** Inserts the body of a snippet chosen in the palette at the cursor, as one undoable edit. */
+  async function insertSnippet() {
+    const target = view;
+    if (!target) return;
+    const path = await pickBodySnippet();
+    if (!path) return;
+    const content = await ipc.call('template_read', { path });
+    const text = content.kind === 'snippet' ? content.snippet.body : null;
+    if (!text || target !== view) return;
+    target.dispatch(target.state.replaceSelection(text), { scrollIntoView: true, userEvent: 'input.paste' });
   }
 
   async function format() {
@@ -262,7 +315,7 @@
     </div>
 
     {#if body.type === 'raw'}
-      <div class="code" bind:this={host}></div>
+      <div class="code" bind:this={host} onfocusin={onFocusIn}></div>
       <div class="bar bot footer" data-testid="body-footer">
         <span>{t('body-footer-pos', { line: caret.line, col: caret.col })}</span> <span>·</span>
         <span>{formatSize(rawBytes)}</span>

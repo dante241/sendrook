@@ -73,3 +73,17 @@ sidebar-run-collection = Run Collection…
 sidebar-run-folder = Run Folder…
 sidebar-run-empty = { $label } (no requests)
 sidebar-load-test = Load Test…
+
+## Templates
+new-menu-template = New from Template
+new-menu-template-none = No Templates
+new-menu-template-manage = Manage Templates…
+ctx-new-template = New from Template
+ctx-save-template = Save as Template…
+sidebar-save-template-title = Save as Template
+sidebar-save-template-name = Template name
+sidebar-save-template-save = Save
+sidebar-save-template-cancel = Cancel
+sidebar-save-template-exists = Replace the existing template?
+sidebar-save-template-replace = Replace
+sidebar-save-template-saved = Saved template “{ $name }”

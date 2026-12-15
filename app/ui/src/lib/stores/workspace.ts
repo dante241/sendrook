@@ -306,6 +306,13 @@ export const workspace = {
     setTree(r[1]);
     return r[0];
   },
+  /** Builds a request under `parent` from request template `path` (the engine names it); its id, `undefined` on failure. */
+  async instantiate(path: string, parent: ParentRef): Promise<string | undefined> {
+    const r = await run('template_instantiate', { path, parent, name: null, index: null });
+    if (!r) return undefined;
+    setTree(r[1]);
+    return r[0];
+  },
   async rename(id: string, name: string): Promise<boolean> {
     const tree = await run('item_rename', { id, name });
     if (tree) setTree(tree);

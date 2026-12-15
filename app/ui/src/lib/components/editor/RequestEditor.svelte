@@ -560,6 +560,7 @@
           templateField="header"
           from={t('editor-from-request')}
           onchange={(rows) => edit({ Headers: rows })}
+          oninsertsnippet={(path) => run(async () => apply(await ipc.call('template_insert_snippet', { requestId: id, path })))}
         >
           {#snippet beforeRows(describe)}
             <InheritedHeaders bind:this={inherited} requestId={id} {describe} onedit={(draft) => run(async () => apply(draft))} />

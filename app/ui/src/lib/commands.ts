@@ -57,7 +57,11 @@ export type CommandId =
   | 'load-test'
   | 'monitors'
   | 'api-design'
-  | 'git-open';
+  | 'git-open'
+  | 'extensions-open'
+  | 'template-save'
+  | 'snippet-save-body'
+  | 'snippet-insert';
 
 export const COMMAND_IDS: readonly CommandId[] = [
   'send',
@@ -119,6 +123,10 @@ export const COMMAND_IDS: readonly CommandId[] = [
   'monitors',
   'api-design',
   'git-open',
+  'extensions-open',
+  'template-save',
+  'snippet-save-body',
+  'snippet-insert',
 ];
 
 export type Availability = { enabled: boolean; reasonKey?: string };

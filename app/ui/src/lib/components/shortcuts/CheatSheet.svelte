@@ -45,8 +45,9 @@
       'monitors',
       'api-design',
       'git-open',
+      'template-save',
     ],
-    editing: ['focus-url', 'undo'],
+    editing: ['focus-url', 'undo', 'snippet-save-body', 'snippet-insert'],
     navigation: [
       'palette',
       'env-switch',
@@ -61,6 +62,7 @@
       'new-workspace',
       'open-folder',
       'open-workspaces',
+      'extensions-open',
     ],
     view: [
       'toggle-sidebar',

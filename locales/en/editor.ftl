@@ -109,3 +109,17 @@ editor-inherited-disable = Turn off
 editor-inherited-disable-label = Turn off { $name } in this request
 editor-header-leak = { $name } looks like a live key typed as plain text. It would be committed to Git.
 editor-header-leak-move = Move to secret variable
+
+## Snippets
+editor-kv-menu-save-snippet = Save Headers as Snippet…
+editor-kv-menu-insert-snippet = Insert Snippet
+editor-kv-menu-insert-snippet-none = No Header Snippets
+editor-snippet-save-title = Save as Snippet
+editor-snippet-name = Snippet name
+editor-snippet-save = Save
+editor-snippet-cancel = Cancel
+editor-snippet-exists = Replace the existing snippet?
+editor-snippet-replace = Replace
+editor-snippet-saved = Saved snippet “{ $name }”
+editor-snippet-no-body = Place the cursor in a body editor first
+editor-snippet-pick-group = Body Snippets

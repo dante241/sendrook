@@ -1,10 +1,12 @@
 <script lang="ts">
   import { onDestroy, tick, type Snippet } from 'svelte';
+  import { get } from 'svelte/store';
   import type { KeyValue_Deserialize, KeyValue_Serialize, SecretScope, VariableContext } from '../../bindings';
   import { t } from '../../i18n';
   import { errorInfo, ipc } from '../../ipc';
-  import { disposeContextMenus, openContextMenu } from '../../native-menu';
+  import { disposeContextMenus, openContextMenu, type MenuEntry } from '../../native-menu';
   import { secrets } from '../../stores/secrets';
+  import { askTemplateName, snippets } from '../../stores/templates';
   import { notify } from '../../stores/notify';
   import Button from '../../ui/Button.svelte';
   import Icon from '../../ui/Icon.svelte';
@@ -39,6 +41,7 @@
     addLabel,
     beforeRows,
     extraRows,
+    oninsertsnippet,
   }: {
     rows: KeyValue_Serialize[];
     label: string;
@@ -67,6 +70,9 @@
     beforeRows?: Snippet<[boolean]>;
     /** Further `<tbody>` groups (automatic rows) shown after the own rows; given whether the Description column shows. */
     extraRows?: Snippet<[boolean]>;
+    /** Gives the row menu and the table's empty area the header snippet entries (save the rows on as a
+     *  snippet, insert one); called with the path of the snippet to insert. */
+    oninsertsnippet?: (path: string) => Promise<void> | void;
   } = $props();
 
   /** Set from the row menu: shows the Description column of a table with a From column. */
@@ -224,7 +230,36 @@
       { separator: true },
       ...(describe ? [] : [{ id: 'kv-describe', label: t('editor-kv-menu-describe'), action: () => (describing = true) }]),
       { id: 'kv-delete', label: t('editor-kv-menu-delete'), action: () => remove(index) },
+      ...(oninsertsnippet ? [{ separator: true } as const, ...snippetEntries(oninsertsnippet)] : []),
     ]);
+  }
+
+  /** Save the rows that are on as a snippet; insert a snippet that has headers (a disabled placeholder without one). */
+  function snippetEntries(insert: (path: string) => Promise<void> | void): MenuEntry[] {
+    const on = rows.filter((r) => r.enabled ?? true).map(out);
+    const found = get(snippets).filter((s) => s.headers > 0);
+    return [
+      {
+        id: 'kv-save-snippet',
+        label: t('editor-kv-menu-save-snippet'),
+        enabled: on.length > 0,
+        action: () => askTemplateName({ kind: 'snippet', headers: on, body: null }),
+      },
+      {
+        id: 'kv-insert-snippet',
+        label: t('editor-kv-menu-insert-snippet'),
+        items:
+          found.length > 0
+            ? found.map((s) => ({ id: `kv-insert-snippet:${s.path}`, label: s.name, action: () => insert(s.path) }))
+            : [{ id: 'kv-insert-snippet-none', label: t('editor-kv-menu-insert-snippet-none'), enabled: false, action: () => {} }],
+      },
+    ];
+  }
+
+  /** Right-click on the table outside a row and a text field: the snippet entries. */
+  function tableMenu(e: MouseEvent) {
+    if (!oninsertsnippet || e.defaultPrevented || (e.target as Element | null)?.closest('input, textarea')) return;
+    void openContextMenu(e, snippetEntries(oninsertsnippet));
   }
 
   // Rows stripe in the order they show, across the inherited, own, automatic and add groups (a
@@ -412,7 +447,7 @@
   </span>
 {/snippet}
 
-<div class="kv" class:bulk aria-label={label} role="group" data-testid="kv-table">
+<div class="kv" class:bulk aria-label={label} role="group" data-testid="kv-table" oncontextmenu={tableMenu}>
   {#if bulk}
     <textarea
       class="input"

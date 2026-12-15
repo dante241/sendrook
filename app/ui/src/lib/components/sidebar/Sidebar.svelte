@@ -23,6 +23,7 @@
   import { historyText } from '../../stores/history';
   import { envFilter } from '../env/env-view';
   import { newRequestName, workspace } from '../../stores/workspace';
+  import { askTemplateName, openExtensions, requestTemplates } from '../../stores/templates';
   import { settings } from '../../stores/settings';
   import { commandAccelerator } from '../../menu-bridge';
   import Button from '../../ui/Button.svelte';
@@ -457,7 +458,7 @@
       entry('ctx-reveal', 'sidebar-reveal', (r) => ipc.call('item_reveal', { id: r.node.id })),
       { separator: true },
       newRequestMenu('ctx-new-request', (kind) => createRequest(row.node.kind === 'Request' ? row.parent : childRef(row.node), kind)),
-      ...(request ? [requestKindMenu(row.node)] : []),
+      ...(request ? [requestKindMenu(row.node)] : [newTemplateMenu('ctx-new-template', childRef(row.node))]),
       ...(request
         ? []
         : [
@@ -471,6 +472,9 @@
           ]),
       entry('ctx-rename', 'sidebar-rename', (r) => startRename(r.node.id)),
       entry('ctx-duplicate', 'sidebar-duplicate', duplicate),
+      ...(request
+        ? [entry('ctx-save-template', 'ctx-save-template', (r) => askTemplateName({ kind: 'request', requestId: r.node.id, name: r.node.name }))]
+        : []),
       entry('ctx-move-up', 'sidebar-move-up', step(-1), row.index > 0),
       entry('ctx-move-down', 'sidebar-move-down', step(1), row.index < siblings - 1),
       { separator: true },
@@ -555,6 +559,39 @@
     };
   }
 
+  /** The template submenu: one entry per request template (built by the engine under `parent`), a
+   *  separator, then the Extensions window on its templates. */
+  function newTemplateMenu(id: string, parent: ParentRef | null): MenuEntry {
+    const templates = $requestTemplates;
+    const entries: MenuEntry[] =
+      templates.length > 0
+        ? templates.map((tpl) => ({
+            id: `${id}:${tpl.path}`,
+            label: tpl.name,
+            enabled: parent !== null,
+            action: () => act(async () => parent && (await createFromTemplate(parent, tpl.path))),
+          }))
+        : [{ id: `${id}-none`, label: t('new-menu-template-none'), enabled: false, action: () => {} }];
+    return {
+      id,
+      label: t(id),
+      items: [
+        ...entries,
+        { separator: true },
+        { id: `${id}-manage`, label: t('new-menu-template-manage'), action: () => openExtensions('templates') },
+      ],
+    };
+  }
+
+  async function createFromTemplate(parent: ParentRef, path: string) {
+    const up = parentKey(parent);
+    if (up) collapsed.delete(up);
+    const id = await workspace.instantiate(path, parent);
+    if (!id) return;
+    selected = [id];
+    tabs.openPinned(id);
+  }
+
   /** `Request Kind ▸` of a request row: every kind, its own checked. */
   function requestKindMenu(node: TreeNode_Serialize): MenuEntry {
     const current = node.request_kind ?? 'http';
@@ -611,6 +648,7 @@
         newRequestMenu('new-menu-request', (kind) =>
           into ? createRequest(into, kind) : executeCommand(kind === 'http' ? 'new-request' : `new-request-${kind}`),
         ),
+        newTemplateMenu('new-menu-template', folderInto),
         {
           id: 'new-menu-folder',
           label: t('sidebar-new-folder'),

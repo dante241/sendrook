@@ -1,9 +1,9 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import type { EnvironmentSnapshot } from '../../bindings';
+  import type { EnvironmentSnapshot, TemplateInfo } from '../../bindings';
   import { commandList, executeCommand, type CommandId } from '../../commands';
   import { currentLang, t } from '../../i18n';
-  import { paletteMode, searchEnvironments, searchPalette, type PaletteEnv, type PaletteRequest } from '../../palette-search';
+  import { paletteMode, searchEnvironments, searchPalette, searchTemplates, type PaletteEnv, type PaletteRequest } from '../../palette-search';
   import { bindingLabel, effectiveBindings, isMac, type Overrides } from '../../shortcuts';
   import { env } from '../../stores/env';
   import { requestKindOf, workspace } from '../../stores/workspace';
@@ -16,15 +16,19 @@
 
   // Command palette: a combobox over requests and catalog commands, grouped, with `>` for commands only
   // and `@` for environments. Searching is local (no IPC per key). Enter opens a request, runs a command
-  // (after the palette closed and handed focus back) or selects an environment; Mod+Enter on a request
-  // opens it and sends it.
+  // (after the palette closed and handed focus back), selects an environment or builds a request from a
+  // template; Mod+Enter on a request opens it and sends it. With `snippets` it lists only those, to choose one.
   let {
     open,
     query = $bindable(''),
     requests,
     environments = null,
     overrides = {},
+    templates = [],
+    snippets = null,
     onopenrequest,
+    ontemplate,
+    onsnippet,
     onclose,
   }: {
     open: boolean;
@@ -35,12 +39,22 @@
     environments?: EnvironmentSnapshot | null;
     /** The user's shortcut overrides, for the keys shown beside commands. */
     overrides?: Overrides;
+    /** Request templates, found by name under Templates. */
+    templates?: TemplateInfo[];
+    /** Snippets to choose one from, in place of everything else; `null` when not choosing. */
+    snippets?: TemplateInfo[] | null;
     onopenrequest: (id: string) => void;
+    /** A request template was chosen: build a request from it. */
+    ontemplate?: (path: string) => void;
+    /** A snippet was chosen while choosing one. */
+    onsnippet?: (path: string) => void;
     onclose: () => void;
   } = $props();
 
   type Option =
     | { kind: 'request'; id: string; label: string; request: PaletteRequest }
+    | { kind: 'template'; id: string; label: string; template: TemplateInfo }
+    | { kind: 'snippet'; id: string; label: string; template: TemplateInfo }
     | { kind: 'command'; id: CommandId; label: string; enabled: boolean; reason?: string; keys?: string }
     | { kind: 'env'; id: string; label: string; env: PaletteEnv; current: boolean };
 
@@ -50,6 +64,11 @@
 
   const result = $derived.by((): { groups: { key: string; options: Option[] }[]; total: number } => {
     const { mode, text } = paletteMode(query);
+    if (snippets) {
+      const found = searchTemplates(query.trim(), snippets);
+      const options: Option[] = found.map((s) => ({ kind: 'snippet', id: s.path, label: s.name, template: s }));
+      return { groups: [{ key: 'editor-snippet-pick-group', options }], total: found.length };
+    }
     if (mode === 'env') {
       const current = environments?.active ?? null;
       const envs: PaletteEnv[] = [
@@ -62,12 +81,17 @@
     }
     const bindings = effectiveBindings(overrides);
     const commands = commandList().map((c) => ({ ...c, label: t(c.labelKey) }));
-    const found = searchPalette(query, requests, commands);
+    const found = searchPalette(query, requests, commands, 50, templates);
     const reqs: Option[] = [];
+    const tpls: Option[] = [];
     const cmds: Option[] = [];
     for (const item of found.items) {
       if (item.kind === 'request') {
         reqs.push({ kind: 'request', id: item.request.id, label: item.request.name, request: item.request });
+        continue;
+      }
+      if (item.kind === 'template') {
+        tpls.push({ kind: 'template', id: item.template.path, label: item.template.name, template: item.template });
         continue;
       }
       const command = commands.find((c) => c.id === item.command.id)!;
@@ -78,6 +102,7 @@
     }
     const groups = [
       { key: 'palette-group-requests', options: reqs },
+      { key: 'palette-group-templates', options: tpls },
       { key: 'palette-group-commands', options: cmds },
     ].filter((g) => g.options.length > 0);
     return { groups, total: found.total };
@@ -137,6 +162,16 @@
     if (option.kind === 'env') {
       onclose();
       await env.select(option.env.id);
+      return;
+    }
+    if (option.kind === 'template') {
+      onclose();
+      ontemplate?.(option.id);
+      return;
+    }
+    if (option.kind === 'snippet') {
+      onsnippet?.(option.id);
+      onclose();
       return;
     }
     if (!option.enabled) return;
@@ -224,6 +259,17 @@
                       {#if option.request.url}<span class="meta" data-selectable>{shownUrl(option.request.url)}</span>{/if}
                     </span>
                     <span class="meta folder" data-selectable>{option.request.path.join(' / ')}</span>
+                  {:else if option.kind === 'template'}
+                    <MethodBadge method={option.template.method ?? ''} kind={option.template.request_kind ?? undefined} />
+                    <span class="name">
+                      <span class="label" data-selectable>{option.label}</span>
+                      {#if option.template.url}<span class="meta" data-selectable>{shownUrl(option.template.url)}</span>{/if}
+                    </span>
+                  {:else if option.kind === 'snippet'}
+                    <span class="name">
+                      <span class="label" data-selectable>{option.label}</span>
+                      {#if option.template.description}<span class="meta" data-selectable>{option.template.description}</span>{/if}
+                    </span>
                   {:else if option.kind === 'command'}
                     <span class="label">{option.label}</span>
                     {#if option.reason}<span class="meta">{option.reason}</span>{/if}
@@ -313,7 +359,9 @@
   .row {
     gap: calc(var(--s1) * 2.5);
   }
-  .request {
+  .request,
+  .template,
+  .snippet {
     height: calc(var(--s1) * 9);
   }
   .name {
@@ -327,7 +375,9 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .request .label {
+  .request .label,
+  .template .label,
+  .snippet .label {
     font-weight: var(--fw-medium);
   }
   .meta {
