@@ -10,7 +10,6 @@ use crate::{Engine, EngineError};
 pub(crate) struct Live {}
 
 impl Live {
-    #[expect(dead_code, reason = "called once mocks start")]
     pub(crate) fn new(_def: &MockDef) -> Live {
         Live {}
     }
@@ -23,13 +22,11 @@ impl Live {
     pub(crate) fn set_knobs(&self, _knobs: MockKnobs) {}
 
     /// A number in `[0, 1)` deciding error injection.
-    #[expect(dead_code, reason = "called once mocks serve")]
     pub(crate) fn draw(&self) -> f64 {
         1.0
     }
 
     /// Logs `hit` of mock `mock` and sends it on `events`.
-    #[expect(dead_code, reason = "called once mocks serve")]
     pub(crate) fn record(&self, _mock: Id, _events: &broadcast::Sender<MockEvent>, _hit: MockHit) {}
 
     #[expect(dead_code, reason = "called once traffic is kept")]
@@ -39,7 +36,6 @@ impl Live {
 }
 
 /// Sends `MockEvent::Changed` for `info`.
-#[expect(dead_code, reason = "called once mocks start")]
 pub(crate) fn changed(_state: &MockState, _info: MockInfo) {}
 
 impl Engine {

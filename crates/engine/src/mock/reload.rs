@@ -7,7 +7,6 @@ use crate::Engine;
 pub(crate) struct Reload {}
 
 /// Starts the reload task of `engine` unless it runs.
-#[expect(dead_code, reason = "called once mocks start")]
 pub(crate) fn ensure(_engine: &Engine) {}
 
 impl Engine {

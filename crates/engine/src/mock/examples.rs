@@ -9,7 +9,6 @@ use crate::EngineError;
 
 /// Saved examples of collection `collection`, or of every collection linked to spec
 /// `spec`, with a `mock.example_skipped` warning for each one left out.
-#[expect(dead_code, reason = "called once mocks start")]
 pub(crate) fn collect(
     _ws: &Workspace,
     _root: &Path,
