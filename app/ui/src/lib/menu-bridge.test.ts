@@ -7,12 +7,13 @@
 // listens to `menu://command` and never sends bindings. The API Design window's bridge
 // (`startApiDesignMenuBridge`, AC-25.d, AC-25.f): `save` flushes the editor registered in the shared
 // store, `undo` / `redo` run the editor's own, `close-tab` closes the window, app commands go to the
-// main window like the Runner's.
+// main window like the Runner's. The Git window's bridge (`startGitMenuBridge`, AC-26.a): `close-tab`
+// closes the window, app commands go to the main window, request commands do nothing there.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { calls, emitEvent, mockCommands, setWindowLabel } from '../test/ipc-mock';
 import { defineCommands } from './commands';
-import { startApiDesignMenuBridge, startMenuBridge, startRunnerMenuBridge } from './menu-bridge';
+import { startApiDesignMenuBridge, startGitMenuBridge, startMenuBridge, startRunnerMenuBridge } from './menu-bridge';
 import { registerEditor } from './stores/apidesign';
 import { notify } from './stores/notify';
 import { settings } from './stores/settings';
@@ -218,6 +219,54 @@ describe('api design window menu bridge', () => {
     stop = null;
     await menu('save');
     expect(editor.flush).not.toHaveBeenCalled();
+  });
+});
+
+describe('git window menu bridge', () => {
+  const GIT = 'git-01HXMENUGIT00000000000000W1';
+  const local = { save: vi.fn(), send: vi.fn(), 'open-settings': vi.fn() };
+
+  async function menu(command: string) {
+    await emitEvent('menu://command', { command }, GIT);
+    await flush();
+  }
+
+  beforeEach(async () => {
+    mockCommands({
+      settings_get: () => snapshot(1),
+      menu_set_bindings: () => null,
+      window_run_command: () => null,
+      window_close: () => null,
+    });
+    setWindowLabel(GIT);
+    for (const f of Object.values(local)) f.mockClear();
+    defineCommands(Object.fromEntries(Object.entries(local).map(([id, run]) => [id, { run }])));
+    stop = await startGitMenuBridge();
+    await flush();
+  });
+
+  it('ac26_a_close_tab_closes_the_window', async () => {
+    await menu('close-tab');
+    expect(calls('window_close')).toHaveLength(1);
+    expect(calls('window_run_command')).toEqual([]);
+  });
+
+  it('ac26_a_app_commands_go_to_the_main_window_and_request_commands_are_ignored', async () => {
+    await menu('open-settings');
+    await menu('save');
+    await menu('send');
+    expect(calls('window_run_command')).toEqual([{ command: 'open-settings' }]);
+    expect(Object.values(local).every((f) => f.mock.calls.length === 0)).toBe(true);
+  });
+
+  it('ac26_a_never_sends_menu_bindings_and_stops_when_asked', async () => {
+    await settings.load(null);
+    await flush();
+    expect(calls('menu_set_bindings')).toEqual([]);
+    stop?.();
+    stop = null;
+    await menu('close-tab');
+    expect(calls('window_close')).toEqual([]);
   });
 });
 

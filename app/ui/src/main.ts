@@ -4,7 +4,8 @@ import './lib/styles/base.css';
 import { mount } from 'svelte';
 import ApiDesignWindow from './ApiDesignWindow.svelte';
 import App from './App.svelte';
-import { startApiDesignMenuBridge, startRunnerMenuBridge } from './lib/menu-bridge';
+import GitWindow from './GitWindow.svelte';
+import { startApiDesignMenuBridge, startGitMenuBridge, startRunnerMenuBridge } from './lib/menu-bridge';
 import { lockDocumentScroll } from './lib/scroll-lock';
 import LoadTestWindow from './LoadTestWindow.svelte';
 import RunnerWindow from './RunnerWindow.svelte';
@@ -34,8 +35,8 @@ async function start(root: HTMLElement) {
       }
     }
   }
-  // `?view=settings`, `?view=workspaces`, `?view=runner`, `?view=loadtest` and `?view=apidesign` are
-  // their own windows, without the App.
+  // `?view=settings`, `?view=workspaces`, `?view=runner`, `?view=loadtest`, `?view=apidesign` and
+  // `?view=git` are their own windows, without the App.
   const view = new URLSearchParams(window.location.search).get('view');
   const component =
     view === 'settings'
@@ -48,12 +49,15 @@ async function start(root: HTMLElement) {
             ? LoadTestWindow
             : view === 'apidesign'
               ? ApiDesignWindow
-              : App;
+              : view === 'git'
+                ? GitWindow
+                : App;
   mount(component, { target: root });
-  // The App runs its own menu bridge; the Runner, the load test and the API Design windows only take
-  // the clicks, and live as long as their page.
+  // The App runs its own menu bridge; the Runner, the load test, the API Design and the Git windows
+  // only take the clicks, and live as long as their page.
   if (view === 'runner' || view === 'loadtest') void startRunnerMenuBridge();
   if (view === 'apidesign') void startApiDesignMenuBridge();
+  if (view === 'git') void startGitMenuBridge();
 }
 
 lockDocumentScroll();

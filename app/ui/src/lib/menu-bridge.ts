@@ -120,3 +120,23 @@ export function startApiDesignMenuBridge(): Promise<() => void> {
     void runInApiDesign(e.command)?.catch((err: unknown) => notify.error(errorInfo(err)));
   });
 }
+
+/**
+ * A menu item clicked in the Git window: Close closes the window, app commands go to the main window,
+ * Undo / Redo act in the focused text (the commit message); request commands do nothing there.
+ */
+function runInGit(command: string): Promise<unknown> | void {
+  if (command === 'close-tab') return ipc.call('window_close');
+  if (APP_COMMANDS.has(command)) return ipc.call('window_run_command', { command });
+  if (command === 'undo' || command === 'redo') document.execCommand(command);
+}
+
+/**
+ * The Git window's side of the menu: like the Runner's, it only listens to `menu://command`.
+ * Resolves with the function that stops listening.
+ */
+export function startGitMenuBridge(): Promise<() => void> {
+  return listenWindow<MenuCommand>('menu://command', (e) => {
+    void runInGit(e.command)?.catch((err: unknown) => notify.error(errorInfo(err)));
+  });
+}
