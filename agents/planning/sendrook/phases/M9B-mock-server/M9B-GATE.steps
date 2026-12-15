@@ -1,0 +1,122 @@
+M9B acceptance + quality gate, run with:
+  python3 ~/.omp/skills/feature/scripts/gate_run.py agents/planning/sendrook/phases/M9B-mock-server/M9B-GATE.steps
+One check per step; every step runs whatever the others did. M9B_BASE = HEAD when the plan was written
+(dfa54b0f57f62afddadd56ab5422ef16ce1f83a6; update it in every step below if the branch is rebased before T1).
+
+=== accept-engine
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m9b::
+
+=== accept-cli
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-cli --features acceptance --test acceptance_m5a --no-fail-fast m9b::
+
+=== accept-app
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-app --features acceptance --test acceptance_m5a --no-fail-fast m9b::
+
+=== accept-spec-mock-lib
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-spec --all-features --lib --no-fail-fast mock::
+
+=== accept-m9a-regression
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m9a::
+
+=== accept-ui
+pnpm -C app/ui test:acceptance tests/acceptance/m9b
+
+=== accept-ui-m9a
+pnpm -C app/ui test:acceptance tests/acceptance/m9a
+
+=== fmt
+cargo fmt --all --check
+
+=== clippy
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo clippy --workspace --all-targets --all-features -- -D warnings
+
+=== test-workspace
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+rm -rf target/debug/build/sendrook-* target/build-dir/debug/build/sendrook-*
+cargo test --workspace --all-features --no-fail-fast --exclude sendrook-i18n
+
+=== test-i18n
+unset CARGO_BUILD_BUILD_DIR
+export CARGO_TARGET_DIR="$PWD/target"
+touch crates/i18n/build.rs
+cargo test -p sendrook-i18n
+
+=== ftl-no-em-dash
+! rg -n '—' locales/en locales/vi
+
+=== deny
+cargo deny check
+
+=== ui-check
+pnpm -C app/ui check
+
+=== ui-test
+pnpm -C app/ui test
+
+=== ui-acceptance
+pnpm -C app/ui test:acceptance
+
+=== fidelity
+python3 tools/fidelity/compare.py --evidence agents/planning/sendrook/phases/M9B-mock-server/evidence/fidelity --screens apidesign,main,main-dark,loadtest,palette
+
+=== responsive
+node tools/fidelity/responsive.js --check --evidence agents/planning/sendrook/phases/M9B-mock-server/evidence/responsive
+
+=== no-m9-phase-masks
+! rg -q '"phase": "M9' tools/fidelity/screens.json
+
+=== apidesign-no-exempt
+python3 -c 'import json; p = {x["id"]: x for x in json.load(open("tools/fidelity/screens.json"))}; e = [x for i in ("apidesign-light", "apidesign-dark") for x in p[i].get("exempt", [])]; r = [sorted(g["name"] for g in p[i]["regions"]) for i in ("apidesign-light", "apidesign-dark")]; print(len(e), r); assert not e, "no exempt area left"; assert all(len(x) == 7 for x in r), "seven regions per pair"'
+
+=== lock-no-new-names
+added=$(git diff dfa54b0f57f62afddadd56ab5422ef16ce1f83a6 -- Cargo.lock | rg '^\+name = ' | sort | tr -d '\n')
+echo "added: $added"
+test -z "$added"
+
+=== engine-hyper-server
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo tree -p sendrook-engine -e normal,features -i hyper --prefix none | rg -q 'hyper feature "server"'
+
+=== engine-hyper-http1
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo tree -p sendrook-engine -e normal,features -i hyper --prefix none | rg -q 'hyper feature "http1"'
+
+=== spec-crate-deps
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+deps=$(cargo tree -p sendrook-spec -e normal --depth 1 --prefix none | tail -n +2 | rg -o '^[a-z0-9_-]+' | sort -u | tr '\n' ' ')
+echo "deps: $deps"
+test "$deps" = 'boon granit-parser sendrook-import sendrook-model serde serde_json thiserror ' || test "$deps" = 'boon granit-parser sendrook-import sendrook-model serde_json thiserror '
+
+=== spec-no-tokio
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+out=$(cargo tree -p sendrook-spec -e normal --prefix none) && ! printf '%s' "$out" | rg -q '^(tokio|hyper|fastrand) '
+
+=== npm-unchanged
+git diff --quiet dfa54b0f57f62afddadd56ab5422ef16ce1f83a6 -- app/ui/package.json app/ui/pnpm-lock.yaml
+
+=== app-deps-unchanged
+git diff --quiet dfa54b0f57f62afddadd56ab5422ef16ce1f83a6 -- app/src-tauri/Cargo.toml
+
+=== format-version-10
+rg -q 'CURRENT_FORMAT_VERSION: u32 = 10\b' crates/model/src
+
+=== no-matcher-copy
+! rg -q '^\s*(pub(\(crate\))? )?fn (segments|is_param|matches|server_path)\b' crates/engine/src
+
+=== app-binds-loopback
+! rg -n 'host:\s*[a-z_]*\.host|"0\.0\.0\.0"' app/src-tauri/src/commands/mock.rs
+
+=== import-goldens-unchanged
+git diff --quiet dfa54b0f57f62afddadd56ab5422ef16ce1f83a6 -- crates/import/tests/fixtures
+
+=== no-new-test-binaries
+test -z "$(git diff --name-only --diff-filter=A dfa54b0f57f62afddadd56ab5422ef16ce1f83a6 -- ':(glob)crates/*/tests/*.rs' ':(glob)crates/*/tests/*/main.rs' ':(glob)app/src-tauri/tests/*.rs' ':(glob)app/src-tauri/tests/*/main.rs')"
+
+=== no-test-targets
+! git diff -U0 dfa54b0f57f62afddadd56ab5422ef16ce1f83a6 -- ':(glob)**/Cargo.toml' | rg -q '^\+\[\[test\]'
