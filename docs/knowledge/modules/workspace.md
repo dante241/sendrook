@@ -241,6 +241,16 @@ Module `specs.rs` (`pub mod specs`, re-exported): raw OpenAPI files under `SPECS
 - `trash_spec(root, path, bin)`: through `drop_files`, so the OS trash when the engine has a bin, else deleted.
 - `FileIndex::format_version`: the manifest version as last read or written (the engine copies it into the model after a save).
 
+## Template files (`templates/`)
+Module `templates.rs` (`pub mod templates`, re-exported like `specs`): request templates and snippets under `TEMPLATES_DIR` (`templates/`), shared through git with the workspace. Like `specs/`, they are **not** part of the model: `open` / `save` never read or write them, and the folder does not raise `format_version` (stays 10). Engine side: [engine.md](engine.md#request-templates-and-snippets).
+- Files, one level, not hidden (`is_template_file(path)`, the one rule of listing and of the watcher): `templates/<slug>.req.yaml` (`REQUEST_TEMPLATE_EXT`, a `Request` written with `to_yaml`, same shape as a collection request file) and `templates/<slug>.snippet.yaml` (`SNIPPET_EXT`, a `SnippetDef { name, description?, headers?, body? }`; `headers` empty and `None` fields are not written). The model wraps both as `TemplateContent::{Request, Snippet}` (tag `kind`).
+- `list_templates(root) -> (Vec<(path, TemplateContent)>, warnings)`: sorted by path; a file that does not parse → `request_template.parse {path}` and skipped; `templates/` resolving outside the root → empty list; a file symlinked out of the root is skipped.
+- `read_template(root, path)`: `path` must pass `is_template_file` and resolve (through symlinks) to a file inside the root (`resolve`; else `request_template.path_invalid` / `request_template.not_found`).
+- `write_template(root, name, content, replace) -> path`: file `templates/<slug of name>` + the extension of the kind; the `name` inside the file becomes `name`; an existing file is replaced only with `replace` (else `request_template.exists {name}`); `templates/` is created when missing and refused (`request_template.path_invalid`) when it, or its nearest existing ancestor, leaves the root. `write_atomic`; bytes are deterministic (write → read → write gives the same bytes).
+- `rename_template(root, path, name) -> path`: rewrites the file at the new slug with the new name, then removes the old one; a taken target → `request_template.exists`. Names that are blank or hold `/`, `\`, `..` or a control character → `request_template.name_invalid {name}` (`name_slug`).
+- `trash_template(root, path, bin)`: through `drop_files` (OS trash with a bin, else deleted); a symlink goes itself, its target stays.
+- `template_revision(bytes)`: as `spec_revision`, in memory only.
+
 ## Want to change X → touch
 | Want | Change |
 |---|---|
@@ -253,6 +263,7 @@ Module `specs.rs` (`pub mod specs`, re-exported): raw OpenAPI files under `SPECS
 | New script field | `Scripts` (model, [model.md](model.md)) → `uses_scripts` if it needs format 5 → `NodeFile.scripts` for containers |
 | New request kind / protocol field | model `RequestKind` (+ its `min_format_version`) / `RealtimeSpec` / `GrpcSpec` / `McpSpec` / `SocketioSpec` / `GraphqlWsSpec` (keep `extra`) — a field inside an existing kind's block needs no new version; a new kind that older apps cannot read needs a new `*_FORMAT_VERSION` (like `WS_DIALECTS_FORMAT_VERSION`), `CURRENT_FORMAT_VERSION` bumped and its `min_format_version`; a new block any kind may carry needs its own `uses_*` check in `save_with` (like `uses_graphql_ws`); add to `uses_protocols` only when the new thing can appear on an HTTP request |
 | New assertion field / target | `Assertion` / `AssertTarget` (model; keep `extra`) — format 6 already covers any row; a new on-disk meaning needs a new `*_FORMAT_VERSION` + `uses_*` check in `save_with` |
+| New folder of workspace files outside the model (like `specs/`, `templates/`) | its own module with a path rule (`is_*_file`), symlink checks (`resolve`) and a revision fn; no `format_version` change; the engine watcher must split the folder off before the reload ([engine.md](engine.md#watcher-reload--events)) |
 
 ## Traps
 - A rename cycle interrupted mid-save leaves a `.tmp-<id>` file/dir (`.tmp-<id>.env.yaml` for an environment); `open` loads it and the next save renames it home.
@@ -261,8 +272,9 @@ Module `specs.rs` (`pub mod specs`, re-exported): raw OpenAPI files under `SPECS
 - A save must not rewrite an unchanged file just because the model serializes it differently (Postman arrays vs typed scripts): `Plan::put` compares with `Plan::on_disk` first; dropping that check makes every open-then-save of an M4 workspace rewrite files and lose byte identity.
 - Only the sidecar next to the example YAML is owned: a hand-edited `body.path` pointing elsewhere is never moved or deleted (the engine also refuses to read it outside the root).
 - `.env` and `.sendrook/` are gitignored separately: never assume one line implies the other.
+- A request template file looks like a collection request file (`*.req.yaml`, with an `id`) but is not an item: `open` loads requests only from `collections/`, so a template is never in `FileIndex`, and its `id` is replaced whenever a request is made from it (engine `renew`). Never load `templates/` through `Loader`.
 - An empty secret value in the model is normal (the store holds it): never treat `value: ''` of a `secret: true` row as "cleared". Store entries are the engine's job (`write_vars` deletes entries of secret rows that disappeared, before saving; values only enter through `secret_set` / `secret_extract`).
 - Conflict markers left by a merge or pull: `Loader::read` falls back to `conflict::ours` only when the plain parse fails, and every loaded file must go through `Loader::read` (a new file kind read with a bare `from_yaml` would make `open` fail, and the engine's watcher reload drops a failed `open` silently, so the app would keep the pre-pull model). The `workspace.git_conflict` warning names the path; the ours side is in memory only until the next save rewrites the file without markers ([git.md](git.md)).
 
 ## Verify
-Spec files: `cargo test -p sendrook-workspace --lib specs::`. `cargo test -p sendrook-workspace` (layout, slugs, byte-identical re-save, proptest round-trip incl. variables/headers/environments, permissions, rename chain, `save_faults`; `--test examples --test descriptions --test local_state --test vars --test secrets_auth --test scripts_store` (scripts and assertion rows, format 5/6); MQTT/SOAP format 10: `--test acceptance_extra format_mqtt_soap::`).
+Spec files: `cargo test -p sendrook-workspace --lib specs::`. Template files: `cargo test -p sendrook-workspace --lib templates::`. `cargo test -p sendrook-workspace` (layout, slugs, byte-identical re-save, proptest round-trip incl. variables/headers/environments, permissions, rename chain, `save_faults`; `--test examples --test descriptions --test local_state --test vars --test secrets_auth --test scripts_store` (scripts and assertion rows, format 5/6); MQTT/SOAP format 10: `--test acceptance_extra format_mqtt_soap::`).
