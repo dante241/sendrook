@@ -62,8 +62,28 @@ impl Repo {
     }
 
     /// The repository, opened again for one read.
+    ///
+    /// The folder may not be trusted yet, so the `filter`, `diff` and `merge`
+    /// driver sections, which name commands to run, are dropped when they come
+    /// from the repository's own config; user and system config still apply. A
+    /// file whose attributes name such a filter is then hashed as it is on disk,
+    /// so it may show as modified when Git itself would call it clean.
     pub(crate) fn open(&self) -> Result<gix::Repository, GitError> {
-        gix::open(&self.git_dir).map_err(GitError::read)
+        let mut repo = gix::open(&self.git_dir).map_err(GitError::read)?;
+        let mut config = repo.config_snapshot_mut();
+        let local: Vec<_> = ["filter", "diff", "merge"]
+            .into_iter()
+            .flat_map(|name| config.sections_and_ids_by_name(name).into_iter().flatten())
+            .filter(|(section, _)| {
+                section.meta().source.kind() == gix::config::source::Kind::Repository
+            })
+            .map(|(_, id)| id)
+            .collect();
+        for id in local {
+            config.remove_section_by_id(id);
+        }
+        config.commit().map_err(GitError::read)?;
+        Ok(repo)
     }
 
     /// Commits reachable from `a` but not from `b`, and from `b` but not from `a`.
