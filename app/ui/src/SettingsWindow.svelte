@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
-  import type { Appearance, SettingsSection } from './lib/bindings';
+  import type { Appearance, SettingsSection, ThemeCatalog } from './lib/bindings';
   import SettingsScreen, { SECTION_IDS, SECTIONS, type SectionId } from './lib/components/settings/SettingsScreen.svelte';
   import { lang, t } from './lib/i18n';
   import { fold } from './lib/i18n/fold';
@@ -8,7 +8,7 @@
   import { notify } from './lib/stores/notify';
   import { settings } from './lib/stores/settings';
   import { APPEARANCE_CHANGED, applyPlatform, revealWindow } from './lib/styles/appearance';
-  import { windowLook } from './lib/styles/window-look';
+  import { THEMES_CHANGED, windowLook } from './lib/styles/window-look';
   import ErrorCard from './lib/ui/ErrorCard.svelte';
   import IconTile from './lib/ui/IconTile.svelte';
   import SearchField from './lib/ui/SearchField.svelte';
@@ -41,6 +41,7 @@
       if (info.settings_error) notify.error(info.settings_error);
       applyPlatform(document.documentElement, info.platform);
       look.appearance(info.appearance ?? null);
+      look.theme(info.color_theme);
     } catch (e) {
       notify.error(errorInfo(e));
     }
@@ -61,6 +62,7 @@
     const stops: (() => void)[] = [];
     const keep = (stop: () => void) => (destroyed ? stop() : stops.push(stop));
     void ipc.listen<Appearance>(APPEARANCE_CHANGED, look.appearance).then(keep);
+    void ipc.listen<ThemeCatalog>(THEMES_CHANGED, (c) => look.theme(c.active)).then(keep);
     void listenWindow<SettingsSection>('settings://section', show).then(keep);
     void boot();
     return () => {

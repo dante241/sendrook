@@ -1,7 +1,7 @@
 <script lang="ts">
   import { getCurrentWindow } from '@tauri-apps/api/window';
   import { onMount, tick } from 'svelte';
-  import type { Appearance, GitBranch, GitCommit } from './lib/bindings';
+  import type { Appearance, GitBranch, GitCommit, ThemeCatalog } from './lib/bindings';
   import CommitBox from './lib/components/git/CommitBox.svelte';
   import CommitList from './lib/components/git/CommitList.svelte';
   import ConflictView from './lib/components/git/ConflictView.svelte';
@@ -13,7 +13,7 @@
   import { notify } from './lib/stores/notify';
   import { settings } from './lib/stores/settings';
   import { APPEARANCE_CHANGED, applyPlatform, revealWindow } from './lib/styles/appearance';
-  import { windowLook } from './lib/styles/window-look';
+  import { THEMES_CHANGED, windowLook } from './lib/styles/window-look';
   import ErrorCard from './lib/ui/ErrorCard.svelte';
 
   // The Git window (`?view=git`), bound to its workspace's engine: the Source control side (branch,
@@ -48,6 +48,7 @@
       if (info.settings_error) notify.error(info.settings_error);
       applyPlatform(document.documentElement, info.platform);
       look.appearance(info.appearance ?? null);
+      look.theme(info.color_theme);
     } catch (e) {
       notify.error(errorInfo(e));
     }
@@ -83,6 +84,7 @@
     const stops: (() => void)[] = [];
     const keep = (stop: () => void) => (destroyed ? stop() : stops.push(stop));
     void ipc.listen<Appearance>(APPEARANCE_CHANGED, look.appearance).then(keep);
+    void ipc.listen<ThemeCatalog>(THEMES_CHANGED, (c) => look.theme(c.active)).then(keep);
     void followGit().then(keep);
     // An inactive window greys its chrome as macOS does; coming back to the front reads the status
     // again, so a commit or checkout made outside the app shows at once.

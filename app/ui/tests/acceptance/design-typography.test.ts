@@ -17,9 +17,9 @@ function htmlVar(name: string): string {
 }
 
 describe('typography', () => {
-  it('chrome font starts with the macOS system font and keeps Vietnamese and CJK fallbacks', () => {
+  it('chrome font starts with the theme font, then the macOS system font, and keeps Vietnamese and CJK fallbacks', () => {
     const font = rootValue('--font');
-    expect(font.startsWith('-apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui')).toBe(true);
+    expect(font.startsWith('var(--theme-font, -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui')).toBe(true);
     const end = font.indexOf('sans-serif');
     expect(end).toBeGreaterThan(-1);
     for (const fallback of ['"Segoe UI"', '"Noto Sans"', '"Noto Sans CJK SC"']) {
@@ -42,6 +42,10 @@ describe('typography', () => {
     expect(htmlVar('--ui-zoom')).toBe('1.1');
     expect(htmlVar('--editor-font').startsWith('"JetBrains Mono"')).toBe(true);
     expect(htmlVar('--editor-font')).toBe('"JetBrains Mono", var(--mono)');
+  });
+
+  it('the mono token starts with the theme mono font', () => {
+    expect(rootValue('--mono').startsWith('var(--theme-mono, ')).toBe(true);
   });
 
   it('without an editor font the editor falls back to the mono token', async () => {

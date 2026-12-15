@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
-  import type { Appearance, LoadTestOpen } from './lib/bindings';
+  import type { Appearance, LoadTestOpen, ThemeCatalog } from './lib/bindings';
   import LatencyCard from './lib/components/loadtest/LatencyCard.svelte';
   import LoadSetupBar from './lib/components/loadtest/LoadSetupBar.svelte';
   import LoadSidebar from './lib/components/loadtest/LoadSidebar.svelte';
@@ -18,7 +18,7 @@
   import { notify } from './lib/stores/notify';
   import { settings } from './lib/stores/settings';
   import { APPEARANCE_CHANGED, applyPlatform, revealWindow } from './lib/styles/appearance';
-  import { windowLook } from './lib/styles/window-look';
+  import { THEMES_CHANGED, windowLook } from './lib/styles/window-look';
   import Empty from './lib/ui/Empty.svelte';
   import ErrorCard from './lib/ui/ErrorCard.svelte';
 
@@ -46,6 +46,7 @@
       if (info.settings_error) notify.error(info.settings_error);
       applyPlatform(document.documentElement, info.platform);
       look.appearance(info.appearance ?? null);
+      look.theme(info.color_theme);
     } catch (e) {
       notify.error(errorInfo(e));
     }
@@ -75,6 +76,7 @@
     const stops: (() => void)[] = [];
     const keep = (stop: () => void) => (destroyed ? stop() : stops.push(stop));
     void ipc.listen<Appearance>(APPEARANCE_CHANGED, look.appearance).then(keep);
+    void ipc.listen<ThemeCatalog>(THEMES_CHANGED, (c) => look.theme(c.active)).then(keep);
     void listenWindow('workspace://changed', () => void loadtest.refresh()).then(keep);
     void listenWindow<LoadTestOpen>('loadtest://open', (open) => void show(open, loadtest.reopen)).then(keep);
     void ipc.listen('settings://changed', () => void loadtest.settingsChanged()).then(keep);

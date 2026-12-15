@@ -40,7 +40,7 @@
   import SwitchConfirm from './lib/components/workspace/SwitchConfirm.svelte';
   import Welcome from './lib/components/workspace/Welcome.svelte';
   import { openFolder } from './lib/components/workspace/switching';
-  import type { Appearance, Pane, ParentRef, Platform, RequestDraft_Serialize, RequestKind, Theme } from './lib/bindings';
+  import type { Appearance, Pane, ParentRef, Platform, RequestDraft_Serialize, RequestKind, Theme, ThemeCatalog } from './lib/bindings';
   import { defineCommands, executeCommand, type Availability, type CommandId } from './lib/commands';
   import { lang, t } from './lib/i18n';
   import { errorInfo, ipc, listenWindow } from './lib/ipc';
@@ -67,7 +67,7 @@
   import { dropTrustQuestion, sendWithTrust, trustQuestion } from './lib/trust';
   import { listenDrop, type DropEvent } from './lib/import/drop';
   import { APPEARANCE_CHANGED, applyPlatform, revealWindow } from './lib/styles/appearance';
-  import { windowLook } from './lib/styles/window-look';
+  import { THEMES_CHANGED, windowLook } from './lib/styles/window-look';
   import { adoptTransfer, bootstrapWindow, detachTab, openInNewWindow } from './lib/windows';
 
   /** Label of the first window; only it reopens the most recent workspace. */
@@ -742,6 +742,7 @@
       platform = info.platform;
       applyPlatform(root, info.platform);
       look.appearance(info.appearance ?? null);
+      look.theme(info.color_theme);
     } catch (e) {
       notify.error(errorInfo(e));
     }
@@ -777,6 +778,10 @@
     void ipc
       .listen<Appearance>(APPEARANCE_CHANGED, look.appearance)
       .then((stop) => (destroyed ? stop() : (unlisten = stop)));
+    let stopThemes: (() => void) | undefined;
+    void ipc
+      .listen<ThemeCatalog>(THEMES_CHANGED, (c) => look.theme(c.active))
+      .then((stop) => (destroyed ? stop() : (stopThemes = stop)));
     let stopMenu: (() => void) | undefined;
     void startMenuBridge().then((stop) => (destroyed ? stop() : (stopMenu = stop)));
     let stopAlerts: (() => void) | undefined;
@@ -810,6 +815,7 @@
       // A trust question still open when the window goes sends nothing.
       dropTrustQuestion();
       unlisten?.();
+      stopThemes?.();
       stopMenu?.();
       stopAlerts?.();
       stopReveal?.();

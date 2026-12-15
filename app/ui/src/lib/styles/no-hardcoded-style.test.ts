@@ -48,8 +48,8 @@ function sourceTrees(paths: string[]): string[] {
 
 const SOURCE_TREES = sourceTrees(Object.keys(components));
 
-/** Set on `<html>` at runtime from the user's settings, not declared in tokens.css. */
-const RUNTIME_VARIABLES = ['--editor-font', '--editor-font-size', '--ui-zoom'];
+/** Set on `<html>` at runtime from the user's settings and the color theme, not declared in tokens.css. */
+const RUNTIME_VARIABLES = ['--editor-font', '--editor-font-size', '--ui-zoom', '--theme-font', '--theme-mono'];
 
 /** Measured geometry written inline at runtime: allowed only for this file and these properties. */
 const RUNTIME_GEOMETRY: Record<string, string[]> = {

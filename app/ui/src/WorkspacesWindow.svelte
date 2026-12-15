@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
-  import type { Appearance } from './lib/bindings';
+  import type { Appearance, ThemeCatalog } from './lib/bindings';
   import WorkspaceDetail from './lib/components/workspaces/WorkspaceDetail.svelte';
   import { initials, shortPath, avatarColor } from './lib/components/workspace/switching';
   import { lang, t } from './lib/i18n';
@@ -11,7 +11,7 @@
   import { untrustedMarks } from './lib/trust';
   import { workspaces } from './lib/stores/workspaces';
   import { APPEARANCE_CHANGED, applyPlatform, revealWindow } from './lib/styles/appearance';
-  import { windowLook } from './lib/styles/window-look';
+  import { THEMES_CHANGED, windowLook } from './lib/styles/window-look';
   import Empty from './lib/ui/Empty.svelte';
   import ErrorCard from './lib/ui/ErrorCard.svelte';
   import Icon from './lib/ui/Icon.svelte';
@@ -49,6 +49,7 @@
       if (info.settings_error) notify.error(info.settings_error);
       applyPlatform(document.documentElement, info.platform);
       look.appearance(info.appearance ?? null);
+      look.theme(info.color_theme);
     } catch (e) {
       notify.error(errorInfo(e));
     }
@@ -61,6 +62,7 @@
     const stops: (() => void)[] = [];
     const keep = (stop: () => void) => (destroyed ? stop() : stops.push(stop));
     void ipc.listen<Appearance>(APPEARANCE_CHANGED, look.appearance).then(keep);
+    void ipc.listen<ThemeCatalog>(THEMES_CHANGED, (c) => look.theme(c.active)).then(keep);
     void workspaces.listen().then(keep);
     workspaces.reset(requested);
     void workspaces.load();
