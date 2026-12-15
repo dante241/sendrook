@@ -6,12 +6,12 @@
 use std::path::Path;
 use std::sync::PoisonError;
 
-use sendrook_model::{Id, Monitor, SavedLoadTest, UserSettings};
+use sendrook_model::{Id, Monitor, SavedLoadTest, SavedMock, UserSettings};
 
 use crate::{Engine, EngineError, load, path_str, schedule};
 
 /// Workspace id and root an entry belongs to.
-type Scope = (Id, String);
+pub(crate) type Scope = (Id, String);
 
 impl Engine {
     /// Saved load tests of this workspace.
@@ -109,14 +109,14 @@ impl Engine {
     }
 
     /// Id and root of the open workspace.
-    async fn workspace_of(&self) -> Result<Scope, EngineError> {
+    pub(crate) async fn workspace_of(&self) -> Result<Scope, EngineError> {
         let s = self.session().await?;
         Ok((s.workspace.id, path_str(&s.root)))
     }
 
     /// Id and root of the open workspace without waiting on the session; `None` before
     /// any session.
-    fn saved_scope(&self) -> Option<Scope> {
+    pub(crate) fn saved_scope(&self) -> Option<Scope> {
         let paths = self.paths.read().unwrap_or_else(PoisonError::into_inner);
         let root = path_str(&paths.as_ref()?.0);
         Some((self.cookies.workspace_id()?, root))
@@ -124,7 +124,7 @@ impl Engine {
 
     /// Applies `edit` to the latest settings and writes them; on `Err` nothing is written.
     /// A change made by someone else in between is picked up and `edit` runs again.
-    fn edit_settings(
+    pub(crate) fn edit_settings(
         &self,
         mut edit: impl FnMut(&mut UserSettings) -> Result<(), EngineError>,
     ) -> Result<(), EngineError> {
@@ -165,6 +165,25 @@ impl Scoped for SavedLoadTest {
     fn key(&self) -> (Id, Id, &str) {
         (self.id, self.workspace_id, &self.root)
     }
+}
+
+impl Scoped for SavedMock {
+    fn id_mut(&mut self) -> &mut Id {
+        &mut self.id
+    }
+    fn key(&self) -> (Id, Id, &str) {
+        (self.id, self.workspace_id, &self.root)
+    }
+}
+
+/// Whether saved mock `m` belongs to `scope`.
+pub(crate) fn mock_in_scope(m: &SavedMock, scope: &Scope) -> bool {
+    in_scope(m, scope)
+}
+
+/// Whether saved mock `m` is entry `id` of `scope`.
+pub(crate) fn mock_is(m: &SavedMock, id: Id, scope: &Scope) -> bool {
+    is(m, id, scope)
 }
 
 impl Scoped for Monitor {

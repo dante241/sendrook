@@ -140,6 +140,16 @@ fn settings_file(data: &Path) -> Value {
 #[tokio::test(flavor = "multi_thread")]
 async fn ac18_g_workspace_files_untouched_and_unknown_settings_key_kept() {
     let (a, _b) = two().await;
+    // A new workspace starts at format 1; move the manifest to format 10 and reopen.
+    let yaml = a.path("sendrook.yaml");
+    let text = fs::read_to_string(&yaml).unwrap();
+    assert!(text.contains("format_version: 1\n"), "{text}");
+    fs::write(
+        &yaml,
+        text.replace("format_version: 1\n", "format_version: 10\n"),
+    )
+    .unwrap();
+    a.engine.open_workspace(&a.root).await.unwrap();
     let before = files(&a.root);
     let manifest = fs::read(a.path("sendrook.yaml")).unwrap();
     let saved = create(&a, USERS).await;
