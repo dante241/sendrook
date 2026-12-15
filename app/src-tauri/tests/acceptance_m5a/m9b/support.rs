@@ -212,6 +212,21 @@ impl MockFx {
         (id, info)
     }
 
+    /// Opens the API Design window again from `main` and returns it (a new window once
+    /// the first one is closed).
+    pub fn open_design(&self) -> Window {
+        let label = ok(
+            self.main(),
+            "window_open_api_design",
+            json!({ "open": { "spec": USERS } }),
+        );
+        let label = label.as_str().unwrap().to_owned();
+        let handle = self.h.app.handle().clone();
+        eventually(&format!("window {label}"), || {
+            handle.get_webview_window(&label)
+        })
+    }
+
     /// `mock_list` of the API Design window.
     pub fn mock_list(&self) -> Vec<Value> {
         ok(&self.design, "mock_list", json!({}))

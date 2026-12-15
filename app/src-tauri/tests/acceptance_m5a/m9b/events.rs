@@ -96,8 +96,10 @@ fn ac25_c_closing_the_only_api_design_window_stops_the_engines_mocks() {
         (!bound(&fx.design)).then_some(())
     });
     wait_refused(port);
-    // `mock_list` of the engine, asked from `main` (bound to the same engine).
-    assert_eq!(ok(fx.main(), "mock_list", json!({})), json!([]));
+    // `mock_*` commands are allowed only on API Design windows, so the engine's
+    // `mock_list` is asked from a newly opened one (bound to the same engine).
+    let design = fx.open_design();
+    assert_eq!(ok(&design, "mock_list", json!({})), json!([]));
 }
 
 // M9B: one API Design window per engine (window reuse); AC-25.d reads as reopen keeps
