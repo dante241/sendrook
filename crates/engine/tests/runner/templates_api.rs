@@ -8,7 +8,7 @@ use std::fs;
 use sendrook_engine::{Engine, EngineError};
 use sendrook_model::{
     Auth, Diagnostic, Id, KeyValue, NewItem, ParentRef, Request, RequestEdit, RequestKind,
-    SnippetDef, TemplateContent, TemplateInfo, TemplateKind, TreeNode, WorkspaceTree,
+    SnippetDef, TemplateContent, TemplateInfo, TemplateKind, TreeNode, WorkspaceTree, to_yaml,
 };
 
 use crate::templates_support::{M, W, workspace_w};
@@ -131,6 +131,38 @@ async fn ac12_a_templates_lists_w_sorted_by_name_with_the_parse_warning() {
     assert_eq!(
         list.warnings[0].args.get("path").map(String::as_str),
         Some(W::BROKEN)
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn ac12_a_templates_sort_by_name_ignoring_case_then_by_path_not_by_path_alone() {
+    let w = workspace_w().await;
+    // Name order contradicts path order; `banana` sorts before `JSON body` only when
+    // case is ignored; the two aardvarks tie on name and fall back to their paths.
+    for (path, name) in [
+        ("templates/zz-last.req.yaml", "Aardvark"),
+        ("templates/yy.req.yaml", "banana"),
+        ("templates/zy.req.yaml", "aardvark"),
+    ] {
+        let request = Request::new_of_kind(name, RequestKind::Http);
+        fs::write(w.root.join(path), to_yaml(&request).unwrap()).unwrap();
+    }
+    let list = w.engine().templates().await.unwrap();
+    let got: Vec<(&str, &str)> = list
+        .items
+        .iter()
+        .map(|i| (i.name.as_str(), i.path.as_str()))
+        .collect();
+    assert_eq!(
+        got,
+        [
+            ("aardvark", "templates/zy.req.yaml"),
+            ("Aardvark", "templates/zz-last.req.yaml"),
+            ("banana", "templates/yy.req.yaml"),
+            ("JSON body", W::JSON_BODY),
+            ("Paginated GET", W::PAGINATED_GET),
+            ("Tenant headers", W::TENANT_HEADERS),
+        ]
     );
 }
 
