@@ -104,6 +104,7 @@ const TABLE: [string, string][] = [
   ['apidesign-sync', 'spec-sync-sheet'],
   ['apidesign-name', 'spec-name-sheet'],
   ['apidesign-delete', 'spec-delete-sheet'],
+  ['apidesign-mock', 'mock-bar'],
 ];
 const TABLE_ROOT = new Map(TABLE);
 /** Screens of the table whose module exists. */
@@ -661,14 +662,13 @@ describe('MQTT and SOAP screens', () => {
 
 describe('ApiDesign', () => {
   type Box = [number, number, number, number];
-  type Area = { name: string; app?: Box[]; ref?: Box[]; reason: string };
   type Pair = {
     id: string;
     screen: string;
     theme: string;
     artboard: string;
-    regions?: { name: string }[];
-    exempt?: Area[];
+    regions?: { name: string; app: Box; ref: Box }[];
+    exempt?: unknown[];
     masks: { phase?: string }[];
   };
   const pairs = (): Pair[] => JSON.parse(fs.readFileSync(`${repo}/tools/fidelity/screens.json`, 'utf8'));
@@ -677,18 +677,30 @@ describe('ApiDesign', () => {
     ['apidesign-dark', 'dark', 'ApiDesignDark'],
   ];
 
-  it.for(PAIRS)('AC-32.c: %s scores the Specs, toolbar, editor and Problems regions', ([id, theme, ref]) => {
+  it.for(PAIRS)('AC-32.c: %s scores 7 regions, no exempt, covering the 1416x854 window', ([id, theme, ref]) => {
     const pair = pairs().find((p) => p.id === id);
     expect(pair, id).toBeDefined();
     expect([pair!.screen, pair!.theme, pair!.artboard]).toEqual(['apidesign', theme, `tools/fidelity/refs/${ref}.png`]);
-    expect((pair!.regions ?? []).map((r) => r.name)).toEqual(['sidebar specs', 'toolbar', 'editor', 'problems']);
-  });
-
-  it.for(PAIRS)('AC-32.c: %s exempts the three mock areas at pair level, each for M9B (UC51)', ([id]) => {
-    const pair = pairs().find((p) => p.id === id)!;
-    const mock = (pair.exempt ?? []).filter((e) => e.reason.startsWith('M9B (UC51)'));
-    expect(mock.map((e) => e.name)).toEqual(['Mock servers', 'mock bar', 'Mock traffic']);
-    for (const e of mock) expect((e.ref ?? []).length, `${e.name}: a box on the mockup`).toBeGreaterThan(0);
+    const regions = pair!.regions ?? [];
+    expect(regions.map((r) => r.name)).toEqual([
+      'sidebar specs',
+      'mock servers',
+      'toolbar',
+      'mock bar',
+      'editor',
+      'problems',
+      'mock traffic',
+    ]);
+    expect(pair!.exempt ?? []).toEqual([]);
+    // The app boxes are the mockup boxes, and together they cover the window.
+    const area = (b: Box) => b[2] * b[3];
+    for (const r of regions) expect(r.app, r.name).toEqual(r.ref);
+    expect(regions.reduce((sum, r) => sum + area(r.ref), 0)).toBe(1416 * 854);
+    const covered = (x: number, y: number) =>
+      regions.some(({ ref: [rx, ry, w, h] }) => x >= rx && x < rx + w && y >= ry && y < ry + h);
+    const holes: string[] = [];
+    for (let y = 0; y < 854; y += 2) for (let x = 0; x < 1416; x += 2) if (!covered(x, y)) holes.push(`${x},${y}`);
+    expect(holes.slice(0, 5)).toEqual([]);
   });
 
   // M9A D36: besides native window chrome, the pairs carry only the shared D65 selected-segment masks.
@@ -703,7 +715,8 @@ describe('ApiDesign', () => {
   });
 
   // AC-33.a names five screens; the New Spec and Move to Trash sheets join them, as every new sheet
-  // gets a responsive entry (ui-contrast-layout "New screens").
+  // gets a responsive entry (ui-contrast-layout "New screens"). `apidesign` shows a running mock with
+  // its traffic, `apidesign-mock` a stopped one.
   it('AC-33.a: the responsive gate renders the API Design screens and sheets', () => {
     const ids = [
       'apidesign',
@@ -715,6 +728,8 @@ describe('ApiDesign', () => {
       'apidesign-name-vi',
       'apidesign-delete',
       'apidesign-delete-vi',
+      'apidesign-mock',
+      'apidesign-mock-vi',
     ];
     const got = responsiveScreens()
       .filter((s) => ids.includes(s.id))
@@ -729,6 +744,8 @@ describe('ApiDesign', () => {
       { id: 'apidesign-name-vi', screen: 'apidesign-name', lang: 'vi' },
       { id: 'apidesign-delete', screen: 'apidesign-delete', lang: 'en' },
       { id: 'apidesign-delete-vi', screen: 'apidesign-delete', lang: 'vi' },
+      { id: 'apidesign-mock', screen: 'apidesign-mock', lang: 'en' },
+      { id: 'apidesign-mock-vi', screen: 'apidesign-mock', lang: 'vi' },
     ]);
   });
 
@@ -742,6 +759,27 @@ describe('ApiDesign', () => {
       ['warning', '17'],
     ]);
     expect(document.querySelector('[data-testid="apidesign-title"]')?.textContent).toBe('users.openapi.yaml');
+    expect([...document.querySelectorAll('[data-testid="mock-server-row"]')].map((r) => r.textContent)).toEqual([
+      expect.stringContaining('Users mock'),
+      expect.stringContaining('Petstore mock'),
+    ]);
+    expect(document.querySelector('[data-testid="mock-url"]')?.textContent).toBe('http://127.0.0.1:4010');
+    const hits = [...document.querySelectorAll<HTMLElement>('[data-testid="mock-hit"]')];
+    expect(hits.map((h) => [h.dataset.seq, h.querySelector('[data-testid="mock-hit-status"]')?.textContent])).toEqual([
+      ['1', '200'],
+      ['2', '201'],
+      ['3', '500'],
+      ['4', '200'],
+    ]);
+  }, 60_000);
+
+  it('apidesign-mock shows the stopped Petstore mock refused port 4011', async () => {
+    resetPage();
+    expect((await outcomeOf('?fixture=apidesign-mock&theme=light&lang=en')).ready, 'apidesign-mock').toBe(true);
+    expect(document.querySelector('[data-testid="apidesign-title"]')?.textContent).toBe('petstore.yaml');
+    expect(document.querySelector<HTMLInputElement>('[data-testid="mock-toggle"]')?.checked).toBe(false);
+    expect(document.querySelector<HTMLElement>('[data-testid="mock-bar-error"]')?.dataset.code).toBe('mock.port_in_use');
+    expect(document.querySelector('[data-testid="mock-hit"]')).toBeNull();
   }, 60_000);
 
   it('apidesign-docs previews Pets API and apidesign-sync opens the plan of scenario S', async () => {

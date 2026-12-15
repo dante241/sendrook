@@ -67,12 +67,13 @@ const SCREENS: [string, string][] = [
   ['realtime-mqtt', 'realtime-editor'],
   ['soap', 'soap-editor'],
   // The API Design window: the editor with its problems, the Docs Preview, the Sync, New Spec and
-  // Move to Trash sheets.
+  // Move to Trash sheets, the mock bar of a mock that failed to start.
   ['apidesign', 'spec-problems'],
   ['apidesign-docs', 'spec-docs'],
   ['apidesign-sync', 'spec-sync-sheet'],
   ['apidesign-name', 'spec-name-sheet'],
   ['apidesign-delete', 'spec-delete-sheet'],
+  ['apidesign-mock', 'mock-bar'],
 ];
 
 const html = () => document.documentElement;

@@ -1,9 +1,19 @@
 // The API Design window as in the mockup: `users.openapi.yaml` (1 error, 2 warnings) open above
 // `petstore.yaml`, the artboard's 17-line text in the editor and its three problems in the Problems
-// panel, the error row selected. The docs and sync screens reuse the window with their own specs.
+// panel, the error row selected; the artboard's mock servers in the sidebar, `Users mock` running in
+// the mock bar with its four calls in Mock traffic. The docs and sync screens reuse the window with
+// their own specs.
 import ApiDesignWindow from '../../ApiDesignWindow.svelte';
-import type { SpecEntry_Serialize, SpecLint_Serialize } from '../../lib/bindings';
+import type {
+  MockHit_Serialize,
+  MockHitSource,
+  MockInfo_Serialize,
+  SavedMock_Serialize,
+  SpecEntry_Serialize,
+  SpecLint_Serialize,
+} from '../../lib/bindings';
 import { current, lint, selectedProblem, specs, view } from '../../lib/stores/apidesign';
+import { resetMocks } from '../../lib/stores/mock';
 import { shown } from '../main-window';
 import type { FixtureContext, FixtureScreenModule } from '../fixture';
 import type { FixtureHandlers } from '../fixture-data';
@@ -107,7 +117,66 @@ export const clean = (version: string, paths: number, operations: number): SpecL
   problems: [],
 });
 
-const PETSTORE: SpecFile = {
+const saved = (id: string, name: string, path: string, port: number, latency_ms: number, error_rate: number): SavedMock_Serialize => ({
+  id,
+  workspace_id: 'w1',
+  root: '/w',
+  name,
+  source: { type: 'spec', path },
+  port,
+  knobs: { latency_ms, error_rate },
+  seed: null,
+});
+
+/** The artboard's Mock servers: `Users mock` of the open spec and `Petstore mock`. */
+export const MOCK_SERVERS: SavedMock_Serialize[] = [
+  saved('m-users', 'Users mock', USERS, 4010, 120, 5),
+  saved('m-pets', 'Petstore mock', 'specs/petstore.yaml', 4011, 0, 0),
+];
+
+/** `Users mock` running, as in the artboard's mock bar. */
+const USERS_MOCK: MockInfo_Serialize = {
+  id: 'm-users',
+  name: 'Users mock',
+  source: { type: 'spec', path: USERS },
+  port: 4010,
+  url: 'http://127.0.0.1:4010',
+  running: true,
+  knobs: { latency_ms: 120, error_rate: 5 },
+  operations: 5,
+  examples: 6,
+  error: null,
+  warnings: [],
+};
+
+const hit = (seq: number, method: string, path: string, status: number, ms: number, source: MockHitSource, operation: string): MockHit_Serialize => ({
+  mock: 'm-users',
+  seq,
+  at_ms: 1_765_000_000_000 + seq * 1000,
+  method,
+  path,
+  status,
+  ms,
+  source,
+  operation,
+});
+
+/** The artboard's Mock traffic of `Users mock`, oldest first. */
+const USERS_TRAFFIC: MockHit_Serialize[] = [
+  hit(1, 'GET', '/users?page=1', 200, 124, { kind: 'example', name: 'page 1' }, 'GET /users'),
+  hit(2, 'POST', '/users', 201, 131, { kind: 'example', name: '201 Created' }, 'POST /users'),
+  hit(3, 'POST', '/users', 500, 120, { kind: 'injected' }, 'POST /users'),
+  hit(4, 'GET', '/users/43', 200, 122, { kind: 'generated' }, 'GET /users/{id}'),
+];
+
+/** The artboard's mocks: both saved, `Users mock` running with its traffic. */
+export const MOCKS: FixtureHandlers = {
+  mock_server_list: () => MOCK_SERVERS,
+  mock_list: () => [USERS_MOCK],
+  mock_traffic: ({ id }: { id: string }) => (id === 'm-users' ? USERS_TRAFFIC : []),
+};
+
+export const PETSTORE: SpecFile = {
   entry: entry('specs/petstore.yaml', '3.0.3', 'r2'),
   text: 'openapi: 3.0.3\ninfo:\n  title: Petstore\n  version: 1.0.0\npaths: {}\n',
   lint: clean('3.0.3', 0, 0),
@@ -124,6 +193,7 @@ export async function apiDesignWindow(ctx: FixtureContext, files: SpecFile[], ex
   lint.set(null);
   selectedProblem.set(null);
   view.set('editor');
+  resetMocks();
   const byPath = new Map(files.map((f) => [f.entry.path, f]));
   ctx.mockIpc({
     spec_list: () => files.map((f) => f.entry),
@@ -138,5 +208,8 @@ export async function apiDesignWindow(ctx: FixtureContext, files: SpecFile[], ex
 
 export default {
   root: 'spec-problems',
-  setup: (ctx) => apiDesignWindow(ctx, [USERS_FILE, PETSTORE]),
+  async setup(ctx) {
+    await apiDesignWindow(ctx, [USERS_FILE, PETSTORE], MOCKS);
+    await shown('[data-testid="mock-hit"]');
+  },
 } satisfies FixtureScreenModule;

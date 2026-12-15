@@ -58295,7 +58295,7 @@
   "theme": "light",
   "lang": "en",
   "artboard": "tools/fidelity/refs/ApiDesign.png",
-  "note": "reference rendered from source (ApiDesign.dc.html, its data-props defaults, headless Chrome DSF 1, SF present); window box found by find_frame (the desk and the menu bar lie outside it); regions measured on the mockup DOM and the fixture DOM (Specs, toolbar, editor, Problems); the mock areas of the mockup are exempt until M9B",
+  "note": "reference rendered from source (ApiDesign.dc.html, its data-props defaults, headless Chrome DSF 1, SF present); window box found by find_frame (the desk and the menu bar lie outside it); seven regions measured on the mockup DOM and the fixture DOM (Specs, Mock servers, toolbar, mock bar, editor, Problems, Mock traffic), app box = mockup box",
   "regions": [
    {
     "name": "sidebar specs",
@@ -58311,7 +58311,23 @@
      240,
      134
     ],
-    "reason": "traffic lights, the Specs heading with New Spec and the two spec rows, not moved"
+    "reason": "traffic lights, the Specs heading with New Spec and the two spec rows"
+   },
+   {
+    "name": "mock servers",
+    "app": [
+     0,
+     134,
+     240,
+     720
+    ],
+    "ref": [
+     0,
+     134,
+     240,
+     720
+    ],
+    "reason": "the Mock servers heading, Users mock (running) and Petstore mock, and the sidebar below them"
    },
    {
     "name": "toolbar",
@@ -58327,13 +58343,29 @@
      1176,
      44
     ],
-    "reason": "file name, lint summary, Editor / Docs Preview and Sync Collection…, not moved"
+    "reason": "file name, lint summary, Editor / Docs Preview and Sync Collection…"
+   },
+   {
+    "name": "mock bar",
+    "app": [
+     240,
+     44,
+     1176,
+     39
+    ],
+    "ref": [
+     240,
+     44,
+     1176,
+     39
+    ],
+    "reason": "the mock bar of the open spec: switch, Mock server and its URL, answer source, latency and error rate"
    },
    {
     "name": "editor",
     "app": [
      240,
-     44,
+     83,
      658,
      771
     ],
@@ -58343,13 +58375,13 @@
      658,
      771
     ],
-    "reason": "the YAML editor with its gutter markers from its top separator; 39 px higher in the app, which has no mock bar above it"
+    "reason": "the YAML editor with its gutter markers from its top separator"
    },
    {
     "name": "problems",
     "app": [
      898,
-     44,
+     83,
      518,
      185
     ],
@@ -58359,69 +58391,23 @@
      518,
      185
     ],
-    "reason": "the Problems heading, All / Errors and the three problem rows; 39 px higher in the app, which has no mock bar above it"
-   }
-  ],
-  "exempt": [
-   {
-    "name": "Mock servers",
-    "app": [
-     [
-      0,
-      134,
-      240,
-      720
-     ]
-    ],
-    "ref": [
-     [
-      0,
-      134,
-      240,
-      720
-     ]
-    ],
-    "reason": "M9B (UC51): the Mock servers list (heading, Users mock and Petstore mock) and the sidebar below it; the app lists no mock servers until M9B, its sidebar is empty there"
+    "reason": "the Problems heading, All / Errors and the three problem rows"
    },
    {
-    "name": "mock bar",
+    "name": "mock traffic",
     "app": [
-     [
-      240,
-      815,
-      1176,
-      39
-     ]
+     898,
+     268,
+     518,
+     586
     ],
     "ref": [
-     [
-      240,
-      44,
-      1176,
-      39
-     ]
+     898,
+     268,
+     518,
+     586
     ],
-    "reason": "M9B (UC51): mockup: the mock server bar (toggle, URL, latency, error rate) under the toolbar; app: the last 39 px of the editor and Problems, which start that much higher without the bar"
-   },
-   {
-    "name": "Mock traffic",
-    "app": [
-     [
-      898,
-      229,
-      518,
-      625
-     ]
-    ],
-    "ref": [
-     [
-      898,
-      268,
-      518,
-      586
-     ]
-    ],
-    "reason": "M9B (UC51): mockup: the Mock traffic heading and table under Problems; app: the empty rest of the Problems panel in its place"
+    "reason": "the Mock traffic heading and the four calls of Users mock"
    }
   ],
   "masks": [
@@ -58521,7 +58507,7 @@
   "theme": "dark",
   "lang": "en",
   "artboard": "tools/fidelity/refs/ApiDesignDark.png",
-  "note": "reference rendered from source (ApiDesign.dc.html with dark=true through VARIANTS, headless Chrome DSF 1, SF present; no dark export to compare); window box found by find_frame; regions, exempt areas and masks follow apidesign-light",
+  "note": "reference rendered from source (ApiDesign.dc.html with dark=true through VARIANTS, headless Chrome DSF 1, SF present; no dark export to compare); window box found by find_frame; regions and masks follow apidesign-light",
   "regions": [
    {
     "name": "sidebar specs",
@@ -58537,7 +58523,23 @@
      240,
      134
     ],
-    "reason": "traffic lights, the Specs heading with New Spec and the two spec rows, not moved"
+    "reason": "traffic lights, the Specs heading with New Spec and the two spec rows"
+   },
+   {
+    "name": "mock servers",
+    "app": [
+     0,
+     134,
+     240,
+     720
+    ],
+    "ref": [
+     0,
+     134,
+     240,
+     720
+    ],
+    "reason": "the Mock servers heading, Users mock (running) and Petstore mock, and the sidebar below them"
    },
    {
     "name": "toolbar",
@@ -58553,13 +58555,29 @@
      1176,
      44
     ],
-    "reason": "file name, lint summary, Editor / Docs Preview and Sync Collection…, not moved"
+    "reason": "file name, lint summary, Editor / Docs Preview and Sync Collection…"
+   },
+   {
+    "name": "mock bar",
+    "app": [
+     240,
+     44,
+     1176,
+     39
+    ],
+    "ref": [
+     240,
+     44,
+     1176,
+     39
+    ],
+    "reason": "the mock bar of the open spec: switch, Mock server and its URL, answer source, latency and error rate"
    },
    {
     "name": "editor",
     "app": [
      240,
-     44,
+     83,
      658,
      771
     ],
@@ -58569,13 +58587,13 @@
      658,
      771
     ],
-    "reason": "the YAML editor with its gutter markers from its top separator; 39 px higher in the app, which has no mock bar above it"
+    "reason": "the YAML editor with its gutter markers from its top separator"
    },
    {
     "name": "problems",
     "app": [
      898,
-     44,
+     83,
      518,
      185
     ],
@@ -58585,69 +58603,23 @@
      518,
      185
     ],
-    "reason": "the Problems heading, All / Errors and the three problem rows; 39 px higher in the app, which has no mock bar above it"
-   }
-  ],
-  "exempt": [
-   {
-    "name": "Mock servers",
-    "app": [
-     [
-      0,
-      134,
-      240,
-      720
-     ]
-    ],
-    "ref": [
-     [
-      0,
-      134,
-      240,
-      720
-     ]
-    ],
-    "reason": "M9B (UC51): the Mock servers list (heading, Users mock and Petstore mock) and the sidebar below it; the app lists no mock servers until M9B, its sidebar is empty there"
+    "reason": "the Problems heading, All / Errors and the three problem rows"
    },
    {
-    "name": "mock bar",
+    "name": "mock traffic",
     "app": [
-     [
-      240,
-      815,
-      1176,
-      39
-     ]
+     898,
+     268,
+     518,
+     586
     ],
     "ref": [
-     [
-      240,
-      44,
-      1176,
-      39
-     ]
+     898,
+     268,
+     518,
+     586
     ],
-    "reason": "M9B (UC51): mockup: the mock server bar (toggle, URL, latency, error rate) under the toolbar; app: the last 39 px of the editor and Problems, which start that much higher without the bar"
-   },
-   {
-    "name": "Mock traffic",
-    "app": [
-     [
-      898,
-      229,
-      518,
-      625
-     ]
-    ],
-    "ref": [
-     [
-      898,
-      268,
-      518,
-      586
-     ]
-    ],
-    "reason": "M9B (UC51): mockup: the Mock traffic heading and table under Problems; app: the empty rest of the Problems panel in its place"
+    "reason": "the Mock traffic heading and the four calls of Users mock"
    }
   ],
   "masks": [

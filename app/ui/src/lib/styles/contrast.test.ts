@@ -533,6 +533,25 @@ describe('spec lint marks', () => {
   });
 });
 
+describe('mock server', () => {
+  // The mock bar's failed action on the window and toolbar backgrounds and an error status of Mock
+  // traffic; the dim port of a Mock servers row on the sidebar; the latency and error rate fields.
+  it.each(byState(ALL_STATES))('mock error, sidebar and field text reaches 4.5:1 in %s', (_, s) => {
+    expect(
+      failures(
+        [
+          ['--err', '--bg'],
+          ['--err', '--bg-toolbar'],
+          ['--fg-2', '--bg-2'],
+          ['--fg', '--field-bg'],
+        ],
+        s,
+        4.5,
+      ),
+    ).toEqual([]);
+  });
+});
+
 describe('runner results', () => {
   // Pass / fail counts and reasons in the ok / err tones, plain and secondary text, on a hovered row
   // (--fill-1 over the table) and on the detail card (--fill-1 over --bg in dark, --bg-2 in light).

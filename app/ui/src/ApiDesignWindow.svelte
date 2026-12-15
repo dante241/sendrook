@@ -118,9 +118,9 @@
     <SpecToolbar onsync={() => (sheet = { kind: 'sync' })} />
     <MockBar />
     {#if $view === 'docs'}
-      <div class="docs"><SpecDocs /></div>
+      <div class="docs" class:under-bar={$current !== null}><SpecDocs /></div>
     {:else}
-      <div class="panes">
+      <div class="panes" class:under-bar={$current !== null}>
         <div class="editor"><SpecEditor /></div>
         <div class="problems">
           <SpecProblems fit={$openMock !== null} />
@@ -181,6 +181,10 @@
     flex-wrap: wrap;
     overflow: auto;
     border-block-start: var(--hairline) solid var(--sep);
+  }
+  /* Under the mock bar (shown while a spec is open) its own hairline is the separator, as on the artboard. */
+  .under-bar {
+    border-block-start: 0;
   }
   .editor {
     flex: 1 1 calc(var(--s1) * 120);

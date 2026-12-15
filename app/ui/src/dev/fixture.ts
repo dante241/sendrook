@@ -70,6 +70,7 @@ export const FIXTURE_SCREENS = [
   'apidesign-sync',
   'apidesign-name',
   'apidesign-delete',
+  'apidesign-mock',
 ] as const;
 
 export type FixtureScreen = (typeof FIXTURE_SCREENS)[number];

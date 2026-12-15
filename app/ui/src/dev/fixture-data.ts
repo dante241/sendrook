@@ -1526,6 +1526,10 @@ export function fixtureIpc(data: FixtureData): FixtureHandlers {
     workspace_trust_set: (a) => openTrust(a.decision === 'trust' ? 'trusted' : a.decision === 'deny' ? 'denied' : 'unknown'),
     import_preview_paths: () => data.importPreview.preview,
     import_preview_text: () => data.importPreview.preview,
+    // No mock servers saved or running; the API Design screens bring their own.
+    mock_server_list: () => [],
+    mock_list: () => [],
+    mock_traffic: () => [],
   };
 }
 
