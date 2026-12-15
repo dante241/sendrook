@@ -143,9 +143,7 @@ async fn ac19_d_collection_source_and_collection_override() {
     assert_eq!(get(only.port, "/users/42").await.status, 404);
     // "`MockDef.collection: Some(<collection khác có 1 example>)` → `examples 1`"
     let other = e.add_collection("Other").await;
-    let one =
-        add_request(&e.fx, other, "One", "{{baseUrl}}/one", vec![], vec![])
-            .await;
+    let one = add_request(&e.fx, other, "One", "{{baseUrl}}/one", vec![], vec![]).await;
     save_example(&e.fx, one, "one").await;
     let mut d = spec_def();
     d.collection = Some(other);
@@ -201,9 +199,7 @@ async fn ac19_f_disabled_templated_auto_and_sensitive_values_are_no_constraints(
         kv("User-Agent", "probe/1"),
         kv("Authorization", "Bearer x"),
     ];
-    let req =
-        add_request(&e.fx, loose, "Loose", "{{baseUrl}}/loose", params, headers)
-            .await;
+    let req = add_request(&e.fx, loose, "Loose", "{{baseUrl}}/loose", params, headers).await;
     save_example(&e.fx, req, "loose").await;
     let info = e.fx.start(def(MockSource::Collection { id: loose })).await;
     // "(request chỉ có những thứ đó khớp không cần chúng)"
@@ -250,16 +246,25 @@ async fn set_created_body(e: &E, path: &str) {
         .find(|x| x.name == "201 Created")
         .expect("example 201 Created");
     let ExampleBody::File { path: rel } = &created.response.body;
-    let yaml = e.fx.root.join(rel.replace(".example.body", ".example.yaml"));
+    let yaml =
+        e.fx.root
+            .join(rel.replace(".example.body", ".example.yaml"));
     let text = std::fs::read_to_string(&yaml).unwrap();
-    assert!(text.contains(rel.as_str()), "{} names {rel}", yaml.display());
+    assert!(
+        text.contains(rel.as_str()),
+        "{} names {rel}",
+        yaml.display()
+    );
     std::fs::write(&yaml, text.replace(rel.as_str(), path)).unwrap();
     e.fx.engine.open_workspace(&e.fx.root).await.unwrap();
     let ws = sendrook_workspace::open(&e.fx.root).unwrap().workspace;
     let created = (ws.examples.values())
         .find(|x| x.name == "201 Created")
         .expect("example 201 Created");
-    assert_eq!(created.response.body, ExampleBody::File { path: path.into() });
+    assert_eq!(
+        created.response.body,
+        ExampleBody::File { path: path.into() }
+    );
 }
 
 /// The absolute path of the body file of example `201 Created`.

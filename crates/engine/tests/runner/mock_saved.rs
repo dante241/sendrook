@@ -268,11 +268,7 @@ async fn ac18_f_delete_stops_a_running_mock_and_removes_it() {
     let info = f.a.engine.mock_start_saved(m.id).await.unwrap();
     f.a.engine.mock_server_delete(m.id).await.unwrap();
     // The port is refused within 2 s, `mock_servers()` no longer has the entry.
-    assert!(
-        refused(info.port).await,
-        "port {} still open",
-        info.port
-    );
+    assert!(refused(info.port).await, "port {} still open", info.port);
     assert_eq!(f.a.engine.mock_servers(), Vec::<SavedMock>::new());
     assert!(f.on_disk().mock_servers.is_empty());
     assert!(f.a.engine.mock_list().is_empty());

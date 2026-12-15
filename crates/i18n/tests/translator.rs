@@ -113,14 +113,21 @@ fn cli_mock_counts_use_the_plural_variant() {
     let listen = |ops: &str, ex: &str| {
         en.message(
             "cli-mock-listening",
-            &args(&[("url", "http://127.0.0.1:4010"), ("operations", ops), ("examples", ex)]),
+            &args(&[
+                ("url", "http://127.0.0.1:4010"),
+                ("operations", ops),
+                ("examples", ex),
+            ]),
         )
     };
     let one = listen("1", "1");
     assert!(one.ends_with("(1 operation, 1 example)"), "{one}");
     let many = listen("0", "2");
     assert!(many.ends_with("(0 operations, 2 examples)"), "{many}");
-    let reload = en.message("cli-mock-reload", &args(&[("operations", "1"), ("examples", "3")]));
+    let reload = en.message(
+        "cli-mock-reload",
+        &args(&[("operations", "1"), ("examples", "3")]),
+    );
     assert_eq!(reload, "Reloaded: 1 operation, 3 examples");
 }
 

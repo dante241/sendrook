@@ -265,11 +265,7 @@ async fn ac10_e_stop_frees_the_port() {
     // "`mock_stop(id)` → `true`; kết nối tới cổng bị từ chối ≤ 2 s; `mock_list() == []`;
     // `mock_stop(id)` lần hai → `false`"
     assert!(fx.engine.mock_stop(d.id).await.unwrap());
-    assert!(
-        refused(info.port).await,
-        "port {} still open",
-        info.port
-    );
+    assert!(refused(info.port).await, "port {} still open", info.port);
     assert_eq!(fx.engine.mock_list(), vec![]);
     assert!(!fx.engine.mock_stop(d.id).await.unwrap());
 }
