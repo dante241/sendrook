@@ -111,7 +111,11 @@ fn snapshot(dir: &Path) -> Vec<(String, Vec<u8>)> {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn ac02_d_newer_manifest_read_only_and_save_refused() {
-    assert_eq!(CURRENT_FORMAT_VERSION, 10);
+    assert_eq!(sendrook_workspace::MQTT_SOAP_FORMAT_VERSION, 10);
+    assert_eq!(
+        CURRENT_FORMAT_VERSION,
+        sendrook_workspace::PLUGIN_FORMAT_VERSION
+    );
     let fx = rpc().await;
     let manifest = fx.root.join("sendrook.yaml");
     let text: String = fs::read_to_string(&manifest)

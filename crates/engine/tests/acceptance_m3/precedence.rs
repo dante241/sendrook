@@ -21,6 +21,7 @@ fn resolve_host(scopes: &VarScopes) -> String {
         dynamic: None,
         process_env: &env,
         responses: &responses,
+        functions: None,
     };
     resolve(&req, scopes, &mut values).request.url
 }

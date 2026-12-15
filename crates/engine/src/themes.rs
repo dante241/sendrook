@@ -71,6 +71,71 @@ pub(crate) struct ThemeRegistry {
     external: RwLock<Vec<Entry>>,
 }
 
+impl ThemeRegistry {
+    /// Registers theme `id` (`plugin:…`) from `bytes`, replacing one of the same id;
+    /// for callers without an engine (plugin load at start).
+    #[expect(
+        dead_code,
+        reason = "plugin load registers themes of enabled plugins (M11B T8)"
+    )]
+    pub(crate) fn register_external_sync(
+        &self,
+        id: &str,
+        source: ThemeSource,
+        bytes: &[u8],
+    ) -> Result<(), EngineError> {
+        self.register(id, source, bytes).map(drop)
+    }
+
+    /// Drops registered theme `id`; whether it was registered.
+    pub(crate) fn unregister_external_sync(&self, id: &str) -> bool {
+        let removed = {
+            let mut external = self
+                .external
+                .write()
+                .unwrap_or_else(PoisonError::into_inner);
+            let before = external.len();
+            external.retain(|e| e.info.id != id);
+            external.len() != before
+        };
+        if removed {
+            self.forget_active();
+        }
+        removed
+    }
+
+    /// Registers theme `id` and gives the parse warnings.
+    fn register(
+        &self,
+        id: &str,
+        source: ThemeSource,
+        bytes: &[u8],
+    ) -> Result<Vec<Diagnostic>, EngineError> {
+        if !id.starts_with(EXTERNAL_PREFIX) {
+            return Err(EngineError::ColorThemeNotFound { id: id.to_owned() });
+        }
+        let (def, warnings) = parse_theme(bytes)?;
+        let entry = Entry::new(id.to_owned(), source, def);
+        {
+            let mut external = self
+                .external
+                .write()
+                .unwrap_or_else(PoisonError::into_inner);
+            match external.iter_mut().find(|e| e.info.id == id) {
+                Some(old) => *old = entry,
+                None => external.push(entry),
+            }
+        }
+        self.forget_active();
+        Ok(warnings)
+    }
+
+    /// Makes the next `active_theme` resolve the setting again.
+    fn forget_active(&self) {
+        *self.active.write().unwrap_or_else(PoisonError::into_inner) = None;
+    }
+}
+
 impl Default for ThemeRegistry {
     fn default() -> Self {
         ThemeRegistry {
@@ -474,44 +539,12 @@ impl Engine {
         source: ThemeSource,
         bytes: &[u8],
     ) -> Result<Vec<Diagnostic>, EngineError> {
-        if !id.starts_with(EXTERNAL_PREFIX) {
-            return Err(EngineError::ColorThemeNotFound { id: id.to_owned() });
-        }
-        let (def, warnings) = parse_theme(bytes)?;
-        let entry = Entry::new(id.to_owned(), source, def);
-        {
-            let mut external = self
-                .shared
-                .themes
-                .external
-                .write()
-                .unwrap_or_else(PoisonError::into_inner);
-            match external.iter_mut().find(|e| e.info.id == id) {
-                Some(old) => *old = entry,
-                None => external.push(entry),
-            }
-        }
-        self.forget_active_theme();
-        Ok(warnings)
+        self.shared.themes.register(id, source, bytes)
     }
 
     /// Drops registered theme `id`; whether it was registered.
     pub fn unregister_external_theme(&self, id: &str) -> bool {
-        let removed = {
-            let mut external = self
-                .shared
-                .themes
-                .external
-                .write()
-                .unwrap_or_else(PoisonError::into_inner);
-            let before = external.len();
-            external.retain(|e| e.info.id != id);
-            external.len() != before
-        };
-        if removed {
-            self.forget_active_theme();
-        }
-        removed
+        self.shared.themes.unregister_external_sync(id)
     }
 
     /// The theme store folder; `None` when the settings stay in memory.
@@ -533,12 +566,7 @@ impl Engine {
 
     /// Makes the next `active_theme` resolve the setting again.
     fn forget_active_theme(&self) {
-        *self
-            .shared
-            .themes
-            .active
-            .write()
-            .unwrap_or_else(PoisonError::into_inner) = None;
+        self.shared.themes.forget_active();
     }
 
     /// Resolves the `color_theme` setting among `all` and caches the result: a setting

@@ -25,6 +25,7 @@ sendrook-mcp = { path = "crates/mcp", version = "0.1.0" }
 sendrook-soap = { path = "crates/soap", version = "0.1.0" }
 sendrook-spec = { path = "crates/spec", version = "0.1.0" }
 sendrook-git = { path = "crates/git", version = "0.1.0" }
+sendrook-plugin = { path = "crates/plugin", version = "0.1.0" }
 
 anyhow = "1"
 age = "0.13"
@@ -116,6 +117,9 @@ ulid = { version = "3", default-features = false }
 unic-langid = "0.9"
 url = "2"
 uuid = { version = "1", features = ["v4"] }
+wasmparser = "0.263"
+wasmtime = { version = "51.0.1", default-features = false, features = ["runtime", "cranelift", "std"] }
+wat = "1.263"
 windows-native-keyring-store = "1"
 x509-parser = "0.18"
 zbus-secret-service-keyring-store = { version = "1", features = ["crypto-rust"] }

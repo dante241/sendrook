@@ -294,6 +294,9 @@ pub struct VariableContext {
     pub requests: Vec<String>,
     /// Spans in UTF-16 code units.
     pub issues: Vec<TemplateIssue>,
+    /// Template functions (`faker.name`, no `$`) of enabled plugins, sorted.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub functions: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

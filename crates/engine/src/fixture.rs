@@ -16,8 +16,11 @@
 
 pub mod graphql_ws;
 pub mod mqtt;
+pub mod plugins;
 pub mod sio;
 pub mod soap;
+
+pub use plugins::plugin_wasm;
 
 #[cfg(test)]
 mod tests;

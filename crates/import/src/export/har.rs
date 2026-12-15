@@ -201,7 +201,8 @@ impl<'a> Writer<'a> {
             | Auth::Oauth2(_)
             | Auth::AwsSigv4(_)
             | Auth::Jwt(_)
-            | Auth::Oauth1(_) => self.warnings.push(
+            | Auth::Oauth1(_)
+            | Auth::Plugin(_) => self.warnings.push(
                 Diagnostic::new(
                     "export.auth_unsupported",
                     format!("{location}: auth not supported by HAR, left out"),
@@ -427,6 +428,7 @@ pub(super) fn auth_id(auth: &Auth) -> &'static str {
         Auth::AwsSigv4(_) => "aws_sigv4",
         Auth::Jwt(_) => "jwt",
         Auth::Oauth1(_) => "oauth1",
+        Auth::Plugin(_) => "plugin",
     }
 }
 

@@ -130,6 +130,7 @@ impl Engine {
                         scripts: 0,
                         secrets: 0,
                         warnings: vec![],
+                        plugin: None,
                     });
                     continue;
                 }
@@ -414,6 +415,7 @@ fn offer(
         scripts: census_of(&imported.collections).total,
         secrets: count(imported.secrets.len()),
         warnings: imported.warnings.clone(),
+        plugin: None,
     };
     (source, PendingSource { imported, keys })
 }

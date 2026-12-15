@@ -432,6 +432,54 @@ pub enum EngineError {
     TemplateNotRequest { path: String },
     #[error("Snippet {path} has no headers to insert.")]
     TemplateNoHeaders { path: String },
+    #[error("No plugin manifest was found in {file}.")]
+    PluginManifestMissing { file: String },
+    #[error("The plugin manifest in {file} is not valid ({reason}).")]
+    PluginManifestInvalid { file: String, reason: String },
+    #[error(
+        "This plugin needs plugin interface version {abi}, which this Sendrook does not support."
+    )]
+    PluginAbiUnsupported { abi: u32 },
+    #[error("The plugin does not provide {export}.")]
+    PluginExportMissing { export: String },
+    #[error("The plugin asks for {import}, which plugins cannot use.")]
+    PluginImportUnknown { import: String },
+    #[error("The plugin file is not a valid WebAssembly module ({reason}).")]
+    PluginInvalidModule { reason: String },
+    #[error("{path} is a link or not a regular file and cannot be installed.")]
+    PluginPathUnsafe { path: String },
+    #[error("{file} is too large ({bytes} bytes, at most {max}).")]
+    PluginTooLarge { file: String, bytes: u64, max: u64 },
+    #[error("A plugin with id {plugin} is already installed.")]
+    PluginExists { plugin: String },
+    #[error("Plugins cannot be installed: there is no settings folder.")]
+    PluginNoStore,
+    #[error("Variable prefix {prefix} is already used by plugin {plugin}.")]
+    PluginPrefixTaken { prefix: String, plugin: String },
+    #[error("Template function {name} is already provided by plugin {plugin}.")]
+    PluginFunctionTaken { name: String, plugin: String },
+    #[error("Plugin {plugin} is not installed.")]
+    PluginNotInstalled { plugin: String },
+    #[error("Plugin {plugin} is not enabled.")]
+    PluginDisabled { plugin: String },
+    #[error("Review the permissions of plugin {plugin} before enabling it.")]
+    PluginApprovalRequired { plugin: String },
+    #[error("Plugin {plugin} has no auth type {auth_type}.")]
+    PluginAuthTypeMissing { plugin: String, auth_type: String },
+    #[error("Plugin {plugin} failed: {message}")]
+    PluginFailed { plugin: String, message: String },
+    #[error("Plugin {plugin} returned data Sendrook cannot read ({reason}).")]
+    PluginAbi { plugin: String, reason: String },
+    #[error("Plugin {plugin} did not finish within {ms} ms.")]
+    PluginTimeout { plugin: String, ms: u64 },
+    #[error("Plugin {plugin} needed more than {max} bytes of memory.")]
+    PluginMemory { plugin: String, max: u64 },
+    #[error("Plugin {plugin} was cancelled.")]
+    PluginCancelled { plugin: String },
+    #[error("Plugin {plugin} stopped with an error ({reason}).")]
+    PluginTrap { plugin: String, reason: String },
+    #[error("Plugin {plugin} sent more than {max} requests in one call.")]
+    PluginNetworkLimit { plugin: String, max: u64 },
 }
 
 /// The `kind` arg of a refused or skipped GraphQL subscription (not a `RequestKind`).
@@ -741,6 +789,29 @@ pub const ERROR_CODES: &[&str] = &[
     "request_template.not_request",
     "request_template.no_headers",
     "request_template.parse",
+    "plugin.manifest_missing",
+    "plugin.manifest_invalid",
+    "plugin.abi_unsupported",
+    "plugin.export_missing",
+    "plugin.import_unknown",
+    "plugin.invalid_module",
+    "plugin.path_unsafe",
+    "plugin.too_large",
+    "plugin.exists",
+    "plugin.no_store",
+    "plugin.prefix_taken",
+    "plugin.function_taken",
+    "plugin.not_installed",
+    "plugin.disabled",
+    "plugin.approval_required",
+    "plugin.auth_type_missing",
+    "plugin.failed",
+    "plugin.abi",
+    "plugin.timeout",
+    "plugin.memory",
+    "plugin.cancelled",
+    "plugin.trap",
+    "plugin.network_limit",
 ];
 
 /// Every `Diagnostic` code (warnings) produced by the model, workspace, import and engine.
@@ -875,6 +946,10 @@ pub const WARNING_CODES: &[&str] = &[
     "color_theme.file_skipped",
     "request_template.parse",
     "request_template.credential_dropped",
+    "plugin.permission_denied",
+    "plugin.function_unknown",
+    "plugin.changed",
+    "plugin.missing",
 ];
 
 impl EngineError {
@@ -1071,6 +1146,29 @@ impl EngineError {
             Self::ColorThemeNoStore => "color_theme.no_store",
             Self::TemplateNotRequest { .. } => "request_template.not_request",
             Self::TemplateNoHeaders { .. } => "request_template.no_headers",
+            Self::PluginManifestMissing { .. } => "plugin.manifest_missing",
+            Self::PluginManifestInvalid { .. } => "plugin.manifest_invalid",
+            Self::PluginAbiUnsupported { .. } => "plugin.abi_unsupported",
+            Self::PluginExportMissing { .. } => "plugin.export_missing",
+            Self::PluginImportUnknown { .. } => "plugin.import_unknown",
+            Self::PluginInvalidModule { .. } => "plugin.invalid_module",
+            Self::PluginPathUnsafe { .. } => "plugin.path_unsafe",
+            Self::PluginTooLarge { .. } => "plugin.too_large",
+            Self::PluginExists { .. } => "plugin.exists",
+            Self::PluginNoStore => "plugin.no_store",
+            Self::PluginPrefixTaken { .. } => "plugin.prefix_taken",
+            Self::PluginFunctionTaken { .. } => "plugin.function_taken",
+            Self::PluginNotInstalled { .. } => "plugin.not_installed",
+            Self::PluginDisabled { .. } => "plugin.disabled",
+            Self::PluginApprovalRequired { .. } => "plugin.approval_required",
+            Self::PluginAuthTypeMissing { .. } => "plugin.auth_type_missing",
+            Self::PluginFailed { .. } => "plugin.failed",
+            Self::PluginAbi { .. } => "plugin.abi",
+            Self::PluginTimeout { .. } => "plugin.timeout",
+            Self::PluginMemory { .. } => "plugin.memory",
+            Self::PluginCancelled { .. } => "plugin.cancelled",
+            Self::PluginTrap { .. } => "plugin.trap",
+            Self::PluginNetworkLimit { .. } => "plugin.network_limit",
         }
     }
 
@@ -1114,6 +1212,46 @@ impl EngineError {
             }
             Self::TemplateNotRequest { path } | Self::TemplateNoHeaders { path } => {
                 vec![("path", path.clone())]
+            }
+            Self::PluginManifestMissing { file } => vec![("file", file.clone())],
+            Self::PluginManifestInvalid { file, reason } => {
+                vec![("file", file.clone()), ("reason", reason.clone())]
+            }
+            Self::PluginAbiUnsupported { abi } => vec![("abi", abi.to_string())],
+            Self::PluginExportMissing { export } => vec![("export", export.clone())],
+            Self::PluginImportUnknown { import } => vec![("import", import.clone())],
+            Self::PluginInvalidModule { reason } => vec![("reason", reason.clone())],
+            Self::PluginPathUnsafe { path } => vec![("path", path.clone())],
+            Self::PluginTooLarge { file, bytes, max } => vec![
+                ("file", file.clone()),
+                ("bytes", bytes.to_string()),
+                ("max", max.to_string()),
+            ],
+            Self::PluginExists { plugin }
+            | Self::PluginNotInstalled { plugin }
+            | Self::PluginDisabled { plugin }
+            | Self::PluginApprovalRequired { plugin }
+            | Self::PluginCancelled { plugin } => vec![("plugin", plugin.clone())],
+            Self::PluginPrefixTaken { prefix, plugin } => {
+                vec![("prefix", prefix.clone()), ("plugin", plugin.clone())]
+            }
+            Self::PluginFunctionTaken { name, plugin } => {
+                vec![("name", name.clone()), ("plugin", plugin.clone())]
+            }
+            Self::PluginAuthTypeMissing { plugin, auth_type } => {
+                vec![("plugin", plugin.clone()), ("auth_type", auth_type.clone())]
+            }
+            Self::PluginFailed { plugin, message } => {
+                vec![("plugin", plugin.clone()), ("message", message.clone())]
+            }
+            Self::PluginAbi { plugin, reason } | Self::PluginTrap { plugin, reason } => {
+                vec![("plugin", plugin.clone()), ("reason", reason.clone())]
+            }
+            Self::PluginTimeout { plugin, ms } => {
+                vec![("plugin", plugin.clone()), ("ms", ms.to_string())]
+            }
+            Self::PluginMemory { plugin, max } | Self::PluginNetworkLimit { plugin, max } => {
+                vec![("plugin", plugin.clone()), ("max", max.to_string())]
             }
             Self::Runtime(e) => vec![("message", e.to_string())],
             Self::Internal(message) => vec![("message", message.clone())],
@@ -1399,6 +1537,7 @@ impl EngineError {
             | Self::ColorThemeNameMissing
             | Self::ColorThemeNoVariant
             | Self::ColorThemeNoStore
+            | Self::PluginNoStore
             | Self::HistoryIo(_) => vec![],
         };
         pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()

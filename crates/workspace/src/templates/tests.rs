@@ -348,7 +348,7 @@ fn ac11_f_open_and_save_leave_templates_alone() {
     assert!(
         text(&w.root, "sendrook.yaml")
             .lines()
-            .any(|l| l == "format_version: 10")
+            .any(|l| l == "format_version: 11")
     );
 }
 

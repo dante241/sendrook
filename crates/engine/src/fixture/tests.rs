@@ -483,3 +483,57 @@ async fn gql_kill_closes_connections() {
     );
     assert!(TcpStream::connect(fx.addr).await.is_err());
 }
+
+// ---- plugin fixtures ----
+
+#[test]
+fn plugin_wasm_fills_the_given_values_then_the_defaults() {
+    let wasm = super::plugin_wasm(
+        "auth_http",
+        &[
+            ("__URL__", "http://127.0.0.1:9/token"),
+            ("__HOSTS__", r#"["localhost"]"#),
+        ],
+    );
+    assert!(wasm.starts_with(b"\0asm"), "not a wasm module");
+    let has = |needle: &[u8]| wasm.windows(needle.len()).any(|w| w == needle);
+    assert!(has(br#""url":"http://127.0.0.1:9/token""#));
+    assert!(has(br#""hosts":["localhost"]"#));
+    assert!(
+        !has(b"127.0.0.1\"]"),
+        "default hosts used over the given ones"
+    );
+    let defaults = super::plugin_wasm("auth_vars", &[]);
+    let has = |needle: &[u8]| defaults.windows(needle.len()).any(|w| w == needle);
+    assert!(has(br#"{"key":"demo.token","value":"t-1"}"#));
+    assert!(has(br#"{"key":"api_secret"}"#));
+}
+
+#[test]
+fn plugin_wasm_compiles_every_fixture() {
+    for name in [
+        "auth_const",
+        "auth_http",
+        "auth_vars",
+        "fn_const",
+        "import_const",
+        "theme_only",
+        "loop",
+        "grow",
+        "wasi",
+        "bad_ptr",
+        "bad_json",
+        "fail",
+        "trap",
+        "no_export",
+    ] {
+        let wasm = super::plugin_wasm(name, &[("__URL__", "http://127.0.0.1:9/echo")]);
+        assert!(wasm.starts_with(b"\0asm"), "{name}");
+    }
+}
+
+#[test]
+#[should_panic(expected = "no value for __URL__")]
+fn plugin_wasm_panics_on_a_placeholder_without_value() {
+    super::plugin_wasm("auth_http", &[]);
+}

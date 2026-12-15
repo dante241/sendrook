@@ -18,7 +18,7 @@ use sendrook_model::{
 use crate::drafts::current;
 use crate::send::{canonical_root, checked, percent_encode};
 use crate::vars::{Ancestry, SendFiles, ancestry};
-use crate::{CancellationToken, Engine, EngineError, oauth2};
+use crate::{CancellationToken, Engine, EngineError, oauth2, plugins};
 
 /// What applying auth to a send produced.
 #[derive(Debug, Default)]
@@ -287,6 +287,12 @@ pub(crate) async fn apply_auth(
                 AuthPlacement::Query => rows.query.push(("access_token".into(), token)),
             }
         }
+        Auth::Plugin(a) => {
+            let applied = plugins::auth::apply(engine, req, &a, ctx, cancel).await?;
+            out.secrets.extend(applied.secrets);
+            rows.headers = applied.headers;
+            rows.query = applied.query;
+        }
         Auth::Digest(_) | Auth::AwsSigv4(_) => {
             match wire_auth(auth, user_has(req, "Authorization")) {
                 Some(wire) => {
@@ -437,6 +443,8 @@ pub(crate) fn preview_auth(
             OAuth1Placement::Header => (header("Authorization", format!("OAuth {MASK}")), None),
             OAuth1Placement::Query | OAuth1Placement::Body => return vec![],
         },
+        // What a plugin adds is known only once it runs.
+        Auth::Plugin(_) => return vec![],
         Auth::Oauth2(a) => {
             let cached = owner
                 .id

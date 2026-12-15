@@ -72,6 +72,7 @@ fn run(req: &Request, scopes: &VarScopes) -> sendrook_template::TemplateResoluti
             dynamic: None,
             process_env: &process_env,
             responses: &responses,
+            functions: None,
         },
     )
 }

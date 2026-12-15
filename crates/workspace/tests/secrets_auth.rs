@@ -3,6 +3,8 @@
 //! files, and the lazy format version 4.
 
 mod common;
+#[path = "secrets_auth/plugin_auth.rs"]
+mod plugin_auth;
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -545,6 +547,7 @@ fn with_unknown_key(mut a: Auth) -> Auth {
         Auth::AwsSigv4(x) => &mut x.extra,
         Auth::Jwt(x) => &mut x.extra,
         Auth::Oauth1(x) => &mut x.extra,
+        Auth::Plugin(x) => &mut x.extra,
         Auth::Inherit | Auth::None => return a,
     };
     extra.insert("x-future".into(), serde_json::Value::String("keep".into()));

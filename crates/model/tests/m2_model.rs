@@ -221,11 +221,9 @@ fn ac29_window_and_tab_unknown_fields_survive_and_unknown_pane_degrades() {
 
 #[test]
 fn format_versions_read_current_create_one() {
-    // The newest version this build reads is the one the newest request kinds need.
-    assert_eq!(
-        RequestKind::Mqtt.min_format_version(),
-        Some(CURRENT_FORMAT_VERSION)
-    );
+    // The newest request kinds need 10; plugin auth (M11B) needs the newest version, 11.
+    assert_eq!(RequestKind::Mqtt.min_format_version(), Some(10));
+    assert_eq!(CURRENT_FORMAT_VERSION, 11);
     assert_eq!(CREATE_FORMAT_VERSION, 1);
 }
 
@@ -478,6 +476,10 @@ const SPEC_RUST_DEPS: [&str; 2] = ["granit-parser", "sendrook-spec"];
 /// Added by source control: the Git reader and the Git crate.
 const GIT_RUST_DEPS: [&str; 2] = ["gix", "sendrook-git"];
 
+/// Added by WASM plugins: the sandbox, the module reader, the text-format
+/// compiler of the test fixtures and the plugin crate.
+const PLUGIN_RUST_DEPS: [&str; 4] = ["wasmtime", "wasmparser", "wat", "sendrook-plugin"];
+
 #[test]
 fn ac30_d_dep_parser_handles_toml_forms() {
     let text = r#"
@@ -583,6 +585,7 @@ fn ac30_d_new_rust_deps_are_exactly_the_m2_set_in_workspace_dependencies() {
         .chain(MQTT_SOAP_RUST_DEPS)
         .chain(SPEC_RUST_DEPS)
         .chain(GIT_RUST_DEPS)
+        .chain(PLUGIN_RUST_DEPS)
         .collect();
     assert_eq!(added, expected);
 }

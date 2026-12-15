@@ -44,7 +44,7 @@ fn gql(query: &str, variables: &str, op: Option<&str>) -> Body {
 
 #[test]
 fn ac01_a_kind_strings_default_http_unwritten() {
-    assert_eq!(CURRENT_FORMAT_VERSION, 10);
+    assert_eq!(CURRENT_FORMAT_VERSION, 11);
     use RequestKind::*;
     for (k, s, v) in [(Http, "http", None), (Graphql, "graphql", Some(7))]
         .into_iter()

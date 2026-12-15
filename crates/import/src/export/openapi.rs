@@ -317,7 +317,11 @@ impl<'a> Writer<'a> {
                 ),
                 None => return self.unsupported(auth, location),
             },
-            Auth::Digest(_) | Auth::AwsSigv4(_) | Auth::Jwt(_) | Auth::Oauth1(_) => {
+            Auth::Digest(_)
+            | Auth::AwsSigv4(_)
+            | Auth::Jwt(_)
+            | Auth::Oauth1(_)
+            | Auth::Plugin(_) => {
                 return self.unsupported(auth, location);
             }
         };

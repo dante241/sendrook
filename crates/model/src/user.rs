@@ -3,8 +3,8 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    Extra, HistorySettings, Monitor, NetworkSettings, PendingDataDir, RequestSettings,
-    SavedLoadTest, SavedMock, TrustedWorkspace, is_false,
+    Extra, HistorySettings, InstalledPlugin, Monitor, NetworkSettings, PendingDataDir,
+    RequestSettings, SavedLoadTest, SavedMock, TrustedWorkspace, is_false,
 };
 
 /// Per-machine preferences (never stored in a workspace).
@@ -64,6 +64,9 @@ pub struct UserSettings {
     /// Saved mock servers of every workspace.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub mock_servers: Vec<SavedMock>,
+    /// Installed WASM plugins.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub plugins: Vec<InstalledPlugin>,
     #[serde(flatten)]
     pub extra: Extra,
 }
@@ -96,6 +99,7 @@ impl Default for UserSettings {
             load_tests: Vec::new(),
             monitors: Vec::new(),
             mock_servers: Vec::new(),
+            plugins: Vec::new(),
             extra: Extra::new(),
         }
     }

@@ -303,6 +303,8 @@ impl Writer<'_> {
         };
         let kind = match auth {
             Auth::Inherit => return None,
+            // Left out with `export.auth_unsupported` (M11B T6).
+            Auth::Plugin(_) => return None,
             Auth::None => return Some(json!({"type": "noauth"})),
             Auth::Basic(a) => {
                 p.text("username", &a.username);

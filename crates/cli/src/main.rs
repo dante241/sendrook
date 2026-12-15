@@ -471,6 +471,7 @@ fn format_id(format: ImportFormat) -> &'static str {
         ImportFormat::Bruno => "bruno",
         ImportFormat::Har => "har",
         ImportFormat::Swagger2 => "swagger2",
+        ImportFormat::Plugin => "plugin",
     }
 }
 

@@ -68,7 +68,13 @@ pub struct TemplateValues<'a> {
     pub dynamic: Option<&'a mut dyn FnMut(DynamicVar) -> String>,
     pub process_env: &'a Variables,
     pub responses: &'a BTreeMap<String, ChainValue>,
+    /// Values of plugin template functions by name without `$` (`faker.name`);
+    /// `None` or a `None` answer keeps the token literal.
+    pub functions: Option<FunctionValue<'a>>,
 }
+
+/// The value of plugin template function `name` (without `$`); `None` keeps it literal.
+pub type FunctionValue<'a> = &'a mut dyn FnMut(&str) -> Option<String>;
 
 /// Inputs a request needs beyond its variable scopes.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -76,6 +82,9 @@ pub struct References {
     pub process_env: BTreeSet<String>,
     pub responses: Vec<ResponseExpr>,
     pub prompts: BTreeSet<String>,
+    /// Plugin template functions called, without `$`, once per occurrence in
+    /// resolve order.
+    pub functions: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -598,6 +607,12 @@ type AuthOptions<'a> = Vec<(&'static str, &'a mut Option<String>)>;
 fn auth_fields(auth: &mut Auth, f: &mut impl FnMut(&mut String, TemplateField)) {
     let (texts, options): (AuthTexts, AuthOptions) = match auth {
         Auth::Inherit | Auth::None => return,
+        Auth::Plugin(a) => {
+            for (key, text) in &mut a.fields {
+                f(text, TemplateField::Auth { key: key.clone() });
+            }
+            return;
+        }
         Auth::Basic(a) => (
             vec![("username", &mut a.username), ("password", &mut a.password)],
             vec![],

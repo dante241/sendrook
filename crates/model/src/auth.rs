@@ -4,7 +4,7 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Extra, HeaderOrigin, Id};
+use crate::{Extra, HeaderOrigin, Id, PluginAuth};
 
 fn is_false(b: &bool) -> bool {
     !*b
@@ -26,6 +26,7 @@ pub enum Auth {
     AwsSigv4(AwsSigV4Auth),
     Jwt(JwtAuth),
     Oauth1(OAuth1Auth),
+    Plugin(PluginAuth),
 }
 
 impl Auth {

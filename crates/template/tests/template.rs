@@ -1,5 +1,8 @@
 //! `sendrook-template` resolve/analyze/references on hand-built requests and scopes.
 
+#[path = "template/functions.rs"]
+mod functions;
+
 use std::collections::BTreeMap;
 
 use sendrook_model::{
@@ -100,6 +103,7 @@ fn preview(req: &Request, scopes: &VarScopes) -> (Request, Vec<TemplateIssue>) {
         dynamic: None,
         process_env: &env,
         responses: &resp,
+        functions: None,
     };
     let out = resolve(req, scopes, &mut values);
     (out.request, out.issues)
@@ -118,6 +122,7 @@ fn send(req: &Request, scopes: &VarScopes) -> (Request, Vec<TemplateIssue>, Vec<
         dynamic: Some(&mut source),
         process_env: &env,
         responses: &resp,
+        functions: None,
     };
     let out = resolve(req, scopes, &mut values);
     (out.request, out.issues, calls)
@@ -488,6 +493,7 @@ fn single_value_over_the_byte_budget_is_inserted_verbatim() {
         dynamic: None,
         process_env: &env,
         responses: &resp,
+        functions: None,
     };
     let out = resolve(&r, &scopes, &mut values);
     assert!(out.issues.is_empty(), "{:?}", out.issues);
@@ -515,6 +521,7 @@ fn one_value_over_the_byte_budget_goes_in_whatever_its_position() {
             dynamic: Some(&mut source),
             process_env: &env,
             responses: &resp,
+            functions: None,
         };
         let out = resolve(&r, &VarScopes::default(), &mut values);
         assert!(out.issues.is_empty(), "{:?}", out.issues);
@@ -532,6 +539,7 @@ fn only_one_value_per_field_skips_the_byte_budget() {
         dynamic: None,
         process_env: &env,
         responses: &resp,
+        functions: None,
     };
     let out = resolve(&r, &VarScopes::default(), &mut values);
     let rec = with_code(&out.issues, "template.recursion");
@@ -564,6 +572,7 @@ fn expansion_budget_caps_repeated_large_values() {
         dynamic: None,
         process_env: &env,
         responses: &resp,
+        functions: None,
     };
     let out = resolve(&r, &scopes, &mut values);
     assert_eq!(with_code(&out.issues, "template.recursion").len(), 1);
@@ -592,6 +601,7 @@ fn references_and_resolve_stop_at_the_same_point_near_the_byte_budget() {
                 dynamic: None,
                 process_env: &env,
                 responses: &resp,
+                functions: None,
             };
             let out = resolve(&r, &scopes, &mut values);
             let at = format!("pad {pad}, X len {}", x.len());
@@ -638,6 +648,7 @@ fn ac05_i_dynamic_value_inserted_verbatim() {
         dynamic: Some(&mut source),
         process_env: &env,
         responses: &resp,
+        functions: None,
     };
     let out = resolve(&r, &globals(vec![var("x", "no")]), &mut values);
     assert_eq!(body_text(&out.request), "{{x}}");
@@ -656,6 +667,7 @@ fn ac05_i_process_env_value_inserted_verbatim() {
         dynamic: None,
         process_env: &env,
         responses: &resp,
+        functions: None,
     };
     let out = resolve(&r, &globals(vec![var("x", "no")]), &mut values);
     assert_eq!(body_text(&out.request), "{{x}}|k");
@@ -677,6 +689,7 @@ fn ac05_i_response_value_inserted_verbatim() {
         dynamic: None,
         process_env: &env,
         responses: &resp,
+        functions: None,
     };
     let out = resolve(&r, &scopes, &mut values);
     assert_eq!(body_text(&out.request), "{{x}}");
@@ -700,6 +713,7 @@ fn missing_chain_value_issue_carries_its_diagnostic_and_keeps_token() {
         dynamic: None,
         process_env: &env,
         responses: &resp,
+        functions: None,
     };
     let out = resolve(&r, &scopes, &mut values);
     assert_eq!(body_text(&out.request), text);

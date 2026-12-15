@@ -54,7 +54,7 @@ fn mcp_http() -> McpSpec {
 
 #[test]
 fn ac01_a_kind_strings_and_format_version() {
-    assert_eq!(CURRENT_FORMAT_VERSION, 10);
+    assert_eq!(CURRENT_FORMAT_VERSION, 11);
     use RequestKind::*;
     let table = [
         (Http, "http", None),

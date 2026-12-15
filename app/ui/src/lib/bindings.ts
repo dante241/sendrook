@@ -690,7 +690,9 @@ export type Auth_Deserialize = { type: "inherit" } | { type: "none" } | {
 	type: "jwt",
 } & JwtAuth_Deserialize | {
 	type: "oauth1",
-} & OAuth1Auth_Deserialize;
+} & OAuth1Auth_Deserialize | {
+	type: "plugin",
+} & PluginAuth_Deserialize;
 
 /**  Request authentication; `Inherit` takes the parent's. */
 export type Auth_Serialize = { type: "inherit" } | { type: "none" } | {
@@ -709,7 +711,9 @@ export type Auth_Serialize = { type: "inherit" } | { type: "none" } | {
 	type: "jwt",
 } & JwtAuth_Serialize | {
 	type: "oauth1",
-} & OAuth1Auth_Serialize;
+} & OAuth1Auth_Serialize | {
+	type: "plugin",
+} & PluginAuth_Serialize;
 
 /**
  *  A header the transport adds on its own. `value` is `None` when it depends on
@@ -2388,7 +2392,9 @@ export type ImportBatch_Serialize = {
 };
 
 /**  A foreign file format `sendrook-import` reads. */
-export type ImportFormat = "postman_collection" | "postman_environment" | "postman_globals" | "insomnia4" | "insomnia5" | "open_api3" | "curl" | "bruno" | "har" | "swagger2";
+export type ImportFormat = "postman_collection" | "postman_environment" | "postman_globals" | "insomnia4" | "insomnia5" | "open_api3" | "curl" | "bruno" | "har" | "swagger2" | 
+/**  Read by an importer plugin; `ImportSource.plugin` names it. */
+"plugin";
 
 /**
  *  One collection, environment or globals set a source would create; `key` is
@@ -2471,6 +2477,7 @@ export type ImportSource_Deserialize = {
 	scripts: number,
 	secrets: number,
 	warnings: Diagnostic_Deserialize[],
+	plugin?: PluginRef | null,
 };
 
 /**
@@ -2489,6 +2496,7 @@ export type ImportSource_Serialize = {
 	scripts: number,
 	secrets: number,
 	warnings: Diagnostic_Serialize[],
+	plugin?: PluginRef,
 };
 
 /**  The auth a request inherits and the container it comes from (`None` = nothing set). */
@@ -2526,6 +2534,20 @@ export type InheritedHeader_Serialize = {
 };
 
 export type InheritedState = "active" | "overridden" | "suppressed";
+
+/**
+ *  One installed plugin as `settings.json` records it; `source` is the
+ *  canonical absolute path it was installed from.
+ */
+export type InstalledPlugin = {
+	id: string,
+	version: string,
+	sha256: string,
+	status: PluginStatus,
+	grants: PluginGrants,
+	source: string,
+	installed_unix_ms: number,
+};
 
 /**  Variables, headers and auth of a collection or folder. */
 export type ItemConfig = ItemConfig_Serialize | ItemConfig_Deserialize;
@@ -3572,6 +3594,47 @@ export type PendingDataDir_Serialize = {
 
 /**  The OS the app runs on. */
 export type Platform = "macos" | "windows" | "linux";
+
+/**
+ *  `Auth::Plugin`: auth computed by an auth type of a plugin; `fields` are the
+ *  type's inputs by key (templates allowed).
+ */
+export type PluginAuth = PluginAuth_Serialize | PluginAuth_Deserialize;
+
+/**
+ *  `Auth::Plugin`: auth computed by an auth type of a plugin; `fields` are the
+ *  type's inputs by key (templates allowed).
+ */
+export type PluginAuth_Deserialize = {
+	plugin: string,
+	auth_type: string,
+	fields?: { [key in string]: string },
+} & { [key in string]: Value };
+
+/**
+ *  `Auth::Plugin`: auth computed by an auth type of a plugin; `fields` are the
+ *  type's inputs by key (templates allowed).
+ */
+export type PluginAuth_Serialize = {
+	plugin: string,
+	auth_type: string,
+	fields: { [key in string]: string },
+} & { [key in string]: Value };
+
+/**  Permissions the user granted (or a manifest requests). */
+export type PluginGrants = {
+	network: boolean,
+	variables: boolean,
+	secrets: boolean,
+};
+
+/**  The importer plugin that read an import source (`ImportFormat::Plugin`). */
+export type PluginRef = {
+	id: string,
+	label: string,
+};
+
+export type PluginStatus = "new" | "enabled" | "disabled";
 
 export type PromptField = PromptField_Serialize | PromptField_Deserialize;
 
@@ -5635,6 +5698,8 @@ export type UserSettings_Deserialize = {
 	monitors?: Monitor_Deserialize[],
 	/**  Saved mock servers of every workspace. */
 	mock_servers?: SavedMock_Deserialize[],
+	/**  Installed WASM plugins. */
+	plugins?: InstalledPlugin[],
 } & { [key in string]: Value };
 
 /**  Per-machine preferences (never stored in a workspace). */
@@ -5688,6 +5753,8 @@ export type UserSettings_Serialize = {
 	monitors?: Monitor_Serialize[],
 	/**  Saved mock servers of every workspace. */
 	mock_servers?: SavedMock_Serialize[],
+	/**  Installed WASM plugins. */
+	plugins?: InstalledPlugin[],
 } & { [key in string]: Value };
 
 export type Value = null | boolean | number | string | Value[] | { [key in string]: Value };
@@ -5709,6 +5776,8 @@ export type VariableContext_Deserialize = {
 	requests: string[],
 	/**  Spans in UTF-16 code units. */
 	issues: TemplateIssue_Deserialize[],
+	/**  Template functions (`faker.name`, no `$`) of enabled plugins, sorted. */
+	functions?: string[],
 };
 
 /**  What the editor needs to highlight and complete templates of one request. */
@@ -5719,6 +5788,8 @@ export type VariableContext_Serialize = {
 	requests: string[],
 	/**  Spans in UTF-16 code units. */
 	issues: TemplateIssue_Serialize[],
+	/**  Template functions (`faker.name`, no `$`) of enabled plugins, sorted. */
+	functions?: string[],
 };
 
 export type VariableInfo = VariableInfo_Serialize | VariableInfo_Deserialize;

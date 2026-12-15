@@ -227,6 +227,7 @@ async fn ac15_g_previews_keep_prompt_literal_without_warning_or_error() {
         dynamic: None,
         process_env: &env,
         responses: &responses,
+        functions: None,
     };
     let out = resolve(&r, &scopes, &mut values);
     assert_eq!(out.request.headers[0].value, "{{otp}}");

@@ -158,7 +158,10 @@ fn ac02_c_removing_mqtt_and_soap_never_lowers() {
 
 #[test]
 fn ac02_d_format_constants() {
-    assert_eq!(CURRENT_FORMAT_VERSION, 10);
+    assert_eq!(
+        CURRENT_FORMAT_VERSION,
+        sendrook_workspace::PLUGIN_FORMAT_VERSION
+    );
     assert_eq!(MQTT_SOAP_FORMAT_VERSION, 10);
     assert_eq!(WS_DIALECTS_FORMAT_VERSION, 9);
 }

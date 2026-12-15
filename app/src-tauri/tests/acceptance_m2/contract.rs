@@ -427,7 +427,8 @@ const NEW_RUST_DEPS: &[&str] = &[
 /// Schema assertions; then `chrono`, `croner` and `tauri-plugin-notification` for
 /// scheduled monitors and their notifications; then `tokio-tungstenite` and `futures-util`
 /// for WebSocket sessions, M7A D54; then `rumqttc`, `quick-xml` and `sendrook-soap` for
-/// MQTT sessions and SOAP requests).
+/// MQTT sessions and SOAP requests; then `wasmtime`, `wasmparser`, `wat` and
+/// `sendrook-plugin` for WASM plugins).
 const LATER_RUST_DEPS: &[&str] = &[
     "dotenvy",
     "fastrand",
@@ -473,6 +474,10 @@ const LATER_RUST_DEPS: &[&str] = &[
     "sendrook-spec",
     "gix",
     "sendrook-git",
+    "wasmtime",
+    "wasmparser",
+    "wat",
+    "sendrook-plugin",
 ];
 
 /// `(key, line)` of every entry of the root `[workspace.dependencies]` table.

@@ -105,6 +105,8 @@ pub fn parse_file(
         ImportFormat::Bruno => bruno::parse(bytes),
         ImportFormat::Har => har::parse(bytes, har_name(file_name)),
         ImportFormat::Swagger2 => swagger2::parse(bytes),
+        // Only an importer plugin reads it, through the engine.
+        ImportFormat::Plugin => Err(ImportError::UnknownFormat),
     }
 }
 

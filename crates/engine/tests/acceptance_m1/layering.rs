@@ -123,6 +123,8 @@ fn ac23_a_layering_matrix() {
         ("sendrook-spec", set(&["sendrook-model", "sendrook-import"])),
         // Git reader and command line right above the model, used by the engine only.
         ("sendrook-git", set(&["sendrook-model"])),
+        // WASM plugin sandbox right above the model, used by the engine only.
+        ("sendrook-plugin", set(&["sendrook-model"])),
         (
             "sendrook-engine",
             set(&[
@@ -140,6 +142,7 @@ fn ac23_a_layering_matrix() {
                 "sendrook-soap",
                 "sendrook-spec",
                 "sendrook-git",
+                "sendrook-plugin",
             ]),
         ),
         ("sendrook-cli", set(&["sendrook-engine", "sendrook-model"])),
@@ -170,6 +173,7 @@ fn ac23_a_pure_crates_have_no_tokio() {
         "sendrook-script",
         "sendrook-spec",
         "sendrook-git",
+        "sendrook-plugin",
     ] {
         let deps = transitive(&graph, &names, pkg);
         assert!(

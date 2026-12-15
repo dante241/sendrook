@@ -83,8 +83,11 @@ fn ac02_c_removing_the_request_never_lowers() {
 
 #[test]
 fn ac02_d_constants() {
-    assert_eq!(CURRENT_FORMAT_VERSION, 10);
     assert_eq!(sendrook_workspace::MQTT_SOAP_FORMAT_VERSION, 10);
+    assert_eq!(
+        CURRENT_FORMAT_VERSION,
+        sendrook_workspace::PLUGIN_FORMAT_VERSION
+    );
     assert_eq!(sendrook_workspace::WS_DIALECTS_FORMAT_VERSION, 9);
 }
 
@@ -180,5 +183,5 @@ fn ac02_g_newest_kinds_carry_the_current_version() {
     .into_iter()
     .filter_map(|k| k.min_format_version())
     .max();
-    assert_eq!(newest, Some(CURRENT_FORMAT_VERSION));
+    assert_eq!(newest, Some(sendrook_workspace::MQTT_SOAP_FORMAT_VERSION));
 }

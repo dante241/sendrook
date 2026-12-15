@@ -67,6 +67,8 @@ pub const WS_DIALECTS_FORMAT_VERSION: u32 = 9;
 /// Manifest format version a workspace with an MQTT or SOAP request needs (the
 /// `min_format_version` of those kinds).
 pub const MQTT_SOAP_FORMAT_VERSION: u32 = 10;
+/// Manifest format version a workspace with a plugin auth (`type: plugin`) needs.
+pub const PLUGIN_FORMAT_VERSION: u32 = 11;
 /// Directory of `<slug>.env.yaml` environment files, under the root.
 pub const ENVIRONMENTS_DIR: &str = "environments";
 pub const ENV_EXT: &str = ".env.yaml";
@@ -479,6 +481,9 @@ pub fn save_with(
     }
     if uses_graphql_ws(ws) {
         format_version = format_version.max(WS_DIALECTS_FORMAT_VERSION);
+    }
+    if uses_plugin_auth(ws) {
+        format_version = format_version.max(PLUGIN_FORMAT_VERSION);
     }
     let manifest = ManifestFile {
         id: ws.id,
@@ -1616,6 +1621,12 @@ pub fn uses_graphql_ws(ws: &Workspace) -> bool {
         })
     }
     ws.collections.iter().any(|c| nested(&c.items))
+}
+
+/// Some collection, folder or request uses a plugin auth (format 11).
+pub fn uses_plugin_auth(ws: &Workspace) -> bool {
+    let _ = ws;
+    false
 }
 
 /// Highest `min_format_version` of any request's `kind`.

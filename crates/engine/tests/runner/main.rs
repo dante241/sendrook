@@ -87,6 +87,24 @@ mod mock_serve;
 mod monitor_codes;
 mod monitor_run;
 mod plan;
+#[cfg(feature = "fixture")]
+mod plugins_call;
+#[cfg(feature = "fixture")]
+mod plugins_export;
+#[cfg(feature = "fixture")]
+mod plugins_functions;
+#[cfg(feature = "fixture")]
+mod plugins_host;
+#[cfg(feature = "fixture")]
+mod plugins_import;
+#[cfg(feature = "fixture")]
+mod plugins_lifecycle;
+#[cfg(feature = "fixture")]
+mod plugins_missing;
+#[cfg(feature = "fixture")]
+mod plugins_store;
+#[cfg(feature = "fixture")]
+mod plugins_support;
 mod preflight;
 mod report_html;
 mod report_json;

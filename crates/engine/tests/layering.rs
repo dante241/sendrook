@@ -4,6 +4,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::process::Command;
 
+#[path = "layering/m11b.rs"]
+mod m11b;
+
 // ---- runner window hooks of the engine: signatures pinned by fn-pointer coercion ----
 
 #[test]
@@ -140,6 +143,7 @@ fn allowed() -> BTreeMap<&'static str, BTreeSet<&'static str>> {
         ("sendrook-script", BTreeSet::from(["sendrook-model"])),
         ("sendrook-soap", BTreeSet::from(["sendrook-model"])),
         ("sendrook-git", BTreeSet::from(["sendrook-model"])),
+        ("sendrook-plugin", BTreeSet::from(["sendrook-model"])),
         (
             "sendrook-spec",
             BTreeSet::from(["sendrook-model", "sendrook-import"]),
@@ -169,6 +173,7 @@ fn allowed() -> BTreeMap<&'static str, BTreeSet<&'static str>> {
                 "sendrook-soap",
                 "sendrook-spec",
                 "sendrook-git",
+                "sendrook-plugin",
             ]),
         ),
         (
@@ -196,6 +201,7 @@ const FORBIDDEN_IN_PURE: &[(&str, &str)] = &[
     ("sendrook-soap", "tokio"),
     ("sendrook-spec", "tokio"),
     ("sendrook-git", "tokio"),
+    ("sendrook-plugin", "tokio"),
 ];
 
 /// Crates `sendrook-template` must not reach, directly or transitively (AC-08.b).

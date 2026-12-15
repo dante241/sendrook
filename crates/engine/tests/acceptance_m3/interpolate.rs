@@ -43,6 +43,7 @@ fn no_values<'a>(
         dynamic: None,
         process_env: env,
         responses: resp,
+        functions: None,
     }
 }
 

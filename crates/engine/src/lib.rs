@@ -34,6 +34,7 @@ mod network;
 mod oauth2;
 mod ops;
 mod paths;
+pub mod plugins;
 pub mod report;
 mod response;
 mod run;
@@ -88,6 +89,7 @@ pub use secrets::{
 };
 pub use send::ExecutionResult;
 pub use sendrook_i18n as i18n;
+pub use sendrook_plugin::Limits as PluginLimits;
 pub use sendrook_workspace::{OsTrash, TrashBin};
 pub use session::SessionHandle;
 pub use sessions::WorkspaceRegistry;
@@ -149,6 +151,8 @@ pub struct SharedOptions {
     pub git_program: Option<PathBuf>,
     /// Environment added to every Git process (tests isolate config and identity).
     pub git_env: Vec<(String, String)>,
+    /// Wall time (less the time spent in host requests) and memory of each plugin call.
+    pub plugin_limits: PluginLimits,
 }
 
 impl SharedOptions {
@@ -182,6 +186,7 @@ impl Default for SharedOptions {
             command_path_fn: None,
             git_program: None,
             git_env: vec![],
+            plugin_limits: PluginLimits::default(),
         }
     }
 }
@@ -225,6 +230,8 @@ pub struct EngineShared {
     pub(crate) script_pool: std::sync::OnceLock<sendrook_script::Pool>,
     /// Colour themes and the theme in use.
     pub(crate) themes: themes::ThemeRegistry,
+    /// Installed plugins and the plugin sandbox.
+    pub(crate) plugins: plugins::PluginRegistry,
 }
 
 impl EngineShared {
@@ -262,6 +269,8 @@ impl EngineShared {
             &console,
             &history_changes,
         );
+        let themes = themes::ThemeRegistry::default();
+        let plugins = plugins::load(&options, &mut user, &themes);
         let settings = if options.settings_path.is_some() {
             settings::SettingsState::loaded(user, load_error)
         } else {
@@ -286,7 +295,8 @@ impl EngineShared {
             data_dir_warnings: startup.warnings,
             data_dir_notice: std::sync::Mutex::new(startup.notice),
             script_pool: std::sync::OnceLock::new(),
-            themes: themes::ThemeRegistry::default(),
+            themes,
+            plugins,
         }))
     }
 

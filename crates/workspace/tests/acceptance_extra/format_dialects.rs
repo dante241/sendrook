@@ -149,7 +149,10 @@ fn ac02_d_http_kind_with_leftover_socketio_block_stays_at_7() {
 
 #[test]
 fn ac02_e_versions_are_9_and_newer_manifest_is_read_only() {
-    assert_eq!(CURRENT_FORMAT_VERSION, 10);
+    assert_eq!(
+        CURRENT_FORMAT_VERSION,
+        sendrook_workspace::PLUGIN_FORMAT_VERSION
+    );
     assert_eq!(WS_DIALECTS_FORMAT_VERSION, 9);
 
     let dir = tempfile::tempdir().unwrap();
@@ -194,12 +197,15 @@ fn ac02_f_socketio_stays_9_and_rpc_version_stays_8() {
         Socketio.min_format_version(),
         Some(WS_DIALECTS_FORMAT_VERSION)
     );
-    assert_eq!(Mqtt.min_format_version(), Some(CURRENT_FORMAT_VERSION));
+    assert_eq!(
+        Mqtt.min_format_version(),
+        Some(sendrook_workspace::MQTT_SOAP_FORMAT_VERSION)
+    );
     let kinds = [
         Http, Graphql, Websocket, Sse, Grpc, Mcp, Socketio, Mqtt, Soap,
     ];
     let newest = kinds.iter().filter_map(|k| k.min_format_version()).max();
-    assert_eq!(newest, Some(CURRENT_FORMAT_VERSION));
+    assert_eq!(newest, Some(sendrook_workspace::MQTT_SOAP_FORMAT_VERSION));
 }
 
 #[test]

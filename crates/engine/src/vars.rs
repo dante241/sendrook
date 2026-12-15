@@ -725,6 +725,7 @@ pub(crate) fn interpolate(
             dynamic: dynamic.map(|d| -> &mut dyn FnMut(DynamicVar) -> String { d }),
             process_env: &process_env,
             responses,
+            functions: None,
         },
     );
     let mut warnings: Vec<Diagnostic> = out.issues.into_iter().map(|i| i.diagnostic).collect();
@@ -1110,6 +1111,7 @@ impl Engine {
             dynamic: None,
             process_env: &process_env,
             responses: &responses,
+            functions: None,
         };
         let mut issues: Vec<TemplateIssue> = resolve(&request, &scopes, &mut values).issues;
         issues.extend(scan(&request, &request.auth));
@@ -1120,6 +1122,7 @@ impl Engine {
             variables,
             requests: request_names(ws, anc.collection.id, id),
             issues,
+            functions: vec![],
         })
     }
 }

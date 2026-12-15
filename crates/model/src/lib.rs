@@ -18,6 +18,7 @@ mod load;
 mod mock;
 mod monitor;
 mod network;
+mod plugin;
 mod protocol;
 mod resolved;
 mod response;
@@ -90,6 +91,12 @@ pub use monitor::{
     RunRecordOutcome, RunRecordReport, RunRecordSummary, RunSource, Schedule,
 };
 pub use network::{CookieRow, CookieSnapshot, HostClientCert, NetworkSettings, ProxyMode};
+pub use plugin::{
+    InstalledPlugin, NetworkPermission, PLUGIN_ABI, PLUGIN_SCHEMA, PluginAuth, PluginAuthType,
+    PluginAuthTypeInfo, PluginCatalog, PluginField, PluginGrants, PluginImporter, PluginInfo,
+    PluginLimitsInfo, PluginManifest, PluginPermissions, PluginPreview, PluginProvides, PluginRef,
+    PluginRemoved, PluginReplaces, PluginStatus, SecretsPermission, VariablesPermission,
+};
 pub use protocol::{
     CloseBy, GraphqlSchemaInfo, GraphqlWsProtocol, GraphqlWsSpec, GrpcMethodInfo, GrpcMethodKind,
     GrpcServiceInfo, GrpcServices, GrpcSource, GrpcSpec, GrpcStatus, McpCall, McpCallKind,
@@ -159,7 +166,7 @@ use std::fmt;
 use std::str::FromStr;
 
 /// Highest manifest format version this build reads and writes.
-pub const CURRENT_FORMAT_VERSION: u32 = 10;
+pub const CURRENT_FORMAT_VERSION: u32 = 11;
 
 /// Format version a newly created workspace gets; raised only when a feature needs it.
 pub const CREATE_FORMAT_VERSION: u32 = 1;

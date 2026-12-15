@@ -25,10 +25,9 @@ use serde_json::{Value, json};
 
 #[test]
 fn ac01_d_current_format_version_is_the_newest_kind_version() {
-    assert_eq!(
-        RequestKind::Mqtt.min_format_version(),
-        Some(CURRENT_FORMAT_VERSION)
-    );
+    // Request kinds need at most 10; plugin auth (M11B) raised the newest version to 11.
+    assert_eq!(RequestKind::Mqtt.min_format_version(), Some(10));
+    assert_eq!(CURRENT_FORMAT_VERSION, 11);
 }
 
 fn row(target: AssertTarget, op: AssertOp, expected: &str) -> Assertion {

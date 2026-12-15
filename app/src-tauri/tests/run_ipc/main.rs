@@ -22,6 +22,7 @@ mod load;
 mod loadtest_window;
 mod mock_ipc;
 mod monitors;
+mod plugins_ipc;
 mod progress;
 mod rpc_ipc;
 mod rpc_live;

@@ -132,6 +132,7 @@ const STARTS: Record<AuthType, Model> = {
   aws_sigv4: { access_key: '', secret_key: '', region: '', service: '', add_to: 'header' },
   jwt: { algorithm: 'HS256', payload_json: '{}', add_to: 'header' },
   oauth1: { signature_method: 'HMAC-SHA1', consumer_key: '', add_to: 'header' },
+  plugin: { plugin: '', auth_type: '', fields: {} },
 };
 
 export function startAuth(type: AuthType): Auth {

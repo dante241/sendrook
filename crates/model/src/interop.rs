@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Diagnostic, ErrorInfo, Id, WorkspaceTree};
+use crate::{Diagnostic, ErrorInfo, Id, PluginRef, WorkspaceTree};
 
 /// A foreign file format `sendrook-import` reads.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -19,6 +19,8 @@ pub enum ImportFormat {
     Bruno,
     Har,
     Swagger2,
+    /// Read by an importer plugin; `ImportSource.plugin` names it.
+    Plugin,
 }
 
 /// What one importable item of a source becomes.
@@ -62,6 +64,8 @@ pub struct ImportSource {
     pub scripts: u32,
     pub secrets: u32,
     pub warnings: Vec<Diagnostic>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plugin: Option<PluginRef>,
 }
 
 /// What committing a parsed batch would create; `id` names the pending batch,
