@@ -834,3 +834,52 @@ fn generate_resolver_parameters_and_example() {
         Some(serde_json::json!({"name": "Rex"}))
     );
 }
+
+#[test]
+fn resolver_examples_in_declaration_order_with_refs_resolved() {
+    let root = serde_json::json!({
+        "openapi": "3.1.0",
+        "info": {"title": "Refs", "version": "1"},
+        "paths": {},
+        "components": {"examples": {"Bob": {"value": {"name": "Bob"}}}}
+    });
+    let media = serde_json::json!({
+        "example": {"name": "ignored"},
+        "examples": {
+            "zed": {"value": {"name": "Zed"}},
+            "broken": {"$ref": "#/components/examples/Missing"},
+            "novalue": {"summary": "no value"},
+            "bob": {"$ref": "#/components/examples/Bob"}
+        }
+    });
+    assert_eq!(
+        openapi::Resolver::new(&root).examples(&media),
+        vec![
+            ("zed".to_owned(), serde_json::json!({"name": "Zed"})),
+            ("bob".to_owned(), serde_json::json!({"name": "Bob"})),
+        ]
+    );
+}
+
+#[test]
+fn resolver_examples_of_a_media_without_examples_is_empty() {
+    let root = serde_json::json!({});
+    let media = serde_json::json!({"example": {"name": "Rex"}});
+    assert!(openapi::Resolver::new(&root).examples(&media).is_empty());
+}
+
+#[test]
+fn resolver_generate_ignores_examples_and_follows_refs() {
+    let root = serde_json::json!({
+        "components": {"schemas": {"Pet": {
+            "type": "object",
+            "properties": {"id": {"type": "integer"}, "tag": {"type": "string"}}
+        }}}
+    });
+    let schema =
+        serde_json::json!({"type": "array", "items": {"$ref": "#/components/schemas/Pet"}});
+    assert_eq!(
+        openapi::Resolver::new(&root).generate(&schema),
+        serde_json::json!([{"id": 0, "tag": "string"}])
+    );
+}

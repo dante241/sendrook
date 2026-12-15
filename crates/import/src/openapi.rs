@@ -334,6 +334,30 @@ impl<'a> Resolver<'a> {
         self.p.warnings.clear();
         out
     }
+
+    /// Every named example of a media type object, in declaration order, `$ref`s
+    /// resolved; entries without a `value` are left out.
+    pub fn examples(&mut self, media: &'a Value) -> Vec<(String, Value)> {
+        let Some(examples) = media.get("examples").and_then(Value::as_object) else {
+            return vec![];
+        };
+        let out = examples
+            .iter()
+            .filter_map(|(name, example)| {
+                let value = self.p.deref(example, "")?.get("value")?;
+                Some((name.clone(), value.clone()))
+            })
+            .collect();
+        self.p.warnings.clear();
+        out
+    }
+
+    /// A value generated from `schema`, whatever examples the media type has.
+    pub fn generate(&mut self, schema: &'a Value) -> Value {
+        let out = self.p.example(schema, "");
+        self.p.warnings.clear();
+        out
+    }
 }
 
 /// The folder named `tag` among `items`, created (with the tag's description) on first use.

@@ -1,9 +1,10 @@
 //! The reply to a request that matched a route.
 
-use sendrook_import::openapi::{Resolver, resolve};
+use sendrook_import::openapi::{Resolver, operation_key, operations, resolve};
 use sendrook_model::{MockHitSource, MockKnobs};
 use serde_json::{Map, Value, json};
 
+use super::prefer::{Prefer, parse_prefer};
 use super::route::MEDIA_FALLBACKS;
 use super::{
     INJECTED_ERROR, MockExample, MockReply, MockRequest, MockTable, NO_RESPONSE, RouteMatch,
@@ -27,14 +28,36 @@ pub fn matched(
     knobs: &MockKnobs,
     draw: f64,
 ) -> MockReply {
+    let values: Vec<&str> = (req.headers.iter())
+        .filter(|(k, _)| k.eq_ignore_ascii_case("prefer"))
+        .map(|(_, v)| v.as_str())
+        .collect();
+    let prefer = parse_prefer(&values);
     let mut reply = match route {
         RouteMatch::Operation { key, op, .. } => {
             let Some(doc) = table.doc() else {
                 unreachable!("an operation route comes from a spec")
             };
-            operation(doc, key, op, req)
+            preferred(table, doc, key, op, req, &prefer)
         }
-        RouteMatch::Example { name, example } => replay(name, example),
+        // A `Prefer` on a route example linked to an operation picks among that
+        // operation's responses and examples instead.
+        RouteMatch::Example { name, example } => {
+            let linked = (prefer != Prefer::default())
+                .then_some(example.operation.as_deref())
+                .flatten()
+                .zip(table.doc());
+            let op = linked.and_then(|(key, doc)| {
+                let found = operations(doc)
+                    .into_iter()
+                    .find(|o| operation_key(o.method, &o.path) == key)?;
+                Some((doc, key, found.op))
+            });
+            match op {
+                Some((doc, key, op)) => preferred(table, doc, key, op, req, &prefer),
+                None => replay(name, example),
+            }
+        }
         RouteMatch::MethodNotAllowed { .. } | RouteMatch::NoRoute { .. } => {
             unreachable!("MockTable::respond answers unmatched routes itself")
         }
@@ -52,20 +75,47 @@ pub fn matched(
     reply
 }
 
-/// The response of `op` chosen by status key, then media type, with its example body.
-fn operation(doc: &Value, key: &str, op: &Value, req: &MockRequest) -> MockReply {
-    let Some((status, response)) = op
-        .get("responses")
-        .and_then(Value::as_object)
-        .and_then(|responses| select(doc, responses))
-    else {
-        return problem(
+/// The saved example of operation `key` that `prefer` names (when its status fits
+/// `prefer`'s code), replayed; else the response of `op`.
+fn preferred(
+    table: &MockTable,
+    doc: &Value,
+    key: &str,
+    op: &Value,
+    req: &MockRequest,
+    prefer: &Prefer,
+) -> MockReply {
+    let saved = prefer.example.as_deref().and_then(|name| {
+        table.examples_for(key).find(|e| {
+            e.name == name
+                && (prefer.code.as_deref()).is_none_or(|code| code.parse() == Ok(e.status))
+        })
+    });
+    match saved {
+        Some(example) => replay(&example.name, example),
+        None => operation(doc, key, op, req, prefer),
+    }
+}
+
+/// The response of `op` chosen by status key, then media type, with its body: the spec
+/// example `prefer` names, else one generated when `prefer` is dynamic and the media has a
+/// schema, else the media's example.
+fn operation(doc: &Value, key: &str, op: &Value, req: &MockRequest, prefer: &Prefer) -> MockReply {
+    let no_response = || {
+        problem(
             404,
             "No response",
             NO_RESPONSE,
             MockHitSource::NoResponse,
             Some(key.to_owned()),
-        );
+        )
+    };
+    let Some((status, response)) = op
+        .get("responses")
+        .and_then(Value::as_object)
+        .and_then(|responses| select(doc, responses, prefer.code.as_deref()))
+    else {
+        return no_response();
     };
     let mut reply = MockReply {
         status,
@@ -77,22 +127,41 @@ fn operation(doc: &Value, key: &str, op: &Value, req: &MockRequest) -> MockReply
     };
     let content = response.get("content").and_then(Value::as_object);
     let Some((media_type, media)) = content.and_then(|content| media(content, req)) else {
-        return reply;
+        return match prefer.example {
+            Some(_) => no_response(),
+            None => reply,
+        };
     };
     reply
         .headers
         .push(("content-type".to_owned(), media_type.to_owned()));
-    let Some(value) = Resolver::new(doc).example(media) else {
-        return reply;
-    };
-    let from_spec = media.get("example").is_some()
-        || media
-            .get("examples")
-            .and_then(Value::as_object)
-            .is_some_and(|examples| !examples.is_empty());
-    if !from_spec {
+    let mut resolver = Resolver::new(doc);
+    let value = if let Some(name) = &prefer.example {
+        let named = resolver
+            .examples(media)
+            .into_iter()
+            .find(|(n, _)| n == name);
+        let Some((_, value)) = named else {
+            return no_response();
+        };
+        value
+    } else if let Some(schema) = media.get("schema").filter(|_| prefer.dynamic) {
         reply.source = MockHitSource::Generated;
-    }
+        resolver.generate(schema)
+    } else {
+        let Some(value) = resolver.example(media) else {
+            return reply;
+        };
+        let from_spec = media.get("example").is_some()
+            || media
+                .get("examples")
+                .and_then(Value::as_object)
+                .is_some_and(|examples| !examples.is_empty());
+        if !from_spec {
+            reply.source = MockHitSource::Generated;
+        }
+        value
+    };
     let json = media_type.eq_ignore_ascii_case("application/json") || media_type.ends_with("+json");
     reply.body = match value {
         Value::String(text) if !json => text.into_bytes(),
@@ -101,20 +170,41 @@ fn operation(doc: &Value, key: &str, op: &Value, req: &MockRequest) -> MockReply
     reply
 }
 
-/// The status sent and the response object: the lowest numeric 2xx key, then `2XX`/`2xx`
-/// (200), then `default` (200).
-fn select<'a>(doc: &'a Value, responses: &'a Map<String, Value>) -> Option<(u16, &'a Value)> {
-    let numeric = responses
-        .iter()
-        .filter(|(k, _)| k.len() == 3 && k.starts_with('2'))
-        .filter_map(|(k, v)| Some((k.parse::<u16>().ok()?, v)))
-        .min_by_key(|(status, _)| *status);
-    let (status, response) = numeric.or_else(|| {
-        let other = ["2XX", "2xx", "default"]
+/// The status sent and the response object. Without `code`: the lowest numeric 2xx key,
+/// then `2XX`/`2xx` (200), then `default` (200). With a 3-digit `code` NNN: key NNN, then
+/// `NXX`/`Nxx`, then `default`, always sent as NNN.
+fn select<'a>(
+    doc: &'a Value,
+    responses: &'a Map<String, Value>,
+    code: Option<&str>,
+) -> Option<(u16, &'a Value)> {
+    let (status, response) = match code {
+        Some(code) => {
+            let class = &code[..1];
+            let response = [
+                code,
+                &format!("{class}XX"),
+                &format!("{class}xx"),
+                "default",
+            ]
             .iter()
             .find_map(|k| responses.get(*k))?;
-        Some((200, other))
-    })?;
+            (code.parse().ok()?, response)
+        }
+        None => {
+            let numeric = responses
+                .iter()
+                .filter(|(k, _)| k.len() == 3 && k.starts_with('2'))
+                .filter_map(|(k, v)| Some((k.parse::<u16>().ok()?, v)))
+                .min_by_key(|(status, _)| *status);
+            numeric.or_else(|| {
+                let other = ["2XX", "2xx", "default"]
+                    .iter()
+                    .find_map(|k| responses.get(*k))?;
+                Some((200, other))
+            })?
+        }
+    };
     match response.get("$ref").and_then(Value::as_str) {
         Some(reference) => Some((status, resolve(doc, reference).ok()?)),
         None => Some((status, response)),
