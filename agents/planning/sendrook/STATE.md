@@ -3,14 +3,14 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: executing
-active_phase: "M10"
-next_action: ship-phase
-next_phases: ["M10","M11"]
+status: planning
+active_phase: "M11"
+next_action: plan-phase
+next_phases: ["M11","M12"]
 progress:
   total_phases: 25
-  completed_phases: 21
-  percent: 84
+  completed_phases: 22
+  percent: 88
 last_updated: "2026-12-15"
 ---
 
@@ -26,11 +26,11 @@ See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/RO
 
 ## Current Position
 
-Phase: M10-git-collab — M0…M9B shipped (M7A, M7B, M8A, M8B, M9A, M9B có điều kiện)
-Plan: M10-01-PLAN.md (21 task + converge C1–C4, 30 AC) — go DONE 2026-12-15: engine 25/25, mọi AC có bằng chứng TZ (gate 32/32 xanh)
-Status: executing → ship — M10 go xong; tiếp `/feature ship --auto` (session mới)
+Phase: M11-extensibility — M0…M10 shipped (M7A, M7B, M8A, M8B, M9A, M9B, M10 có điều kiện)
+Plan: chưa có — M11 plan --auto (UC56 plugin WASM, UC60 theme tuỳ biến, UC64 template request; cần M3B, M5A)
+Status: planning — M10 shipped có điều kiện 2026-12-15 (27 PASS + 3 NEEDS-CONFIRM [manual])
 Prev: M7A plan --auto (user chạy `/feature --auto` 2026-12-13 → bỏ lệnh dừng sau M6B; M7 tách M7A-graphql-realtime → M7B-grpc-mcp, auto-decided via discuss, `phases/M7-protocols/research/discuss.md`)
-Last activity: 2026-12-15 — M10 go: T0a…T17 + C1 (switch reload session), C2 (git_status ghi baseline), C3 (test repo.rs tách file), C4 (cửa sổ Git khớp artboard 98.99/0.985); TZ đỏ 3 lượt → sửa pin quyền rpc_ipc, kit Button `inline`, guard thư mục git, closer Fluent thụt lề, chụp lại evidence; D44–D50
+Last activity: 2026-12-15 — M10 ship: 3 reviewer + tester → converge 1 (T18–T23, P1 bảo mật gix filter) → re-review → converge 2 (T24) → TZ2 32/32 → CONDITIONAL; bản đồ git.md/ui.md cập nhật
 
 ## Accumulated Context
 
@@ -62,6 +62,7 @@ Last activity: 2026-12-15 — M10 go: T0a…T17 + C1 (switch reload session), C2
 - M4C: crates/{model,import,engine,cli}/**, app/src-tauri/{src,tests,capabilities}, app/ui/src/** + tests/acceptance/m4c, locales/**, tools/fidelity, docs/knowledge/**, CHANGELOG.md — commit 56dadc4..f327082
 
 ### Blockers/Concerns
+- M10 closed with conditions: NEEDS-CONFIRM [manual] - M10 AC-14 (14.e: push/pull against a real remote that needs credentials), M10 AC-26 (26.d: native menu entry and dragging the Git window), M10 AC-28 (28.e: native Git window chrome). Who: user, on a release build. Checklist in `phases/M10-git-collab/M10-VERIFICATION.md` § NEEDS-CONFIRM.
 - M9B closed with conditions: NEEDS-CONFIRM [manual] - M9B AC-32 (32.f: native API Design window chrome and native Switch effect with the mock bar). Checklist in `phases/M9B-mock-server/M9B-VERIFICATION.md` and USER-REVIEW.md.
 - M9A closed with conditions: NEEDS-CONFIRM [manual]. M9A AC-23 (23.h: ⌘S/⌘Z from the native macOS menu reach the spec editor) and M9A AC-32 (32.e: native ApiDesign window chrome, i.e. traffic lights and vibrancy). Checklist in `phases/M9A-spec-design/M9A-VERIFICATION.md` and USER-REVIEW.md.
 - M8B đóng có điều kiện: NEEDS-CONFIRM — M8B AC-03 (03.h submenu native New Request ▸ MQTT/SOAP), M8B AC-09 (09.j broker MQTT thật qua `mqtts://`/`wss://` sau proxy công ty), M8B AC-12 (12.e correctness F11: Topic Alias Maximum 0 theo hợp đồng — giữ hay báo max thật), M8B AC-20 (20.j WSDL công cộng thật), M8B AC-23 (23.j dáng editor SOAP chưa có artboard), M8B AC-26 (26.a `workspace-trust-light` 97.99 % < 98 %: a/b/c) — user, lần review app kế; checklist ở `phases/M8B-mqtt-soap/M8B-VERIFICATION.md`, USER-REVIEW.md. Còn: 7 file test app (`cookies_ipc`, `detach_draft`, `history_ipc`, `ipc`, `windows`, `workspaces`) vẫn `listen` thô — có thể chập chờn khi chạy cả workspace.
@@ -82,6 +83,7 @@ Last activity: 2026-12-15 — M10 go: T0a…T17 + C1 (switch reload session), C2
 - NEEDS-CONFIRM M4 AC-07 (07.j) import collection + env Postman thật của team · AC-09 (09.f) chạy snippet Python với server thật · AC-14 (14.g) phần nhìn dialog Import/Snippet light/dark — user, bản release (user chấp nhận đóng có điều kiện 2026-12-09)
 
 ## Log
+- 2026-12-15 M10 SHIPPED có điều kiện `c1c5700a..HEAD`: 27 PASS + 3 NEEDS-CONFIRM [manual] (AC-14.e, AC-26.d, AC-28.e); D51 literal pathspecs, D52 đọc git bỏ filter/diff/merge của config repo; bản đồ: docs/knowledge/modules/git.md, ui.md; P3 còn lại ghi ở M10-VERIFICATION.
 - 2026-12-15 M10 go DONE: 25/25 task, gate 32/32, 30 AC gắn bằng chứng TZ; decisions D44–D50 (D48 mask clone ngoài phạm vi, D49 vòng --sel-mark, D50 icon kit lucide); ac15_g (acceptance_m1, 50 thay đổi = 1 event) chập chờn 1/3 lượt khi cả workspace test chạy tải nặng, chạy riêng 5/5 + cả binary 3/3 xanh.
 - 2026-12-15 M10 plan --auto: 3 scout → writer → plan-review 4 lens (NEEDS-FIX) → vòng 2 (NEEDS-FIX nhỏ) → sửa → READY auto; 21 task/30 AC; go bắt đầu. T0b ✓ (ab3a4836 UI acceptance), T1 ✓ (d8e83bbe contract base + sendrook-git skeleton, gix 0.91), T5 ✓ (5bb8fdfb loader ours-side). Bẫy: module test mới chưa có `mod` → verify lọc 0 test xanh, engine_red từ chối; đừng đưa lib.rs vào [red:] (guard chặn khi impl sửa nó).
 - 2026-12-15 M10 go: T2 T3 T4 (gix status/read, git CLI) ✓, T6 (status/marks/refresh/watcher; watcher phát event khi file đã đọc đổi trên đĩa dù model bằng) ✓, T6b git_init ✓, T10 IPC/window/menu/capabilities ✓, T0a acceptance engine+app ✓. AC-11.c chuyển sang T7 (cần thân git_stage/commit).
@@ -94,6 +96,7 @@ Last activity: 2026-12-15 — M10 go: T0a…T17 + C1 (switch reload session), C2
 
 
 ## Session Continuity
+- 2026-12-15 M10 SHIPPED có điều kiện `c1c5700a..HEAD`: 27 PASS + 3 NEEDS-CONFIRM [manual]; ship 3 reviewer + tester → converge 1 T18–T23 + converge 2 T24 + TZ2; chi tiết M10-VERIFICATION.md. Tiếp: M11 plan --auto.
 - 2026-12-15 M9B SHIPPED có điều kiện `74b1cc08..HEAD`: 33 PASS + 1 NEEDS-CONFIRM [manual] (AC-32.f chrome native); ship 3 reviewer + tester → converge 1 T22–T27 + TZ2 (P1: example body ngoài workspace); D36/D37; chi tiết M9B-VERIFICATION.md, USER-REVIEW.md.
 - 2026-12-15 M9A SHIPPED có điều kiện `2c1d90ec..HEAD`: 32 PASS + 2 NEEDS-CONFIRM [manual] (AC-23.h menu native ⌘S/⌘Z, AC-32.e chrome cửa sổ); chi tiết M9A-VERIFICATION.md, USER-REVIEW.md. Tiếp: M9B plan --auto.
 - 2026-12-15 M8B SHIPPED có điều kiện `39983354..HEAD`: 22 PASS + 6 NEEDS-CONFIRM (03.h, 09.j, 20.j, 23.j [manual]; 12.e F11; 26.a workspace-trust 97.99 %); ship 3 reviewer → converge 1 T23–T26 (1 P1 bảo mật: header khác origin khi nạp WSDL) → TZ đỏ chập chờn 2 lần do harness (listen Tauri treo, frame M8A) → sửa harness → TZ 27/27 → mutation 10/11 → converge 2 T27 → phase_gate CONDITIONAL.
@@ -102,7 +105,7 @@ Last activity: 2026-12-15 — M10 go: T0a…T17 + C1 (switch reload session), C2
 Stopped at: M8B shipped có điều kiện (ROADMAP [x]); tiếp M9 plan --auto. Bẫy mới (M8B): cổng chạy cả workspace có thể chập chờn — `listen` Tauri treo (harness phải xác nhận listener sống), frame fixture phải `eventually`; verify lib test của `sendrook-soap` cần `--all-features` (không thì lọc 0 test vẫn xanh). Bẫy cũ: `engine_ready limit` tính cả task đang chạy; agent sửa test có thể ghi đè evidence phase cũ (`responsive.js` mặc định ghi M4R) — luôn truyền `--evidence`; `prettier --write` không có config đổi nháy đơn → kép, chỉ format dòng mình sửa.
 Chế độ (user, 2026-12-14): chạy `--all --auto` tới hết ROADMAP; điểm không tự quyết → subagent model/thinking cao hơn; vẫn không được → ghi `USER-REVIEW.md`. Chạy song song tối đa (review ship cùng lúc với gate, research phase sau sớm) để user không phải chờ.
 Chế độ (user, 2026-12-14 trong M8B plan): xong M8B thì chạy tiếp mọi phase còn lại (`--all --auto`), không dừng hỏi.
-Next: `/feature ship --auto` cho M10 (session mới): review 3 lăng kính + tester theo AC → M10-VERIFICATION.md; NEEDS-CONFIRM dự kiến: AC-28.e [manual] chrome native cửa sổ Git. Lưu ý ship: ac15_g chập chờn dưới tải (không do M10 chứng minh được) — nếu đỏ lại thì điều tra watcher (T6 đổi `merge` phát event khi file đã đọc đổi trên đĩa).
+Next: `/feature plan --auto` cho M11-extensibility (session mới). Bẫy M10: chỉnh UI/locales sau khi chụp fidelity làm cả gate "stale capture" — sửa xong rồi mới chụp; Fluent `}` phải thụt lề; `ac15_g` (acceptance_m1) chập chờn dưới tải nặng.
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
      trước khi code tiếp: `codegraph query "<symbol>"` / `xd://mcp__codebase_memory_mcp_search_graph`

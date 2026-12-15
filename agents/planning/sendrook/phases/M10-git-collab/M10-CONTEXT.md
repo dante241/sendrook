@@ -394,6 +394,8 @@ Nguồn: `agents/planning/sendrook/ARCHITECTURE.md` (chép nguyên văn; dòng "
 | D48 | Bốn vùng che fidelity cho tính năng không làm ở phase này (mục "Clone Git Repository…" trên welcome-light/-dark + menu workspace-switch-light, hàng "Repository (Open Git…)" của workspace-settings-light) giữ lại với `"phase": "D48"`; mọi vùng che thanh Git + chữ trạng thái hàng bỏ như kế hoạch. (auto-decided in go — clone nằm ở Chuyển phase) | auto |
 | D49 | Hàng đang chọn trong Source control có thêm vòng `--sel-mark` ngoài màu nền (luật tương phản UI), lệch nhẹ artboard chỉ tô nền. (auto-decided in go — dev T14) | auto |
 | D50 | Icon của app chỉ lấy từ kit (`icons.ts`, lucide); icon nhánh trên thanh Git là lucide `git-branch`, artboard vẽ glyph riêng → che đúng ô icon đó trên `workspace-trust-light` bằng mask `"phase": "D50"` (cặp duy nhất thiếu ngưỡng vì nó, 97.999 %). (auto-decided in go — T16) | auto |
+| D51 | `FIXED_ENV` thêm `GIT_LITERAL_PATHSPECS=1`: mọi path truyền cho git là literal (không glob/magic) — tên file chứa `[]*?` hoặc `:(top)` không chạm file khác; Cli bỏ `GIT_DIR`/`GIT_WORK_TREE`/`GIT_INDEX_FILE` thừa kế. (auto-decided in ship — review bảo mật F2/F3/F7) | auto |
+| D52 | Đọc git (gix) không bao giờ chạy lệnh do config repo cung cấp (filter clean/smudge/process, fsmonitor, textconv…) vì status chạy tự động trước khi workspace được tin (AR-82). File có filter có thể hiện là đã sửa. (auto-decided in ship — review bảo mật F1) | auto |
 
 ### Plan-review notes
 
