@@ -115,6 +115,16 @@ describe('the Git window', () => {
     expect(calls('git_branches').length).toBeGreaterThan(branches0);
   });
 
+  it('with nothing picked, the content title bar and the top of the Source control side drag the window', async () => {
+    current = status({ repo: { ...status().repo!, merging: null }, files: [] });
+    render(GitWindow);
+    await waitFor(() => expect(allById('git-log-row')).toHaveLength(1));
+    const content = document.querySelector(`main[aria-label="${t('git-window-title')}"]`)!;
+    expect(content.firstElementChild?.matches('header[data-tauri-drag-region]')).toBe(true);
+    const side = document.querySelector(`aside[aria-label="${t('git-side-label')}"]`)!;
+    expect(side.firstElementChild?.hasAttribute('data-tauri-drag-region')).toBe(true);
+  });
+
   it('without a repository it reads no branches or commits', async () => {
     current = { available: true, repo: null, files: [], items: [] };
     render(GitWindow);

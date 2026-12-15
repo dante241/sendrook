@@ -108,6 +108,7 @@ const TABLE: [string, string][] = [
   ['apidesign-mock', 'mock-bar'],
   ['git', 'git-window'],
   ['git-diff', 'git-window'],
+  ['git-branch', 'prompt-dialog'],
 ];
 const TABLE_ROOT = new Map(TABLE);
 /** Screens of the table whose module exists. */
@@ -832,8 +833,9 @@ describe('Git screens', () => {
     expect(masks.filter((phase) => phase !== 'native' && phase !== 'D65')).toEqual([]);
   });
 
-  it('AC-28.c: the responsive gate renders git (English and Vietnamese) and git-diff', () => {
-    const ids = ['git', 'git-vi', 'git-diff'];
+  // The New Branch sheet has no artboard, so only the responsive gate checks it (ui-contrast-layout "New screens").
+  it('AC-28.c: the responsive gate renders git (English and Vietnamese), git-diff and the New Branch sheet', () => {
+    const ids = ['git', 'git-vi', 'git-diff', 'git-branch', 'git-branch-vi'];
     const got = responsiveScreens()
       .filter((s) => ids.includes(s.id))
       .map(({ id, screen, lang }) => ({ id, screen, lang }));
@@ -841,8 +843,26 @@ describe('Git screens', () => {
       { id: 'git', screen: 'git', lang: 'en' },
       { id: 'git-vi', screen: 'git', lang: 'vi' },
       { id: 'git-diff', screen: 'git-diff', lang: 'en' },
+      { id: 'git-branch', screen: 'git-branch', lang: 'en' },
+      { id: 'git-branch-vi', screen: 'git-branch', lang: 'vi' },
     ]);
+    expect(pairs().filter((p) => p.screen === 'git-branch')).toEqual([]);
   });
+
+  it('git-branch opens the New Branch sheet over the Git window with the long name typed and Create on', async () => {
+    resetPage();
+    setLang('en');
+    expect((await outcomeOf('?fixture=git-branch&theme=light&lang=en')).ready, 'git-branch').toBe(true);
+    const { LONG_BRANCH } = await import('./screens/git-branch');
+    const sheet = document.querySelector('[data-testid="prompt-dialog"]');
+    expect(document.querySelector('[data-testid="git-window"]')).not.toBeNull();
+    expect(text(sheet)).toContain(t('git-branch-new'));
+    expect(text(sheet)).toContain(t('git-branch-name'));
+    expect(document.querySelector<HTMLInputElement>('[data-testid="prompt-dialog-input"]')?.value).toBe(LONG_BRANCH);
+    expect(document.querySelector<HTMLButtonElement>('[data-testid="prompt-dialog-ok"]')?.disabled).toBe(false);
+    expect(text(document.querySelector('[data-testid="prompt-dialog-ok"]'))).toBe(t('git-branch-create'));
+    expect(calls('git_switch')).toEqual([]);
+  }, 60_000);
 
   it('git shows the conflict with the artboard choices, the staged changes, the message and the recent commits', async () => {
     resetPage();

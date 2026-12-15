@@ -13,7 +13,8 @@ const SCREENS = Object.keys(MODULES)
 
 /** Screens whose root the table fixes: the GraphQL, Realtime, gRPC, MCP, Socket.IO, GraphQL subscribe, MQTT and SOAP
  *  windows are ready on the request pane; the API Design window on its Problems panel, Docs Preview, Sync sheet,
- *  New Spec sheet, Move to Trash sheet or mock bar; the Git window (merge conflict, diff) on itself. */
+ *  New Spec sheet, Move to Trash sheet or mock bar; the Git window (merge conflict, diff) on itself, its New Branch
+ *  sheet on the prompt dialog. */
 const TABLE: [screen: string, root: string][] = [
   ['graphql', 'request-pane'],
   ['realtime', 'request-pane'],
@@ -31,6 +32,7 @@ const TABLE: [screen: string, root: string][] = [
   ['apidesign-mock', 'mock-bar'],
   ['git', 'git-window'],
   ['git-diff', 'git-window'],
+  ['git-branch', 'prompt-dialog'],
 ];
 
 const html = () => document.documentElement;

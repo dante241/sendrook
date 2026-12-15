@@ -83,6 +83,7 @@ export const FIXTURE_SCREENS = [
   'apidesign-mock',
   'git',
   'git-diff',
+  'git-branch',
 ] as const;
 
 export type FixtureScreen = (typeof FIXTURE_SCREENS)[number];

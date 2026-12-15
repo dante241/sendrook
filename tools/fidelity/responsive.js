@@ -90,6 +90,8 @@ export const SCREENS = [
   { id: 'git', screen: 'git', theme: 'light', lang: 'en' },
   { id: 'git-vi', screen: 'git', theme: 'light', lang: 'vi' },
   { id: 'git-diff', screen: 'git-diff', theme: 'light', lang: 'en' },
+  { id: 'git-branch', screen: 'git-branch', theme: 'light', lang: 'en' },
+  { id: 'git-branch-vi', screen: 'git-branch', theme: 'light', lang: 'vi' },
 ];
 export const SIZES = [
   [1024, 700],

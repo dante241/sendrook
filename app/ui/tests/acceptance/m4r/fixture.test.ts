@@ -74,9 +74,11 @@ const SCREENS: [string, string][] = [
   ['apidesign-name', 'spec-name-sheet'],
   ['apidesign-delete', 'spec-delete-sheet'],
   ['apidesign-mock', 'mock-bar'],
-  // The Git window: the merge conflict of the artboard, a file's diff with no merge running.
+  // The Git window: the merge conflict of the artboard, a file's diff with no merge running, the New
+  // Branch sheet with a long name typed.
   ['git', 'git-window'],
   ['git-diff', 'git-window'],
+  ['git-branch', 'prompt-dialog'],
 ];
 
 const html = () => document.documentElement;
