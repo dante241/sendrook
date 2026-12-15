@@ -81,6 +81,10 @@ export const SCREENS = [
   { id: 'apidesign-docs', screen: 'apidesign-docs', theme: 'light', lang: 'en' },
   { id: 'apidesign-sync', screen: 'apidesign-sync', theme: 'light', lang: 'en' },
   { id: 'apidesign-sync-vi', screen: 'apidesign-sync', theme: 'light', lang: 'vi' },
+  { id: 'apidesign-name', screen: 'apidesign-name', theme: 'light', lang: 'en' },
+  { id: 'apidesign-name-vi', screen: 'apidesign-name', theme: 'light', lang: 'vi' },
+  { id: 'apidesign-delete', screen: 'apidesign-delete', theme: 'light', lang: 'en' },
+  { id: 'apidesign-delete-vi', screen: 'apidesign-delete', theme: 'light', lang: 'vi' },
 ];
 export const SIZES = [
   [1024, 700],

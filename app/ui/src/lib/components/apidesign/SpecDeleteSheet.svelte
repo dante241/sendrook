@@ -23,7 +23,7 @@
   }
 </script>
 
-<Sheet titleKey="apidesign-spec-delete-title" width="sm" {onclose}>
+<Sheet titleKey="apidesign-spec-delete-title" width="sm" testid="spec-delete-sheet" {onclose}>
   <p class="msg">{t('apidesign-spec-delete-confirm', { name: spec.name })}</p>
   {#snippet footer()}
     <Button onclick={onclose}>{t('apidesign-spec-cancel')}</Button>

@@ -40,7 +40,7 @@
   <Button testid="spec-sync-open" disabled={!$current} onclick={onsync}>
     {t('apidesign-sync')}
     {#if stale}
-      <span class="badge" data-testid="spec-sync-badge" role="img" aria-label={t('apidesign-sync-stale')} title={t('apidesign-sync-stale')}></span>
+      <span class="dotc stale" data-testid="spec-sync-badge" role="img" aria-label={t('apidesign-sync-stale')} title={t('apidesign-sync-stale')}></span>
     {/if}
   </Button>
 </header>
@@ -51,11 +51,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .badge {
-    flex: none;
-    inline-size: var(--s2);
-    block-size: var(--s2);
-    border-radius: var(--r-pill);
+  .stale {
     background: var(--warn);
   }
 </style>

@@ -21,6 +21,8 @@
   // plan id with the checked keys, the Use Spec keys and the vars revision shown; an empty plan that
   // only links the collection still applies (nothing included). Done: the sheet closes and the
   // window's status message offers Undo, which the engine reverts in one step, deletions included.
+  // A commit or an undo writes the vars revision, so both read the environments again for the next
+  // sync of this window. A request changed since the preview: the sheet says so and previews again.
   let { onclose }: { onclose: () => void } = $props();
 
   type Choice = 'mine' | 'spec';
@@ -79,8 +81,9 @@
   }
 
   async function undo(report: SyncReport_Serialize): Promise<void> {
-    await ipc.call('spec_sync_undo', { undo: report.undo });
-    await refreshSpecs();
+    const undone = await ipc.call('spec_sync_undo', { undo: report.undo });
+    notify.status('apidesign-sync-undone', {}, { warnings: undone.warnings });
+    await Promise.all([refreshSpecs(), env.load()]);
   }
 
   async function apply(): Promise<void> {
@@ -97,10 +100,13 @@
         { created: report.created.length, updated: report.updated.length, deleted: report.deleted.length },
         { undo: () => undo(report), warnings: report.warnings },
       );
-      await refreshSpecs();
+      await Promise.all([refreshSpecs(), env.load()]);
     } catch (e) {
-      error = errorInfo(e);
-      if (error.code === 'vars.stale_revision') await env.load();
+      const info = errorInfo(e);
+      if (info.code === 'spec.sync_stale') await preview();
+      // A failed new preview keeps its own error.
+      error ??= info;
+      if (info.code === 'vars.stale_revision') await env.load();
     } finally {
       busy = false;
     }

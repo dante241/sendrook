@@ -385,6 +385,81 @@ describe("ac30 sync collection sheet", () => {
     expect(byTestId("spec-sync-sheet")).not.toBeNull();
   });
 
+  it("ac30_h_a_second_sync_and_a_sync_after_undo_send_the_vars_revision_after_the_last_write", async () => {
+    // Each commit and each undo writes the vars file, so the engine's revision moves on.
+    let revision = 7;
+    await openSheet([PETS_API], () => planS(), {
+      env_list: () => ({ revision }),
+      spec_sync_commit: () => {
+        revision += 1;
+        return report();
+      },
+      spec_sync_undo: () => {
+        revision += 1;
+        return { tree: { name: "ws", nodes: [] }, warnings: [] };
+      },
+    });
+    const sent = () =>
+      calls("spec_sync_commit").map(
+        (c) => (c as { expectedVarsRevision: number }).expectedVarsRevision,
+      );
+    await waitFor(() => expect(byTestId("spec-sync-apply")).not.toBeNull());
+    await fireEvent.click(byTestId("spec-sync-apply")!);
+    await waitFor(() => expect(sent()).toEqual([7]));
+    await waitFor(() => expect(byTestId("spec-sync-apply")?.hasAttribute("disabled")).toBe(false));
+
+    await fireEvent.click(byTestId("spec-sync-apply")!);
+    await waitFor(() => expect(sent()).toEqual([7, 8]));
+    await waitFor(() => expect(byTestId("status-message-undo")).not.toBeNull());
+
+    await fireEvent.click(byTestId("status-message-undo")!);
+    await waitFor(() => expect(calls("spec_sync_undo").length).toBe(1));
+    await waitFor(() => expect(calls("env_list").length).toBeGreaterThanOrEqual(3));
+    await waitFor(() => expect(byTestId("spec-sync-apply")?.hasAttribute("disabled")).toBe(false));
+    await fireEvent.click(byTestId("spec-sync-apply")!);
+    await waitFor(() => expect(sent()).toEqual([7, 8, 10]));
+  });
+
+  it("ac20_b_undo_warnings_show_in_the_status_message", async () => {
+    const warnings = [
+      { code: "spec.sync_undo_stale", args: { name: "All pets" }, message: "kept" },
+    ];
+    await openSheet([PETS_API], () => planS(), {
+      spec_sync_undo: () => ({ tree: { name: "ws", nodes: [] }, warnings }),
+    });
+    await waitFor(() => expect(byTestId("spec-sync-apply")).not.toBeNull());
+    await fireEvent.click(byTestId("spec-sync-apply")!);
+    await waitFor(() => expect(byTestId("status-message-undo")).not.toBeNull());
+    await fireEvent.click(byTestId("status-message-undo")!);
+    await waitFor(() =>
+      expect(byTestId("status-message")?.textContent).toContain(
+        t("apidesign-sync-undone"),
+      ),
+    );
+    expect(byTestId("status-message-warnings")?.textContent?.trim()).toBe(
+      t("notify-warnings", { count: 1 }),
+    );
+  });
+
+  it("ac30_h_a_request_changed_since_the_preview_says_so_and_previews_again", async () => {
+    const { onclose } = await openSheet([PETS_API], () => planS(), {
+      spec_sync_commit: () => {
+        throw { code: "spec.sync_stale", message: "stale" };
+      },
+    });
+    await waitFor(() => expect(byTestId("spec-sync-apply")).not.toBeNull());
+    await fireEvent.click(byTestId("spec-sync-apply")!);
+    await waitFor(() => expect(calls("spec_sync_preview").length).toBe(2));
+    await waitFor(() =>
+      expect(byTestId("spec-sync-error")?.dataset.code).toBe("spec.sync_stale"),
+    );
+    expect(byTestId("spec-sync-error")?.textContent?.trim()).toBe(
+      t("spec-sync_stale"),
+    );
+    expect(rows("spec-sync-added").length).toBe(1);
+    expect(onclose).not.toHaveBeenCalled();
+  });
+
   it("ac30_i_a_warning_row_per_plan_warning_by_code", async () => {
     const warnings = [
       {

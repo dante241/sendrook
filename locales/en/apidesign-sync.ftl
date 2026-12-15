@@ -31,3 +31,4 @@ apidesign-sync-cancel = Cancel
 apidesign-sync-nothing = The collection is up to date.
 apidesign-sync-relink = The collection will be linked to this spec.
 apidesign-sync-done = { $created } added, { $updated } updated, { $deleted } deleted
+apidesign-sync-undone = Sync undone

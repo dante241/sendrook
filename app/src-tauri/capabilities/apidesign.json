@@ -11,6 +11,7 @@
     "core:window:allow-start-dragging",
     "core:window:allow-show",
     "allow-app-info",
+    "allow-app-open-link",
     "allow-settings-get",
     "allow-env-list",
     "allow-workspace-tree",

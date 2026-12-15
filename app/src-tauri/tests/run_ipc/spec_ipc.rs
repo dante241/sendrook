@@ -264,6 +264,7 @@ fn ac22_c_api_design_capability_is_only_apidesign_windows_with_exactly_the_contr
     .into();
     for cmd in [
         "app_info",
+        "app_open_link",
         "settings_get",
         "env_list",
         "workspace_tree",

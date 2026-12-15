@@ -45,7 +45,7 @@
   }
 </script>
 
-<Sheet titleKey={titleKey} width="sm" {onclose}>
+<Sheet titleKey={titleKey} width="sm" testid="spec-name-sheet" {onclose}>
   <form id="{uid}-form" onsubmit={submit}>
     <Card>
       <FormRow label={t('apidesign-spec-name')} id="{uid}-name">

@@ -177,6 +177,8 @@ const M9A_MAIN_COMMANDS: &[&str] = &["window_open_api_design"];
 /// Commands the `apidesign-*` windows may call (› IPC).
 const APIDESIGN_COMMANDS: &[&str] = &[
     "app_info",
+    // Docs Preview opens description links.
+    "app_open_link",
     "settings_get",
     "env_list",
     "workspace_tree",

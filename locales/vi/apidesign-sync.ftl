@@ -28,3 +28,4 @@ apidesign-sync-cancel = Huỷ
 apidesign-sync-nothing = Collection đã khớp với spec.
 apidesign-sync-relink = Collection sẽ được liên kết với spec này.
 apidesign-sync-done = { $created } thêm mới, { $updated } cập nhật, { $deleted } đã xoá
+apidesign-sync-undone = Đã hoàn tác đồng bộ

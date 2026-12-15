@@ -68,6 +68,8 @@ export const FIXTURE_SCREENS = [
   'apidesign',
   'apidesign-docs',
   'apidesign-sync',
+  'apidesign-name',
+  'apidesign-delete',
 ] as const;
 
 export type FixtureScreen = (typeof FIXTURE_SCREENS)[number];

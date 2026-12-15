@@ -9,7 +9,7 @@
 
 import { cleanup, waitFor } from '@testing-library/svelte';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { currentLang, setLang, tCode } from '../lib/i18n';
+import { currentLang, setLang, t, tCode } from '../lib/i18n';
 import { ipc } from '../lib/ipc';
 import { calls, emitEvent } from '../test/ipc-mock';
 
@@ -102,6 +102,8 @@ const TABLE: [string, string][] = [
   ['apidesign', 'spec-problems'],
   ['apidesign-docs', 'spec-docs'],
   ['apidesign-sync', 'spec-sync-sheet'],
+  ['apidesign-name', 'spec-name-sheet'],
+  ['apidesign-delete', 'spec-delete-sheet'],
 ];
 const TABLE_ROOT = new Map(TABLE);
 /** Screens of the table whose module exists. */
@@ -700,8 +702,20 @@ describe('ApiDesign', () => {
     ).toEqual([]);
   });
 
-  it('AC-33.a: the responsive gate renders the five API Design screens', () => {
-    const ids = ['apidesign', 'apidesign-vi', 'apidesign-docs', 'apidesign-sync', 'apidesign-sync-vi'];
+  // AC-33.a names five screens; the New Spec and Move to Trash sheets join them, as every new sheet
+  // gets a responsive entry (ui-contrast-layout "New screens").
+  it('AC-33.a: the responsive gate renders the API Design screens and sheets', () => {
+    const ids = [
+      'apidesign',
+      'apidesign-vi',
+      'apidesign-docs',
+      'apidesign-sync',
+      'apidesign-sync-vi',
+      'apidesign-name',
+      'apidesign-name-vi',
+      'apidesign-delete',
+      'apidesign-delete-vi',
+    ];
     const got = responsiveScreens()
       .filter((s) => ids.includes(s.id))
       .map(({ id, screen, lang }) => ({ id, screen, lang }));
@@ -711,6 +725,10 @@ describe('ApiDesign', () => {
       { id: 'apidesign-docs', screen: 'apidesign-docs', lang: 'en' },
       { id: 'apidesign-sync', screen: 'apidesign-sync', lang: 'en' },
       { id: 'apidesign-sync-vi', screen: 'apidesign-sync', lang: 'vi' },
+      { id: 'apidesign-name', screen: 'apidesign-name', lang: 'en' },
+      { id: 'apidesign-name-vi', screen: 'apidesign-name', lang: 'vi' },
+      { id: 'apidesign-delete', screen: 'apidesign-delete', lang: 'en' },
+      { id: 'apidesign-delete-vi', screen: 'apidesign-delete', lang: 'vi' },
     ]);
   });
 
@@ -735,6 +753,21 @@ describe('ApiDesign', () => {
     expect((await outcomeOf('?fixture=apidesign-sync&theme=light&lang=en')).ready, 'apidesign-sync').toBe(true);
     const keys = [...document.querySelectorAll<HTMLElement>('[data-testid="spec-sync-row"]')].map((r) => r.dataset.key!.split(':')[0]);
     expect(keys.sort()).toEqual(['add', 'con', 'con', 'del', 'upd', 'upd']);
+  }, 60_000);
+
+  it('apidesign-name shows the refused long name with its error and apidesign-delete asks about the long spec', async () => {
+    resetPage();
+    expect((await outcomeOf('?fixture=apidesign-name&theme=light&lang=en')).ready, 'apidesign-name').toBe(true);
+    const name = 'quan-ly-don-hang-va-thanh-toan-cua-cua-hang-demo.openapi.yaml';
+    expect(document.querySelector<HTMLInputElement>('[data-testid="spec-name-input"]')?.value).toBe(name);
+    expect(document.querySelector('[data-testid="spec-name-sheet"]')?.textContent).toContain(
+      t('spec-exists', { path: `specs/${name}` }),
+    );
+    resetPage();
+    expect((await outcomeOf('?fixture=apidesign-delete&theme=light&lang=en')).ready, 'apidesign-delete').toBe(true);
+    expect(document.querySelector('[data-testid="spec-delete-sheet"]')?.textContent).toContain(
+      t('apidesign-spec-delete-confirm', { name }),
+    );
   }, 60_000);
 });
 
