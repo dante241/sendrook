@@ -11,6 +11,13 @@ auth-type-oauth2 = OAuth 2.0
 auth-type-aws-sigv4 = AWS Signature v4
 auth-type-jwt = JWT Bearer
 auth-type-oauth1 = OAuth 1.0a
+auth-type-plugin = { $label } (Plugin)
+auth-type-plugin-missing = { $plugin } · { $auth_type } (not installed)
+auth-plugin-banner = { $state ->
+    [missing] Plugin { $plugin } is not installed. Requests with this auth stop before sending.
+   *[disabled] Plugin { $plugin } is not enabled. Requests with this auth stop before sending.
+  }
+auth-plugin-banner-open = Open Extensions
 auth-optional = optional
 auth-inherit = Inherit from parent
 auth-inherit-from = Inherit from { $kind } “{ $name }”

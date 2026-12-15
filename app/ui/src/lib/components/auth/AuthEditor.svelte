@@ -3,19 +3,39 @@
   import type { Auth, VariableContext } from '../../bindings';
   import { t } from '../../i18n';
   import { isMac } from '../../shortcuts';
+  import { pluginCatalog } from '../../stores/plugins';
+  import { openExtensions } from '../../stores/templates';
   import { tokenizeTemplate } from '../../template-tokens';
   import Button from '../../ui/Button.svelte';
   import Card from '../../ui/Card.svelte';
   import FormRow from '../../ui/FormRow.svelte';
+  import Icon from '../../ui/Icon.svelte';
   import PopUp from '../../ui/PopUp.svelte';
   import Switch from '../../ui/Switch.svelte';
   import TextField from '../../ui/TextField.svelte';
   import TemplateOverlay from '../template/TemplateOverlay.svelte';
-  import { AUTH_TYPES, FIELDS, authTypeLabel, fieldPatch, fieldValue, slug, startAuth, type AuthType, type FieldDef } from './auth-fields';
+  import {
+    AUTH_TYPES,
+    FIELDS,
+    PLUGIN_SEPARATOR,
+    authTypeLabel,
+    fieldPatch,
+    fieldValue,
+    pluginAuthState,
+    pluginAuthType,
+    pluginTypeValue,
+    slug,
+    startAuth,
+    type AuthType,
+    type FieldDef,
+  } from './auth-fields';
   import OAuth2Panel from './OAuth2Panel.svelte';
 
   // Auth of a request (or, with `container`, of a collection/folder: no Inherit there), as one card:
   // the Inherit switch (requests only), the kind pop-up, then that kind's fields, secrets masked.
+  // After the built-in kinds the pop-up lists the auth types of enabled plugins, whose fields come from
+  // the plugin's manifest. A plugin auth whose plugin is not installed or not enabled keeps its fields
+  // editable as written, under a banner that opens Extensions on the plugins.
   // Every change hands the whole new auth to `onchange`; the model is the engine's, nothing here
   // resolves templates. `context` colours `{{…}}` tokens when the owner has one, and names the
   // keychain under a secret field that only references a secret variable. `parent` names the
@@ -42,7 +62,34 @@
   /** What is shown: the last change made here until the owner hands back a different `auth`. */
   let current = $derived.by(() => (void handed, untrack(() => auth)));
   const model = $derived(current as unknown as Record<string, unknown>);
-  const types = $derived((container ? AUTH_TYPES.filter((k) => k !== 'inherit') : AUTH_TYPES).map((value) => ({ value, label: authTypeLabel(value) })));
+  /** The plugin auth shown, if any. */
+  const plugin = $derived(current.type === 'plugin' ? (current as unknown as { plugin: string; auth_type: string; fields?: Record<string, string> }) : null);
+  const pluginType = $derived(plugin ? pluginAuthType($pluginCatalog, plugin.plugin, plugin.auth_type) : undefined);
+  const pluginState = $derived(plugin ? pluginAuthState($pluginCatalog, plugin.plugin, plugin.auth_type) : null);
+  const typeValue = $derived(plugin ? pluginTypeValue(plugin.plugin, plugin.auth_type) : current.type);
+  const types = $derived.by(() => {
+    const builtIn: { value: string; label: string; disabled?: boolean; testid?: string }[] = (
+      container ? AUTH_TYPES.filter((k) => k !== 'inherit') : AUTH_TYPES
+    ).map((value) => ({ value, label: authTypeLabel(value) }));
+    const plugins = ($pluginCatalog?.auth_types ?? []).map((a) => ({
+      value: pluginTypeValue(a.plugin, a.auth_type),
+      label: t('auth-type-plugin', { label: a.label }),
+    }));
+    const missing =
+      plugin && !pluginType
+        ? [{ value: typeValue, label: t('auth-type-plugin-missing', { plugin: plugin.plugin, auth_type: plugin.auth_type }), disabled: true, testid: 'auth-plugin-missing' }]
+        : [];
+    return plugins.length + missing.length > 0 ? [...builtIn, PLUGIN_SEPARATOR, ...plugins, ...missing] : builtIn;
+  });
+  /** The plugin auth's fields: the manifest's, or the ones written in the model when it is unknown
+      (all masked then, since nothing says which hold secrets). */
+  const pluginFields = $derived(
+    !plugin
+      ? []
+      : pluginType
+        ? pluginType.fields.map((f) => ({ key: f.key, label: f.label, secret: f.secret === true, placeholder: f.placeholder ?? undefined, raw: false }))
+        : Object.keys(plugin.fields ?? {}).map((key) => ({ key, label: key, secret: true, placeholder: undefined, raw: true })),
+  );
   const shown = $derived((FIELDS[current.type] ?? []).filter((f) => !f.when || f.when(model)));
   const fields = $derived(shown.filter((f) => !f.advanced));
   const advanced = $derived(shown.filter((f) => f.advanced));
@@ -58,8 +105,16 @@
     onchange(next);
   }
 
-  function chooseType(type: AuthType) {
-    if (type !== current.type) commit(startAuth(type));
+  function chooseType(value: string) {
+    if (value === typeValue) return;
+    const a = $pluginCatalog?.auth_types.find((x) => pluginTypeValue(x.plugin, x.auth_type) === value);
+    commit(a ? ({ type: 'plugin', plugin: a.plugin, auth_type: a.auth_type, fields: {} } as Auth) : startAuth(value as AuthType));
+  }
+
+  function setPluginField(key: string, value: string) {
+    const fields = plugin?.fields ?? {};
+    if ((fields[key] ?? '') === value) return;
+    commit({ ...model, fields: { ...fields, [key]: value } } as unknown as Auth);
   }
 
   function set(field: FieldDef, value: string | boolean) {
@@ -80,10 +135,8 @@
     return typeof v === 'string' ? v : '';
   }
 
-  /** Where a secret field's value lives when it is only a reference to a secret variable. */
-  function secretHint(field: FieldDef): string | undefined {
-    if (field.control !== 'secret') return undefined;
-    const value = text(field);
+  /** Where a secret field's `value` lives when it is only a reference to a secret variable. */
+  function secretHint(value: string): string | undefined {
     const [token, ...rest] = tokenizeTemplate(value);
     if (!token || rest.length > 0 || token.kind !== 'variable' || token.start !== 0 || token.end !== value.length) return undefined;
     const secret = context?.variables.some((v) => v.name === token.name && v.secret);
@@ -98,10 +151,29 @@
   }
 </script>
 
+{#snippet input(key: string, value: string, secret: boolean, placeholder: string | undefined, labelId: string, testid: string, onset: (v: string) => void)}
+  <span class="tf mono" class:masked={secret && value.includes('{{')} class:drawn={!secret}>
+    <TextField
+      mono
+      {testid}
+      data-key={key}
+      data-field={key}
+      aria-labelledby={labelId}
+      type={secret ? 'password' : 'text'}
+      spellcheck="false"
+      autocomplete="off"
+      {placeholder}
+      {value}
+      onchange={(e) => onset(e.currentTarget.value)}
+    />
+    <TemplateOverlay {value} {context} field={{ type: 'auth', key }} draw={!secret} />
+  </span>
+{/snippet}
+
 {#snippet row(field: FieldDef)}
   {@const labelId = `${uid}-${field.key}`}
   {@const label = t(`auth-field-${slug(field.key)}`)}
-  <FormRow {label} hint={secretHint(field)} id={labelId} grow={field.control !== 'check' && field.control !== 'select'}>
+  <FormRow {label} hint={field.control === 'secret' ? secretHint(text(field)) : undefined} id={labelId} grow={field.control !== 'check' && field.control !== 'select'}>
     {#if field.control === 'check'}
       <Switch
         checked={model[field.key] === true}
@@ -137,28 +209,29 @@
         onchange={(e) => set(field, e.currentTarget.value)}
       ></textarea>
     {:else}
-      {@const secret = field.control === 'secret'}
-      <span class="tf mono" class:masked={secret && text(field).includes('{{')} class:drawn={!secret}>
-        <TextField
-          mono
-          testid="auth-field"
-          data-key={field.key}
-          data-field={field.key}
-          aria-labelledby={labelId}
-          type={secret ? 'password' : 'text'}
-          spellcheck="false"
-          autocomplete="off"
-          placeholder={field.optional ? t('auth-optional') : undefined}
-          value={text(field)}
-          onchange={(e) => set(field, e.currentTarget.value)}
-        />
-        <TemplateOverlay value={text(field)} {context} field={{ type: 'auth', key: field.key }} draw={!secret} />
-      </span>
+      {@render input(
+        field.key,
+        text(field),
+        field.control === 'secret',
+        field.optional ? t('auth-optional') : undefined,
+        labelId,
+        'auth-field',
+        (v) => set(field, v),
+      )}
     {/if}
   </FormRow>
 {/snippet}
 
 <div class="auth" data-testid="auth-editor">
+  {#if plugin && pluginState}
+    <div class="banner" role="status" data-testid="auth-plugin-banner">
+      <span class="banner-icon" aria-hidden="true"><Icon name="triangle-alert" size={14} /></span>
+      <span class="banner-text">{t('auth-plugin-banner', { state: pluginState, plugin: plugin.plugin })}</span>
+      <span class="banner-open">
+        <Button variant="plain" size="sm" testid="auth-plugin-banner-open" onclick={() => openExtensions('plugins')}>{t('auth-plugin-banner-open')}</Button>
+      </span>
+    </div>
+  {/if}
   <Card>
     {#if !container}
       <FormRow label={inheritLabel} hint={t(inheriting ? 'auth-inherit-on' : 'auth-inherit-off')}>
@@ -167,10 +240,17 @@
     {/if}
     <FormRow label={t('auth-type')} id="{uid}-type">
       <span class="choice">
-        <PopUp testid="auth-type" value={current.type} options={types} aria-labelledby="{uid}-type" onchange={chooseType} />
+        <PopUp testid="auth-type" value={typeValue} options={types} aria-labelledby="{uid}-type" onchange={chooseType} />
       </span>
     </FormRow>
     {#each fields as field (field.key)}{@render row(field)}{/each}
+    {#each pluginFields as f (f.key)}
+      {@const labelId = `${uid}-plugin-${f.key}`}
+      {@const value = plugin?.fields?.[f.key] ?? ''}
+      <FormRow label={f.label} hint={f.secret ? secretHint(value) : undefined} id={labelId} grow>
+        {@render input(f.key, value, f.secret, f.placeholder, labelId, f.raw ? 'auth-plugin-raw-field' : 'auth-field', (v) => setPluginField(f.key, v))}
+      </FormRow>
+    {/each}
   </Card>
   {#if current.type === 'oauth2' && tokenOwner}
     <OAuth2Panel ownerId={tokenOwner} autoRefresh={model.auto_refresh === true} />
@@ -205,6 +285,30 @@
   }
   .more {
     align-self: flex-start;
+  }
+  /* The plugin is missing or off: text in --fg on the soft warning fill, the icon in --warn. */
+  .banner {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    padding: var(--s2) var(--s3);
+    border-radius: var(--r-md);
+    font-size: var(--fs-small);
+    color: var(--fg);
+    background: var(--warn-soft);
+    box-shadow: inset 0 0 0 var(--hairline) var(--sep);
+  }
+  .banner-icon {
+    flex: none;
+    display: flex;
+    color: var(--warn);
+  }
+  .banner-text {
+    flex: 1;
+    min-inline-size: 0;
+  }
+  .banner-open {
+    flex: none;
   }
   /* The input's box, so the template overlay draws its tokens where the text is. */
   .tf {

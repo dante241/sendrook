@@ -58,6 +58,8 @@ export function templateSuggestions(before: string, after: string, ctx: Variable
         ),
       ),
       ...DYNAMIC.map((name) => closed(name, 'function')),
+      // Template functions of the enabled plugins, named without the `$`.
+      ...(ctx?.functions ?? []).map((name) => closed(`$${name}`, 'function')),
       // These continue with a name or a path, so they stay open.
       { label: 'process.env.', apply: 'process.env.', type: 'namespace' },
       { label: 'response("', apply: 'response("', type: 'function' },

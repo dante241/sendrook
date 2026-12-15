@@ -355,7 +355,7 @@
                       {/if}
                     </td>
                     <td class:dim={row.indent || dim} data-testid="import-row-format">
-                      {row.source.format ? t(`import-format-${row.source.format}`) : ''}
+                      {row.source.format ? t(`import-format-${row.source.format}`, { label: row.source.plugin?.label ?? '' }) : ''}
                     </td>
                     <td class="mono" class:dim data-testid="import-row-requests">
                       {row.indent ? '' : row.item.requests}

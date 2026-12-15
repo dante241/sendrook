@@ -11,6 +11,13 @@ auth-type-oauth2 = OAuth 2.0
 auth-type-aws-sigv4 = AWS Signature v4
 auth-type-jwt = JWT Bearer
 auth-type-oauth1 = OAuth 1.0a
+auth-type-plugin = { $label } (từ plugin)
+auth-type-plugin-missing = { $plugin } · { $auth_type } (chưa cài)
+auth-plugin-banner = { $state ->
+    [missing] Chưa cài plugin { $plugin }. Request dùng kiểu xác thực này sẽ dừng trước khi gửi.
+   *[disabled] Plugin { $plugin } chưa được bật. Request dùng kiểu xác thực này sẽ dừng trước khi gửi.
+  }
+auth-plugin-banner-open = Mở Extensions
 auth-optional = không bắt buộc
 auth-inherit = Kế thừa từ cấp trên
 auth-inherit-from = Kế thừa từ { $kind } “{ $name }”

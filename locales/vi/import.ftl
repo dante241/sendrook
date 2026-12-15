@@ -52,6 +52,7 @@ import-commit-requests = Import { $count } request
 import-format-bruno = Bruno
 import-format-har = HAR 1.2
 import-format-swagger2 = Swagger 2.0
+import-format-plugin = { $label } (từ plugin)
 import-title-files = Import { $count } file
 import-caption-dropped = { $platform ->
     [macos] Thả từ Finder · chưa ghi gì cho tới khi bạn bấm Import

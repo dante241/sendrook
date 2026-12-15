@@ -1,12 +1,38 @@
 // What the auth editor shows for each auth kind: its fields (named like the model, snake_case), how
 // each is edited, when it applies, and the minimal model a newly chosen kind starts from.
 
-import type { Auth } from '../../bindings';
+import type { Auth, PluginAuthTypeInfo, PluginCatalog } from '../../bindings';
 import { t } from '../../i18n';
 
 export type AuthType = Auth['type'];
 
+/** The built-in kinds; auth types of enabled plugins follow them in the Type menu. */
 export const AUTH_TYPES: readonly AuthType[] = ['inherit', 'none', 'basic', 'bearer', 'api_key', 'digest', 'oauth2', 'oauth1', 'aws_sigv4', 'jwt'];
+
+/** The disabled line between the built-in kinds and the plugin ones. */
+export const PLUGIN_SEPARATOR = { value: 'plugin:-', label: '──────', disabled: true } as const;
+
+/** The Type menu value of a plugin's auth type. */
+export function pluginTypeValue(plugin: string, authType: string): string {
+  return `plugin:${plugin}:${authType}`;
+}
+
+/** The auth type of `catalog` (enabled plugins only) that `plugin` provides as `authType`. */
+export function pluginAuthType(catalog: PluginCatalog | null, plugin: string, authType: string): PluginAuthTypeInfo | undefined {
+  return catalog?.auth_types.find((a) => a.plugin === plugin && a.auth_type === authType);
+}
+
+/**
+ * Why a plugin auth cannot be used here: `missing` when the plugin is not installed, `disabled` when it
+ * is installed but not enabled; `null` when it can be used or when that is not known (no catalog yet,
+ * or the enabled plugin lacks the auth type).
+ */
+export function pluginAuthState(catalog: PluginCatalog | null, plugin: string, authType: string): 'missing' | 'disabled' | null {
+  if (!catalog || pluginAuthType(catalog, plugin, authType)) return null;
+  const info = catalog.plugins.find((p) => p.installed.id === plugin);
+  if (!info) return 'missing';
+  return info.installed.status === 'enabled' ? null : 'disabled';
+}
 
 type Model = Record<string, unknown>;
 
