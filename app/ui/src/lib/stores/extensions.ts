@@ -143,17 +143,17 @@ export async function followExtensions(): Promise<() => void> {
 }
 
 /**
- * The window was bound to workspace `name` (`null` = none left): another workspace's templates are read
- * again; without one the list is emptied at once, so Templates says how to get one. `true` while that
- * read is on its way.
+ * The window was bound to workspace `name` (`null` = none left): the templates are read again even
+ * when the name is the one shown, since two open workspaces can share a name; without one the list
+ * is emptied at once, so Templates says how to get one. `true` while that read is on its way.
  */
 function followWorkspace(name: string | null): boolean {
-  const list = get(templates);
-  if (!list || (list.workspace ?? null) === name) return false;
   if (name !== null) {
     void loadTemplates();
     return true;
   }
+  const list = get(templates);
+  if (!list || list.workspace === null) return false;
   // Newer than any template read still on its way.
   templateReads++;
   templates.set({ workspace: null, items: [], warnings: [] });

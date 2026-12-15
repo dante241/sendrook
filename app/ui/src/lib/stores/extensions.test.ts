@@ -148,6 +148,14 @@ describe('following the bound workspace', () => {
     stop();
   });
 
+  it('a theme asked with the bound workspace is selected once its templates are read again', async () => {
+    await loadExtensions(null);
+    const stop = await followExtensions();
+    await emitEvent('extensions://select', { item: 'theme:builtin:nord', workspace: 'Shop' }, LABEL);
+    await waitFor(() => expect(get(selected)).toBe('theme:builtin:nord'));
+    stop();
+  });
+
   it('no workspace left empties the templates at once and leaves a template selection', async () => {
     await loadExtensions('template:templates/a.req.yaml');
     const stop = await followExtensions();
@@ -159,13 +167,15 @@ describe('following the bound workspace', () => {
     stop();
   });
 
-  it('the same workspace keeps its list', async () => {
+  it('a workspace with the same name reads its templates again', async () => {
     await loadExtensions(null);
     const stop = await followExtensions();
     const reads = calls('template_list').length;
-    await emitEvent('extensions://select', { item: 'theme:builtin:nord', workspace: 'Shop' }, LABEL);
-    expect(get(selected)).toBe('theme:builtin:nord');
-    expect(calls('template_list')).toHaveLength(reads);
+    list = { workspace: 'Shop', items: [tpl('templates/c.req.yaml', 'C')], warnings: [] };
+    await emitEvent('extensions://select', { item: 'template:templates/c.req.yaml', workspace: 'Shop' }, LABEL);
+    await waitFor(() => expect(get(selected)).toBe('template:templates/c.req.yaml'));
+    expect(calls('template_list')).toHaveLength(reads + 1);
+    expect(get(templateList)?.items.map((i) => i.path)).toEqual(['templates/c.req.yaml']);
     stop();
   });
 });
