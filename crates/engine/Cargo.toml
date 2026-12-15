@@ -32,6 +32,9 @@ dotenvy.workspace = true
 keyring-core.workspace = true
 fastrand.workspace = true
 futures-util.workspace = true
+http-body-util.workspace = true
+hyper = { workspace = true, features = ["server", "http1"] }
+hyper-util = { workspace = true, features = ["server", "tokio"] }
 jaq-core.workspace = true
 jaq-json.workspace = true
 jaq-std.workspace = true
@@ -67,7 +70,6 @@ zbus-secret-service-keyring-store.workspace = true
 [dev-dependencies]
 flate2.workspace = true
 hyper = { workspace = true, features = ["server", "http1", "http2"] }
-hyper-util = { workspace = true, features = ["server", "tokio"] }
 proptest.workspace = true
 rcgen.workspace = true
 rustls = { workspace = true, features = ["ring"] }

@@ -28,6 +28,7 @@ mod import;
 mod leaks;
 pub mod load;
 mod mcp;
+pub mod mock;
 mod monitor;
 mod network;
 mod oauth2;
@@ -315,6 +316,8 @@ pub struct Engine {
     spec_events: broadcast::Sender<sendrook_model::SpecChanged>,
     /// Path → revision of the spec files this engine wrote, so the watcher skips them.
     spec_seen: Arc<std::sync::Mutex<std::collections::BTreeMap<String, String>>>,
+    /// Running mock servers and their events.
+    mocks: Arc<mock::MockState>,
 }
 
 /// The open workspace (or a synthetic one wrapping a standalone request file).
@@ -448,6 +451,7 @@ impl Engine {
             live_sessions: session::Registry::default(),
             spec_events: broadcast::channel(16).0,
             spec_seen: Arc::default(),
+            mocks: Arc::default(),
         }
     }
 
@@ -474,6 +478,7 @@ impl Engine {
             live_sessions: self.live_sessions.clone(),
             spec_events: self.spec_events.clone(),
             spec_seen: Arc::clone(&self.spec_seen),
+            mocks: Arc::clone(&self.mocks),
         }
     }
 

@@ -375,6 +375,17 @@ pub enum EngineError {
     SpecSyncExpired,
     #[error("a request the sync touches changed or moved since the preview")]
     SpecSyncStale,
+    #[error("port {port} is already in use")]
+    MockPortInUse { port: u16 },
+    #[error("cannot listen on 127.0.0.1:{port}: {message}")]
+    MockBindFailed { port: u16, message: String },
+    #[error("mock server {id} was not found")]
+    MockNotFound { id: Id },
+    #[error("mock server {id} is already running")]
+    MockAlreadyRunning { id: Id },
+    /// `field` is `latency_ms` or `error_rate`.
+    #[error("invalid {field}: latency is 0 to 60000 ms, error rate 0 to 100 %")]
+    MockInvalidKnobs { field: &'static str },
 }
 
 /// The `kind` arg of a refused or skipped GraphQL subscription (not a `RequestKind`).
@@ -651,6 +662,11 @@ pub const ERROR_CODES: &[&str] = &[
     "spec.sync_stale",
     "spec.sync_unknown_item",
     "spec.nothing_selected",
+    "mock.port_in_use",
+    "mock.bind_failed",
+    "mock.not_found",
+    "mock.already_running",
+    "mock.invalid_knobs",
 ];
 
 /// Every `Diagnostic` code (warnings) produced by the model, workspace, import and engine.
@@ -775,6 +791,7 @@ pub const WARNING_CODES: &[&str] = &[
     "spec.info_no_description",
     "spec.sync_duplicate_link",
     "spec.sync_undo_stale",
+    "mock.example_skipped",
 ];
 
 impl EngineError {
@@ -944,6 +961,11 @@ impl EngineError {
             Self::SoapWsdlMissing => "soap.wsdl_missing",
             Self::SpecSyncExpired => "spec.sync_expired",
             Self::SpecSyncStale => "spec.sync_stale",
+            Self::MockPortInUse { .. } => "mock.port_in_use",
+            Self::MockBindFailed { .. } => "mock.bind_failed",
+            Self::MockNotFound { .. } => "mock.not_found",
+            Self::MockAlreadyRunning { .. } => "mock.already_running",
+            Self::MockInvalidKnobs { .. } => "mock.invalid_knobs",
         }
     }
 
@@ -958,7 +980,14 @@ impl EngineError {
             Self::Mcp(e) => return e.args(),
             Self::Soap(e) => return e.args(),
             Self::Spec(e) => return e.args(),
-            Self::NotFound(id) => vec![("id", id.to_string())],
+            Self::NotFound(id) | Self::MockNotFound { id } | Self::MockAlreadyRunning { id } => {
+                vec![("id", id.to_string())]
+            }
+            Self::MockPortInUse { port } => vec![("port", port.to_string())],
+            Self::MockBindFailed { port, message } => {
+                vec![("port", port.to_string()), ("message", message.clone())]
+            }
+            Self::MockInvalidKnobs { field } => vec![("field", (*field).to_owned())],
             Self::Runtime(e) => vec![("message", e.to_string())],
             Self::Internal(message) => vec![("message", message.clone())],
             Self::PathOutside { path } => vec![("path", path.display().to_string())],

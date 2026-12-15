@@ -444,3 +444,13 @@ spec-path_trailing_slash = Path { $path } kết thúc bằng dấu gạch chéo
 spec-info_no_description = API chưa có mô tả
 spec-sync_duplicate_link = { $operation } được nhiều request liên kết; chỉ request đầu tiên được đồng bộ
 spec-sync_undo_stale = { $name } đã đổi sau khi đồng bộ nên không được khôi phục
+mock-port_in_use = Cổng { $port } đang được dùng
+mock-bind_failed = Không thể lắng nghe trên 127.0.0.1:{ $port }: { $message }
+mock-not_found = Không tìm thấy mock server { $id }
+mock-already_running = Mock server { $id } đang chạy
+mock-invalid_knobs = { $field } không hợp lệ: độ trễ từ 0 đến 60000 ms, tỉ lệ lỗi từ 0 đến 100 %
+mock-example_skipped = Đã bỏ qua example { $name }: { $reason ->
+        [too_large] body lớn hơn 16 MiB
+       *[unreadable] không đọc được file body
+    }
+mock-no_response = Không có response nào của operation khớp với request

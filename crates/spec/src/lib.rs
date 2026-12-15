@@ -7,6 +7,7 @@ pub mod hash;
 pub mod link;
 pub mod lint;
 pub mod map;
+pub mod mock;
 pub mod parse;
 pub mod schema;
 pub mod sync;

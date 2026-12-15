@@ -18,6 +18,7 @@ mod export;
 mod gate;
 mod load;
 mod loadtest_window;
+mod mock_ipc;
 mod monitors;
 mod progress;
 mod rpc_ipc;

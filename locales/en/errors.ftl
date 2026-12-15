@@ -468,3 +468,13 @@ spec-path_trailing_slash = Path { $path } ends with a slash
 spec-info_no_description = The API has no description
 spec-sync_duplicate_link = { $operation } is linked from more than one request; only the first is synced
 spec-sync_undo_stale = { $name } changed after the sync and was not restored
+mock-port_in_use = Port { $port } is already in use
+mock-bind_failed = Cannot listen on 127.0.0.1:{ $port }: { $message }
+mock-not_found = Mock server { $id } was not found
+mock-already_running = Mock server { $id } is already running
+mock-invalid_knobs = Invalid { $field }: latency is 0 to 60000 ms, error rate 0 to 100 %
+mock-example_skipped = Example { $name } was skipped: { $reason ->
+        [too_large] its body is over 16 MiB
+       *[unreadable] its body file cannot be read
+    }
+mock-no_response = No response of the operation matches the request

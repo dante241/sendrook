@@ -48,6 +48,39 @@ fn ac32_c_boon_is_a_direct_dependency_of_the_engine_and_spec_only() {
     assert_eq!(users, BTreeSet::from(["sendrook-engine", "sendrook-spec"]));
 }
 
+// ---- the mock server: hyper `server` + `http1` on the engine only ----
+
+#[test]
+fn only_the_engine_has_a_normal_hyper_dependency_with_server() {
+    let meta = cargo_metadata(true);
+    let mut users = BTreeSet::new();
+    for p in meta["packages"].as_array().expect("packages array") {
+        let deps = p["dependencies"].as_array().expect("dependencies array");
+        let hyper = deps.iter().find(|d| {
+            d["name"] == "hyper"
+                && d["kind"].is_null()
+                && d["features"]
+                    .as_array()
+                    .expect("features array")
+                    .iter()
+                    .any(|f| f == "server")
+        });
+        if let Some(hyper) = hyper {
+            let name = p["name"].as_str().expect("package name");
+            assert!(
+                hyper["features"]
+                    .as_array()
+                    .expect("features array")
+                    .iter()
+                    .any(|f| f == "http1"),
+                "{name}: hyper without http1"
+            );
+            users.insert(name);
+        }
+    }
+    assert_eq!(users, BTreeSet::from(["sendrook-engine"]));
+}
+
 #[test]
 fn ac32_b_boon_is_a_workspace_dependency_and_jsonschema_is_absent() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");

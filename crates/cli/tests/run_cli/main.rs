@@ -13,6 +13,7 @@ mod exit;
 mod html;
 mod load;
 mod m8b_send;
+mod mock;
 mod report_io;
 mod reports;
 mod rpc_send;

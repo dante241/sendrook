@@ -13,6 +13,7 @@ mod explain;
 mod history;
 mod interop;
 mod load;
+mod mock;
 mod monitor;
 mod network;
 mod protocol;
@@ -67,6 +68,10 @@ pub use load::{
     AxisTick, ChartAxis, ErrorCount, LoadBucket, LoadConfig, LoadEvent, LoadOptions, LoadPlan,
     LoadProgress, LoadReport, LoadSpec, LoadTargetRequest, LoadTestOpen, LoadTestSection,
     LoadThresholdKind, LoadThresholds, LoadTotals, ReportFile, SavedLoadTest, ThresholdResult,
+};
+pub use mock::{
+    MOCK_DEFAULT_PORT, MOCK_EXAMPLE_LIMIT, MOCK_LATENCY_MAX_MS, MOCK_TRAFFIC_LIMIT, MockDef,
+    MockEvent, MockHit, MockHitSource, MockInfo, MockKnobs, MockSource, SavedMock,
 };
 pub use monitor::{
     Monitor, MonitorFailed, MonitorRan, MonitorStatus, RunKind, RunQuery, RunRecord,

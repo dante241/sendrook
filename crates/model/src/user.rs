@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     Extra, HistorySettings, Monitor, NetworkSettings, PendingDataDir, RequestSettings,
-    SavedLoadTest, TrustedWorkspace, is_false,
+    SavedLoadTest, SavedMock, TrustedWorkspace, is_false,
 };
 
 /// Per-machine preferences (never stored in a workspace).
@@ -57,6 +57,9 @@ pub struct UserSettings {
     /// Scheduled monitors of every workspace.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub monitors: Vec<Monitor>,
+    /// Saved mock servers of every workspace.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mock_servers: Vec<SavedMock>,
     #[serde(flatten)]
     pub extra: Extra,
 }
@@ -87,6 +90,7 @@ impl Default for UserSettings {
             trusted_workspaces: Vec::new(),
             load_tests: Vec::new(),
             monitors: Vec::new(),
+            mock_servers: Vec::new(),
             extra: Extra::new(),
         }
     }

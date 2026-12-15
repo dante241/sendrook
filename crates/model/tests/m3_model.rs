@@ -17,6 +17,8 @@ mod m8a;
 mod m8b;
 #[path = "m3_model/m9a.rs"]
 mod m9a;
+#[path = "m3_model/m9b.rs"]
+mod m9b;
 
 fn variable(enabled: bool, prompt: bool, description: Option<&str>) -> Variable {
     Variable {

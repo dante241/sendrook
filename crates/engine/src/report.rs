@@ -2,6 +2,7 @@
 //! JUnit XML, HTML).
 
 mod html;
+pub mod mock;
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};

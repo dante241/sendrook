@@ -231,6 +231,125 @@ paths:
 pub const PETS_SWAGGER2: &str =
     r#"{"swagger": "2.0", "info": {"title": "Old", "version": "1"}, "paths": {}}"#;
 
+/// Text of [`MOCK_USERS`], as a macro so the variants below extend it with `concat!`.
+macro_rules! mock_users {
+    () => {
+        r#"openapi: 3.1.0
+info:
+  title: Users API
+  version: 1.4.0
+servers:
+  - url: https://api.example.test/v1
+paths:
+  /users:
+    get:
+      operationId: listUsers
+      summary: List users
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: integer
+              example: [{id: 1, name: Ada}]
+    post:
+      operationId: createUser
+      summary: Create user
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              examples:
+                ada:
+                  value: {id: 7, name: Ada}
+                bob:
+                  value: {id: 8, name: Bob}
+        '400':
+          description: Bad request
+          content:
+            application/json:
+              example: {code: bad}
+  /users/me:
+    get:
+      operationId: getMe
+      summary: Current user
+      responses:
+        '200':
+          description: OK
+          content:
+            text/plain:
+              example: me
+  /users/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getUser
+      summary: Get user
+      parameters:
+        - name: X-Tenant
+          in: header
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                  name:
+                    type: string
+    delete:
+      operationId: deleteUser
+      summary: Delete user
+      responses:
+        '204':
+          description: Deleted
+"#
+    };
+}
+
+/// Mock server spec `specs/users.yaml`: 5 operations, base path `/v1`.
+pub const MOCK_USERS: &str = mock_users!();
+
+/// `MOCK_USERS` plus `GET /pets`: 6 operations.
+pub const MOCK_USERS_V2: &str = concat!(
+    mock_users!(),
+    r#"  /pets:
+    get:
+      operationId: listPets
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              example: [{id: 1, name: Rex}]
+"#
+);
+
+/// `MOCK_USERS` plus an unclosed flow sequence (`spec.syntax`).
+pub const MOCK_USERS_BROKEN: &str = concat!(mock_users!(), "  /broken: [\n");
+
 /// An OpenAPI 3.0 spec with `paths` paths of two operations each (about 1 MB at 1 600).
 pub fn big_spec(paths: usize) -> String {
     let mut s = String::from(

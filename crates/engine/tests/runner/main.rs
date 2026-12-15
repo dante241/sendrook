@@ -62,6 +62,16 @@ mod mcp_connect;
 mod mcp_history;
 mod mcp_security;
 mod mcp_stdio;
+#[cfg(feature = "fixture")]
+mod mock_examples;
+#[cfg(feature = "fixture")]
+mod mock_live;
+#[cfg(feature = "fixture")]
+mod mock_reload;
+#[cfg(feature = "fixture")]
+mod mock_saved;
+#[cfg(feature = "fixture")]
+mod mock_serve;
 mod monitor_codes;
 mod monitor_run;
 mod plan;
