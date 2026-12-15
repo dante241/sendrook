@@ -102,7 +102,25 @@ const CODES: Record<string, string> = {
 const codeKey = (code: string) => code.replace('.', '-');
 
 /** Generic args so messages with placeables format in both languages. */
-const ANY = { ...ARGS, mode: 'dark', count: 2, workspace: 'Shop', kind: 'request', modes: 'both', source: 'Built-in', author: 'Ada' };
+const ANY = {
+  ...ARGS,
+  mode: 'dark',
+  count: 2,
+  workspace: 'Shop',
+  kind: 'request',
+  modes: 'both',
+  source: 'Built-in',
+  author: 'Ada',
+  // The M11B plugin keys of `extensions.ftl`.
+  version: '1.2.0',
+  file: 'a.wasm',
+  label: 'Auth',
+  seconds: 5,
+  megabytes: 64,
+  old: '1.0.0',
+  new: '1.1.0',
+  widens: 'false',
+};
 
 /** The new contract keys present in en, the reserved prefixes and `extensions.ftl` included. */
 function newKeys(): string[] {

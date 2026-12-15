@@ -105,7 +105,7 @@ describe('ICON_NAMES', () => {
       'x', 'chevron-down', 'chevron-right', 'plus', 'minus', 'pencil', 'eye',
       'eye-off', 'grip-vertical', 'trash-2', 'external-link', 'wrap-text',
       'settings', 'lock', 'cookie', 'terminal', 'layers', 'panel-bottom',
-      'circle-alert', 'undo-2', 'folder-open', 'globe', 'send',
+      'circle-alert', 'undo-2', 'folder-open', 'globe', 'send', 'puzzle',
     ];
     expect([...ICON_NAMES]).toEqual(expect.arrayContaining(required));
     expect(new Set(ICON_NAMES).size).toBe(ICON_NAMES.length);

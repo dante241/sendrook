@@ -73,6 +73,7 @@
   import { settings } from './lib/stores/settings';
   import { tabs } from './lib/stores/tabs';
   import { notify } from './lib/stores/notify';
+  import { followPlugins, loadPlugins } from './lib/stores/plugins';
   import { historyMode, historyNow, historySelected } from './lib/stores/history-view';
   import { docsTarget, treeSelection, view } from './lib/stores/view';
   import { findNode, newRequestName, requestKindOf, workspace } from './lib/stores/workspace';
@@ -867,6 +868,10 @@
     void followGit().then((stop) => (destroyed ? stop() : (stopGit = stop)));
     let stopTemplates: (() => void) | undefined;
     void followTemplates().then((stop) => (destroyed ? stop() : (stopTemplates = stop)));
+    // The auth editor lists the auth types of the enabled plugins.
+    let stopPlugins: (() => void) | undefined;
+    void followPlugins().then((stop) => (destroyed ? stop() : (stopPlugins = stop)));
+    void loadPlugins();
     // An inactive window greys its chrome (selection, title) as macOS does. Coming back to the front
     // reads the Git status again: a commit or checkout made outside the app shows at once.
     const root = document.documentElement;
@@ -894,6 +899,7 @@
       stopReveal?.();
       stopGit?.();
       stopTemplates?.();
+      stopPlugins?.();
       stopFocus?.();
       stopDrop?.();
       root.removeAttribute('data-window-inactive');

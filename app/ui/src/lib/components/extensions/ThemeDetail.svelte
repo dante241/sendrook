@@ -4,7 +4,7 @@
   // theme in use); under it the catalog's warnings and the gallery of every theme.
   import type { ThemeCatalog, ThemeInfo } from '../../bindings';
   import { t, tCode } from '../../i18n';
-  import { chooseExtensionFile, exportTheme, removeTheme, useTheme } from '../../stores/extensions';
+  import { chooseThemeFile, exportTheme, removeTheme, useTheme } from '../../stores/extensions';
   import Alert from '../../ui/Alert.svelte';
   import Button from '../../ui/Button.svelte';
   import Icon from '../../ui/Icon.svelte';
@@ -49,7 +49,7 @@
       {/each}
     </ul>
   {/if}
-  <ThemeGallery themes={catalog.themes} active={catalog.active.info.id} onuse={useTheme} onimport={chooseExtensionFile} />
+  <ThemeGallery themes={catalog.themes} active={catalog.active.info.id} onuse={useTheme} onimport={chooseThemeFile} />
 </div>
 
 {#if removing}

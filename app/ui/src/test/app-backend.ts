@@ -68,6 +68,7 @@ export function appBackend(opts: { label?: string; tree: WorkspaceTree_Serialize
     example_list: () => [],
     history_list: () => ({ entries: [], next: null, revision: 1 }),
     response_close: () => null,
+    plugin_list: () => ({ plugins: [], auth_types: [], functions: [], limits: { timeout_ms: 5000, memory_bytes: 67108864 }, warnings: [] }),
     ...extra,
   };
 }

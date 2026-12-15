@@ -3,13 +3,15 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import ExtensionsWindow from './ExtensionsWindow.svelte';
 import type { ThemeCatalog, ThemeInfo } from './lib/bindings';
 import { setLang } from './lib/i18n';
+import { setMenuBackend, type MenuEntry } from './lib/native-menu';
 import { resetExtensions } from './lib/stores/extensions';
 import { settings } from './lib/stores/settings';
 import { calls, emitEvent, mockCommands, setWindowLabel } from './test/ipc-mock';
 
 // The Extensions window: it opens on the URL's `item`, shows the detail of the selected row (theme or
 // template) and moves to another one on `extensions://select`; Use Theme follows `themes://changed`
-// without reading the catalog again; a theme file that fails its preview leaves a coded error card.
+// without reading the catalog again; a theme file chosen through Install from File… → Files… that fails
+// its preview leaves a coded error card.
 
 const theme = (id: string, name: string): ThemeInfo => ({
   id,
@@ -53,6 +55,7 @@ beforeEach(() => {
     settings_set: ({ settings: s }) => ({ settings: s, revision: 2 }),
     theme_list: () => catalog(DEFAULT),
     template_list: () => ({ workspace: 'Shop', items: [TEMPLATE], warnings: [] }),
+    plugin_list: () => ({ plugins: [], auth_types: [], functions: [], limits: { timeout_ms: 5000, memory_bytes: 67108864 }, warnings: [] }),
     template_read: () => ({ kind: 'request', request: { id: '01HX0000000000000000000000', name: 'A', method: 'GET', url: '/a' } }),
     theme_preview: () => {
       throw { code: 'color_theme.no_variant', message: 'x', detail: {} };
@@ -63,6 +66,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  setMenuBackend(null);
   resetExtensions();
   window.history.replaceState(null, '', '/');
 });
@@ -91,8 +95,18 @@ describe('the Extensions window', () => {
   });
 
   it('a theme file whose preview fails shows its coded error and no sheet', async () => {
+    let menu: MenuEntry[] = [];
+    setMenuBackend(async (items) => {
+      menu = items;
+    });
     render(ExtensionsWindow);
     await fireEvent.click(await waitFor(() => byId('ext-install')!));
+    const files = await waitFor(() => {
+      const e = menu.find((x) => 'id' in x && x.id === 'ext-install-files');
+      if (!e || !('action' in e)) throw new Error('no Files… entry');
+      return e;
+    });
+    await files.action();
     await waitFor(() => expect(document.querySelector('[data-testid="error-card"][data-code="color_theme.no_variant"]')).not.toBeNull());
     expect(byId('ext-preview-sheet')).toBeNull();
   });

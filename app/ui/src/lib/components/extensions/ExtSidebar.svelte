@@ -1,8 +1,8 @@
 <script lang="ts">
-  // The Extensions window's sidebar: one list of the Themes (a dot in each theme's colour) and the
-  // Templates of the workspace (badged request or snippet), with Install from File… at the foot. ↑ / ↓
-  // move the selection through both sections. Without a workspace Templates says how to get one; the
-  // warnings of reading the templates show under them.
+  // The Extensions window's sidebar: one list of the Plugins (badged new or off; no section without
+  // one), the Themes (a dot in each theme's colour) and the Templates of the workspace (badged request or
+  // snippet), with Install from File… at the foot. ↑ / ↓ move the selection through every section.
+  // Without a workspace Templates says how to get one; the warnings of reading the templates show under them.
   import { tick } from 'svelte';
   import type { ThemeInfo } from '../../bindings';
   import { t, tCode } from '../../i18n';
@@ -16,6 +16,7 @@
     themeCatalog,
     themeItem,
   } from '../../stores/extensions';
+  import { pluginCatalog, pluginItem } from '../../stores/plugins';
   import { DEFAULT_COLOR_THEME } from '../../styles/window-look';
   import Button from '../../ui/Button.svelte';
   import Empty from '../../ui/Empty.svelte';
@@ -27,6 +28,7 @@
   const uid = $props.id();
   let list: HTMLElement;
 
+  const plugins = $derived($pluginCatalog?.plugins ?? []);
   const themes = $derived($themeCatalog?.themes ?? []);
   const templates = $derived($templateList);
 
@@ -39,6 +41,11 @@
     moveSelection(step);
     await tick();
     list.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
+  }
+
+  function install(e: MouseEvent) {
+    const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    void chooseExtensionFile({ x: box.left, y: box.bottom });
   }
 </script>
 
@@ -60,7 +67,16 @@
 {/snippet}
 
 {#snippet lead(item: string)}
-  {#if item.startsWith('theme:')}
+  {#if item.startsWith('plugin:')}
+    {@const info = plugins.find((x) => pluginItem(x.installed.id) === item)}
+    {#if info}
+      <IconTile name="puzzle" />
+      <span class="name">{info.manifest.name}</span>
+      {#if info.installed.status !== 'enabled'}
+        <small class="dim" data-testid="ext-badge">{t(info.installed.status === 'new' ? 'extensions-badge-new' : 'extensions-badge-off')}</small>
+      {/if}
+    {/if}
+  {:else if item.startsWith('theme:')}
     {@const info = themes.find((x) => themeItem(x.id) === item)}
     {#if info}
       <span class="dot" aria-hidden="true" style:--theme-dot={dot(info)}></span>
@@ -80,6 +96,14 @@
   <div class="side-top" data-tauri-drag-region></div>
   <!-- svelte-ignore a11y_interactive_supports_focus -->
   <div class="lists edge-scroll" role="listbox" aria-label={t('extensions-window-title')} bind:this={list} onkeydown={keydown}>
+    {#if plugins.length}
+      <div role="group" aria-labelledby="{uid}-plugins" data-testid="ext-section-plugins">
+        <div class="sec" id="{uid}-plugins">{t('extensions-section-plugins')}</div>
+        {#each plugins as info (info.installed.id)}
+          {@render row(pluginItem(info.installed.id), info.manifest.name)}
+        {/each}
+      </div>
+    {/if}
     <div role="group" aria-labelledby="{uid}-themes" data-testid="ext-section-themes">
       <div class="sec" id="{uid}-themes">{t('extensions-section-themes')}</div>
       {#each themes as info (info.id)}
@@ -107,7 +131,7 @@
     </div>
   </div>
   <div class="foot">
-    <Button size="sm" testid="ext-install" onclick={chooseExtensionFile}>{t('extensions-install')}</Button>
+    <Button size="sm" testid="ext-install" onclick={install}>{t('extensions-install')}</Button>
   </div>
 </aside>
 

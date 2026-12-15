@@ -1,17 +1,30 @@
 import { open, save } from '@tauri-apps/plugin-dialog';
 import { get, writable, type Readable } from 'svelte/store';
-import type { ExtensionsSelect, ThemeCatalog, ThemeInfo, ThemePreview, TemplateList, TemplatesChanged } from '../bindings';
+import type {
+  ExtensionsSelect,
+  PluginCatalog,
+  PluginPreview,
+  ThemeCatalog,
+  ThemeInfo,
+  ThemePreview,
+  TemplateList,
+  TemplatesChanged,
+} from '../bindings';
 import { t } from '../i18n';
 import { errorInfo, ipc, listenWindow } from '../ipc';
+import { showContextMenu } from '../native-menu';
 import { THEMES_CHANGED } from '../styles/window-look';
 import { notify } from './notify';
+import { loadPlugins, pluginCatalog, pluginItem, resetPlugins } from './plugins';
 import { settings } from './settings';
 
-// State of the Extensions window: the theme catalog, the workspace's templates and the selected sidebar
-// row, as an item `theme:<id>` or `template:<path>`. An item asked for before both lists arrived waits
-// for them; an unknown item selects the theme in use, `themes` that theme and `templates` the first
-// template. When the selected row leaves its list the first row of its section takes its place.
-// `resetExtensions` starts a new generation: answers of reads sent before it are dropped.
+// State of the Extensions window: the plugin and theme catalogs, the workspace's templates and the
+// selected sidebar row, as an item `plugin:<id>`, `theme:<id>` or `template:<path>`. An item asked for
+// before the three lists arrived waits for them; an unknown item selects the theme in use, `themes` that
+// theme, `templates` the first template and `plugins` (or an unknown `plugin:<id>`) the first plugin.
+// When the selected row leaves its list the first row of its section takes its place (the first theme
+// when no plugin is left). `resetExtensions` starts a new generation: answers of reads sent before it
+// are dropped.
 
 export const THEME_FILE_EXT = '.sendrook-theme.json';
 export const TEMPLATES_CHANGED = 'templates://changed';
@@ -23,15 +36,23 @@ export interface PendingTheme {
   preview: ThemePreview;
 }
 
+/** A plugin file or folder whose preview replaces an installed plugin, until the user answers. */
+export interface PendingPlugin {
+  path: string;
+  preview: PluginPreview;
+}
+
 const catalog = writable<ThemeCatalog | null>(null);
 const templates = writable<TemplateList | null>(null);
 const current = writable<string | null>(null);
 const pending = writable<PendingTheme | null>(null);
+const pendingPlugin = writable<PendingPlugin | null>(null);
 
 export const themeCatalog: Readable<ThemeCatalog | null> = { subscribe: catalog.subscribe };
 export const templateList: Readable<TemplateList | null> = { subscribe: templates.subscribe };
 export const selected: Readable<string | null> = { subscribe: current.subscribe };
 export const themePreview: Readable<PendingTheme | null> = { subscribe: pending.subscribe };
+export const pluginReplace: Readable<PendingPlugin | null> = { subscribe: pendingPlugin.subscribe };
 
 export const themeItem = (id: string) => `theme:${id}`;
 export const templateItem = (path: string) => `template:${path}`;
@@ -41,38 +62,51 @@ let generation = 0;
 let templateReads = 0;
 /** Whether the template list was read (or failed to be). */
 let templatesRead = false;
+/** Whether the plugin catalog was read (or failed to be). */
+let pluginsRead = false;
 /** The item asked for while the lists were still on their way; `undefined` when none waits. */
 let wanted: string | null | undefined;
 
-/** Sidebar items in order: the themes, then the templates. */
-export function extensionItems(c: ThemeCatalog | null, l: TemplateList | null): string[] {
-  return [...(c?.themes ?? []).map((x) => themeItem(x.id)), ...(l?.items ?? []).map((x) => templateItem(x.path))];
+/** Sidebar items in order: the plugins, the themes, then the templates. */
+function extensionItems(c: ThemeCatalog | null, l: TemplateList | null, p: PluginCatalog | null): string[] {
+  return [
+    ...(p?.plugins ?? []).map((x) => pluginItem(x.installed.id)),
+    ...(c?.themes ?? []).map((x) => themeItem(x.id)),
+    ...(l?.items ?? []).map((x) => templateItem(x.path)),
+  ];
 }
 
-/** What `item` selects in `c` and `l`. */
-function resolve(item: string | null, c: ThemeCatalog, l: TemplateList | null): string {
+const firstPlugin = (p: PluginCatalog | null) => (p?.plugins[0] ? pluginItem(p.plugins[0].installed.id) : undefined);
+
+/** What `item` selects in `c`, `l` and `p`. */
+function resolve(item: string | null, c: ThemeCatalog, l: TemplateList | null, p: PluginCatalog | null): string {
   const inUse = themeItem(c.active.info.id);
   if (item === 'templates') return l?.items[0] ? templateItem(l.items[0].path) : inUse;
-  return item !== null && extensionItems(c, l).includes(item) ? item : inUse;
+  if (item !== null && extensionItems(c, l, p).includes(item)) return item;
+  return item === 'plugins' || item?.startsWith('plugin:') ? (firstPlugin(p) ?? inUse) : inUse;
 }
 
-/** Applies a waiting item, or replaces a selection that left its list, once both lists are known. */
+/** Applies a waiting item, or replaces a selection that left its list, once the three lists are known. */
 function reconcile(): void {
   const c = get(catalog);
   const l = get(templates);
-  if (!c || !templatesRead) return;
+  const p = get(pluginCatalog);
+  if (!c || !templatesRead || !pluginsRead) return;
   if (wanted !== undefined) {
-    current.set(resolve(wanted, c, l));
+    current.set(resolve(wanted, c, l, p));
     wanted = undefined;
     return;
   }
   const now = get(current);
-  if (now !== null && extensionItems(c, l).includes(now)) return;
-  const first = now?.startsWith('template:') ? l?.items[0] : undefined;
-  current.set(first ? templateItem(first.path) : themeItem((c.themes[0] ?? c.active.info).id));
+  if (now !== null && extensionItems(c, l, p).includes(now)) return;
+  const first = now?.startsWith('template:') && l?.items[0] ? templateItem(l.items[0].path) : now?.startsWith('plugin:') ? firstPlugin(p) : undefined;
+  current.set(first ?? themeItem((c.themes[0] ?? c.active.info).id));
 }
 
-/** Selects `item` (`theme:<id>`, `template:<path>`, `themes`, `templates`; `null` = the theme in use). */
+// `plugins://changed` (followed by the window) may take the selected plugin away.
+pluginCatalog.subscribe(() => reconcile());
+
+/** Selects `item` (`plugin:<id>`, `theme:<id>`, `template:<path>`, `plugins`, `themes`, `templates`; `null` = the theme in use). */
 export function selectExtension(item: string | null): void {
   wanted = item;
   reconcile();
@@ -80,7 +114,7 @@ export function selectExtension(item: string | null): void {
 
 /** Moves the selection `delta` rows through the sidebar, stopping at its ends. */
 export function moveSelection(delta: number): void {
-  const items = extensionItems(get(catalog), get(templates));
+  const items = extensionItems(get(catalog), get(templates), get(pluginCatalog));
   const at = items.indexOf(get(current) ?? '');
   const next = items[Math.min(items.length - 1, Math.max(0, at + delta))];
   if (next !== undefined) current.set(next);
@@ -114,10 +148,18 @@ export async function loadTemplates(): Promise<void> {
   reconcile();
 }
 
-/** Reads the themes and the templates, then selects `item` (see `selectExtension`). */
+async function readPlugins(): Promise<void> {
+  const gen = generation;
+  await loadPlugins();
+  if (gen !== generation) return;
+  pluginsRead = true;
+  reconcile();
+}
+
+/** Reads the plugins, the themes and the templates, then selects `item` (see `selectExtension`). */
 export async function loadExtensions(item: string | null = null): Promise<void> {
   wanted = item;
-  await Promise.all([loadThemes(), loadTemplates()]);
+  await Promise.all([readPlugins(), loadThemes(), loadTemplates()]);
 }
 
 /**
@@ -166,11 +208,14 @@ export function resetExtensions(): void {
   generation++;
   templateReads++;
   templatesRead = false;
+  pluginsRead = false;
   wanted = undefined;
+  resetPlugins();
   catalog.set(null);
   templates.set(null);
   current.set(null);
   pending.set(null);
+  pendingPlugin.set(null);
 }
 
 /** Makes theme `id` the one in use (`color_theme`); the catalog follows through `themes://changed`. */
@@ -203,18 +248,66 @@ function themeFilters() {
   return [{ name: t('extensions-theme-file-filter'), extensions: [THEME_FILE_EXT.slice(1)] }];
 }
 
-/** Asks for a file to install, then previews it (see `installFromFile`); a cancelled dialog does nothing. */
-export async function chooseExtensionFile(): Promise<void> {
+/** Asks for a theme file, then previews it; a cancelled dialog does nothing. */
+export async function chooseThemeFile(): Promise<void> {
   const path = await open({ multiple: false, directory: false, filters: themeFilters(), title: t('extensions-theme-file-title') });
   if (typeof path === 'string') await installFromFile(path);
 }
 
-/**
- * Starts installing the file at `path` by its kind. Theme files are the only kind the open dialog
- * offers, so any other file goes to the theme preview too, which reports it as not a valid theme.
- */
+/** Install from File…: a native menu at `at` with Files… (plugin or theme files) and Folder… (a plugin folder). */
+export function chooseExtensionFile(at: { x: number; y: number }): Promise<void> {
+  return showContextMenu(
+    [
+      { id: 'ext-install-files', label: t('extensions-install-files'), action: () => chooseInstall(false) },
+      { id: 'ext-install-folder', label: t('extensions-install-folder'), action: () => chooseInstall(true) },
+    ],
+    at,
+  );
+}
+
+/** Asks for a plugin or theme file (`folder`: a plugin folder), then installs it; a cancelled dialog does nothing. */
+async function chooseInstall(folder: boolean): Promise<void> {
+  const title = t(folder ? 'extensions-plugin-folder-title' : 'extensions-plugin-file-title');
+  const path = await open(
+    folder
+      ? { multiple: false, directory: true, title }
+      : { multiple: false, directory: false, title, filters: [{ name: title, extensions: ['wasm', THEME_FILE_EXT.slice(1)] }] },
+  );
+  if (typeof path === 'string') await installFromFile(path);
+}
+
+/** Starts installing `path` by its kind: a theme file takes the theme preview, anything else (a `.wasm`, a folder) is a plugin. */
 export async function installFromFile(path: string): Promise<void> {
-  await previewTheme(path);
+  await (path.endsWith(THEME_FILE_EXT) ? previewTheme(path) : previewPlugin(path));
+}
+
+/** Installs the plugin at `path` at once, or asks first when it replaces an installed one. */
+async function previewPlugin(path: string): Promise<void> {
+  try {
+    const preview = await ipc.call('plugin_preview', { path });
+    if (preview.replaces) pendingPlugin.set({ path, preview });
+    else await installPlugin(path, false);
+  } catch (e) {
+    notify.error(errorInfo(e));
+  }
+}
+
+/** Installs the plugin at `path` (over the installed one when `replace`) and selects it. */
+export async function installPlugin(path: string, replace: boolean): Promise<void> {
+  pendingPlugin.set(null);
+  try {
+    const info = await ipc.call('plugin_install', { path, replace });
+    // The row shows at once; the catalog `plugins://changed` carries puts it in its place.
+    pluginCatalog.update((c) => (c && !c.plugins.some((x) => x.installed.id === info.installed.id) ? { ...c, plugins: [...c.plugins, info] } : c));
+    selectExtension(pluginItem(info.installed.id));
+  } catch (e) {
+    notify.error(errorInfo(e));
+  }
+}
+
+/** Answers the replace question with Cancel. */
+export function dismissPluginReplace(): void {
+  pendingPlugin.set(null);
 }
 
 async function previewTheme(path: string): Promise<void> {

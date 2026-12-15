@@ -132,6 +132,7 @@ function world(opts: { settings?: any; info?: any; dirty?: boolean; handlers?: H
     workspace_local_set: () => null,
     workspace_dirty: () => (opts.dirty ? [REQ] : []),
     template_list: () => ({ workspace: null, items: [], warnings: [] }),
+    plugin_list: () => ({ plugins: [], auth_types: [], functions: [], limits: { timeout_ms: 5000, memory_bytes: 67108864 }, warnings: [] }),
     env_list: () => ({ environments: [], globals: [], active: null, revision: 0 }),
     workspace_relative_path: (a) => a.path,
     item_create: () => [REQ, tree],

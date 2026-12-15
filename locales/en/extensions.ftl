@@ -55,3 +55,40 @@ extensions-template-delete = Delete
 extensions-template-delete-title = Delete “{ $name }”?
 extensions-template-delete-message = The template file moves to the Trash.
 extensions-template-delete-confirm = Delete Template
+
+# Plugins: sidebar section, detail, permission review and install
+extensions-section-plugins = Plugins
+extensions-badge-new = new
+extensions-badge-off = off
+extensions-plugin-subtitle = Plugin · WASM · { $version } · { $file }
+extensions-plugin-remove = Remove
+extensions-plugin-remove-title = Remove “{ $name }”?
+extensions-plugin-remove-body = Sendrook moves the plugin files to the Trash. Requests that use its auth type stop sending until it is installed again.
+extensions-plugin-asks = This plugin asks for
+extensions-plugin-asks-caption = Plugins run in a sandbox with no file or process access. You can change this later.
+extensions-plugin-network = Send requests through Sendrook
+extensions-plugin-variables = Read and write variables
+extensions-plugin-variables-caption = Only variables it creates, prefixed
+extensions-plugin-secrets = Read secret variables
+extensions-plugin-secrets-caption = Values of secret variables in the current environment
+extensions-plugin-decline = Don’t Enable
+extensions-plugin-approve = Approve and Enable
+extensions-plugin-provides = Provides
+extensions-plugin-provides-auth = Auth type “{ $label }”
+extensions-plugin-provides-function = Template function { $name }
+extensions-plugin-provides-importer = Importer “{ $label }”
+extensions-plugin-provides-theme = Theme “{ $name }”
+extensions-plugin-limits = Limits
+extensions-plugin-limits-value = { $seconds } s per call · { $megabytes } MB memory
+extensions-plugin-source = Source
+extensions-plugin-themes = Themes
+extensions-install-files = Files…
+extensions-install-folder = Folder…
+extensions-plugin-file-title = Install Plugin or Theme
+extensions-plugin-folder-title = Install Plugin Folder
+extensions-plugin-replace-title = Replace “{ $name }” { $old } with { $new }?
+extensions-plugin-replace-body = { $widens ->
+    [true] The new version asks for more permissions. Review them before it runs again.
+   *[false] Its permissions stay approved.
+  }
+extensions-plugin-replace = Replace

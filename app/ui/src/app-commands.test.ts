@@ -189,6 +189,7 @@ function backend(w: World, extra: Handlers = {}): Handlers {
     workspace_local_set: () => null,
     workspace_dirty: () => [],
     template_list: () => ({ workspace: null, items: [], warnings: [] }),
+    plugin_list: () => ({ plugins: [], auth_types: [], functions: [], limits: { timeout_ms: 5000, memory_bytes: 67108864 }, warnings: [] }),
     env_list: () => ({ environments: [], globals: [], active: null, revision: 1 }),
     request_get: (a) => ({ request: request(a.id), dirty: false, conflict: null }),
     request_auto_headers: () => [],

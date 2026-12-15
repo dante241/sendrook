@@ -16,7 +16,7 @@
 
 import { fireEvent, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { lastCall } from '../harness';
+import { lastCall, menuItem, menus } from '../harness';
 import {
   DEFAULT_ID,
   FROST_ACTIVE,
@@ -198,6 +198,12 @@ describe('AC-24 gallery', () => {
     resetBackend();
     await openExtensions();
     await fireEvent.click(await find('ext-install'));
+    const menu = await waitFor(() => {
+      const m = menus.at(-1);
+      if (!m) throw new Error('ext-install showed no native menu');
+      return m;
+    });
+    await menuItem(menu, 'ext-install-files').action();
     await dialogShown('open');
     await waitFor(() => expect(callsOf('theme_preview')).toHaveLength(1));
     await find('ext-preview-sheet');
