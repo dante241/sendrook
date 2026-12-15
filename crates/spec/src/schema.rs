@@ -1,6 +1,7 @@
 //! Validation against the official OpenAPI schemas.
 
 use std::collections::BTreeMap;
+use std::ops::Bound;
 use std::sync::OnceLock;
 
 use boon::{Compiler, ErrorKind, InstanceToken, SchemaIndex, Schemas, UrlLoader, ValidationError};
@@ -69,6 +70,10 @@ struct Compiled {
     v31: SchemaIndex,
 }
 
+#[allow(
+    clippy::expect_used,
+    reason = "embedded schemas, compiled in schema::tests"
+)]
 fn compiled() -> &'static Compiled {
     static COMPILED: OnceLock<Compiled> = OnceLock::new();
     COMPILED.get_or_init(|| {
@@ -136,29 +141,26 @@ fn reduce(root: &Value, leaves: &[&ValidationError<'_, '_>]) -> Vec<SchemaIssue>
         kept = leaves.iter().collect();
     }
     let issues: Vec<SchemaIssue> = kept.iter().map(|e| issue(root, e)).collect();
-    let deeper = |p: &str| {
-        issues.iter().any(|i| {
-            i.pointer.len() > p.len()
-                && i.pointer.starts_with(p)
-                && i.pointer[p.len()..].starts_with('/')
-        })
-    };
     let mut by_pointer: BTreeMap<&str, Vec<&SchemaIssue>> = BTreeMap::new();
-    for i in issues.iter().filter(|i| !deeper(&i.pointer)) {
+    for i in &issues {
         by_pointer.entry(&i.pointer).or_default().push(i);
     }
+    // The first pointer sorting at or after `p/` is under `p` when any pointer is.
+    let deeper = |p: &str| {
+        let child = format!("{p}/");
+        by_pointer
+            .range::<str, _>((Bound::Included(child.as_str()), Bound::Unbounded))
+            .next()
+            .is_some_and(|(q, _)| q.starts_with(&child))
+    };
     by_pointer
-        .into_values()
-        .map(|same| {
-            let code = CODES
-                .into_iter()
-                .find(|c| same.iter().any(|i| i.code == *c))
-                .expect("every issue has a listed code");
-            let mut picked = same
-                .iter()
-                .find(|i| i.code == code)
-                .map(|i| (*i).clone())
-                .expect("code was found");
+        .iter()
+        .filter(|(p, _)| !deeper(p))
+        .filter_map(|(_, same)| {
+            let rank = |i: &&&SchemaIssue| CODES.iter().position(|c| *c == i.code);
+            let first = same.iter().min_by_key(|i| rank(i).unwrap_or(CODES.len()))?;
+            let mut picked = SchemaIssue::clone(first);
+            let code = picked.code;
             if matches!(code, "spec.schema_required" | "spec.schema_unknown_field") {
                 let mut props: Vec<&str> = same
                     .iter()
@@ -169,7 +171,7 @@ fn reduce(root: &Value, leaves: &[&ValidationError<'_, '_>]) -> Vec<SchemaIssue>
                 props.dedup();
                 picked.args.insert("property".into(), props.join(", "));
             }
-            picked
+            Some(picked)
         })
         .collect()
 }

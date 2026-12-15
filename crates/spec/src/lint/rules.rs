@@ -284,19 +284,20 @@ fn path_declarations(root: &Value, _: &[OperationRef<'_>]) -> Vec<Found> {
 /// `path-not-ambiguous`: a path matching the same URLs as an earlier one (same segments,
 /// templated where the other is templated), at the later path.
 fn path_not_ambiguous(root: &Value, _: &[OperationRef<'_>]) -> Vec<Found> {
-    let paths: Vec<&String> = path_keys(root).collect();
-    let ambiguous = |a: &str, b: &str| {
-        let (a, b): (Vec<&str>, Vec<&str>) = (a.split('/').collect(), b.split('/').collect());
-        a.len() == b.len()
-            && a.iter()
-                .zip(&b)
-                .all(|(x, y)| x == y || (x.contains('{') && y.contains('{')))
-    };
-    paths
-        .iter()
-        .enumerate()
-        .filter_map(|(i, path)| {
-            let other = paths[..i].iter().find(|other| ambiguous(path, other))?;
+    // Two paths are ambiguous exactly when they agree after every templated segment
+    // becomes `{}`, so the first path of each key is the earlier one a later path matches.
+    let mut first: HashMap<String, &str> = HashMap::new();
+    path_keys(root)
+        .filter_map(|path| {
+            let key = path
+                .split('/')
+                .map(|s| if s.contains('{') { "{}" } else { s })
+                .collect::<Vec<_>>()
+                .join("/");
+            let other = *first.entry(key).or_insert(path);
+            if other == path.as_str() {
+                return None;
+            }
             Some(path_found(
                 "path-not-ambiguous",
                 "spec.path_ambiguous",

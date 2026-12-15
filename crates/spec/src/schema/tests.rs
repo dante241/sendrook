@@ -87,6 +87,42 @@ fn required_properties_of_one_pointer_merge_alphabetically() {
 }
 
 #[test]
+fn leaf_with_a_deeper_leaf_under_its_pointer_is_dropped() {
+    let root = json!({
+        "openapi": "3.0.3",
+        "info": info(),
+        "paths": {"/p": {"get": {
+            "parameters": [{"name": "a", "schema": {"type": 5}}],
+            "responses": {"200": {"description": "ok"}}
+        }}}
+    });
+    let found = validate(&root, Dialect::V30);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].pointer, "/paths/~1p/get/parameters/0/schema/type");
+    assert_eq!(found[0].code, "spec.schema_type");
+}
+
+#[test]
+fn property_required_by_several_branches_is_listed_once() {
+    // Each security scheme branch requires `type`, so `type` comes from several leaves.
+    let root = json!({
+        "openapi": "3.0.3",
+        "info": info(),
+        "paths": {},
+        "components": {"securitySchemes": {"a": {}}}
+    });
+    assert_one(
+        &validate(&root, Dialect::V30),
+        "/components/securitySchemes/a",
+        "spec.schema_required",
+        &[(
+            "property",
+            "flows, in, name, openIdConnectUrl, scheme, type",
+        )],
+    );
+}
+
+#[test]
 fn v31_unknown_schema_type_is_one_issue() {
     let root = json!({
         "openapi": "3.1.0",
