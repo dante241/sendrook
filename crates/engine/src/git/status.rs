@@ -17,6 +17,5 @@ impl Engine {
 
 impl GitState {
     /// Asks for the status to be read again and sent to subscribers when it changed.
-    #[expect(dead_code)]
     pub(crate) fn request_refresh(self: &Arc<Self>) {}
 }

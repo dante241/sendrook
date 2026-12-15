@@ -83,7 +83,6 @@ impl GitState {
 impl Engine {
     /// The Git command line of this engine; `git.not_installed` when it does not run.
     /// Blocking: resolving the `PATH` and the first availability check run processes.
-    #[expect(dead_code)]
     pub(crate) fn git_cli(&self) -> Result<Cli, EngineError> {
         let cli = cli(&self.shared);
         if *self.git.available.get_or_init(|| cli.available()) {
@@ -154,7 +153,6 @@ pub(crate) fn program(shared: &EngineShared) -> PathBuf {
 }
 
 /// The Git command line of `shared`'s options. Blocking (see [`program`]).
-#[expect(dead_code)]
 pub(crate) fn cli(shared: &EngineShared) -> Cli {
     let path = shared.command_path();
     let program = program_in(shared, path.as_deref());
