@@ -99,9 +99,9 @@ describe('Settings › Appearance › Theme', () => {
     expect(savedTheme() ?? null).toBeNull();
   });
 
-  it('shows the default theme when the saved one is no longer installed', async () => {
-    await appearance(catalog([DEFAULT, NORD]), stored({ color_theme: 'file:gone' }));
-    expect(select('settings-color-theme').value).toBe(DEFAULT.id);
+  it('shows the theme the engine reports in use, not the saved id', async () => {
+    await appearance(catalog([DEFAULT, NORD], active(NORD)), stored({ color_theme: 'file:gone' }));
+    expect(select('settings-color-theme').value).toBe(NORD.id);
   });
 
   it('Manage… opens the Extensions window on its themes', async () => {
@@ -130,5 +130,11 @@ describe('Settings › Appearance › Theme', () => {
     await appearance(catalog([DEFAULT, NORD]));
     await emitEvent('themes://changed', catalog([DEFAULT, NORD, FROST]));
     await waitFor(() => expect(names()).toEqual(['Sendrook Default', 'Nord', 'Frost']));
+  });
+
+  it('follows the theme in use when the engine reports a new one', async () => {
+    await appearance(catalog([DEFAULT, NORD]));
+    await emitEvent('themes://changed', catalog([DEFAULT, NORD], active(NORD)));
+    await waitFor(() => expect(select('settings-color-theme').value).toBe(NORD.id));
   });
 });

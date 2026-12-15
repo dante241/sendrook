@@ -86,7 +86,7 @@
   import { formatDay, formatSize } from '../../i18n/format';
   import { errorInfo, ipc } from '../../ipc';
   import { settings, type UserSettings } from '../../stores/settings';
-  import { THEMES_CHANGED } from '../../styles/window-look';
+  import { DEFAULT_COLOR_THEME, THEMES_CHANGED } from '../../styles/window-look';
   import { notify } from '../../stores/notify';
   import Alert from '../../ui/Alert.svelte';
   import Icon from '../../ui/Icon.svelte';
@@ -108,8 +108,6 @@
   const uid = $props.id();
   const MIB = 1024 * 1024;
   const THEMES: Theme[] = ['System', 'Light', 'Dark'];
-  /** The built-in color theme, used when the settings name none (`color_theme` unset). */
-  const DEFAULT_COLOR_THEME = 'builtin:sendrook-default';
   const FILE_CHANGE: FileChangePolicy[] = ['ask', 'keep_mine', 'reload_if_clean'];
   /** The engine's own defaults, for settings this machine leaves unset. */
   const DEFAULT_MAX_REDIRECTS = 10;
@@ -156,11 +154,6 @@
       stop?.();
     };
   });
-
-  /** The color theme shown as picked: the saved one while installed, else the default the engine falls back to. */
-  function pickedTheme(saved: string | null | undefined): string {
-    return saved && catalog?.themes.some((theme) => theme.id === saved) ? saved : DEFAULT_COLOR_THEME;
-  }
 
   /** Saves the picked color theme; the default one is saved as no theme at all. */
   function setColorTheme(id: string) {
@@ -468,7 +461,7 @@
               <span class="theme-pick">
                 <PopUp
                   testid="settings-color-theme"
-                  value={pickedTheme(s.color_theme)}
+                  value={catalog?.active.info.id ?? ''}
                   options={(catalog?.themes ?? []).map((theme) => ({ value: theme.id, label: theme.name }))}
                   aria-labelledby="{uid}-color-theme"
                   onchange={setColorTheme}

@@ -16,12 +16,12 @@
     themeCatalog,
     themeItem,
   } from '../../stores/extensions';
+  import { DEFAULT_COLOR_THEME } from '../../styles/window-look';
   import Button from '../../ui/Button.svelte';
   import Empty from '../../ui/Empty.svelte';
   import IconTile from '../../ui/IconTile.svelte';
 
   /** The built-in Default's dot is half light, half dark in every mode, as the artboard draws it. */
-  const DEFAULT_ID = 'builtin:sendrook-default';
   const DEFAULT_DOT = 'linear-gradient(90deg, #ffffff 50%, #222222 50%)';
 
   const uid = $props.id();
@@ -30,7 +30,7 @@
   const themes = $derived($themeCatalog?.themes ?? []);
   const templates = $derived($templateList);
 
-  const dot = (info: ThemeInfo) => (info.id === DEFAULT_ID ? DEFAULT_DOT : (info.swatch.main ?? info.swatch.side ?? undefined));
+  const dot = (info: ThemeInfo) => (info.id === DEFAULT_COLOR_THEME ? DEFAULT_DOT : (info.swatch.main ?? info.swatch.side ?? undefined));
 
   async function keydown(e: KeyboardEvent) {
     const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;

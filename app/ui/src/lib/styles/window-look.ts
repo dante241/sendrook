@@ -6,6 +6,9 @@ import { parseColor } from './color';
 /** Backend event carrying the theme catalog (with the theme in use) whenever it changes. */
 export const THEMES_CHANGED = 'themes://changed';
 
+/** The built-in color theme the engine uses when the settings name none (`color_theme` unset). */
+export const DEFAULT_COLOR_THEME = 'builtin:sendrook-default';
+
 /** Theme colours left to the token sheet when the system asks for more contrast. */
 const SOFT_KEYS = new Set(['fg-2', 'fg-3', 'fg-ph', 'sep', 'bg-sidebar']);
 
