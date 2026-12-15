@@ -68,6 +68,11 @@ python3 tools/fidelity/compare.py --evidence agents/planning/sendrook/phases/M9B
 === responsive
 node tools/fidelity/responsive.js --check --evidence agents/planning/sendrook/phases/M9B-mock-server/evidence/responsive
 
+=== responsive-mock-screens
+n=$(rg -c '^\| apidesign(-vi|-docs|-mock|-mock-vi)? \| [0-9]+×[0-9]+ \| 0 \|' agents/planning/sendrook/phases/M9B-mock-server/evidence/responsive/REPORT.md)
+echo "rows with 0 findings: $n (want 15: 5 screens x 3 sizes)"
+test "$n" -eq 15
+
 === no-m9-phase-masks
 ! rg -q '"phase": "M9' tools/fidelity/screens.json
 
@@ -75,7 +80,7 @@ node tools/fidelity/responsive.js --check --evidence agents/planning/sendrook/ph
 python3 -c 'import json; p = {x["id"]: x for x in json.load(open("tools/fidelity/screens.json"))}; e = [x for i in ("apidesign-light", "apidesign-dark") for x in p[i].get("exempt", [])]; r = [sorted(g["name"] for g in p[i]["regions"]) for i in ("apidesign-light", "apidesign-dark")]; print(len(e), r); assert not e, "no exempt area left"; assert all(len(x) == 7 for x in r), "seven regions per pair"'
 
 === lock-no-new-names
-added=$(git diff dfa54b0f57f62afddadd56ab5422ef16ce1f83a6 -- Cargo.lock | rg '^\+name = ' | sort | tr -d '\n')
+added=$(git diff dfa54b0f57f62afddadd56ab5422ef16ce1f83a6 -- Cargo.lock | { rg '^\+name = ' || true; } | sort | tr -d '\n')
 echo "added: $added"
 test -z "$added"
 
@@ -107,10 +112,13 @@ git diff --quiet dfa54b0f57f62afddadd56ab5422ef16ce1f83a6 -- app/src-tauri/Cargo
 rg -q 'CURRENT_FORMAT_VERSION: u32 = 10\b' crates/model/src
 
 === no-matcher-copy
-! rg -q '^\s*(pub(\(crate\))? )?fn (segments|is_param|matches|server_path)\b' crates/engine/src
+! rg -q '^\s*(pub(\(crate\))? )?(fn (segments|is_param|matches|server_path)\b|const MEDIA_FALLBACKS\b)' crates/engine/src/assertions
 
-=== app-binds-loopback
-! rg -n 'host:\s*[a-z_]*\.host|"0\.0\.0\.0"' app/src-tauri/src/commands/mock.rs
+=== mock-binds-loopback
+rc=0
+rg -n 'UNSPECIFIED|0\.0\.0\.0|"::"|\bhost:' crates/model/src/mock.rs crates/engine/src/mock.rs crates/engine/src/mock crates/cli/src/mock.rs app/src-tauri/src/commands/mock.rs || rc=$?
+echo "rg exit $rc (1 = no match in every mock file; 2 = a file is missing)"
+test "$rc" -eq 1
 
 === import-goldens-unchanged
 git diff --quiet dfa54b0f57f62afddadd56ab5422ef16ce1f83a6 -- crates/import/tests/fixtures

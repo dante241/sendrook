@@ -3,9 +3,9 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: planning
+status: planned
 active_phase: "M9B"
-next_action: plan-phase
+next_action: execute-phase
 next_phases: ["M9B","M10"]
 progress:
   total_phases: 25
@@ -106,7 +106,7 @@ Last activity: 2026-12-15 — M9A ship: 3 reviewer + tester → converge 1 (T28�
 Stopped at: M8B shipped có điều kiện (ROADMAP [x]); tiếp M9 plan --auto. Bẫy mới (M8B): cổng chạy cả workspace có thể chập chờn — `listen` Tauri treo (harness phải xác nhận listener sống), frame fixture phải `eventually`; verify lib test của `sendrook-soap` cần `--all-features` (không thì lọc 0 test vẫn xanh). Bẫy cũ: `engine_ready limit` tính cả task đang chạy; agent sửa test có thể ghi đè evidence phase cũ (`responsive.js` mặc định ghi M4R) — luôn truyền `--evidence`; `prettier --write` không có config đổi nháy đơn → kép, chỉ format dòng mình sửa.
 Chế độ (user, 2026-12-14): chạy `--all --auto` tới hết ROADMAP; điểm không tự quyết → subagent model/thinking cao hơn; vẫn không được → ghi `USER-REVIEW.md`. Chạy song song tối đa (review ship cùng lúc với gate, research phase sau sớm) để user không phải chờ.
 Chế độ (user, 2026-12-14 trong M8B plan): xong M8B thì chạy tiếp mọi phase còn lại (`--all --auto`), không dừng hỏi.
-Next: M9B plan --auto: scout-engine + scout-ui done (`phases/M9B-mock-server/research/`); WriterM9B drafting CONTEXT+PLAN+GATE (D1–D10 auto-decided) → plan-review 4 lens → phase_gate plan → go → ship → M10…
+Next: M9B go — engine_plan + brief `.cache/ckit/m9b-dev-brief.md` → dispatch (T1 first; lanes engine T2–T10, app T11–T17) → TZ → ship → M10…
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
      trước khi code tiếp: `codegraph query "<symbol>"` / `xd://mcp__codebase_memory_mcp_search_graph`
