@@ -38,6 +38,7 @@ mod history;
 mod import;
 mod items;
 mod m10;
+mod m11a;
 mod m5b;
 mod m5c;
 mod m6a;

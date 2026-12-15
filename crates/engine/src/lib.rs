@@ -51,6 +51,8 @@ mod soap;
 mod source;
 mod spec;
 mod spec_sync;
+pub mod templates;
+pub mod themes;
 pub mod transform;
 mod trust;
 mod undo;
@@ -149,6 +151,17 @@ pub struct SharedOptions {
     pub git_env: Vec<(String, String)>,
 }
 
+impl SharedOptions {
+    /// Folder of the settings file (the theme store lives under it); `None` when the
+    /// settings stay in memory.
+    pub fn settings_dir(&self) -> Option<PathBuf> {
+        self.settings_path
+            .as_deref()
+            .and_then(Path::parent)
+            .map(Path::to_path_buf)
+    }
+}
+
 impl Default for SharedOptions {
     fn default() -> Self {
         SharedOptions {
@@ -210,6 +223,8 @@ pub struct EngineShared {
     pub(crate) data_dir_notice: std::sync::Mutex<Option<sendrook_model::DataDirNotice>>,
     /// Threads running script jobs, started by the first send that has scripts.
     pub(crate) script_pool: std::sync::OnceLock<sendrook_script::Pool>,
+    /// Colour themes and the theme in use.
+    pub(crate) themes: themes::ThemeRegistry,
 }
 
 impl EngineShared {
@@ -271,6 +286,7 @@ impl EngineShared {
             data_dir_warnings: startup.warnings,
             data_dir_notice: std::sync::Mutex::new(startup.notice),
             script_pool: std::sync::OnceLock::new(),
+            themes: themes::ThemeRegistry::default(),
         }))
     }
 
@@ -334,6 +350,11 @@ pub struct Engine {
     spec_events: broadcast::Sender<sendrook_model::SpecChanged>,
     /// Path → revision of the spec files this engine wrote, so the watcher skips them.
     spec_seen: Arc<std::sync::Mutex<std::collections::BTreeMap<String, String>>>,
+    /// Template files changed ([`Engine::subscribe_templates`]).
+    template_events: broadcast::Sender<sendrook_model::TemplatesChanged>,
+    /// Path → revision of the template files this engine wrote last (`None` = the
+    /// engine removed or renamed it away), so the watcher skips them.
+    template_seen: Arc<std::sync::Mutex<std::collections::BTreeMap<String, Option<String>>>>,
     /// Running mock servers and their events.
     mocks: Arc<mock::MockState>,
     /// Source control status, its subscribers and the Git operations running.
@@ -476,6 +497,8 @@ impl Engine {
             live_sessions: session::Registry::default(),
             spec_events: broadcast::channel(16).0,
             spec_seen: Arc::default(),
+            template_events: broadcast::channel(16).0,
+            template_seen: Arc::default(),
             mocks: Arc::default(),
         }
     }
@@ -503,9 +526,21 @@ impl Engine {
             live_sessions: self.live_sessions.clone(),
             spec_events: self.spec_events.clone(),
             spec_seen: Arc::clone(&self.spec_seen),
+            template_events: self.template_events.clone(),
+            template_seen: Arc::clone(&self.template_seen),
             mocks: Arc::clone(&self.mocks),
             git: Arc::clone(&self.git),
         }
+    }
+
+    /// Records that this engine left the template file `path` at `revision` (`None` =
+    /// absent), so the watcher does not report it.
+    #[expect(dead_code)]
+    pub(crate) fn note_template_write(&self, path: &str, revision: Option<String>) {
+        self.template_seen
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(path.to_owned(), revision);
     }
 
     pub fn shared(&self) -> &Arc<EngineShared> {

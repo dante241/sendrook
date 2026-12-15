@@ -15,6 +15,7 @@ mod support;
 mod cancel;
 mod dialect_ipc;
 mod export;
+mod extensions_ipc;
 mod gate;
 mod git_ipc;
 mod load;

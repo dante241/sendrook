@@ -111,3 +111,7 @@ mod spec_store;
 #[cfg(feature = "fixture")]
 mod spec_sync;
 mod targets;
+mod templates_api;
+mod templates_support;
+mod templates_watch;
+mod themes_store;

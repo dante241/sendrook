@@ -412,6 +412,26 @@ pub enum EngineError {
     /// `missing` fields still have no side chosen.
     #[error("Choose a side for every field first ({missing} left).")]
     GitResolveIncomplete { missing: usize },
+    #[error("The theme file is not valid JSON (line {line}, column {column}).")]
+    ColorThemeSyntax { line: u64, column: u64 },
+    #[error("This theme file uses an unsupported format: {schema}.")]
+    ColorThemeSchemaUnsupported { schema: String },
+    #[error("The theme file has no name.")]
+    ColorThemeNameMissing,
+    #[error("The theme file has neither a light nor a dark version.")]
+    ColorThemeNoVariant,
+    #[error("The theme file is too large ({bytes} bytes, at most {max}).")]
+    ColorThemeTooLarge { bytes: u64, max: u64 },
+    #[error("Theme {id} is not installed.")]
+    ColorThemeNotFound { id: String },
+    #[error("Built-in themes cannot be removed.")]
+    ColorThemeBuiltinReadonly { id: String },
+    #[error("Themes cannot be installed: there is no settings folder.")]
+    ColorThemeNoStore,
+    #[error("{path} is a snippet, not a request template.")]
+    TemplateNotRequest { path: String },
+    #[error("Snippet {path} has no headers to insert.")]
+    TemplateNoHeaders { path: String },
 }
 
 /// The `kind` arg of a refused or skipped GraphQL subscription (not a `RequestKind`).
@@ -705,6 +725,22 @@ pub const ERROR_CODES: &[&str] = &[
     "git.read_failed",
     "git.not_conflicted",
     "git.resolve_incomplete",
+    "color_theme.syntax",
+    "color_theme.schema_unsupported",
+    "color_theme.name_missing",
+    "color_theme.no_variant",
+    "color_theme.too_large",
+    "color_theme.not_found",
+    "color_theme.builtin_readonly",
+    "color_theme.no_store",
+    "request_template.not_found",
+    "request_template.path_invalid",
+    "request_template.exists",
+    "request_template.name_invalid",
+    "request_template.snippet_empty",
+    "request_template.not_request",
+    "request_template.no_headers",
+    "request_template.parse",
 ];
 
 /// Every `Diagnostic` code (warnings) produced by the model, workspace, import and engine.
@@ -831,6 +867,14 @@ pub const WARNING_CODES: &[&str] = &[
     "spec.sync_undo_stale",
     "mock.example_skipped",
     "workspace.git_conflict",
+    "color_theme.unknown_key",
+    "color_theme.invalid_color",
+    "color_theme.invalid_font",
+    "color_theme.low_contrast",
+    "color_theme.missing",
+    "color_theme.file_skipped",
+    "request_template.parse",
+    "request_template.credential_dropped",
 ];
 
 impl EngineError {
@@ -1017,6 +1061,16 @@ impl EngineError {
             Self::GitReadFailed { .. } => "git.read_failed",
             Self::GitNotConflicted { .. } => "git.not_conflicted",
             Self::GitResolveIncomplete { .. } => "git.resolve_incomplete",
+            Self::ColorThemeSyntax { .. } => "color_theme.syntax",
+            Self::ColorThemeSchemaUnsupported { .. } => "color_theme.schema_unsupported",
+            Self::ColorThemeNameMissing => "color_theme.name_missing",
+            Self::ColorThemeNoVariant => "color_theme.no_variant",
+            Self::ColorThemeTooLarge { .. } => "color_theme.too_large",
+            Self::ColorThemeNotFound { .. } => "color_theme.not_found",
+            Self::ColorThemeBuiltinReadonly { .. } => "color_theme.builtin_readonly",
+            Self::ColorThemeNoStore => "color_theme.no_store",
+            Self::TemplateNotRequest { .. } => "request_template.not_request",
+            Self::TemplateNoHeaders { .. } => "request_template.no_headers",
         }
     }
 
@@ -1048,6 +1102,19 @@ impl EngineError {
             Self::GitNoUpstream { branch } => vec![("branch", branch.clone())],
             Self::GitNotConflicted { path } => vec![("path", path.clone())],
             Self::GitResolveIncomplete { missing } => vec![("missing", missing.to_string())],
+            Self::ColorThemeSyntax { line, column } => {
+                vec![("line", line.to_string()), ("column", column.to_string())]
+            }
+            Self::ColorThemeSchemaUnsupported { schema } => vec![("schema", schema.clone())],
+            Self::ColorThemeTooLarge { bytes, max } => {
+                vec![("bytes", bytes.to_string()), ("max", max.to_string())]
+            }
+            Self::ColorThemeNotFound { id } | Self::ColorThemeBuiltinReadonly { id } => {
+                vec![("id", id.clone())]
+            }
+            Self::TemplateNotRequest { path } | Self::TemplateNoHeaders { path } => {
+                vec![("path", path.clone())]
+            }
             Self::Runtime(e) => vec![("message", e.to_string())],
             Self::Internal(message) => vec![("message", message.clone())],
             Self::PathOutside { path } => vec![("path", path.display().to_string())],
@@ -1329,6 +1396,9 @@ impl EngineError {
             | Self::GitEmptyMessage
             | Self::GitIdentityMissing
             | Self::GitCancelled
+            | Self::ColorThemeNameMissing
+            | Self::ColorThemeNoVariant
+            | Self::ColorThemeNoStore
             | Self::HistoryIo(_) => vec![],
         };
         pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()

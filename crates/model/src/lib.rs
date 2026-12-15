@@ -3,6 +3,7 @@
 
 mod assertions;
 mod auth;
+mod color_theme;
 mod console;
 mod desktop;
 mod diagnostic;
@@ -25,6 +26,7 @@ mod run;
 mod scripts;
 mod settings;
 mod spec;
+mod templates;
 mod tree;
 mod user;
 mod vars;
@@ -41,6 +43,10 @@ pub use auth::{
     ApiKeyAuth, Auth, AuthPlacement, AwsSigV4Auth, BasicAuth, BearerAuth, DigestAlgorithm,
     DigestAuth, InheritedAuth, JwtAlgorithm, JwtAuth, OAuth1Auth, OAuth1Method, OAuth1Placement,
     OAuth2Auth, OAuth2ClientAuth, OAuth2Flow, OAuth2Grant, SecretScope, TokenInfo, WireAuth,
+};
+pub use color_theme::{
+    ActiveTheme, THEME_SCHEMA, ThemeCatalog, ThemeDef, ThemeFonts, ThemeInfo, ThemePreview,
+    ThemeRemoved, ThemeSource, ThemeSwatch, ThemeVariant, effective_mode,
 };
 pub use console::{
     ConsoleChanged, ConsoleEntry, ConsoleFilter, ConsoleLevel, ConsoleOutcome, ConsolePreview,
@@ -119,6 +125,10 @@ pub use spec::{
     ApiDesignOpen, DocBody, DocOperation, DocParam, DocResponse, DocServer, DocTag, SpecChanged,
     SpecDoc, SpecEntry, SpecLink, SpecLint, SpecProblem, SpecSeverity, SpecText, SyncAdd,
     SyncConflict, SyncGroup, SyncMove, SyncOrphan, SyncPlan, SyncReport, SyncUndone, SyncUpdate,
+};
+pub use templates::{
+    SnippetDef, TemplateContent, TemplateInfo, TemplateKind, TemplateList, TemplateSaved,
+    TemplatesChanged,
 };
 pub use tree::{
     ConflictChoice, ConflictKind, DeleteReceipt, EnvDeleteReceipt, ExampleDeleteReceipt,

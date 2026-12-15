@@ -834,3 +834,305 @@ fn ac01_e_m10_codes_args_and_sentences() {
         }
     }
 }
+
+// ---- AC-01.e: colour theme and template codes ----
+
+/// Colour theme and template error codes, their arguments and the exact English sentence.
+const THEME_TEMPLATE_ERROR_CODES: &[(&str, &[&str], &str)] = &[
+    (
+        "color_theme.syntax",
+        &["line", "column"],
+        "The theme file is not valid JSON (line { $line }, column { $column }).",
+    ),
+    (
+        "color_theme.schema_unsupported",
+        &["schema"],
+        "This theme file uses an unsupported format: { $schema }.",
+    ),
+    (
+        "color_theme.name_missing",
+        &[],
+        "The theme file has no name.",
+    ),
+    (
+        "color_theme.no_variant",
+        &[],
+        "The theme file has neither a light nor a dark version.",
+    ),
+    (
+        "color_theme.too_large",
+        &["bytes", "max"],
+        "The theme file is too large ({ $bytes } bytes, at most { $max }).",
+    ),
+    (
+        "color_theme.not_found",
+        &["id"],
+        "Theme { $id } is not installed.",
+    ),
+    (
+        "color_theme.builtin_readonly",
+        &["id"],
+        "Built-in themes cannot be removed.",
+    ),
+    (
+        "color_theme.no_store",
+        &[],
+        "Themes cannot be installed: there is no settings folder.",
+    ),
+    (
+        "request_template.not_found",
+        &["path"],
+        "Template { $path } does not exist.",
+    ),
+    (
+        "request_template.path_invalid",
+        &["path"],
+        "{ $path } is not a template file in this workspace.",
+    ),
+    (
+        "request_template.exists",
+        &["name"],
+        "A template named “{ $name }” already exists.",
+    ),
+    (
+        "request_template.name_invalid",
+        &["name"],
+        "“{ $name }” cannot be used as a template name.",
+    ),
+    (
+        "request_template.snippet_empty",
+        &["name"],
+        "Snippet “{ $name }” has no headers and no body.",
+    ),
+    (
+        "request_template.not_request",
+        &["path"],
+        "{ $path } is a snippet, not a request template.",
+    ),
+    (
+        "request_template.no_headers",
+        &["path"],
+        "Snippet { $path } has no headers to insert.",
+    ),
+    (
+        "request_template.parse",
+        &["path"],
+        "Template { $path } could not be read.",
+    ),
+];
+
+/// Colour theme and template warning codes, their arguments and the exact English sentence.
+const THEME_TEMPLATE_WARNING_CODES: &[(&str, &[&str], &str)] = &[
+    (
+        "color_theme.unknown_key",
+        &["variant", "key"],
+        "Unknown colour “{ $key }” in the { $variant } version was ignored.",
+    ),
+    (
+        "color_theme.invalid_color",
+        &["variant", "key", "value"],
+        "Colour “{ $key }” in the { $variant } version is not valid ({ $value }) and was ignored.",
+    ),
+    (
+        "color_theme.invalid_font",
+        &["variant", "key"],
+        "Font “{ $key }” in the { $variant } version is not valid and was ignored.",
+    ),
+    (
+        "color_theme.low_contrast",
+        &["variant", "pair", "ratio"],
+        "Text may be hard to read in the { $variant } version ({ $pair }, contrast { $ratio }:1).",
+    ),
+    (
+        "color_theme.missing",
+        &["id"],
+        "The chosen theme { $id } is missing or invalid; Sendrook Default is used.",
+    ),
+    (
+        "color_theme.file_skipped",
+        &["file"],
+        "Theme file { $file } could not be read and was skipped.",
+    ),
+    (
+        "request_template.parse",
+        &["path"],
+        "Template { $path } could not be read.",
+    ),
+    (
+        "request_template.credential_dropped",
+        &["location"],
+        "The value of { $location } was left out of the template.",
+    ),
+];
+
+#[test]
+fn ac01_e_m11a_codes_args_and_sentences() {
+    use sendrook_engine::EngineError as E;
+    use sendrook_workspace::WorkspaceError as W;
+    let template = "templates/paginated-get.req.yaml";
+    let workspace = [
+        (
+            W::TemplateNotFound {
+                path: template.into(),
+            },
+            vec![("path", template)],
+        ),
+        (
+            W::TemplatePathInvalid {
+                path: "orders/create.req.yaml".into(),
+            },
+            vec![("path", "orders/create.req.yaml")],
+        ),
+        (
+            W::TemplateExists {
+                name: "Paginated GET".into(),
+            },
+            vec![("name", "Paginated GET")],
+        ),
+        (
+            W::TemplateNameInvalid { name: "..".into() },
+            vec![("name", "..")],
+        ),
+        (
+            W::TemplateSnippetEmpty {
+                name: "Empty".into(),
+            },
+            vec![("name", "Empty")],
+        ),
+        (
+            W::TemplateParse {
+                path: template.into(),
+            },
+            vec![("path", template)],
+        ),
+    ];
+    let mut errors = vec![
+        (
+            E::ColorThemeSyntax {
+                line: 3,
+                column: 14,
+            },
+            vec![("line", "3"), ("column", "14")],
+        ),
+        (
+            E::ColorThemeSchemaUnsupported {
+                schema: "sendrook.theme/9".into(),
+            },
+            vec![("schema", "sendrook.theme/9")],
+        ),
+        (E::ColorThemeNameMissing, vec![]),
+        (E::ColorThemeNoVariant, vec![]),
+        (
+            E::ColorThemeTooLarge {
+                bytes: 70_000,
+                max: 65_536,
+            },
+            vec![("bytes", "70000"), ("max", "65536")],
+        ),
+        (
+            E::ColorThemeNotFound {
+                id: "file:frost".into(),
+            },
+            vec![("id", "file:frost")],
+        ),
+        (
+            E::ColorThemeBuiltinReadonly {
+                id: "builtin:nord".into(),
+            },
+            vec![("id", "builtin:nord")],
+        ),
+        (E::ColorThemeNoStore, vec![]),
+        (
+            E::TemplateNotRequest {
+                path: "templates/auth.snippet.yaml".into(),
+            },
+            vec![("path", "templates/auth.snippet.yaml")],
+        ),
+        (
+            E::TemplateNoHeaders {
+                path: "templates/body.snippet.yaml".into(),
+            },
+            vec![("path", "templates/body.snippet.yaml")],
+        ),
+    ];
+    for (error, expected) in workspace {
+        // The workspace error answers the same code and args on its own and inside the engine error.
+        let code = error.code();
+        let args = error.args();
+        let wrapped = E::from(error);
+        assert_eq!(wrapped.code(), code);
+        assert_eq!(wrapped.args(), args);
+        errors.push((wrapped, expected));
+    }
+
+    let stated = |code: &str| {
+        THEME_TEMPLATE_ERROR_CODES
+            .iter()
+            .find(|(c, _, _)| *c == code)
+            .map(|(_, names, _)| *names)
+    };
+    let mut seen = BTreeSet::new();
+    for (error, expected) in &errors {
+        let code = error.code();
+        let names = stated(code).unwrap_or_else(|| panic!("unexpected code {code}"));
+        assert!(seen.insert(code), "{code} returned twice");
+        let args = error.args();
+        assert_eq!(
+            args.keys().map(String::as_str).collect::<BTreeSet<_>>(),
+            names.iter().copied().collect::<BTreeSet<_>>(),
+            "{code} args"
+        );
+        for (key, value) in expected {
+            assert_eq!(
+                args.get(*key).map(String::as_str),
+                Some(*value),
+                "{code} {key}: {args:?}"
+            );
+        }
+    }
+    assert_eq!(seen.len(), THEME_TEMPLATE_ERROR_CODES.len());
+
+    for (code, _, _) in THEME_TEMPLATE_ERROR_CODES {
+        assert!(ERROR_CODES.contains(code), "ERROR_CODES lacks {code}");
+    }
+    for (code, _, _) in THEME_TEMPLATE_WARNING_CODES {
+        assert!(WARNING_CODES.contains(code), "WARNING_CODES lacks {code}");
+    }
+
+    let en = errors_ftl("en");
+    let vi = errors_ftl("vi");
+    for (code, names, english) in THEME_TEMPLATE_ERROR_CODES
+        .iter()
+        .chain(THEME_TEMPLATE_WARNING_CODES)
+    {
+        let line = sentence(&en, code);
+        assert_eq!(line, *english, "en {code}");
+        let used: BTreeSet<&str> = names
+            .iter()
+            .copied()
+            .filter(|name| !SENTENCE_UNUSED_ARGS.contains(&(*code, *name)))
+            .collect();
+        assert_eq!(variables(line), used, "en {code} variables");
+        let local = sentence(&vi, code);
+        assert!(!local.is_empty(), "vi {code} is empty");
+        assert_ne!(local, *english, "vi {code} is the English sentence");
+        assert!(!local.contains('—'), "vi {code} has em dash: {local}");
+        assert_eq!(variables(local), used, "vi {code} variables");
+    }
+}
+
+/// Stated args that the contract's English sentence does not show.
+const SENTENCE_UNUSED_ARGS: &[(&str, &str)] = &[("color_theme.builtin_readonly", "id")];
+
+/// The `$name` variables of a Fluent message value.
+fn variables(line: &str) -> BTreeSet<&str> {
+    line.split('$')
+        .skip(1)
+        .map(|rest| {
+            let end = rest
+                .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == '-'))
+                .unwrap_or(rest.len());
+            &rest[..end]
+        })
+        .collect()
+}

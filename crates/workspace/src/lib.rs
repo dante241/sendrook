@@ -4,12 +4,17 @@
 pub mod conflict;
 mod slug;
 pub mod specs;
+pub mod templates;
 mod trash;
 mod watch;
 
 pub use specs::{
     SPEC_FILE_LIMIT, SPECS_DIR, SpecFile, create_spec, is_spec_file, list_specs, read_spec,
     rename_spec, spec_revision, trash_spec, write_spec,
+};
+pub use templates::{
+    REQUEST_TEMPLATE_EXT, SNIPPET_EXT, TEMPLATES_DIR, is_template_file, list_templates,
+    read_template, rename_template, template_revision, trash_template, write_template,
 };
 pub use trash::{OsTrash, TrashBin};
 pub use watch::{WatchHandle, watch};
@@ -98,6 +103,18 @@ pub enum WorkspaceError {
     SpecTooLarge { bytes: u64, max: u64 },
     #[error("{path} is not UTF-8 text")]
     SpecNotUtf8 { path: String },
+    #[error("Template {path} does not exist.")]
+    TemplateNotFound { path: String },
+    #[error("{path} is not a template file in this workspace.")]
+    TemplatePathInvalid { path: String },
+    #[error("A template named “{name}” already exists.")]
+    TemplateExists { name: String },
+    #[error("“{name}” cannot be used as a template name.")]
+    TemplateNameInvalid { name: String },
+    #[error("Snippet “{name}” has no headers and no body.")]
+    TemplateSnippetEmpty { name: String },
+    #[error("Template {path} could not be read.")]
+    TemplateParse { path: String },
 }
 
 impl WorkspaceError {
@@ -114,6 +131,12 @@ impl WorkspaceError {
             Self::SpecChangedOnDisk { .. } => "spec.changed_on_disk",
             Self::SpecTooLarge { .. } => "spec.too_large",
             Self::SpecNotUtf8 { .. } => "spec.not_utf8",
+            Self::TemplateNotFound { .. } => "request_template.not_found",
+            Self::TemplatePathInvalid { .. } => "request_template.path_invalid",
+            Self::TemplateExists { .. } => "request_template.exists",
+            Self::TemplateNameInvalid { .. } => "request_template.name_invalid",
+            Self::TemplateSnippetEmpty { .. } => "request_template.snippet_empty",
+            Self::TemplateParse { .. } => "request_template.parse",
         }
     }
 
@@ -148,7 +171,13 @@ impl WorkspaceError {
             | Self::SpecPathInvalid { path }
             | Self::SpecExists { path }
             | Self::SpecChangedOnDisk { path }
-            | Self::SpecNotUtf8 { path } => vec![("path", path.clone())],
+            | Self::SpecNotUtf8 { path }
+            | Self::TemplateNotFound { path }
+            | Self::TemplatePathInvalid { path }
+            | Self::TemplateParse { path } => vec![("path", path.clone())],
+            Self::TemplateExists { name }
+            | Self::TemplateNameInvalid { name }
+            | Self::TemplateSnippetEmpty { name } => vec![("name", name.clone())],
             Self::SpecTooLarge { bytes, max } => {
                 vec![("bytes", bytes.to_string()), ("max", max.to_string())]
             }

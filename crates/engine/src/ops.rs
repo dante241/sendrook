@@ -348,7 +348,7 @@ fn insert(
 /// Gives the node and everything under it fresh ids; the node is renamed `name`.
 /// Each request's (old, new) id is added to `renewed`. The copies drop their spec
 /// links: a copy is not synced with the spec.
-fn renew(node: &mut Node, name: &str, renewed: &mut Vec<(Id, Id)>) -> Id {
+pub(crate) fn renew(node: &mut Node, name: &str, renewed: &mut Vec<(Id, Id)>) -> Id {
     let id = Id::new();
     match node {
         Node::Collection(c) => {
@@ -620,7 +620,7 @@ impl Engine {
             .map(|tree| (id, tree))
     }
 
-    async fn insert_node(
+    pub(crate) async fn insert_node(
         &self,
         parent: ParentRef,
         index: Option<usize>,

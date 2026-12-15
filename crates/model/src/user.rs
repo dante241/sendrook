@@ -15,6 +15,10 @@ pub struct UserSettings {
     /// `None` = follow the system locale.
     pub language: Option<String>,
     pub theme: Theme,
+    /// Colour theme id (`builtin:<name>`, `file:<slug>`, `plugin:<id>`); `None` =
+    /// `builtin:sendrook-default`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color_theme: Option<String>,
     pub editor_font: Option<String>,
     pub editor_font_size: u16,
     pub ui_zoom_pct: u16,
@@ -69,6 +73,7 @@ impl Default for UserSettings {
         Self {
             language: None,
             theme: Theme::default(),
+            color_theme: None,
             editor_font: None,
             editor_font_size: 13,
             ui_zoom_pct: 100,
