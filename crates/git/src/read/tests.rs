@@ -307,6 +307,38 @@ fn ac05_d_a_file_with_a_nul_byte_is_binary_without_text() {
 }
 
 #[test]
+fn ac05_d_a_text_file_that_gains_a_nul_byte_is_binary() {
+    let (_tmp, dir) = repo();
+    commit_file(&dir, "f.dat", b"a\nb\n", "text");
+    std::fs::write(dir.join("f.dat"), b"a\0b\n").unwrap();
+    assert_eq!(
+        open(&dir).diff("f.dat", false).unwrap(),
+        diff("f.dat", false, true, "")
+    );
+}
+
+#[test]
+fn ac05_d_an_untracked_file_with_a_nul_byte_is_binary() {
+    let (_tmp, dir) = repo();
+    std::fs::write(dir.join("new.dat"), b"a\0b\n").unwrap();
+    assert_eq!(
+        open(&dir).diff("new.dat", false).unwrap(),
+        diff("new.dat", false, true, "")
+    );
+}
+
+#[test]
+fn ac05_d_a_binary_file_that_loses_its_nul_byte_is_binary() {
+    let (_tmp, dir) = repo();
+    commit_file(&dir, "f.dat", b"a\0b\n", "bin");
+    std::fs::write(dir.join("f.dat"), b"a\nb\n").unwrap();
+    assert_eq!(
+        open(&dir).diff("f.dat", false).unwrap(),
+        diff("f.dat", false, true, "")
+    );
+}
+
+#[test]
 fn ac05_d_an_unchanged_file_has_empty_text() {
     let (_tmp, dir) = repo();
     let r = open(&dir);
