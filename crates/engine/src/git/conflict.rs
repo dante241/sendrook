@@ -79,7 +79,9 @@ impl Engine {
 
     /// Resolves conflicted `path` as `resolution` says and marks it resolved: a whole
     /// side is checked out (or the file removed when that side deleted it); fields
-    /// are merged into the request, saved like any edit and staged.
+    /// are merged into the request, saved like any edit and staged. A kept name that
+    /// moves the request to another file stages the move: the old file's removal,
+    /// the new file and its container's meta file with the new child order.
     pub async fn git_resolve(
         &self,
         path: String,
@@ -92,6 +94,7 @@ impl Engine {
         let Some(blobs) = self.blocking(move || repo.conflict(&read)).await?? else {
             return Err(EngineError::GitNotConflicted { path: rel });
         };
+        let mut stage = vec![rel.clone()];
         let side = match resolution {
             GitResolution::Ours => Some((GitSide::Ours, blobs.ours.is_some())),
             GitResolution::Theirs => Some((GitSide::Theirs, blobs.theirs.is_some())),
@@ -117,6 +120,19 @@ impl Engine {
                     Ok(())
                 })
                 .await?;
+                if let Some(moved) = s.index.path(id).filter(|p| *p != Path::new(&rel)) {
+                    let dir = moved.parent();
+                    let meta = s.index.files().filter(|f| {
+                        f.parent() == dir
+                            && f.file_name()
+                                .is_some_and(|n| n == "_folder.yaml" || n == "_collection.yaml")
+                    });
+                    stage.extend(
+                        std::iter::once(moved)
+                            .chain(meta)
+                            .map(|p| p.to_string_lossy().into_owned()),
+                    );
+                }
                 None
             }
         };
@@ -126,7 +142,7 @@ impl Engine {
             match side {
                 Some((side, true)) => cli.take(&root, &rel, side),
                 Some((_, false)) => cli.remove(&root, &rel),
-                None => cli.stage(&root, std::slice::from_ref(&rel)),
+                None => cli.stage(&root, &stage),
             }
             .map_err(EngineError::from)
         })

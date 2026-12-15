@@ -153,6 +153,27 @@ async fn ac12_a_unstage_marks_the_file_not_staged() {
     assert!(!file(&s, G::CREATE_ORDER).staged, "{:#?}", s.files);
 }
 
+// Staging or unstaging no paths changes nothing: an empty list never falls back
+// to Git's whole tree.
+#[tokio::test]
+async fn stage_and_unstage_of_no_paths_change_nothing() {
+    let g = edited().await;
+    std::fs::write(g.w.join("notes.txt"), "mine").unwrap();
+
+    g.engine.git_stage(vec![]).await.unwrap();
+    assert_eq!(git(&g.w, &["diff", "--cached", "--name-only"]), "");
+
+    g.engine
+        .git_stage(vec![G::CREATE_ORDER.into()])
+        .await
+        .unwrap();
+    g.engine.git_unstage(vec![]).await.unwrap();
+    assert_eq!(
+        git(&g.w, &["diff", "--cached", "--name-only"]).trim(),
+        G::CREATE_ORDER
+    );
+}
+
 // AC-12.b: commit returns the summary line, marks it mine, heads the log, leaves no
 // files and puts the branch one ahead of its upstream.
 #[tokio::test]

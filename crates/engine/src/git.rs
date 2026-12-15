@@ -205,16 +205,13 @@ pub(crate) fn init_repo(
             .arg("path", path),
         );
     }
-    let git = |args: &[&OsStr]| {
-        Command::new(program)
-            .args(args)
-            .current_dir(dir)
-            .envs(FIXED_ENV.iter().copied())
-            .envs(env.iter().map(|(k, v)| (k, v)))
-            .output()
-    };
-    let inside = git(&["rev-parse".as_ref(), "--is-inside-work-tree".as_ref()])
-        .is_ok_and(|o| o.status.success() && o.stdout.trim_ascii() == b"true");
+    let inside = run_git(
+        program,
+        env,
+        dir,
+        &["rev-parse".as_ref(), "--is-inside-work-tree".as_ref()],
+    )
+    .is_ok_and(|o| o.status.success() && o.stdout.trim_ascii() == b"true");
     if inside {
         return Some(
             Diagnostic::new(
@@ -224,21 +221,32 @@ pub(crate) fn init_repo(
             .arg("path", path),
         );
     }
-    let message = format!("Create workspace {name}");
     let mut add: Vec<&OsStr> = vec!["add".as_ref(), "--".as_ref()];
     add.extend(files.iter().map(|f| f.as_os_str()));
-    let steps: [Vec<&OsStr>; 3] = [
-        vec!["init".as_ref(), "--quiet".as_ref()],
-        add,
-        vec![
-            "commit".as_ref(),
-            "--quiet".as_ref(),
-            "--message".as_ref(),
-            message.as_ref(),
-        ],
+    first_commit(program, env, dir, name, vec![add])
+}
+
+/// `git init` in `dir`, the `stage` steps and a first commit named after workspace
+/// `name`, each run as [`init_repo`] runs them; the first step that fails becomes
+/// the `workspace.git_failed` warning.
+pub(crate) fn first_commit(
+    program: &Path,
+    env: &[(String, String)],
+    dir: &Path,
+    name: &str,
+    stage: Vec<Vec<&OsStr>>,
+) -> Option<Diagnostic> {
+    let message = format!("Create workspace {name}");
+    let init = vec!["init".as_ref(), "--quiet".as_ref()];
+    let commit = vec![
+        "commit".as_ref(),
+        "--quiet".as_ref(),
+        "--message".as_ref(),
+        message.as_ref(),
     ];
+    let steps = std::iter::once(init).chain(stage).chain([commit]);
     for args in steps {
-        let reason = match git(&args) {
+        let reason = match run_git(program, env, dir, &args) {
             Ok(Output { status, .. }) if status.success() => continue,
             Ok(Output { stderr, .. }) => String::from_utf8_lossy(&stderr).trim().to_owned(),
             Err(e) => e.to_string(),
@@ -251,6 +259,21 @@ pub(crate) fn init_repo(
         );
     }
     None
+}
+
+/// `program` with `args` in `dir`, with [`FIXED_ENV`] and then `env`.
+fn run_git(
+    program: &Path,
+    env: &[(String, String)],
+    dir: &Path,
+    args: &[&OsStr],
+) -> std::io::Result<Output> {
+    Command::new(program)
+        .args(args)
+        .current_dir(dir)
+        .envs(FIXED_ENV.iter().copied())
+        .envs(env.iter().map(|(k, v)| (k, v)))
+        .output()
 }
 
 #[cfg(test)]

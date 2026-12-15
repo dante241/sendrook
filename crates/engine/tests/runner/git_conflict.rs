@@ -388,6 +388,51 @@ async fn resolve_with_the_side_that_deleted_the_file_removes_it() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn resolve_keeping_a_name_that_moves_the_file_stages_the_move() {
+    let g = scenario_g().await;
+    rewrite(&g.t, G::CREATE_ORDER, |r| {
+        r.name = "Place order".into();
+        r.url = "{{baseUrl}}/orders/new".into();
+    });
+    git(&g.t, &["commit", "-q", "-am", "feat: place order"]);
+    git(&g.t, &["push", "-q"]);
+    g.engine
+        .edit_request(
+            g.create_order,
+            RequestEdit::Url("{{baseUrl}}/v2/orders".into()),
+        )
+        .await
+        .unwrap();
+    g.engine.save_request(g.create_order).await.unwrap();
+    git(&g.w, &["commit", "-q", "-am", "feat: v2"]);
+    pull_conflict(&g.w);
+
+    g.engine
+        .git_resolve(
+            G::CREATE_ORDER.into(),
+            keep(&[("name", GitSide::Theirs), ("url", GitSide::Ours)]),
+        )
+        .await
+        .unwrap();
+
+    let moved = "collections/shop/place-order.req.yaml";
+    assert_eq!(unmerged(&g.w), "");
+    assert_eq!(git(&g.w, &["diff", "--name-only"]), "", "unstaged changes");
+    assert_eq!(
+        git(&g.w, &["ls-files", "--others", "--exclude-standard"]),
+        "",
+        "untracked files"
+    );
+    git(&g.w, &["commit", "-q", "--no-edit"]);
+    let tree = git(&g.w, &["ls-tree", "-r", "--name-only", "HEAD"]);
+    assert!(tree.lines().any(|l| l == moved), "{tree}");
+    assert!(!tree.lines().any(|l| l == G::CREATE_ORDER), "{tree}");
+    let committed: Request = from_yaml(&git(&g.w, &["show", &format!("HEAD:{moved}")])).unwrap();
+    assert_eq!(committed.name, "Place order");
+    assert_eq!(committed.url, "{{baseUrl}}/v2/orders");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn committing_the_resolved_merge_ends_it() {
     let g = scenario_g().await;
     scenario_c(&g).await;

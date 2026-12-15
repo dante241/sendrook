@@ -34,8 +34,11 @@ impl Engine {
         self.blocking(move || Ok(repo.diff(&path, staged)?)).await?
     }
 
-    /// Stages `paths` (relative to the workspace root).
+    /// Stages `paths` (relative to the workspace root); none stages nothing.
     pub async fn git_stage(&self, paths: Vec<String>) -> Result<(), EngineError> {
+        if paths.is_empty() {
+            return Ok(());
+        }
         self.git_op(move |engine, root, _| {
             let paths = rel_paths(root, &paths)?;
             Ok(engine.git_cli()?.stage(root, &paths)?)
@@ -43,8 +46,11 @@ impl Engine {
         .await
     }
 
-    /// Unstages `paths` (relative to the workspace root).
+    /// Unstages `paths` (relative to the workspace root); none unstages nothing.
     pub async fn git_unstage(&self, paths: Vec<String>) -> Result<(), EngineError> {
+        if paths.is_empty() {
+            return Ok(());
+        }
         self.git_op(move |engine, root, _| {
             let paths = rel_paths(root, &paths)?;
             Ok(engine.git_cli()?.unstage(root, &paths)?)
