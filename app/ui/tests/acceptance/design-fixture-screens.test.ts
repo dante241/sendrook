@@ -14,7 +14,7 @@ const SCREENS = Object.keys(MODULES)
 /** Screens whose root the table fixes: the GraphQL, Realtime, gRPC, MCP, Socket.IO, GraphQL subscribe, MQTT and SOAP
  *  windows are ready on the request pane; the API Design window on its Problems panel, Docs Preview, Sync sheet,
  *  New Spec sheet, Move to Trash sheet or mock bar; the Git window (merge conflict, diff) on itself, its New Branch
- *  sheet on the prompt dialog; the Extensions window on its Themes gallery. */
+ *  sheet on the prompt dialog; the Extensions window on its Themes gallery, its theme preview sheet or a template. */
 const TABLE: [screen: string, root: string][] = [
   ['graphql', 'request-pane'],
   ['realtime', 'request-pane'],
@@ -34,6 +34,8 @@ const TABLE: [screen: string, root: string][] = [
   ['git-diff', 'git-window'],
   ['git-branch', 'prompt-dialog'],
   ['extensions', 'ext-gallery'],
+  ['extensions-preview', 'ext-preview-sheet'],
+  ['extensions-template', 'ext-template-preview'],
 ];
 
 const html = () => document.documentElement;

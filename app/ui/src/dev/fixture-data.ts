@@ -38,6 +38,8 @@ import type {
   ActiveTheme_Serialize,
   ThemeCatalog_Serialize,
   ThemeInfo_Serialize,
+  ThemePreview_Serialize,
+  TemplateContent_Serialize,
   TemplateList_Serialize,
   TreeNode_Serialize,
   UserSettings_Serialize,
@@ -1403,8 +1405,8 @@ const NORD_THEME: ThemeInfo_Serialize = {
 
 /**
  * The Extensions window's templates for the Extensions artboard: the workspace `Shop` with the request
- * template `Paginated GET` and the snippet `Tenant headers` (two headers). The themes are the shared
- * Sendrook Default (in use) and Nord of `fixtureIpc`.
+ * template `Paginated GET` and the snippet `Tenant headers` (two headers), with the content each one
+ * reads. The themes are the shared Sendrook Default (in use) and Nord of `fixtureIpc`.
  */
 export function extensionsHandlers(): FixtureHandlers {
   const list: TemplateList_Serialize = {
@@ -1435,7 +1437,79 @@ export function extensionsHandlers(): FixtureHandlers {
     ],
     warnings: [],
   };
-  return { template_list: () => list };
+  const content: Record<string, TemplateContent_Serialize> = {
+    'templates/paginated-get.req.yaml': {
+      kind: 'request',
+      request: { id: 'tpl-paginated-get', name: 'Paginated GET', method: 'GET', url: '{{baseUrl}}/items?page={{page}}&per_page=50' },
+    },
+    'templates/tenant-headers.snippet.yaml': {
+      kind: 'snippet',
+      snippet: {
+        name: 'Tenant headers',
+        headers: [
+          { key: 'X-Tenant-Id', value: '{{tenant}}' },
+          { key: 'X-Request-Source', value: 'sendrook' },
+        ],
+      },
+    },
+  };
+  return {
+    template_list: () => list,
+    template_read: ({ path }: { path: string }) => {
+      const c = content[path];
+      if (!c) throw { code: 'request_template.not_found', message: 'no such template', detail: { path } };
+      return c;
+    },
+  };
+}
+
+/** Frost, a theme installed earlier from a file. */
+const FROST_THEME: ThemeInfo_Serialize = {
+  id: 'file:frost',
+  name: 'Frost',
+  author: 'Ada',
+  source: { type: 'file', file: 'frost.sendrook-theme.json' },
+  light: true,
+  dark: true,
+  swatch: { side: '#e2e8f0', main: '#f8fafc' },
+};
+
+/** The newer Frost file chosen with Install from File…. */
+export const PREVIEW_THEME_FILE = '/Users/demo/Downloads/frost.sendrook-theme.json';
+
+/**
+ * The Extensions window with Frost installed after the built-ins; `theme_preview` reads a newer Frost file
+ * that would replace it, with a low contrast warning in the light version and an unknown colour in the dark one.
+ */
+export function extensionsPreviewHandlers(): FixtureHandlers {
+  const preview: ThemePreview_Serialize = {
+    info: FROST_THEME,
+    def: {
+      schema: 'sendrook.theme/1',
+      name: 'Frost',
+      author: 'Ada',
+      light: { colors: { accent: '#0369a1', bg: '#f8fafc', 'bg-sidebar': '#e2e8f0', fg: '#0f172a', 'fg-3': '#94a3b8' } },
+      dark: { colors: { accent: '#38bdf8', bg: '#0f172a', fg: '#e2e8f0' } },
+    },
+    warnings: [
+      {
+        code: 'color_theme.low_contrast',
+        args: { variant: 'light', pair: 'fg-3/bg', ratio: '2.5' },
+        message: 'Theme light: fg-3/bg contrast is only 2.5:1.',
+      },
+      {
+        code: 'color_theme.unknown_key',
+        args: { variant: 'dark', key: 'row-tree' },
+        message: 'Theme dark: unknown colour row-tree was ignored.',
+      },
+    ],
+    replaces: FROST_THEME.id,
+  };
+  return {
+    ...extensionsHandlers(),
+    theme_list: (): ThemeCatalog_Serialize => ({ themes: [DEFAULT_THEME.info, NORD_THEME, FROST_THEME], active: DEFAULT_THEME, warnings: [] }),
+    theme_preview: () => preview,
+  };
 }
 
 /**

@@ -112,6 +112,8 @@ const TABLE: [string, string][] = [
   ['git-diff', 'git-window'],
   ['git-branch', 'prompt-dialog'],
   ['extensions', 'ext-gallery'],
+  ['extensions-preview', 'ext-preview-sheet'],
+  ['extensions-template', 'ext-template-preview'],
 ];
 const TABLE_ROOT = new Map(TABLE);
 /** Screens of the table whose module exists. */

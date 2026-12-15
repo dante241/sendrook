@@ -85,6 +85,8 @@ export const FIXTURE_SCREENS = [
   'git-diff',
   'git-branch',
   'extensions',
+  'extensions-preview',
+  'extensions-template',
 ] as const;
 
 export type FixtureScreen = (typeof FIXTURE_SCREENS)[number];

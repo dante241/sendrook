@@ -79,8 +79,11 @@ const SCREENS: [string, string][] = [
   ['git', 'git-window'],
   ['git-diff', 'git-window'],
   ['git-branch', 'prompt-dialog'],
-  // The Extensions window: the theme in use with its Themes gallery, the workspace's templates.
+  // The Extensions window: the theme in use with its Themes gallery, the workspace's templates; the preview
+  // sheet of a theme file that replaces an installed theme; a request template opened from the URL.
   ['extensions', 'ext-gallery'],
+  ['extensions-preview', 'ext-preview-sheet'],
+  ['extensions-template', 'ext-template-preview'],
 ];
 
 const html = () => document.documentElement;

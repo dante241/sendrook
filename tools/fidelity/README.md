@@ -50,7 +50,9 @@ sheets, the workspace popover, history, settings-data (Settings on its Data sect
 Runner window, English and Vietnamese), settings-privacy (Settings on its Privacy section with the trusted workspaces), loadtest (the
 LoadTest window with a finished run, English and Vietnamese), monitor-sheet (the New Monitor sheet over it), git (the Git
 window on its merge conflict, English and Vietnamese), git-diff (the Git window on a file's diff), git-branch (the New
-Branch sheet over the Git window, English and Vietnamese) and extensions (the Extensions window on its theme in use,
+Branch sheet over the Git window, English and Vietnamese), extensions (the Extensions window on its theme in use,
+English and Vietnamese), extensions-preview (the theme preview sheet of a file that replaces an installed theme,
+with two warnings, English and Vietnamese) and extensions-template (the Extensions window on a request template,
 English and Vietnamese). Plain Node (22 or
 later), no dependency; headless Chrome as in `capture.js`.
 

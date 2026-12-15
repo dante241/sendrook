@@ -94,6 +94,10 @@ export const SCREENS = [
   { id: 'git-branch-vi', screen: 'git-branch', theme: 'light', lang: 'vi' },
   { id: 'extensions', screen: 'extensions', theme: 'light', lang: 'en' },
   { id: 'extensions-vi', screen: 'extensions', theme: 'light', lang: 'vi' },
+  { id: 'extensions-preview', screen: 'extensions-preview', theme: 'light', lang: 'en' },
+  { id: 'extensions-preview-vi', screen: 'extensions-preview', theme: 'light', lang: 'vi' },
+  { id: 'extensions-template', screen: 'extensions-template', theme: 'light', lang: 'en' },
+  { id: 'extensions-template-vi', screen: 'extensions-template', theme: 'light', lang: 'vi' },
 ];
 export const SIZES = [
   [1024, 700],
