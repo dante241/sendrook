@@ -86,3 +86,32 @@ fn twenty_thousand_schema_errors_lint_within_a_second() {
     let l = lint_within_a_second(&spec_with(&get, &schemas));
     assert_eq!(l.errors, 20_000);
 }
+
+#[test]
+fn ten_thousand_rule_findings_and_schema_errors_lint_within_a_second() {
+    // Ten thousand unused schemas, each with a schema error under it, and one used schema
+    // with ten thousand bad properties. Every name shares one long prefix, so matching each
+    // schema error against every rule finding compares that prefix 10^8 times.
+    let name = "S".repeat(1000);
+    let unused = (0..10_000).map(|i| format!(r#""{name}u{i}":{{"type":5}}"#));
+    let props: Vec<String> = (0..10_000)
+        .map(|i| format!(r#""a{i}":{{"type":5}}"#))
+        .collect();
+    let used = format!(r#""{name}":{{"properties":{{{}}}}}"#, props.join(","));
+    let schemas: Vec<String> = unused.chain([used]).collect();
+    let schemas = format!(r#","components":{{"schemas":{{{}}}}}"#, schemas.join(","));
+    let get = format!(
+        r##""/p":{{"get":{{"responses":{{"200":{{"description":"ok","content":{{"application/json":{{"schema":{{"$ref":"#/components/schemas/{name}"}}}}}}}}}}}}}}"##
+    );
+    let l = lint_within_a_second(&spec_with(&get, &schemas));
+    let count = |rule: &str| l.problems.iter().filter(|p| p.rule == rule).count();
+    assert_eq!(count("oas3-unused-component"), 10_000);
+    // The errors under unused schemas stay hidden behind their rule finding.
+    assert_eq!(count("oas3-schema"), 10_000);
+    assert!(
+        l.problems
+            .iter()
+            .filter(|p| p.rule == "oas3-schema")
+            .all(|p| p.path[..3] == ["components", "schemas", name.as_str()])
+    );
+}

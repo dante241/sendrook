@@ -70,9 +70,9 @@ struct Compiled {
     v31: SchemaIndex,
 }
 
-#[allow(
+#[expect(
     clippy::expect_used,
-    reason = "embedded schemas, compiled in schema::tests"
+    reason = "built-in schemas are compile-time constants, pinned by tests"
 )]
 fn compiled() -> &'static Compiled {
     static COMPILED: OnceLock<Compiled> = OnceLock::new();

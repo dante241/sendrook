@@ -375,10 +375,11 @@ fn update(ours: &Collection, planned: &Planned, include: &[String], theirs: &[St
         };
         set_request_link(&mut request, &link);
         created.push(request.id);
-        match tags.get(id) {
-            Some(tag) => folder_for(&mut collection.items, generated, tag)
-                .items
-                .push(Item::Request(request)),
+        let folder = tags
+            .get(id)
+            .and_then(|tag| folder_for(&mut collection.items, generated, tag));
+        match folder {
+            Some(folder) => folder.items.push(Item::Request(request)),
             None => collection.items.push(Item::Request(request)),
         }
     }
@@ -459,35 +460,37 @@ fn target_folder<'a>(items: &'a [Item], tag: &str) -> Option<&'a Folder> {
 }
 
 /// The folder for requests tagged `tag`: [`target_folder`] (linked to `tag`), or a new one
-/// named after it, as the spec makes it.
-fn folder_for<'a>(items: &'a mut Vec<Item>, generated: &Generated, tag: &str) -> &'a mut Folder {
-    let position = match target_folder(items, tag) {
+/// named after it, as the spec makes it; `None` when the spec has no folder for `tag`.
+fn folder_for<'a>(
+    items: &'a mut Vec<Item>,
+    generated: &Generated,
+    tag: &str,
+) -> Option<&'a mut Folder> {
+    let index = match target_folder(items, tag) {
         Some(found) => {
             let id = found.id;
             items
                 .iter()
-                .position(|i| matches!(i, Item::Folder(f) if f.id == id))
+                .position(|i| matches!(i, Item::Folder(f) if f.id == id))?
         }
-        None => None,
+        None => {
+            let mut folder = spec_collection(generated)
+                .items
+                .iter()
+                .find_map(|i| match i {
+                    Item::Folder(f) if f.name == tag => Some(f.clone()),
+                    _ => None,
+                })?;
+            folder.items.clear();
+            items.push(Item::Folder(folder));
+            items.len() - 1
+        }
     };
-    let index = position.unwrap_or_else(|| {
-        let mut folder = spec_collection(generated)
-            .items
-            .iter()
-            .find_map(|i| match i {
-                Item::Folder(f) if f.name == tag => Some(f.clone()),
-                _ => None,
-            })
-            .expect("the spec makes a folder per tag");
-        folder.items.clear();
-        items.push(Item::Folder(folder));
-        items.len() - 1
-    });
-    let Item::Folder(folder) = &mut items[index] else {
-        unreachable!("index of a folder");
+    let Some(Item::Folder(folder)) = items.get_mut(index) else {
+        return None;
     };
     set_folder_tag(folder, tag);
-    folder
+    Some(folder)
 }
 
 fn link_collection(collection: &mut Collection, planned: &Planned, spec: &Collection) {
@@ -655,8 +658,8 @@ fn request_group(request: &Request, group: SyncGroup) -> Value {
         }
         SyncGroup::Params => rows(&request.params),
         SyncGroup::Headers => rows(&request.headers),
-        SyncGroup::Body => serde_json::to_value(&request.body).expect("body json"),
-        SyncGroup::Auth => serde_json::to_value(&request.auth).expect("auth json"),
+        SyncGroup::Body => serde_json::to_value(&request.body).unwrap_or_default(),
+        SyncGroup::Auth => serde_json::to_value(&request.auth).unwrap_or_default(),
         SyncGroup::Description => json!(request.description),
         SyncGroup::BaseUrl => Value::Null,
     }

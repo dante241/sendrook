@@ -1,5 +1,6 @@
 //! OpenAPI spec design without IO: parse, lint against the official schemas and
 //! Spectral-style rules, docs preview, and three-way sync with a collection.
+#![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 pub mod doc;
 pub mod hash;

@@ -95,15 +95,21 @@ fn read_sync(link: &Value) -> BTreeMap<SyncGroup, String> {
 
 fn write_sync(sync: &BTreeMap<SyncGroup, String>) -> Map<String, Value> {
     sync.iter()
-        .map(|(group, hash)| (group_name(*group), Value::String(hash.clone())))
+        .map(|(group, hash)| (group_name(*group).to_owned(), Value::String(hash.clone())))
         .collect()
 }
 
 /// The snake_case name of `group`, as in plan keys and `extra.openapi.sync`.
-pub(crate) fn group_name(group: SyncGroup) -> String {
-    match serde_json::to_value(group) {
-        Ok(Value::String(name)) => name,
-        _ => unreachable!("SyncGroup serializes to a string"),
+pub(crate) fn group_name(group: SyncGroup) -> &'static str {
+    match group {
+        SyncGroup::Name => "name",
+        SyncGroup::Url => "url",
+        SyncGroup::Params => "params",
+        SyncGroup::Headers => "headers",
+        SyncGroup::Body => "body",
+        SyncGroup::Auth => "auth",
+        SyncGroup::Description => "description",
+        SyncGroup::BaseUrl => "base_url",
     }
 }
 

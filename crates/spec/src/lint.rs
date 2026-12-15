@@ -2,7 +2,7 @@
 
 mod rules;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use sendrook_import::openapi::{decode, operations};
 use sendrook_model::{SpecLint, SpecProblem, SpecSeverity};
@@ -58,9 +58,10 @@ pub fn lint(text: &str) -> SpecLint {
         .iter()
         .flat_map(|rule| rule(&root, &ops))
         .collect();
+    let flagged: BTreeSet<&str> = found.iter().map(|f| f.at.as_str()).collect();
     let schema_issues: Vec<Found> = schema::validate(&root, dialect)
         .into_iter()
-        .filter(|issue| !found.iter().any(|f| at_or_under(&issue.pointer, &f.at)))
+        .filter(|issue| !has_flagged_ancestor(&issue.pointer, &flagged))
         .map(|issue| Found {
             rule: "oas3-schema",
             code: issue.code,
@@ -174,11 +175,14 @@ fn problem(f: Found, at: Position) -> SpecProblem {
     }
 }
 
-/// Whether `pointer` is `base` or lies below it.
-fn at_or_under(pointer: &str, base: &str) -> bool {
+/// Whether `pointer` is one of `flagged` or lies below one: one set lookup per ancestor of
+/// `pointer`, the prefixes ending before each `/`.
+fn has_flagged_ancestor(pointer: &str, flagged: &BTreeSet<&str>) -> bool {
     pointer
-        .strip_prefix(base)
-        .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+        .match_indices('/')
+        .filter_map(|(i, _)| pointer.get(..i))
+        .chain([pointer])
+        .any(|base| flagged.contains(base))
 }
 
 /// The unescaped segments of a JSON pointer.

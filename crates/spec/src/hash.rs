@@ -14,8 +14,7 @@ pub fn fnv1a64(bytes: &[u8]) -> u64 {
 
 /// 16 lowercase hex digits of `fnv1a64` over the compact JSON of `value`.
 pub fn group_hash(value: &Value) -> String {
-    let json = serde_json::to_string(value).expect("json value");
-    format!("{:016x}", fnv1a64(json.as_bytes()))
+    format!("{:016x}", fnv1a64(value.to_string().as_bytes()))
 }
 
 #[cfg(test)]
