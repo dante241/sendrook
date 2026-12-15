@@ -63,7 +63,6 @@ pub(crate) struct PluginRegistry {
     /// Plugins whose files changed on disk since start; warned about while `new`.
     changed: RwLock<BTreeSet<String>>,
     /// The wasmtime engine; created by the first plugin call, never at start.
-    #[expect(dead_code, reason = "the first plugin call creates it (M11B T9)")]
     pub(crate) runtime: OnceLock<sendrook_plugin::Runtime>,
 }
 
@@ -87,7 +86,6 @@ impl PluginRegistry {
     }
 
     /// The `sha256` and module bytes of plugin `id`.
-    #[expect(dead_code, reason = "plugin calls read the module (M11B T9)")]
     pub(crate) fn wasm(&self, id: &str) -> Result<(String, Arc<[u8]>), EngineError> {
         let entry = self
             .installed(id)
@@ -365,7 +363,6 @@ fn missing_warning(id: &str) -> Diagnostic {
 
 /// Plugin log lines as kept: each cut at a character boundary to at most
 /// [`LOG_LINE_LIMIT`] bytes, at most [`LOG_LINES_MAX`] lines.
-#[expect(dead_code, reason = "plugin logs go to the console (M11B T11)")]
 pub(crate) fn cap_logs(mut lines: Vec<String>) -> Vec<String> {
     lines.truncate(LOG_LINES_MAX);
     for line in &mut lines {

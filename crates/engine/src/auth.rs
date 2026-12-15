@@ -10,9 +10,9 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use sendrook_auth::{AuthError, basic, jwt, oauth1};
 use sendrook_model::{
-    ApiKeyAuth, Auth, AuthPlacement, Diagnostic, HeaderOrigin, HeaderOriginKind, Id, InheritedAuth,
-    JwtAuth, KeyValue, OAuth1Auth, OAuth1Placement, Request, ResolvedBody, ResolvedHeader,
-    ResolvedRequest, SendContext, WireAuth, Workspace,
+    ApiKeyAuth, Auth, AuthPlacement, ConsoleScriptLog, Diagnostic, HeaderOrigin, HeaderOriginKind,
+    Id, InheritedAuth, JwtAuth, KeyValue, OAuth1Auth, OAuth1Placement, Request, ResolvedBody,
+    ResolvedHeader, ResolvedRequest, SendContext, WireAuth, Workspace,
 };
 
 use crate::drafts::current;
@@ -26,6 +26,8 @@ pub(crate) struct AuthApplied {
     /// Generated values the console must mask.
     pub secrets: Vec<String>,
     pub warnings: Vec<Diagnostic>,
+    /// What a plugin auth logged, after the pre-request script logs of the send.
+    pub script_logs: Vec<ConsoleScriptLog>,
 }
 
 fn origin(kind: HeaderOriginKind, id: Id, name: &str) -> HeaderOrigin {
@@ -201,10 +203,12 @@ fn sign_oauth1(
 /// Adds the headers/query/signature of `auth` (owned by `owner`) to `req`. A header
 /// the request already sends wins over the auth's (`auth.header_overridden`).
 /// `jwt_key` = the JWT key path as written, which errors name instead of its value.
-/// `keep` = an OAuth2 token request gets its own console entry.
+/// `keep` = an OAuth2 token request gets its own console entry. `id` = the request
+/// being sent.
 #[allow(clippy::too_many_arguments, reason = "crate-private; one caller")]
 pub(crate) async fn apply_auth(
     engine: &Engine,
+    id: Id,
     req: &mut ResolvedRequest,
     auth: Auth,
     owner: HeaderOrigin,
@@ -288,8 +292,10 @@ pub(crate) async fn apply_auth(
             }
         }
         Auth::Plugin(a) => {
-            let applied = plugins::auth::apply(engine, req, &a, ctx, cancel).await?;
+            let applied = plugins::auth::apply(engine, id, req, &a, ctx, cancel).await?;
             out.secrets.extend(applied.secrets);
+            out.warnings.extend(applied.warnings);
+            out.script_logs = applied.logs;
             rows.headers = applied.headers;
             rows.query = applied.query;
         }

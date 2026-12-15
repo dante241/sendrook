@@ -139,6 +139,8 @@ pub(crate) struct Prepared {
     /// The send files re-read after the pre-request scripts wrote variables.
     files: Option<SendFiles>,
     scripted: Option<Scripted>,
+    /// What a plugin auth logged; after the pre-request script logs.
+    auth_logs: Vec<ConsoleScriptLog>,
     sending: Option<Sending>,
     template: Template,
     pub(crate) jar: Option<Arc<CookieJar>>,
@@ -728,6 +730,7 @@ impl Engine {
         let jwt_key = template.jwt_key.as_deref();
         let applied = apply_auth(
             self,
+            id,
             &mut request,
             auth,
             auth_owner,
@@ -736,9 +739,19 @@ impl Engine {
             keep,
             cancel,
         )
-        .await?;
+        .await;
+        let applied = match applied {
+            Ok(applied) => applied,
+            // A plugin auth cancelled with the send: the send is cancelled, not failed.
+            Err(EngineError::PluginCancelled { .. }) => {
+                console.finish(begin(&request, warnings, &secrets), Finish::Cancelled);
+                return Ok(Prepare::Cancelled(secrets));
+            }
+            Err(e) => return Err(e),
+        };
         secrets.extend(applied.secrets);
         warnings.extend(applied.warnings);
+        let mut auth_logs = applied.script_logs;
         let rec = begin(&request, warnings.clone(), &secrets);
         // The pre-request output again, with what the console learned of this send.
         scrub_warnings(&mut warnings, rec.secrets());
@@ -748,19 +761,31 @@ impl Engine {
             }
             console.scripts(rec.id(), &r.logs);
         }
-        let sending = recording.map(|(state, template, environment, parent_id)| Sending {
-            state,
-            workspace_id,
-            request_id: id,
-            request_name,
-            environment,
-            parent_id,
-            template,
-            limits: user.history.clone(),
-            entry_id: Id::monotonic(),
-            method: request.method.clone(),
-            url: full_url(&request),
-            body: request.body.clone(),
+        for log in &mut auth_logs {
+            rec.secrets().scrub_in_place(&mut log.text);
+        }
+        console.scripts(rec.id(), &auth_logs);
+        let sending = recording.map(|(state, mut template, environment, parent_id)| {
+            // Which plugin fields are secret only its manifest knows: masked by value.
+            if let Auth::Plugin(a) = &mut template.auth {
+                for value in a.fields.values_mut() {
+                    rec.secrets().scrub_in_place(value);
+                }
+            }
+            Sending {
+                state,
+                workspace_id,
+                request_id: id,
+                request_name,
+                environment,
+                parent_id,
+                template,
+                limits: user.history.clone(),
+                entry_id: Id::monotonic(),
+                method: request.method.clone(),
+                url: full_url(&request),
+                body: request.body.clone(),
+            }
         });
         let mut opts = match network::send_options(self, &user).await {
             Ok(opts) => opts,
@@ -785,6 +810,7 @@ impl Engine {
             fills,
             files: refreshed,
             scripted,
+            auth_logs,
             sending,
             template,
             jar,
@@ -829,7 +855,8 @@ impl Engine {
             mut dynamic,
             fills,
             files: refreshed,
-            scripted,
+            mut scripted,
+            auth_logs,
             sending,
             template,
             jar,
@@ -926,51 +953,54 @@ impl Engine {
                     let key = (id, plan.env);
                     (s.chain).insert(key, response.status, response.headers.clone(), body);
                 }
-                let (mut tests, mut script_logs) = (Vec::new(), Vec::new());
-                if let Some(r) = scripted {
-                    script_logs = r.logs;
-                    if !r.blocks.post.is_empty() {
-                        let head = match &head {
-                            Some(head) => head.to_vec(),
-                            None => self.read_head(&response.body, chain::BODY_LIMIT).await,
-                        };
-                        let mut vars = r.vars;
-                        vars.local = r.work.local;
-                        let location = (r.blocks.post.last())
-                            .map(|b| b.owner.clone())
-                            .unwrap_or_default();
-                        let job = ScriptJob {
-                            phase: Phase::Test,
-                            scripts: r.blocks.post,
-                            request: script_request(&r.work.request),
-                            response: Some(script_response(&response, head)),
-                            vars,
-                            info: r.info,
-                        };
-                        let mut out = self.run_job(job, id, ctx, &script_cancel).await;
-                        // Without the session, which rows are secret is unknown: every
-                        // written value is masked.
-                        let written = (self.secret_writes(id, ctx, files, &out.writes).await)
-                            .unwrap_or_else(|_| {
-                                (out.writes.iter())
-                                    .filter(|w| w.scope != VarScope::Local)
-                                    .filter_map(|w| w.value.clone())
-                                    .collect()
-                            });
-                        written.iter().for_each(|v| known.add_value(v));
-                        scripts::redact(&mut out, &known);
-                        console.scripts(entry_id, &out.logs);
-                        let error = out.error.as_ref().map(|e| scripts::warning(e, &limits));
-                        let written = self.apply_writes(id, ctx, &out.writes, &location).await;
-                        let written = written
-                            .unwrap_or_else(|e| Some(Diagnostic::new(e.code(), e.to_string())));
-                        for w in out.warnings.into_iter().chain(error).chain(written) {
-                            console.warn(entry_id, w.clone());
-                            warnings.push(w);
-                        }
-                        tests = out.tests;
-                        script_logs.extend(out.logs);
+                let mut tests = Vec::new();
+                let mut script_logs = (scripted.as_mut())
+                    .map(|r| std::mem::take(&mut r.logs))
+                    .unwrap_or_default();
+                script_logs.extend(auth_logs);
+                if let Some(r) = scripted
+                    && !r.blocks.post.is_empty()
+                {
+                    let head = match &head {
+                        Some(head) => head.to_vec(),
+                        None => self.read_head(&response.body, chain::BODY_LIMIT).await,
+                    };
+                    let mut vars = r.vars;
+                    vars.local = r.work.local;
+                    let location = (r.blocks.post.last())
+                        .map(|b| b.owner.clone())
+                        .unwrap_or_default();
+                    let job = ScriptJob {
+                        phase: Phase::Test,
+                        scripts: r.blocks.post,
+                        request: script_request(&r.work.request),
+                        response: Some(script_response(&response, head)),
+                        vars,
+                        info: r.info,
+                    };
+                    let mut out = self.run_job(job, id, ctx, &script_cancel).await;
+                    // Without the session, which rows are secret is unknown: every
+                    // written value is masked.
+                    let written = (self.secret_writes(id, ctx, files, &out.writes).await)
+                        .unwrap_or_else(|_| {
+                            (out.writes.iter())
+                                .filter(|w| w.scope != VarScope::Local)
+                                .filter_map(|w| w.value.clone())
+                                .collect()
+                        });
+                    written.iter().for_each(|v| known.add_value(v));
+                    scripts::redact(&mut out, &known);
+                    console.scripts(entry_id, &out.logs);
+                    let error = out.error.as_ref().map(|e| scripts::warning(e, &limits));
+                    let written = self.apply_writes(id, ctx, &out.writes, &location).await;
+                    let written =
+                        written.unwrap_or_else(|e| Some(Diagnostic::new(e.code(), e.to_string())));
+                    for w in out.warnings.into_iter().chain(error).chain(written) {
+                        console.warn(entry_id, w.clone());
+                        warnings.push(w);
                     }
+                    tests = out.tests;
+                    script_logs.extend(out.logs);
                 }
                 // A dependency's rows do not run: only the request asked for is checked.
                 if !plan.sends.iter().any(|(d, _)| *d == id) {
@@ -1918,7 +1948,7 @@ pub(crate) fn percent_encode(value: &str) -> String {
 }
 
 /// The URL as sent: `req.url` with the enabled params appended, as the transport does.
-fn full_url(req: &ResolvedRequest) -> String {
+pub(crate) fn full_url(req: &ResolvedRequest) -> String {
     let mut url = req.url.split('#').next().unwrap_or_default().to_owned();
     for (i, (key, value)) in req.params.iter().enumerate() {
         url.push(if i == 0 && !url.contains('?') {

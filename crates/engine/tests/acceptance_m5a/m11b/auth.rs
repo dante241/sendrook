@@ -225,7 +225,13 @@ async fn ac22_c_input_carries_the_resolved_request() {
 async fn ac22_d_records_hold_no_credentials() {
     let w = workspace_w().await;
     w.m.install("auth_const", "auth_const", &[]).await;
-    w.send(w.get_me).await;
+    // Only sends from a tab go to history.
+    let cancel = sendrook_engine::CancellationToken::new();
+    must(
+        w.engine()
+            .send_for_tab("t1", w.get_me, w.ctx(), cancel)
+            .await,
+    );
     let e = entry_json(&entry(w.engine(), w.get_me, "Get me"));
     let h = history_json(&history(w.engine(), w.get_me).await[0]);
     for (what, text) in [("console", &e), ("history", &h)] {

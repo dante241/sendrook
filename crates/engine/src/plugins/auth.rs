@@ -1,7 +1,15 @@
 //! `Auth::Plugin`: the auth type's `sr_auth` gives the headers and query of a send.
 
-use sendrook_model::{PluginAuth, ResolvedRequest, SendContext};
+use std::time::Instant;
 
+use sendrook_model::{
+    ConsoleLevel, ConsoleScriptLog, Diagnostic, Id, PluginAuth, ResolvedRequest, SendContext,
+};
+use serde_json::Value;
+
+use super::call::{EngineHost, call};
+use super::{Export, InstalledEntry};
+use crate::send::full_url;
 use crate::{CancellationToken, Engine, EngineError};
 
 /// What a plugin auth adds to a send.
@@ -11,21 +19,86 @@ pub(crate) struct Applied {
     pub(crate) query: Vec<(String, String)>,
     /// Generated values and `secret` fields, masked wherever the send is shown.
     pub(crate) secrets: Vec<String>,
+    pub(crate) warnings: Vec<Diagnostic>,
+    /// What the plugin logged, as `"<plugin id>: <line>"`.
+    pub(crate) logs: Vec<ConsoleScriptLog>,
 }
 
-/// Runs the auth type `auth.auth_type` of plugin `auth.plugin` for `req`.
+/// The `[[name, value], …]` rows under `key` of an `sr_auth` output (already checked
+/// by the sandbox); a missing key is empty, unknown keys are ignored.
+fn pairs(output: &Value, key: &str) -> Vec<(String, String)> {
+    let rows = output.get(key).and_then(Value::as_array);
+    (rows.into_iter().flatten())
+        .filter_map(|row| match row.as_array()?.as_slice() {
+            [name, value] => Some((name.as_str()?.to_owned(), value.as_str()?.to_owned())),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The installed entry auth `auth` runs, whatever its status.
+pub(crate) fn target(engine: &Engine, auth: &PluginAuth) -> Result<InstalledEntry, EngineError> {
+    engine
+        .shared
+        .plugins
+        .installed(&auth.plugin)
+        .ok_or_else(|| EngineError::PluginNotInstalled {
+            plugin: auth.plugin.clone(),
+        })
+}
+
+/// Runs the auth type `auth.auth_type` of plugin `auth.plugin` for `req`, a send of
+/// request `id`.
 pub(crate) async fn apply(
     engine: &Engine,
+    id: Id,
     req: &ResolvedRequest,
     auth: &PluginAuth,
     ctx: &SendContext,
     cancel: &CancellationToken,
 ) -> Result<Applied, EngineError> {
-    let Some(entry) = engine.shared.plugins.installed(&auth.plugin) else {
-        return Err(EngineError::PluginNotInstalled {
-            plugin: auth.plugin.clone(),
-        });
-    };
-    let _ = (entry, req, ctx, cancel);
-    todo!("plugin auth (M11B T11)")
+    let entry = target(engine, auth)?;
+    let secret_fields: Vec<String> = (entry.manifest.provides.auth.iter())
+        .filter(|t| t.auth_type == auth.auth_type)
+        .flat_map(|t| t.fields.iter().filter(|f| f.secret))
+        .filter_map(|f| auth.fields.get(&f.key).cloned())
+        .collect();
+    let headers: Vec<[&str; 2]> = (req.headers.iter())
+        .map(|h| [h.name.as_str(), h.value.as_str()])
+        .collect();
+    let input = serde_json::json!({
+        "auth_type": auth.auth_type,
+        "fields": auth.fields,
+        "method": req.method,
+        "url": full_url(req),
+        "headers": headers,
+    });
+    let input = serde_json::to_vec(&input).map_err(|e| EngineError::Internal(e.to_string()))?;
+    let mut host = EngineHost::new(&entry, Some((id, ctx.clone())));
+    host.ctx.secrets.extend(secret_fields);
+    let started = Instant::now();
+    let (output, host) = call(engine, &auth.plugin, Export::Auth, input, host, cancel).await?;
+    let elapsed_us = u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX);
+    let output: Value = serde_json::from_slice(&output).map_err(|e| EngineError::PluginAbi {
+        plugin: auth.plugin.clone(),
+        reason: e.to_string(),
+    })?;
+    let (headers, query) = (pairs(&output, "headers"), pairs(&output, "query"));
+    let mut secrets = host.ctx.secrets;
+    let generated = headers.iter().chain(&query);
+    secrets.extend(generated.map(|(_, value)| value.clone()));
+    let logs = (host.logs.into_iter())
+        .map(|line| ConsoleScriptLog {
+            level: ConsoleLevel::Log,
+            text: format!("{}: {line}", auth.plugin),
+            elapsed_us,
+        })
+        .collect();
+    Ok(Applied {
+        headers,
+        query,
+        secrets,
+        warnings: host.ctx.warnings,
+        logs,
+    })
 }

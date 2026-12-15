@@ -1,6 +1,5 @@
 //! `var_get` / `var_set` host requests of a plugin: its own `<prefix>.*` variables
 //! in memory, other keys only with the secrets grant.
-#![expect(dead_code, reason = "plugin variables (M11B T10)")]
 
 use super::call::HostCtx;
 use crate::Engine;
