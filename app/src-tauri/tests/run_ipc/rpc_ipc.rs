@@ -312,6 +312,15 @@ fn ac19_e_rpc_commands_are_registered_pinned_and_add_exactly_five_permissions() 
     );
     // Added later by the API Design window (AC-22.d).
     want.insert("allow-window-open-api-design".to_owned());
+    // Added later by the git commands the main window uses (status, init, open the Git window).
+    want.extend(
+        [
+            "allow-git-status",
+            "allow-git-init",
+            "allow-window-open-git",
+        ]
+        .map(String::from),
+    );
     assert_eq!(permissions(), want, "default.json permissions");
     let contract = read("tests/contract.rs");
     let (h, _ws) = opened();

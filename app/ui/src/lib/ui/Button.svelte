@@ -10,6 +10,8 @@
     testid?: string;
     /** A footer button at the narrower minimum width (a short Cancel / Send pair). */
     narrow?: boolean;
+    /** A link inside a line of text (a status bar, a hint) in that text's size rather than the button size. */
+    inline?: boolean;
     /**
      * An option that stays on or off beside other options (regular expression, match case): a checkbox in
      * button form, so several sit side by side without forming a mode switch.
@@ -18,7 +20,7 @@
     children: Snippet;
   }
 
-  let { variant = 'normal', size = 'md', narrow = false, checked, type = 'button', title, testid, children, ...rest }: Props =
+  let { variant = 'normal', size = 'md', narrow = false, inline = false, checked, type = 'button', title, testid, children, ...rest }: Props =
     $props();
 
   /** `default` is the window's default action (accent fill); the others keep their own name. */
@@ -42,7 +44,7 @@
   role={checked === undefined ? rest.role : 'checkbox'}
   aria-checked={checked}
   data-testid={testid}
-  class={['btn', VARIANT_CLASS[variant], SIZE_CLASS[size], narrow && 'narrow']}
+  class={['btn', VARIANT_CLASS[variant], SIZE_CLASS[size], narrow && 'narrow', inline && 'inline']}
 >
   {@render children()}
 </button>
@@ -55,6 +57,9 @@
     background: none;
     box-shadow: none;
     color: var(--link);
+  }
+  .btn.inline {
+    font-size: inherit;
   }
   .btn.link:hover {
     background: none;

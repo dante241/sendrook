@@ -33,7 +33,7 @@
     <span class="branch" data-testid="sidebar-git-branch" title={repo.branch ?? repo.head ?? undefined}>{repo.branch ?? repo.head ?? ''}</span>
     <span class="info" data-testid="sidebar-git-summary">{summary}</span>
     <span class="sp"></span>
-    <Button variant="link" testid="sidebar-git-commit" onclick={() => void executeCommand('git-open')}>{t('git-bar-commit')}</Button>
+    <Button variant="link" inline testid="sidebar-git-commit" onclick={() => void executeCommand('git-open')}>{t('git-bar-commit')}</Button>
   {/if}
 </div>
 
@@ -55,9 +55,5 @@
     min-inline-size: 0;
     overflow: hidden;
     text-overflow: ellipsis;
-  }
-  /* Commit… is a link in the bar's text size, not the button size. */
-  .git-bar :global(.btn.link) {
-    font-size: inherit;
   }
 </style>

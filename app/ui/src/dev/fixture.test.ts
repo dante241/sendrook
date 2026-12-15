@@ -832,10 +832,6 @@ describe('Git screens', () => {
     expect(masks.filter((phase) => phase !== 'native' && phase !== 'D65')).toEqual([]);
   });
 
-  it('AC-28.b: no `phase: "M10"` mask is left', () => {
-    expect(pairs().flatMap((p) => p.masks.filter((m) => m.phase === 'M10').map(() => p.id))).toEqual([]);
-  });
-
   it('AC-28.c: the responsive gate renders git (English and Vietnamese) and git-diff', () => {
     const ids = ['git', 'git-vi', 'git-diff'];
     const got = responsiveScreens()

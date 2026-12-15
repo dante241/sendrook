@@ -387,6 +387,13 @@ Nguồn: `agents/planning/sendrook/ARCHITECTURE.md` (chép nguyên văn; dòng "
 | D41 | Bảng phím tắt: `git-open` vào nhóm `requests` ngay sau `api-design` (`CheatSheet.svelte` `GROUPS`, T12); artboard `ShortcutSheet` không có hàng này nên T15 che hàng mới + các hàng bị đẩy xuống trên `shortcut-sheet-{light,dark}` bằng mask `"phase": "D41"` (không phải `"M10"`, GATE `no-m10-phase-masks` vẫn giữ), như tiền lệ D59/D70. (auto-decided via plan-review 2) | auto |
 | D42 | `git_init` tách khỏi T6 thành T6b (file `git/init.rs`, test `runner/git_init.rs`, chỉ phụ thuộc T1) và trả `()` như mọi lệnh ghi (D17); UI gọi lại `git_status` sau đó (AC-22.c). Lý do: T6 vượt ngân sách ~15 mệnh đề red, và T6b không phải chờ thân `git_status`. (auto-decided via plan-review 2) | auto |
 | D43 | Commit khi đang merge: message trim rỗng → `git commit --no-edit` (`MERGE_MSG`); message không rỗng → dùng đúng message user gõ. (auto-decided via plan-review 2) | auto |
+| D44 | Nút Abort Merge (artboard không có) đặt ở đầu phải thanh gợi ý của ConflictView, chỉ hiện khi đang merge. (auto-decided in go — go: dev T13, artboard thiếu chỗ cho hành động bắt buộc AC-17.f) | auto |
+| D45 | Xung đột file không phải request (không có field): ẩn Mark Resolved + gợi ý; Use Mine/Use Theirs vẫn dùng được. (auto-decided in go — go: dev T13, không có field để chọn) | auto |
+| D46 | Bảng xung đột bắt đầu chưa chọn bên nào; fixture fidelity muốn trạng thái đã chọn (Mine, Mine, —, Theirs) thì task fixture click/đặt qua IPC giả, không thêm prop. (auto-decided in go — go: dev T13) | auto |
+| D47 | Cung `AC-11.c` (status sau `git_stage`/`git_commit`) và `AC-17.g` (commit khi merge) test ở T7 vì cần thân `git_commit`; spec engine của T6/T9 bỏ hai cung này. (auto-decided in go — go: engine_red INCOMPLETE ở T6/T9) | auto |
+| D48 | Bốn vùng che fidelity cho tính năng không làm ở phase này (mục "Clone Git Repository…" trên welcome-light/-dark + menu workspace-switch-light, hàng "Repository (Open Git…)" của workspace-settings-light) giữ lại với `"phase": "D48"`; mọi vùng che thanh Git + chữ trạng thái hàng bỏ như kế hoạch. (auto-decided in go — clone nằm ở Chuyển phase) | auto |
+| D49 | Hàng đang chọn trong Source control có thêm vòng `--sel-mark` ngoài màu nền (luật tương phản UI), lệch nhẹ artboard chỉ tô nền. (auto-decided in go — dev T14) | auto |
+| D50 | Icon của app chỉ lấy từ kit (`icons.ts`, lucide); icon nhánh trên thanh Git là lucide `git-branch`, artboard vẽ glyph riêng → che đúng ô icon đó trên `workspace-trust-light` bằng mask `"phase": "D50"` (cặp duy nhất thiếu ngưỡng vì nó, 97.999 %). (auto-decided in go — T16) | auto |
 
 ### Plan-review notes
 

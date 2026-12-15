@@ -36,6 +36,7 @@ const COMPONENT_DIRS = [
   'env',
   'examples',
   'export',
+  'git',
   'history',
   'import',
   'kv',

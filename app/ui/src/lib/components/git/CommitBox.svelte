@@ -84,14 +84,12 @@
     align-items: center;
     gap: var(--s15);
   }
+  /* One grid column the Commit button stretches across, shrinking with the side. */
   .commit {
     flex: 1;
     min-inline-size: 0;
-    display: flex;
-  }
-  .commit > :global(button) {
-    flex: 1;
-    min-inline-size: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
   }
   .err {
     margin: 0;
