@@ -1,6 +1,7 @@
 //! Sendrook workspace files (YAML on disk).
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+pub mod conflict;
 mod slug;
 pub mod specs;
 mod trash;
@@ -924,13 +925,31 @@ impl Loader<'_> {
     }
 
     /// Parses the file at `rel` (relative to the root), noting its fingerprint.
+    /// A file that does not parse but has git conflict markers is read from its
+    /// "ours" side with a `workspace.git_conflict` warning; the next save
+    /// rewrites it without markers.
     fn read<T: DeserializeOwned>(&mut self, rel: &Path) -> Result<T, WorkspaceError> {
         let path = self.root.join(rel);
         let text = fs::read_to_string(&path).map_err(|e| io_err(&path, e))?;
         self.index
             .1
             .insert(rel.to_path_buf(), fingerprint(text.as_bytes()));
-        from_yaml(&text).map_err(|e| model_err(&path, e))
+        let err = match from_yaml(&text) {
+            Ok(v) => return Ok(v),
+            Err(e) => model_err(&path, e),
+        };
+        let Some(v) = conflict::ours(&text).and_then(|t| from_yaml(&t).ok()) else {
+            return Err(err);
+        };
+        let rel = slash(rel);
+        self.warnings.push(
+            Diagnostic::new(
+                "workspace.git_conflict",
+                format!("{rel}: git conflict markers; loaded our side"),
+            )
+            .arg("path", rel),
+        );
+        Ok(v)
     }
 
     fn items(&mut self, d: &Path, order: &[String]) -> Result<Vec<Item>, WorkspaceError> {
