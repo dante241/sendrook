@@ -78,6 +78,27 @@ async fn ac05_a_outside_write_raises_one_spec_changed_with_the_new_revision() {
     assert_eq!(of(&more, PETS), vec![], "more than one event");
 }
 
+/// An event for a spec whose bytes are those it had when watching started (a late
+/// event of an earlier write, a rewrite of the same text) is no change; a real edit
+/// after it still is.
+#[tokio::test(flavor = "multi_thread")]
+async fn spec_left_as_it_was_at_start_raises_no_spec_changed() {
+    let dir = tempfile::tempdir().unwrap();
+    let (engine, _events) = watched(dir.path()).await;
+    let mut rx = engine.subscribe_specs();
+    put(dir.path(), PETS, V1);
+    let got = collect(&mut rx, QUIET).await;
+    assert_eq!(of(&got, PETS), vec![], "unchanged spec reported");
+    put(dir.path(), PETS, V2);
+    assert_eq!(
+        next(&mut rx).await,
+        SpecChanged {
+            path: PETS.into(),
+            revision: Some(spec_revision(V2.as_bytes())),
+        }
+    );
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn ac05_b_outside_spec_write_raises_no_workspace_event() {
     let dir = tempfile::tempdir().unwrap();

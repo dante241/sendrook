@@ -26,6 +26,7 @@ use sendrook_model::{
 };
 
 mod load;
+mod mock;
 mod rpc;
 mod run;
 
@@ -49,6 +50,7 @@ enum Command {
     Load(load::LoadArgs),
     Import(ImportArgs),
     Export(ExportArgs),
+    Mock(mock::MockArgs),
 }
 
 #[derive(clap::Args)]
@@ -144,6 +146,7 @@ fn main() -> ExitCode {
         Command::Load(args) => return load::load(&t, args),
         Command::Import(args) => import(&t, args),
         Command::Export(args) => export(&t, args),
+        Command::Mock(args) => return mock::mock(&t, args),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -330,6 +333,17 @@ fn command(t: &Translator) -> clap::Command {
                 .mut_arg("reporter_html_export", |a| {
                     a.help(m("cli-load-reporter-html-export"))
                 })
+                .mut_arg("format", |a| a.help(m("cli-format")))
+        })
+        .mut_subcommand("mock", |c| {
+            c.about(m("cli-mock-about"))
+                .help_template(&subcommand)
+                .mut_arg("spec_path", |a| a.help(m("cli-mock-spec-path")))
+                .mut_arg("collection", |a| a.help(m("cli-mock-collection")))
+                .mut_arg("port", |a| a.help(m("cli-mock-port")))
+                .mut_arg("latency", |a| a.help(m("cli-mock-latency")))
+                .mut_arg("error_rate", |a| a.help(m("cli-mock-error-rate")))
+                .mut_arg("seed", |a| a.help(m("cli-mock-seed")))
                 .mut_arg("format", |a| a.help(m("cli-format")))
         })
 }

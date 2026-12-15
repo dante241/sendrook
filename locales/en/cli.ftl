@@ -117,3 +117,23 @@ cli-load-threshold-p95 = Threshold p95: { $actual } ms (max { $limit } ms) { $pa
         [yes] passed
        *[no] failed
     }
+cli-mock-about = Serve a mock server of an OpenAPI spec or of a collection's saved examples on 127.0.0.1 until Ctrl-C (exit code 0 stopped, 2 could not start)
+cli-mock-spec-path = OpenAPI spec file in the workspace's specs/ folder
+cli-mock-collection = Serve the saved examples of this collection, by name or id (with a spec: instead of the collections linked to it)
+cli-mock-port = Port on 127.0.0.1 (default 4010; 0 picks a free port)
+cli-mock-latency = Delay before every response, in milliseconds (0 to 60000)
+cli-mock-error-rate = Percentage of requests answered with an injected 500 error (0 to 100, for example 5 or 5%)
+cli-mock-seed = Seed of the error draws, for a repeatable sequence
+cli-mock-listening = Mock server listening on { $url } ({ $operations } operations, { $examples } examples)
+cli-mock-hit = { $method } { $path } { $status } ({ $source }, { $ms } ms)
+cli-mock-reload = Reloaded: { $operations } operations, { $examples } examples
+cli-mock-reload-failed = Reload failed, still serving the previous version: { $error }
+cli-mock-stopped = Mock server stopped
+cli-mock-source-example = example { $name }
+cli-mock-source-spec-example = spec example
+cli-mock-source-generated = generated
+cli-mock-source-injected = injected error
+cli-mock-source-no-route = no matching route
+cli-mock-source-method-not-allowed = method not allowed
+cli-mock-source-no-response = no matching response
+cli-mock-source-preflight = CORS preflight

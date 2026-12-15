@@ -41,20 +41,46 @@ pub(crate) struct WatchHandle {
 pub(crate) struct Watching {
     watcher: sendrook_workspace::WatchHandle,
     batches: Receiver<Vec<PathBuf>>,
+    /// Path → revision of each readable spec file when watching started.
+    specs: BTreeMap<String, Option<String>>,
 }
 
 /// Watches `root`; `None` when watching is unavailable. Setting the watcher up
 /// walks the workspace tree, so call it off the async threads.
 pub(crate) fn watch(root: &Path) -> Option<Watching> {
+    // Read before the watcher starts: a change after this point has other bytes
+    // and is still reported, while a late event for a file left as it was is not.
+    let specs = spec_revisions(root);
     let (watcher, batches) = sendrook_workspace::watch(root).ok()?;
-    Some(Watching { watcher, batches })
+    Some(Watching {
+        watcher,
+        batches,
+        specs,
+    })
+}
+
+/// The revision of every spec file under `<root>/specs/` that can be read now.
+fn spec_revisions(root: &Path) -> BTreeMap<String, Option<String>> {
+    let canon = crate::root_of(root);
+    let specs = canon.join(SPECS_DIR);
+    let files = sendrook_workspace::list_specs(&canon).unwrap_or_default();
+    files
+        .into_iter()
+        .filter_map(|f| spec_changed(&canon, &specs, &canon.join(&f.path)))
+        .filter(|c| c.revision.is_some())
+        .map(|c| (c.path, c.revision))
+        .collect()
 }
 
 /// On each batch of `watching`: reports the spec files under `<root>/specs/` that
 /// changed on `spec_events` (skipping, once, each revision the engine wrote
 /// itself), and reloads the session at `root` when any other file changed.
 pub(crate) fn start(engine: &Engine, root: &Path, watching: Watching) -> WatchHandle {
-    let Watching { watcher, batches } = watching;
+    let Watching {
+        watcher,
+        batches,
+        specs: started,
+    } = watching;
     let session = Arc::downgrade(&engine.session);
     let shared = Arc::downgrade(&engine.shared);
     let paths = Arc::clone(&engine.paths);
@@ -65,9 +91,10 @@ pub(crate) fn start(engine: &Engine, root: &Path, watching: Watching) -> WatchHa
     let specs = canon.join(SPECS_DIR);
     // Ends once the handle is dropped with its session, or the engine is gone.
     thread::spawn(move || {
-        // Path → revision last reported or skipped as the app's own: one burst may
-        // come as several batches with the same bytes.
-        let mut reported: BTreeMap<String, Option<String>> = BTreeMap::new();
+        // Path → revision last reported or skipped as the app's own (at first, the
+        // one when watching started): one burst may come as several batches with
+        // the same bytes.
+        let mut reported = started;
         while let Ok(batch) = batches.recv() {
             let (Some(session), Some(shared)) = (session.upgrade(), shared.upgrade()) else {
                 return;

@@ -93,3 +93,23 @@ cli-load-threshold-p95 = Ngưỡng p95: { $actual } ms (tối đa { $limit } ms)
         [yes] đạt
        *[no] hỏng
     }
+cli-mock-about = Chạy mock server từ một spec OpenAPI hoặc từ các example đã lưu của một collection trên 127.0.0.1 tới khi bấm Ctrl-C (mã thoát 0 đã dừng, 2 không khởi động được)
+cli-mock-spec-path = File spec OpenAPI trong thư mục specs/ của workspace
+cli-mock-collection = Phục vụ các example đã lưu của collection này, theo tên hoặc id (kèm spec: thay cho các collection liên kết với spec)
+cli-mock-port = Cổng trên 127.0.0.1 (mặc định 4010; 0 chọn một cổng trống)
+cli-mock-latency = Độ trễ trước mỗi phản hồi, tính bằng mili giây (0 đến 60000)
+cli-mock-error-rate = Tỉ lệ phần trăm request bị trả lỗi 500 giả lập (0 đến 100, ví dụ 5 hoặc 5%)
+cli-mock-seed = Hạt giống cho việc rút lỗi, để dãy kết quả lặp lại được
+cli-mock-listening = Mock server đang nghe tại { $url } ({ $operations } operation, { $examples } example)
+cli-mock-hit = { $method } { $path } { $status } ({ $source }, { $ms } ms)
+cli-mock-reload = Đã tải lại: { $operations } operation, { $examples } example
+cli-mock-reload-failed = Tải lại thất bại, vẫn phục vụ bản trước: { $error }
+cli-mock-stopped = Mock server đã dừng
+cli-mock-source-example = example { $name }
+cli-mock-source-spec-example = example trong spec
+cli-mock-source-generated = sinh tự động
+cli-mock-source-injected = lỗi giả lập
+cli-mock-source-no-route = không có route khớp
+cli-mock-source-method-not-allowed = method không được phép
+cli-mock-source-no-response = không có phản hồi khớp
+cli-mock-source-preflight = preflight CORS
