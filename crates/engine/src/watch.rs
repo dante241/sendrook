@@ -82,7 +82,7 @@ fn template_revisions(root: &Path) -> BTreeMap<String, Option<String>> {
             if !is_template_file(&path) {
                 return None;
             }
-            let revision = file_revision(&e.path())?;
+            let revision = file_revision(&canon, &e.path())?;
             Some((path, Some(revision)))
         })
         .collect()
@@ -100,15 +100,23 @@ fn template_path(root: &Path, p: &Path) -> Option<String> {
     is_template_file(&path).then_some(path)
 }
 
-/// Revision of the regular file at `p` now; `None` when it cannot be read.
-fn file_revision(p: &Path) -> Option<String> {
-    let file = open_nonblocking(&p.canonicalize().ok()?).ok()?;
+/// Revision of the regular file at `p` (in the canonical `root`) now; `None` when
+/// it cannot be read or is a symlink leaving the root.
+fn file_revision(root: &Path, p: &Path) -> Option<String> {
+    let real = p.canonicalize().ok()?;
+    if !real.starts_with(root) {
+        return None;
+    }
+    let file = open_nonblocking(&real).ok()?;
     // Checked on the open handle: a folder, FIFO or device is never read.
     if !file.metadata().ok()?.is_file() {
         return None;
     }
+    // As for specs: one byte past the limit is enough to tell a file over it.
     let mut bytes = Vec::new();
-    (&file).read_to_end(&mut bytes).ok()?;
+    file.take(SPEC_FILE_LIMIT + 1)
+        .read_to_end(&mut bytes)
+        .ok()?;
     Some(template_revision(&bytes))
 }
 
@@ -173,7 +181,7 @@ pub(crate) fn start(engine: &Engine, root: &Path, watching: Watching) -> WatchHa
                 if changed_templates.contains(&path) {
                     continue;
                 }
-                let revision = file_revision(&p);
+                let revision = file_revision(&canon, &p);
                 // As for specs: the app's own write is skipped once.
                 let seen = template_seen
                     .lock()

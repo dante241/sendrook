@@ -199,3 +199,42 @@ async fn ac17_e_specs_and_collections_keep_their_events() {
     let got = collect(&mut templates, QUIET).await;
     assert!(got.is_empty(), "TemplatesChanged: {got:?}");
 }
+
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_template_symlink_leaving_the_workspace_is_never_read() {
+    let w = workspace_w().await;
+    let mut templates = w.engine().subscribe_templates();
+    let snippet = SnippetDef {
+        name: "Outside".into(),
+        description: None,
+        headers: vec![KeyValue::new("X-Outside", "1")],
+        body: None,
+    };
+    let outside =
+        w.m.input("outside.snippet.yaml", to_yaml(&snippet).unwrap());
+    assert!(!outside.starts_with(&w.root));
+    std::os::unix::fs::symlink(&outside, w.root.join("templates/outside.snippet.yaml")).unwrap();
+    fs::write(
+        &outside,
+        to_yaml(&SnippetDef {
+            name: "Changed".into(),
+            ..snippet.clone()
+        })
+        .unwrap(),
+    )
+    .unwrap();
+    let got = collect(&mut templates, QUIET).await;
+    assert!(got.is_empty(), "TemplatesChanged: {got:?}");
+
+    // The watcher still reports a template file inside the workspace.
+    fs::write(
+        w.root.join("templates/inside.snippet.yaml"),
+        to_yaml(&snippet).unwrap(),
+    )
+    .unwrap();
+    let got = first(&mut templates, WAIT, |_| true)
+        .await
+        .expect("TemplatesChanged for templates/inside.snippet.yaml");
+    assert_eq!(got.paths, vec!["templates/inside.snippet.yaml".to_owned()]);
+}
