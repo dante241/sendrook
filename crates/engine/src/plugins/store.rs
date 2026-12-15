@@ -210,7 +210,7 @@ fn widens(old: &PluginManifest, new: &PluginManifest) -> bool {
 }
 
 /// `grants` limited to what is `asked` for.
-fn within(grants: PluginGrants, asked: PluginGrants) -> PluginGrants {
+pub(super) fn within(grants: PluginGrants, asked: PluginGrants) -> PluginGrants {
     PluginGrants {
         network: grants.network && asked.network,
         variables: grants.variables && asked.variables,
@@ -387,7 +387,7 @@ fn path_unsafe(path: &Path) -> EngineError {
     }
 }
 
-fn io_err(path: &Path, source: io::Error) -> EngineError {
+pub(super) fn io_err(path: &Path, source: io::Error) -> EngineError {
     WorkspaceError::Io {
         path: path.to_path_buf(),
         source,

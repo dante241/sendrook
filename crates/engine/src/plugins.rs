@@ -123,6 +123,13 @@ impl PluginRegistry {
         }
     }
 
+    /// Forgets plugin `id`.
+    fn remove(&self, id: &str) {
+        self.changed_ids_mut().remove(id);
+        let mut entries = self.entries.write().unwrap_or_else(PoisonError::into_inner);
+        entries.retain(|e| e.installed.id != id);
+    }
+
     fn changed_ids_mut(&self) -> std::sync::RwLockWriteGuard<'_, BTreeSet<String>> {
         self.changed.write().unwrap_or_else(PoisonError::into_inner)
     }
