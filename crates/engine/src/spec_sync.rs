@@ -157,8 +157,12 @@ impl Engine {
             created,
             updated,
             delete,
-            examples,
+            mut examples,
         } = sync::apply(ours, &pending.planned, &include, &theirs)?;
+        // Examples drawn from the spec are no saved examples of a mock: the spec serves them.
+        for e in &mut examples {
+            (e.example.extra).insert("openapi".into(), serde_json::json!({"generated": true}));
+        }
         let cid = collection.id;
         // Every request of the collection the commit changes (links included), as it was.
         let old: HashMap<Id, &Request> = ours
