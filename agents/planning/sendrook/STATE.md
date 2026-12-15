@@ -26,11 +26,11 @@ See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/RO
 
 ## Current Position
 
-Phase: M11-extensibility — M0…M10 shipped (M7A, M7B, M8A, M8B, M9A, M9B, M10 có điều kiện)
-Plan: chưa có — M11 plan --auto (UC56 plugin WASM, UC60 theme tuỳ biến, UC64 template request; cần M3B, M5A)
-Status: planning — M10 shipped có điều kiện 2026-12-15 (27 PASS + 3 NEEDS-CONFIRM [manual])
+Phase: M11A-themes-templates — M0…M10 shipped; M11 tách M11A (UC60 file theme, UC64, khung Extensions) → M11B (UC56 plugin WASM) 2026-12-15 (auto via scout)
+Plan: `phases/M11A-themes-templates/M11A-01-PLAN.md` (17 task, 31 AC, D1–D34; plan-review 4 lens → fix vòng 1, auto-approved) — engine plan nạp 2026-12-16
+Status: executing — go --auto: T1 ✓; T0a T0b T2 T3 T7 đang chạy (worktree)
 Prev: M7A plan --auto (user chạy `/feature --auto` 2026-12-13 → bỏ lệnh dừng sau M6B; M7 tách M7A-graphql-realtime → M7B-grpc-mcp, auto-decided via discuss, `phases/M7-protocols/research/discuss.md`)
-Last activity: 2026-12-15 — M10 ship: 3 reviewer + tester → converge 1 (T18–T23, P1 bảo mật gix filter) → re-review → converge 2 (T24) → TZ2 32/32 → CONDITIONAL; bản đồ git.md/ui.md cập nhật
+Last activity: 2026-12-16 — M11A plan --auto xong (commit plan docs), engine_plan + vòng đầu go
 
 ## Accumulated Context
 
@@ -83,6 +83,16 @@ Last activity: 2026-12-15 — M10 ship: 3 reviewer + tester → converge 1 (T18�
 - NEEDS-CONFIRM M4 AC-07 (07.j) import collection + env Postman thật của team · AC-09 (09.f) chạy snippet Python với server thật · AC-14 (14.g) phần nhìn dialog Import/Snippet light/dark — user, bản release (user chấp nhận đóng có điều kiện 2026-12-09)
 
 ## Log
+- 2026-12-16 M11A T11b/T13 ✓ (c865c83a 762652ab ); fidelity 18/18 (D36: bỏ runner, chờ user M7A); TZ gate đang chạy
+- 2026-12-16 M11A T14/T12 ✓ (83c7867c feat: M11A - T12 extensions fixture screen and fidelity config;388cf787 docs: M11A - T14 themes and templates module docs and changelog;); thêm T11b (Extensions reload template khi rebind) trước T13
+- 2026-12-16 M11A T10/T9/T11 ✓ (08199e99 feat: M11A - T11 Extensions window with themes and templates;e5409bd0 feat: M11A - T9 request templates and snippets in the main window;900db96f feat: M11A - T10 Theme row in Settings Appearance;); arg IPC camelCase (sửa test m11a), guard .pop T10 sửa trong T11
+- 2026-12-16 M11A T8/T6 ✓ (f478ffd9 feat: M11A - T6 watch templates/ and report external changes;e3418032 feat: M11A - T8 apply the active color theme in every window;); T9 T10 T11 đang chạy (worktree)
+- 2026-12-16 M11A T0a/T5/T4 ✓ (5e426268 feat: M11A - T4 theme store, built-in themes, registry and selection;050c85c4 feat: M11A - T5 template and snippet engine API;964ea5e9 test: M11A - T0a engine and app acceptance suite for themes, templates and Extensions;53c7a193 feat: M11A - T7 Extensions window, theme and template IPC, native theme mode;); T4/T5 test sửa sau audit → block+unblock+re-red
+- 2026-12-16 M11A T7 ✓ cửa sổ Extensions + 14 IPC + native theme effective_mode (53c7a193); D35 Nord fg #f2f4f8, bg-2 #363d4c; AC-15.c = format_version không đổi
+- 2026-12-16 M11A T2 ✓ kho templates/ (list/read/write/rename/trash) (9f07dfbc); test sửa sau audit → phải block + unblock retry để audit lại (2 test bị thu hẹp cho fair)
+- 2026-12-16 M11A T3 ✓ parse_theme/normalized_json + kiểm màu/font/contrast (dfc45540)
+- 2026-12-16 M11A T0b ✓ bộ nghiệm thu UI m11a (110 test, đỏ tới khi T8–T11)
+- 2026-12-16 M11A T1 ✓ nền hợp đồng: model color_theme/templates, 16 mã lỗi + 8 cảnh báo, khung engine/workspace, fixture runner (f15af9f0); red audit 2 lần từ chối → thêm biến thể lỗi vào Hợp đồng chung › Mã
 - 2026-12-15 M10 SHIPPED có điều kiện `c1c5700a..HEAD`: 27 PASS + 3 NEEDS-CONFIRM [manual] (AC-14.e, AC-26.d, AC-28.e); D51 literal pathspecs, D52 đọc git bỏ filter/diff/merge của config repo; bản đồ: docs/knowledge/modules/git.md, ui.md; P3 còn lại ghi ở M10-VERIFICATION.
 - 2026-12-15 M10 go DONE: 25/25 task, gate 32/32, 30 AC gắn bằng chứng TZ; decisions D44–D50 (D48 mask clone ngoài phạm vi, D49 vòng --sel-mark, D50 icon kit lucide); ac15_g (acceptance_m1, 50 thay đổi = 1 event) chập chờn 1/3 lượt khi cả workspace test chạy tải nặng, chạy riêng 5/5 + cả binary 3/3 xanh.
 - 2026-12-15 M10 plan --auto: 3 scout → writer → plan-review 4 lens (NEEDS-FIX) → vòng 2 (NEEDS-FIX nhỏ) → sửa → READY auto; 21 task/30 AC; go bắt đầu. T0b ✓ (ab3a4836 UI acceptance), T1 ✓ (d8e83bbe contract base + sendrook-git skeleton, gix 0.91), T5 ✓ (5bb8fdfb loader ours-side). Bẫy: module test mới chưa có `mod` → verify lọc 0 test xanh, engine_red từ chối; đừng đưa lib.rs vào [red:] (guard chặn khi impl sửa nó).

@@ -102,7 +102,7 @@ pnpm -C app/ui test
 pnpm -C app/ui test:acceptance
 
 === fidelity
-python3 tools/fidelity/compare.py --evidence agents/planning/sendrook/phases/M11A-themes-templates/evidence/fidelity --screens extensions,settings,auth-types,palette,main,main-dark,git,runner,loadtest,apidesign,welcome
+python3 tools/fidelity/compare.py --evidence agents/planning/sendrook/phases/M11A-themes-templates/evidence/fidelity --screens extensions,settings,auth-types,palette,main,main-dark,git,loadtest,apidesign,welcome
 
 === responsive
 node tools/fidelity/responsive.js --check --evidence agents/planning/sendrook/phases/M11A-themes-templates/evidence/responsive

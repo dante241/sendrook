@@ -64,3 +64,13 @@ Cần anh kiểm tay (NEEDS-CONFIRM, không script được):
 
 Lệch mockup đã tự quyết (anh xem có chịu không): D44 nút Abort Merge; D46/D47 bảng xung đột bắt đầu chưa chọn bên; D49 hàng đang chọn có viền `--sel-mark` (luật tương phản); D50 icon nhánh dùng lucide thay glyph mockup; D48 mục "Clone Git Repository…" trên Welcome chưa làm (ngoài phạm vi).
 Bảo mật đã đổi hành vi: đọc git không chạy filter/diff/merge do `.git/config` của repo khai báo (D52) — file có filter có thể hiện "đã sửa"; path gửi git là literal (D51); Initialize tự thêm `.sendrook/` + `.env` vào `.gitignore`.
+
+## M11A — 2026-12-16
+
+### runner fidelity left out of M11A again (same M7A item)
+- `runner-light/dark` still score 98.08 % / SSIM 0.946 and 98.12 % / 0.942. The numbers are identical to M7A, and M11A changed nothing in runner.
+- M11A D36 drops `runner` from its fidelity screens, as M8B did. Your M7A choice, (a) or (b), still decides it.
+
+### Decided during M11A without you (check if you agree)
+- D35: the Nord built-in uses `fg #f2f4f8` instead of the official `#eceff4`, and `bg-2`/`bg-sheet #363d4c`. The official values fail the 4.5:1 / 3:1 contrast gate against Sendrook's non-themeable find highlight and field borders.
+- AC-11.f / AC-15.c: template operations never raise `format_version`. The test checks that the version stays unchanged, not that it equals 10.
