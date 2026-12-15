@@ -1,10 +1,13 @@
 <script lang="ts">
   // The Git bar at the foot of the main window's sidebar: the branch (the short sha on a detached HEAD)
   // with how far it is ahead of / behind its upstream and how many files changed, and Commit… opening the
-  // Git window. A folder outside any repository offers Initialize; a machine without Git says so.
+  // Git window. A folder outside any repository offers Initialize, whose failure leaves an error card (the
+  // Git window, where `gitError` shows, cannot open without a repository); a machine without Git says so.
+  import { get } from 'svelte/store';
   import { executeCommand } from '../../commands';
   import { t } from '../../i18n';
-  import { gitStatus, initRepo } from '../../stores/git';
+  import { gitError, gitStatus, initRepo } from '../../stores/git';
+  import { notify } from '../../stores/notify';
   import Button from '../../ui/Button.svelte';
   import Icon from '../../ui/Icon.svelte';
 
@@ -17,6 +20,13 @@
     if (ahead === 0 && behind === 0 && count === 0) return t('git-bar-clean');
     return t('git-bar-summary', { ahead, behind, count });
   });
+
+  async function init() {
+    if (await initRepo()) return;
+    // No error after a failure means the workspace changed meanwhile: nothing to report.
+    const error = get(gitError);
+    if (error) notify.error(error, { titleKey: 'git-bar-init-failed' });
+  }
 </script>
 
 <div class="bar bot git-bar" data-testid="sidebar-git-bar">
@@ -27,7 +37,7 @@
     <Icon name="git-branch" size={13} />
     <span class="info">{t('git-bar-no-repo')}</span>
     <span class="sp"></span>
-    <Button variant="link" testid="sidebar-git-init" onclick={() => void initRepo()}>{t('git-bar-init')}</Button>
+    <Button variant="link" testid="sidebar-git-init" onclick={() => void init()}>{t('git-bar-init')}</Button>
   {:else if repo}
     <Icon name="git-branch" size={13} />
     <span class="branch" data-testid="sidebar-git-branch" title={repo.branch ?? repo.head ?? undefined}>{repo.branch ?? repo.head ?? ''}</span>

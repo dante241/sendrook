@@ -3,12 +3,13 @@
 // workspace changes and when the window comes to the front.
 
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
+import { get } from 'svelte/store';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { bootWorkspace, treeOf, defaultRequests } from '../../../../tests/acceptance/harness';
 import { calls, emitEvent, mockCommands } from '../../../test/ipc-mock';
 import type { GitStatus } from '../../bindings';
 import { defineCommands } from '../../commands';
-import { setLang } from '../../i18n';
+import { setLang, t } from '../../i18n';
 import { loadGit, resetGit } from '../../stores/git';
 import { notify } from '../../stores/notify';
 import { workspace } from '../../stores/workspace';
@@ -83,6 +84,35 @@ describe('git bar', () => {
     await fireEvent.click(one('sidebar-git-init')!);
     await waitFor(() => expect(calls('git_init')).toHaveLength(1));
     await waitFor(() => expect(text('sidebar-git-branch')).toBe('main'));
+  });
+
+  it('a failed Initialize leaves an error card titled with what failed, in the UI language', async () => {
+    mockCommands({
+      git_status: () => current,
+      git_init: () => {
+        throw { code: 'git.command_failed', message: 'pathspec', detail: { step: 'add' } };
+      },
+    });
+    setLang('vi');
+    await mount({ available: true, repo: null, files: [], items: [] });
+    await fireEvent.click(one('sidebar-git-init')!);
+    await waitFor(() => expect(get(notify.errors)).toHaveLength(1));
+    const [card] = get(notify.errors);
+    expect(card.error.code).toBe('git.command_failed');
+    expect(card.titleKey).toBe('git-bar-init-failed');
+    expect(t('git-bar-init-failed')).toBe('Không khởi tạo được kho Git');
+  });
+
+  it('an Initialize answered after the workspace changed leaves no card', async () => {
+    let fail: (e: unknown) => void = () => {};
+    mockCommands({ git_status: () => current, git_init: () => new Promise((_, reject) => (fail = reject)) });
+    await mount({ available: true, repo: null, files: [], items: [] });
+    await fireEvent.click(one('sidebar-git-init')!);
+    await waitFor(() => expect(calls('git_init')).toHaveLength(1));
+    resetGit();
+    fail({ code: 'git.command_failed', message: 'late', detail: {} });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(get(notify.errors)).toHaveLength(0);
   });
 
   it('says Git is not installed, without Commit…', async () => {

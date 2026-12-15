@@ -15,6 +15,8 @@ git-bar-clean = Không có thay đổi
 git-bar-commit = Tạo commit…
 git-bar-no-repo = Không phải kho Git
 git-bar-init = Khởi tạo
+# Tiêu đề thẻ lỗi khi Khởi tạo thất bại.
+git-bar-init-failed = Không khởi tạo được kho Git
 git-bar-missing = Chưa cài Git
 
 # Tên trạng thái của hàng, là title và tên truy cập của chữ trạng thái.

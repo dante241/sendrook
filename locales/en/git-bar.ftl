@@ -15,6 +15,8 @@ git-bar-clean = No changes
 git-bar-commit = Commit…
 git-bar-no-repo = Not a Git repository
 git-bar-init = Initialize
+# Title of the error card when Initialize fails.
+git-bar-init-failed = Could not initialize the Git repository
 git-bar-missing = Git is not installed
 
 # Name of a row's status, the title and accessible name of its letter.

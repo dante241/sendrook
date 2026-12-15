@@ -4,7 +4,8 @@ import { newUlid } from '../components/viewer/response-tools';
 import { errorInfo, ipc, listenWindow } from '../ipc';
 
 // Source control state of the window's workspace (`git_status`), kept fresh by `git://changed` and by a
-// reload after every operation. Failures land in `gitError`, shown by the Git views themselves (no toast).
+// reload after every operation. Failures land in `gitError`, shown by the Git views themselves (the store
+// never notifies; the main window's Git bar turns a failed Initialize into an error card).
 // `resetGit` starts a new generation: answers of commands sent before it are dropped, and of two status
 // reads only the later one is kept.
 
