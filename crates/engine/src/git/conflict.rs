@@ -10,8 +10,10 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use sendrook_model::{
-    GitConflict, GitConflictField, GitResolution, GitSide, KeyValue, Request, from_yaml,
+    ExampleBody, GitConflict, GitConflictField, GitResolution, GitSide, Id, KeyValue, Request,
+    Workspace, from_yaml,
 };
+use sendrook_workspace::FileIndex;
 use serde_json::{Map, Value};
 
 use super::rel_path;
@@ -21,6 +23,21 @@ use crate::{Engine, EngineError};
 const REQ_EXT: &str = ".req.yaml";
 /// Top-level keys compared on their own terms, not as one field.
 const OWN_KEYS: [&str; 3] = ["id", "headers", "settings"];
+
+/// Files on disk under `root` of the examples of request `id`: each YAML file and
+/// its body file, relative to `root`.
+fn example_files(ws: &Workspace, index: &FileIndex, root: &Path, id: Id) -> Vec<String> {
+    ws.examples
+        .values()
+        .filter(|e| e.request_id == id)
+        .flat_map(|e| {
+            let yaml = index.path(e.id).map(|p| p.to_string_lossy().into_owned());
+            let ExampleBody::File { path: body } = &e.response.body;
+            yaml.into_iter().chain([body.clone()])
+        })
+        .filter(|p| root.join(p).is_file())
+        .collect()
+}
 
 impl Engine {
     /// Base, ours and theirs of conflicted `path` (relative to the workspace root).
@@ -81,7 +98,8 @@ impl Engine {
     /// side is checked out (or the file removed when that side deleted it); fields
     /// are merged into the request, saved like any edit and staged. A kept name that
     /// moves the request to another file stages the move: the old file's removal,
-    /// the new file and its container's meta file with the new child order.
+    /// the new file, its container's meta file with the new child order and the
+    /// example files that moved with it.
     pub async fn git_resolve(
         &self,
         path: String,
@@ -90,8 +108,8 @@ impl Engine {
         let (root, repo) = self.git_repo().await?;
         let rel = rel_path(&root, &path)?;
         let _op = self.git.ops.lock().await;
-        let read = rel.clone();
-        let Some(blobs) = self.blocking(move || repo.conflict(&read)).await?? else {
+        let (read, reader) = (rel.clone(), repo.clone());
+        let Some(blobs) = self.blocking(move || reader.conflict(&read)).await?? else {
             return Err(EngineError::GitNotConflicted { path: rel });
         };
         let mut stage = vec![rel.clone()];
@@ -115,6 +133,7 @@ impl Engine {
                 if s.index.path(id) != Some(Path::new(&rel)) {
                     return Err(EngineError::NotFound(id));
                 }
+                let examples_before = example_files(&s.workspace, &s.index, &root, id);
                 self.commit(&mut s, |ws| {
                     *request_mut(ws, id).ok_or(EngineError::NotFound(id))? = merged;
                     Ok(())
@@ -132,6 +151,10 @@ impl Engine {
                             .chain(meta)
                             .map(|p| p.to_string_lossy().into_owned()),
                     );
+                    stage.extend(examples_before);
+                    stage.extend(example_files(&s.workspace, &s.index, &root, id));
+                    stage.sort();
+                    stage.dedup();
                 }
                 None
             }
@@ -139,6 +162,11 @@ impl Engine {
         let this = self.share();
         self.blocking(move || {
             let cli = this.git_cli()?;
+            if side.is_none() && stage.iter().any(|p| !root.join(p).exists()) {
+                // A removed file Git never tracked has nothing to stage.
+                let known = repo.status()?.1;
+                stage.retain(|p| root.join(p).exists() || known.iter().any(|f| f.path == *p));
+            }
             match side {
                 Some((side, true)) => cli.take(&root, &rel, side),
                 Some((_, false)) => cli.remove(&root, &rel),

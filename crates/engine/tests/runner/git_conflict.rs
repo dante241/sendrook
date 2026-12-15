@@ -10,8 +10,9 @@ use std::time::Duration;
 
 use sendrook_engine::Engine;
 use sendrook_model::{
-    GitConflictField, GitFileState, GitItemMark, GitMark, GitMerge, GitResolution, GitSide,
-    GitStatus, KeyValue, Request, RequestEdit, from_yaml, to_yaml,
+    Example, ExampleBody, ExampleResponse, GitConflictField, GitFileState, GitItemMark, GitMark,
+    GitMerge, GitResolution, GitSide, GitStatus, HttpVersion, Id, KeyValue, Request, RequestEdit,
+    from_yaml, to_yaml,
 };
 use tokio::time::{Instant, sleep};
 
@@ -387,9 +388,49 @@ async fn resolve_with_the_side_that_deleted_the_file_removes_it() {
     assert_eq!(unmerged(&g.w), "");
 }
 
-#[tokio::test(flavor = "multi_thread")]
-async fn resolve_keeping_a_name_that_moves_the_file_stages_the_move() {
+/// Scenario G with example `ok` of `Create order` (committed when `committed`), a
+/// teammate's rename of the request to `Place order` in its file and an url change
+/// on both sides, pulled into a conflict.
+async fn rename_conflict_with_an_example(committed: bool) -> G {
     let g = scenario_g().await;
+    let example = Example {
+        id: Id::new(),
+        request_id: g.create_order,
+        name: "ok".into(),
+        response: ExampleResponse {
+            status: 201,
+            reason: "Created".into(),
+            version: HttpVersion::Http11,
+            headers: vec![],
+            body: ExampleBody::File {
+                path: "collections/shop/create-order.ok.example.body".into(),
+            },
+            extra: Default::default(),
+        },
+        extra: Default::default(),
+    };
+    let shop = g.w.join("collections/shop");
+    std::fs::write(shop.join("create-order.ok.example.body"), "{}").unwrap();
+    std::fs::write(
+        shop.join("create-order.ok.example.yaml"),
+        to_yaml(&example).unwrap(),
+    )
+    .unwrap();
+    if committed {
+        git(&g.w, &["add", "-A"]);
+        git(&g.w, &["commit", "-q", "-m", "docs: example"]);
+    }
+    let end = Instant::now() + SOON;
+    while g
+        .engine
+        .example_list(g.create_order)
+        .await
+        .unwrap()
+        .is_empty()
+    {
+        assert!(Instant::now() < end, "the example never loaded");
+        sleep(Duration::from_millis(100)).await;
+    }
     rewrite(&g.t, G::CREATE_ORDER, |r| {
         r.name = "Place order".into();
         r.url = "{{baseUrl}}/orders/new".into();
@@ -406,6 +447,12 @@ async fn resolve_keeping_a_name_that_moves_the_file_stages_the_move() {
     g.engine.save_request(g.create_order).await.unwrap();
     git(&g.w, &["commit", "-q", "-am", "feat: v2"]);
     pull_conflict(&g.w);
+    g
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn resolve_keeping_a_name_that_moves_the_file_stages_the_move() {
+    let g = rename_conflict_with_an_example(true).await;
 
     g.engine
         .git_resolve(
@@ -427,9 +474,42 @@ async fn resolve_keeping_a_name_that_moves_the_file_stages_the_move() {
     let tree = git(&g.w, &["ls-tree", "-r", "--name-only", "HEAD"]);
     assert!(tree.lines().any(|l| l == moved), "{tree}");
     assert!(!tree.lines().any(|l| l == G::CREATE_ORDER), "{tree}");
+    for ext in ["yaml", "body"] {
+        let new = format!("collections/shop/place-order.ok.example.{ext}");
+        let old = format!("collections/shop/create-order.ok.example.{ext}");
+        assert!(tree.lines().any(|l| l == new), "{new} not in {tree}");
+        assert!(!tree.lines().any(|l| l == old), "{old} still in {tree}");
+    }
     let committed: Request = from_yaml(&git(&g.w, &["show", &format!("HEAD:{moved}")])).unwrap();
     assert_eq!(committed.name, "Place order");
     assert_eq!(committed.url, "{{baseUrl}}/v2/orders");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn resolve_that_moves_an_example_never_committed_still_resolves() {
+    let g = rename_conflict_with_an_example(false).await;
+
+    g.engine
+        .git_resolve(
+            G::CREATE_ORDER.into(),
+            keep(&[("name", GitSide::Theirs), ("url", GitSide::Ours)]),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(unmerged(&g.w), "");
+    assert_eq!(git(&g.w, &["diff", "--name-only"]), "", "unstaged changes");
+    let shop = g.w.join("collections/shop");
+    assert!(shop.join("place-order.ok.example.yaml").is_file());
+    assert!(!shop.join("create-order.ok.example.yaml").exists());
+    git(&g.w, &["commit", "-q", "--no-edit"]);
+    let tree = git(&g.w, &["ls-tree", "-r", "--name-only", "HEAD"]);
+    assert!(
+        tree.lines()
+            .any(|l| l == "collections/shop/place-order.req.yaml"),
+        "{tree}"
+    );
+    assert!(!tree.lines().any(|l| l.contains("create-order")), "{tree}");
 }
 
 #[tokio::test(flavor = "multi_thread")]

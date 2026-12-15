@@ -10,7 +10,7 @@ mod status;
 #[cfg(test)]
 mod testkit;
 
-pub use cli::{Cli, FIXED_ENV};
+pub use cli::{Cli, FIXED_ENV, REMOVED_ENV};
 pub use read::ConflictBlobs;
 pub use repo::Repo;
 

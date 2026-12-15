@@ -128,6 +128,7 @@ fn tracked(w: &Path) -> Vec<String> {
 async fn init_without_a_gitignore_commits_the_workspace_files_but_local_state() {
     let (_tmp, engine, w) = workspace(None).await;
     std::fs::remove_file(w.join(".gitignore")).unwrap();
+    std::fs::write(w.join(".env"), "TOKEN=secret\n").unwrap();
 
     engine.git_init().await.unwrap();
 
@@ -137,10 +138,13 @@ async fn init_without_a_gitignore_commits_the_workspace_files_but_local_state() 
         tracked.iter().any(|f| f.ends_with(".req.yaml")),
         "{tracked:?}"
     );
+    assert!(tracked.iter().any(|f| f == ".gitignore"), "{tracked:?}");
+    assert!(!tracked.iter().any(|f| f == ".env"), "{tracked:?}");
     assert!(
         tracked.iter().all(|f| !f.starts_with(".sendrook/")),
         "{tracked:?}"
     );
+    assert_eq!(git(&w, &["status", "--porcelain"]), "");
 }
 
 #[tokio::test]
@@ -172,6 +176,63 @@ async fn init_that_fails_after_git_init_leaves_no_repository_behind() {
     assert_eq!(e.code(), "git.command_failed", "{e:?}");
     assert!(!w.join(".git").exists());
     assert!(engine.git_status().await.unwrap().repo.is_none());
+}
+
+#[tokio::test]
+async fn init_that_fails_keeps_a_git_folder_that_was_there_before() {
+    let mut env = git_env();
+    env.push(("GIT_AUTHOR_DATE".to_owned(), "not a date".to_owned()));
+    let (_tmp, engine, w) = workspace_with(None, env).await;
+    git(&w, &["init", "-q"]);
+    git(&w, &["add", "-A"]);
+    git(&w, &["commit", "-q", "-m", "first"]);
+    let first = git(&w, &["rev-parse", "HEAD"]).trim().to_owned();
+    std::fs::remove_file(w.join(".git/HEAD")).unwrap();
+    assert!(engine.git_status().await.unwrap().repo.is_none());
+
+    let e = engine.git_init().await.unwrap_err();
+
+    assert_eq!(e.code(), "git.command_failed", "{e:?}");
+    let object = w.join(".git/objects").join(&first[..2]).join(&first[2..]);
+    assert!(object.is_file(), "{} is gone", object.display());
+}
+
+/// Set in the re-run test process that inherits variables naming another repository.
+const CHILD_MARK: &str = "SENDROOK_GIT_INIT_REPOSITORY_VARS_CHILD";
+
+#[cfg(unix)]
+#[tokio::test]
+async fn init_ignores_inherited_variables_naming_another_repository() {
+    let vars = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"];
+    if std::env::var_os(CHILD_MARK).is_none() {
+        // The variables would redirect every other test's `git`, so they are only
+        // set in a re-run of this one test.
+        let status = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "git_init::init_ignores_inherited_variables_naming_another_repository",
+                "--exact",
+                "--nocapture",
+                "--test-threads=1",
+            ])
+            .envs(vars.map(|k| (k, "/nonexistent/elsewhere")))
+            .env(CHILD_MARK, "1")
+            .status()
+            .unwrap();
+        assert!(status.success(), "child test failed: {status}");
+        return;
+    }
+    let (_tmp, engine, w) = workspace(None).await;
+
+    engine.git_init().await.unwrap();
+
+    // The `git` of the test would follow the variables too, so the repository is
+    // checked on disk: it has `HEAD`, an index and a branch with the first commit.
+    assert!(w.join(".git/HEAD").is_file());
+    assert!(w.join(".git/index").is_file());
+    let branches = std::fs::read_dir(w.join(".git/refs/heads"))
+        .unwrap()
+        .count();
+    assert_eq!(branches, 1);
 }
 
 #[tokio::test]

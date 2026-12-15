@@ -17,7 +17,7 @@ use std::process::{Command, Output};
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError, Weak};
 
-use sendrook_git::{Cli, FIXED_ENV, Repo};
+use sendrook_git::{Cli, FIXED_ENV, REMOVED_ENV, Repo};
 use sendrook_model::{Diagnostic, GitStatus, Id};
 use tokio::sync::broadcast;
 
@@ -181,7 +181,7 @@ pub(crate) fn available(program: impl AsRef<OsStr>) -> bool {
 
 /// `git init` in `dir`, then a first commit named after the workspace of `files`
 /// (relative to `dir`): the files the workspace was created with. Every step runs
-/// `program` with [`FIXED_ENV`] and then `env`. Only a folder the workspace was
+/// `program` as [`run_git`] does, with `env`. Only a folder the workspace was
 /// created in from scratch (`fresh`: missing or empty before) that is not inside a
 /// Git work tree already gets a repository; otherwise the `workspace.git_not_empty`
 /// or `workspace.git_inside_repo` warning says why none was made. A step that fails
@@ -261,15 +261,19 @@ pub(crate) fn first_commit(
     None
 }
 
-/// `program` with `args` in `dir`, with [`FIXED_ENV`] and then `env`.
+/// `program` with `args` in `dir`, with [`FIXED_ENV`] without the inherited
+/// [`REMOVED_ENV`], and then `env`.
 fn run_git(
     program: &Path,
     env: &[(String, String)],
     dir: &Path,
     args: &[&OsStr],
 ) -> std::io::Result<Output> {
-    Command::new(program)
-        .args(args)
+    let mut cmd = Command::new(program);
+    for var in REMOVED_ENV {
+        cmd.env_remove(var);
+    }
+    cmd.args(args)
         .current_dir(dir)
         .envs(FIXED_ENV.iter().copied())
         .envs(env.iter().map(|(k, v)| (k, v)))

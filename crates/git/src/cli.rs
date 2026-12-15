@@ -25,7 +25,7 @@ pub const FIXED_ENV: &[(&str, &str)] = &[
 
 /// Inherited variables removed from every `git` process: the askpass helper, and
 /// those that would point it at another repository or index than the one read.
-const REMOVED_ENV: &[&str] = &[
+pub const REMOVED_ENV: &[&str] = &[
     "SSH_ASKPASS",
     "GIT_DIR",
     "GIT_WORK_TREE",
