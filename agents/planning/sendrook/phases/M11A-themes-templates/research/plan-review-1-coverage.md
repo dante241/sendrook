@@ -1,0 +1,20 @@
+The plan needs small fixes before execution: the theme-font part of UC60 has no AC proving it takes effect, and one test that will certainly break has no owning task. The other findings are coverage gaps or wording drift.
+
+**Source match (lens 1).** UC60 "cài / chia sẻ" is covered by AC-06, AC-07, AC-24.c and AC-24.f. UC64 "lưu mẫu / body-header / chèn nhanh" is covered by AC-13 to AC-16, AC-26 and AC-27. Where the writer decisions change D1–D11 (D12, D13, D18, D19), the change is written down. Moving plugin themes, CLI and template editing out of scope is recorded under "Chuyển phase". These gaps remain:
+
+1. **[P2] UC60 "font" is only half checked (AC-20, T8, D16).** AC-20.a checks only that `--theme-font` / `--theme-mono` are set inline. No clause checks that `tokens.css` uses them: `--font: var(--theme-font, <stack cũ>)`, `--mono: var(--theme-mono, …)`, and `--editor-font` following `var(--mono)`. If T8 skips that edit, every AC still passes and the theme font never shows. Fix: add AC-20.h with that check.
+2. **[P2] T8 is missing a pin it will break.** `app/ui/tests/acceptance/design-typography.test.ts:23` asserts `font.startsWith('-apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui')`. That fails as soon as D16 lands. The plan says "T8 grep + sửa … nếu cần", but the break is certain. T8's `[file:]` does not list the test, and T8's `[verify:]` does not run it, so the failure would first show at TZ. Fix: add the file to T8 `[file:]` and `[verify:]`, and re-pin it to `var(--theme-font, -apple-system…`. That re-pin also serves as the evidence for item 1.
+
+**AC coverage (lens 2).** Each UC has at least one AC. Each of AC-01 to AC-31 appears in some code task's `[AC:]` and in TZ. T0a, T0b and T14 have no `[AC:]`, which matches the M10 precedent.
+
+3. **[P3] Opening Extensions from the palette has no test (D7, discuss D-a).** D7 lists the palette command `extensions-open` as an entry point, and T9 builds it. AC-19.e covers only the Window menu. Fix: add AC-26.g: palette `extensions-open` → `window_open_extensions({item:null})`.
+4. **[P3] The main window's template menus may go stale (T9 `followTemplates`).** No clause tests that the main window reloads on `templates://changed` or on workspace switch. Without it, the `+` menu could miss a template just saved with "Save as Template…". Fix: add a clause to AC-26: after `templates://changed`, `template_list` is called again and the new item appears in `new-menu-template`.
+5. **[P3] AC-28's responsive check points at the wrong tasks.** AC-28 includes the `extensions-vi` responsive check, which T12 and T13 produce. Its task list is T1/T7/T9/T10/T11. Fix: add T12 and T13 to AC-28, or drop that part from AC-28, since AC-29.d already covers it.
+
+**Missing tasks and roadmap contract (lens 3).**
+
+6. **[P2] No task writes the M11A export line to ROADMAP (CONTEXT, D11).** The "Xuất cho M11B" contract is only proposed in CONTEXT with "orchestrator thêm vào ROADMAP". ROADMAP › Integration Contracts has no "M11A export" line yet, and no task's `[file:]` includes ROADMAP.md. M11B depends on M11A, and plan.md (line 39) requires mapping to the export contract. Fix: add the line before gate 2, or add ROADMAP.md to T14 `[file:]`.
+7. **[P3] The ROADMAP demo and the plan disagree.** The demo says "Import Theme… 'Nord'" and "New Request ▸ From Template". The plan makes Nord built-in (so it cannot be imported as Nord) and names the menu item "New from Template ▸" (D8). AC-31.c quietly rewords the demo. Fix: update the ROADMAP demo text, or make AC-31.c match the demo and note the choice in the plan-review notes.
+8. **[P3] Some M11B hand-off points have no clause (T11, D11).** `installFromFile` choosing its path by file extension and the hidden Plugins slot in `ExtSidebar` are not checked. Acceptable, since M11B will test them, but say so in the "Xuất cho M11B" section.
+
+VERDICT: NEEDS-FIX

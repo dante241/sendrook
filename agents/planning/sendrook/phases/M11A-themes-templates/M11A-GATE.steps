@@ -1,0 +1,147 @@
+M11A acceptance + quality gate, run with:
+  python3 ~/.omp/skills/feature/scripts/gate_run.py agents/planning/sendrook/phases/M11A-themes-templates/M11A-GATE.steps
+One check per step; every step runs whatever the others did. M11A_BASE = HEAD when the plan was written
+(18772585877c34ca4be6d919513116b9e659ba07; update it in every step below if the branch is rebased before T1).
+
+=== accept-engine
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m11a::
+
+=== accept-app
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-app --features acceptance --test acceptance_m5a --no-fail-fast m11a::
+
+=== accept-app-extensions-ipc
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-app --test run_ipc --no-fail-fast extensions_ipc::
+
+=== accept-model-color-theme
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-model --all-features --lib --no-fail-fast color_theme::
+
+=== accept-model-templates
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-model --all-features --lib --no-fail-fast templates::
+
+=== accept-workspace-lib
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-workspace --lib --no-fail-fast templates::
+
+=== accept-engine-theme-parse
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-engine --lib --no-fail-fast themes::
+
+=== accept-engine-runner-themes
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-engine --features fixture --test runner --no-fail-fast themes_store::
+
+=== accept-engine-runner-templates
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-engine --features fixture --test runner --no-fail-fast templates_
+
+=== accept-i18n-codes
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-engine --test i18n_codes --no-fail-fast
+
+=== accept-layering
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-engine --test layering --no-fail-fast
+
+=== accept-ui
+pnpm -C app/ui test:acceptance tests/acceptance/m11a
+
+=== theme-keys-in-tokens
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-engine --lib --no-fail-fast theme_color_keys_exist_in_tokens_css
+
+=== themes-builtin-contrast
+pnpm -C app/ui exec vitest run src/lib/styles/contrast.test.ts
+
+=== native-theme-via-effective-mode
+bad=$(rg -n 'native_theme\(' app/src-tauri/src --glob '!appearance.rs' | rg -v 'effective_mode\(\)' || true)
+echo "native_theme( calls without effective_mode(): ${bad:-none}"
+test -z "$bad"
+
+=== ipc-commands-thin
+long=$(awk 'FNR == 1 { inside = 0 } /^pub (async )?fn / { inside = 1; start = FNR; name = $0 } inside && /^}/ { if (FNR - start + 1 > 20) print FILENAME ": " name " (" FNR - start + 1 " lines)"; inside = 0 }' app/src-tauri/src/commands/themes.rs app/src-tauri/src/commands/templates.rs)
+win=$(awk '/^pub (async )?fn window_open_extensions/ { inside = 1; start = FNR } inside && /^}/ { print FNR - start + 1; exit }' app/src-tauri/src/commands/window.rs)
+echo "commands over 20 lines: ${long:-none}; window_open_extensions: ${win:-missing} lines"
+test -z "$long" -a "${win:-99}" -le 20
+
+=== fmt
+cargo fmt --all --check
+
+=== clippy
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo clippy --workspace --all-targets --all-features -- -D warnings
+
+=== test-workspace
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+rm -rf target/debug/build/sendrook-* target/build-dir/debug/build/sendrook-*
+cargo test --workspace --all-features --no-fail-fast --exclude sendrook-i18n
+
+=== test-i18n
+unset CARGO_BUILD_BUILD_DIR
+export CARGO_TARGET_DIR="$PWD/target"
+touch crates/i18n/build.rs
+cargo test -p sendrook-i18n
+
+=== ftl-no-em-dash
+! rg -n '—' locales/en locales/vi
+
+=== deny
+cargo deny check
+
+=== ui-check
+pnpm -C app/ui check
+
+=== ui-test
+pnpm -C app/ui test
+
+=== ui-acceptance
+pnpm -C app/ui test:acceptance
+
+=== fidelity
+python3 tools/fidelity/compare.py --evidence agents/planning/sendrook/phases/M11A-themes-templates/evidence/fidelity --screens extensions,settings,auth-types,palette,main,main-dark,git,runner,loadtest,apidesign,welcome
+
+=== responsive
+node tools/fidelity/responsive.js --check --evidence agents/planning/sendrook/phases/M11A-themes-templates/evidence/responsive
+
+=== responsive-extensions-screens
+n=$(rg -c '^\| extensions(-vi)? \| [0-9]+×[0-9]+ \| 0 \|' agents/planning/sendrook/phases/M11A-themes-templates/evidence/responsive/REPORT.md)
+echo "rows with 0 findings: $n (want 6: 2 screens x 3 sizes)"
+test "$n" -eq 6
+
+=== extensions-pairs
+python3 -c 'import json; p = {x["id"]: x for x in json.load(open("tools/fidelity/screens.json"))}; want = ["sidebar foot", "sidebar themes + templates", "themes gallery"]; ok = True
+for i in ("extensions-light", "extensions-dark"):
+    x = p[i]; r = sorted(g["name"] for g in x["regions"]); e = x.get("exempt", []); m = x.get("masks", [])
+    print(i, r, len(e), "exempt", sorted({k.get("phase") for k in m}))
+    ok &= r == want and all(k.get("phase") == "M11B" and k.get("reason") for k in e) and all(k.get("phase") in ("native", "D65") for k in m)
+assert ok, "three regions, exempt only M11B with a reason, masks only native/D65"'
+
+=== auth-types-mask-m11b
+python3 -c 'import json; p = {x["id"]: x for x in json.load(open("tools/fidelity/screens.json"))}; ph = [m.get("phase") for m in p["auth-types-light"]["masks"]]; print(ph); assert "M11B" in ph and "M11" not in ph'
+
+=== no-m11a-phase-masks
+! rg -q '"phase": "M11A' tools/fidelity/screens.json
+
+=== format-version-10
+rg -q 'CURRENT_FORMAT_VERSION: u32 = 10\b' crates/model/src
+
+=== lock-no-new-names
+new=$(git diff -U0 18772585877c34ca4be6d919513116b9e659ba07 -- Cargo.lock | rg '^\+name = ' || true)
+echo "new package names in Cargo.lock: ${new:-none}"
+test -z "$new"
+
+=== no-new-crates
+test -z "$(git diff --name-only --diff-filter=A 18772585877c34ca4be6d919513116b9e659ba07 -- ':(glob)crates/*/Cargo.toml' ':(glob)app/*/Cargo.toml')"
+
+=== npm-unchanged
+git diff --quiet 18772585877c34ca4be6d919513116b9e659ba07 -- app/ui/package.json app/ui/pnpm-lock.yaml
+
+=== no-new-test-binaries
+test -z "$(git diff --name-only --diff-filter=A 18772585877c34ca4be6d919513116b9e659ba07 -- ':(glob)crates/*/tests/*.rs' ':(glob)crates/*/tests/*/main.rs' ':(glob)app/src-tauri/tests/*.rs' ':(glob)app/src-tauri/tests/*/main.rs')"
+
+=== no-test-targets
+! git diff -U0 18772585877c34ca4be6d919513116b9e659ba07 -- ':(glob)**/Cargo.toml' | rg -q '^\+\[\[test\]'

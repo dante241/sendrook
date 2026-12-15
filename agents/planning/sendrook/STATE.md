@@ -3,14 +3,14 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: planning
-active_phase: "M11"
-next_action: plan-phase
-next_phases: ["M11","M12"]
+status: executing
+active_phase: "M11A"
+next_action: execute-phase
+next_phases: ["M11A","M11B","M12"]
 progress:
-  total_phases: 25
+  total_phases: 26
   completed_phases: 22
-  percent: 88
+  percent: 85
 last_updated: "2026-12-15"
 ---
 
@@ -22,7 +22,7 @@ last_updated: "2026-12-15"
 
 See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/ROADMAP.md
 **Core value:** API client local-first, mở < 1s, collection git-friendly, cùng engine Rust cho GUI và CLI/CI.
-**Current focus:** M9-api-design — editor + lint OpenAPI, sinh/đồng bộ collection, mock server local (UC51, UC54); M8B đã ship có điều kiện 2026-12-15.
+**Current focus:** M11-extensibility — plugin WASM (UC56), theme tuỳ biến (UC60), template request/snippet (UC64); artboard `Extensions.dc.html`. Đang plan --auto (`--all --auto`, 2026-12-15): 3 scout ở `phases/M11-extensibility/research/`.
 
 ## Current Position
 
