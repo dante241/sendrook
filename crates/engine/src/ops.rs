@@ -521,6 +521,7 @@ impl Engine {
         s.workspace = ws;
         s.index = index;
         publish(&self.paths, s);
+        self.mock_workspace_written();
         Ok(out)
     }
 

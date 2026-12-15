@@ -25,7 +25,6 @@ pub(crate) struct MockState {
     /// In start order.
     pub(crate) running: Mutex<Vec<Arc<Running>>>,
     pub(crate) events: broadcast::Sender<MockEvent>,
-    #[expect(dead_code, reason = "read once mocks reload")]
     pub(crate) reload: reload::Reload,
 }
 

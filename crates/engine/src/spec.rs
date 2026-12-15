@@ -133,6 +133,8 @@ impl Engine {
             if seen.get(path) == Some(&own) {
                 seen.remove(path);
             }
+        } else {
+            self.mock_spec_saved(path);
         }
         saved
     }
