@@ -56,4 +56,8 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  /* Commit… is a link in the bar's text size, not the button size. */
+  .git-bar :global(.btn.link) {
+    font-size: inherit;
+  }
 </style>

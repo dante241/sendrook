@@ -47717,6 +47717,14 @@
   "note": "reference re-rendered from source (WorkspaceTrust.dc.html: Main on its Scripts tab, dimmed, under the trust alert; headless Chrome DSF 1, SF present); original PNG vs this render 97.44 % / SSIM 0.945; masks, regions and exempt areas of the dimmed window follow main-light",
   "masks": [
    {
+    "x": 14,
+    "y": 833,
+    "w": 14,
+    "h": 13,
+    "reason": "D50 kit icon set: the Git bar branch icon is lucide git-branch, the mockup draws its own glyph",
+    "phase": "D50"
+   },
+   {
     "x": 241,
     "y": 288,
     "w": 309,
