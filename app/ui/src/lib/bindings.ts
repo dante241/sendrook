@@ -533,11 +533,28 @@ export const commands = {
 	/**  Merges the headers of the snippet at `path` into the draft of `request_id`. */
 	templateInsertSnippet: (requestId: Id, path: string, options?: InvokeOptions) => __TAURI_INVOKE<RequestDraft_Serialize>("template_insert_snippet", { requestId, path }, options),
 	/**
-	 *  Opens the Extensions window on `item` (`themes`, `templates`, `theme:<id>`,
-	 *  `template:<path>`) for the caller's workspace, or for that of the main window used
-	 *  last when the caller is not a main window; an open one is rebound and shows `item`.
+	 *  Opens the Extensions window on `item` (`plugins`, `plugin:<id>`, `themes`,
+	 *  `templates`, `theme:<id>`, `template:<path>`) for the caller's workspace, or for
+	 *  that of the main window used last when the caller is not a main window; an open one
+	 *  is rebound and shows `item`.
 	 */
 	windowOpenExtensions: (item: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("window_open_extensions", { item }, options),
+	pluginList: (options?: InvokeOptions) => __TAURI_INVOKE<PluginCatalog_Serialize>("plugin_list", undefined, options),
+	/**  The plugin file or folder at `path`, checked without installing it. */
+	pluginPreview: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<PluginPreview_Serialize>("plugin_preview", { path }, options),
+	/**
+	 *  Installs the plugin at `path` (`replace` overwrites the installed one of the same id,
+	 *  which stays enabled when it asks for no more).
+	 */
+	pluginInstall: (path: string, replace: boolean, options?: InvokeOptions) => __TAURI_INVOKE<PluginInfo_Serialize>("plugin_install", { path, replace }, options),
+	/**  Enables plugin `id` with `grants`. */
+	pluginApprove: (id: string, grants: PluginGrants, options?: InvokeOptions) => __TAURI_INVOKE<PluginInfo_Serialize>("plugin_approve", { id, grants }, options),
+	/**  Enables or disables plugin `id`, its grants kept. */
+	pluginSetEnabled: (id: string, enabled: boolean, options?: InvokeOptions) => __TAURI_INVOKE<PluginInfo_Serialize>("plugin_set_enabled", { id, enabled }, options),
+	/**  Changes the grants of plugin `id`. */
+	pluginSetGrants: (id: string, grants: PluginGrants, options?: InvokeOptions) => __TAURI_INVOKE<PluginInfo_Serialize>("plugin_set_grants", { id, grants }, options),
+	/**  Moves plugin `id` to the trash and forgets it. */
+	pluginRemove: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<PluginRemoved_Serialize>("plugin_remove", { id }, options),
 };
 
 /* Types */
@@ -3400,6 +3417,18 @@ export type MultipartPart_Serialize = {
 	value: PartValue_Serialize,
 } & { [key in string]: Value };
 
+export type NetworkPermission = NetworkPermission_Serialize | NetworkPermission_Deserialize;
+
+export type NetworkPermission_Deserialize = {
+	hosts: string[],
+	reason?: string | null,
+};
+
+export type NetworkPermission_Serialize = {
+	hosts: string[],
+	reason?: string,
+};
+
 /**  Per-machine network settings, part of [`crate::UserSettings`]. */
 export type NetworkSettings = NetworkSettings_Serialize | NetworkSettings_Deserialize;
 
@@ -3601,6 +3630,41 @@ export type Platform = "macos" | "windows" | "linux";
  */
 export type PluginAuth = PluginAuth_Serialize | PluginAuth_Deserialize;
 
+export type PluginAuthType = PluginAuthType_Serialize | PluginAuthType_Deserialize;
+
+/**  An auth type of an enabled plugin. */
+export type PluginAuthTypeInfo = PluginAuthTypeInfo_Serialize | PluginAuthTypeInfo_Deserialize;
+
+/**  An auth type of an enabled plugin. */
+export type PluginAuthTypeInfo_Deserialize = {
+	plugin: string,
+	plugin_name: string,
+	auth_type: string,
+	label: string,
+	fields: PluginField_Deserialize[],
+};
+
+/**  An auth type of an enabled plugin. */
+export type PluginAuthTypeInfo_Serialize = {
+	plugin: string,
+	plugin_name: string,
+	auth_type: string,
+	label: string,
+	fields: PluginField_Serialize[],
+};
+
+export type PluginAuthType_Deserialize = {
+	type: string,
+	label: string,
+	fields?: PluginField_Deserialize[],
+};
+
+export type PluginAuthType_Serialize = {
+	type: string,
+	label: string,
+	fields: PluginField_Serialize[],
+};
+
 /**
  *  `Auth::Plugin`: auth computed by an auth type of a plugin; `fields` are the
  *  type's inputs by key (templates allowed).
@@ -3621,6 +3685,46 @@ export type PluginAuth_Serialize = {
 	fields: { [key in string]: string },
 } & { [key in string]: Value };
 
+/**  Installed plugins and what the enabled ones provide. */
+export type PluginCatalog = PluginCatalog_Serialize | PluginCatalog_Deserialize;
+
+/**  Installed plugins and what the enabled ones provide. */
+export type PluginCatalog_Deserialize = {
+	plugins: PluginInfo_Deserialize[],
+	auth_types: PluginAuthTypeInfo_Deserialize[],
+	functions: string[],
+	limits: PluginLimitsInfo,
+	warnings: Diagnostic_Deserialize[],
+};
+
+/**  Installed plugins and what the enabled ones provide. */
+export type PluginCatalog_Serialize = {
+	plugins: PluginInfo_Serialize[],
+	auth_types: PluginAuthTypeInfo_Serialize[],
+	functions: string[],
+	limits: PluginLimitsInfo,
+	warnings: Diagnostic_Serialize[],
+};
+
+/**  One input field of a plugin auth type. */
+export type PluginField = PluginField_Serialize | PluginField_Deserialize;
+
+/**  One input field of a plugin auth type. */
+export type PluginField_Deserialize = {
+	key: string,
+	label: string,
+	secret?: boolean,
+	placeholder?: string | null,
+};
+
+/**  One input field of a plugin auth type. */
+export type PluginField_Serialize = {
+	key: string,
+	label: string,
+	secret: boolean,
+	placeholder?: string,
+};
+
 /**  Permissions the user granted (or a manifest requests). */
 export type PluginGrants = {
 	network: boolean,
@@ -3628,10 +3732,157 @@ export type PluginGrants = {
 	secrets: boolean,
 };
 
+export type PluginImporter = PluginImporter_Serialize | PluginImporter_Deserialize;
+
+export type PluginImporter_Deserialize = {
+	label: string,
+	extensions?: string[],
+};
+
+export type PluginImporter_Serialize = {
+	label: string,
+	extensions: string[],
+};
+
+/**  An installed plugin as the Extensions window shows it. */
+export type PluginInfo = PluginInfo_Serialize | PluginInfo_Deserialize;
+
+/**  An installed plugin as the Extensions window shows it. */
+export type PluginInfo_Deserialize = {
+	installed: InstalledPlugin,
+	manifest: PluginManifest_Deserialize,
+	file: string,
+	source_display: string,
+	requested: PluginGrants,
+	theme_ids: string[],
+};
+
+/**  An installed plugin as the Extensions window shows it. */
+export type PluginInfo_Serialize = {
+	installed: InstalledPlugin,
+	manifest: PluginManifest_Serialize,
+	file: string,
+	source_display: string,
+	requested: PluginGrants,
+	theme_ids: string[],
+};
+
+export type PluginLimitsInfo = {
+	timeout_ms: number,
+	memory_bytes: number,
+};
+
+/**  `plugin.json` / the `sendrook-plugin` section; unknown keys kept in `extra`. */
+export type PluginManifest = PluginManifest_Serialize | PluginManifest_Deserialize;
+
+/**  `plugin.json` / the `sendrook-plugin` section; unknown keys kept in `extra`. */
+export type PluginManifest_Deserialize = {
+	schema: string,
+	abi: number,
+	id: string,
+	name: string,
+	version: string,
+	description?: string,
+	author?: string | null,
+	provides?: PluginProvides_Deserialize,
+	permissions?: PluginPermissions_Deserialize,
+} & { [key in string]: Value };
+
+/**  `plugin.json` / the `sendrook-plugin` section; unknown keys kept in `extra`. */
+export type PluginManifest_Serialize = {
+	schema: string,
+	abi: number,
+	id: string,
+	name: string,
+	version: string,
+	description: string,
+	author?: string,
+	provides: PluginProvides_Serialize,
+	permissions: PluginPermissions_Serialize,
+} & { [key in string]: Value };
+
+/**  Permissions a manifest asks for. */
+export type PluginPermissions = PluginPermissions_Serialize | PluginPermissions_Deserialize;
+
+/**  Permissions a manifest asks for. */
+export type PluginPermissions_Deserialize = {
+	network?: NetworkPermission_Deserialize | null,
+	variables?: VariablesPermission_Deserialize | null,
+	secrets?: SecretsPermission_Deserialize | null,
+};
+
+/**  Permissions a manifest asks for. */
+export type PluginPermissions_Serialize = {
+	network?: NetworkPermission_Serialize,
+	variables?: VariablesPermission_Serialize,
+	secrets?: SecretsPermission_Serialize,
+};
+
+/**  A plugin file or folder checked before install. */
+export type PluginPreview = PluginPreview_Serialize | PluginPreview_Deserialize;
+
+/**  A plugin file or folder checked before install. */
+export type PluginPreview_Deserialize = {
+	manifest: PluginManifest_Deserialize,
+	file: string,
+	sha256: string,
+	requested: PluginGrants,
+	replaces?: PluginReplaces | null,
+	warnings: Diagnostic_Deserialize[],
+};
+
+/**  A plugin file or folder checked before install. */
+export type PluginPreview_Serialize = {
+	manifest: PluginManifest_Serialize,
+	file: string,
+	sha256: string,
+	requested: PluginGrants,
+	replaces: PluginReplaces | null,
+	warnings: Diagnostic_Serialize[],
+};
+
+/**  What a plugin adds; `themes` are inline theme files. */
+export type PluginProvides = PluginProvides_Serialize | PluginProvides_Deserialize;
+
+/**  What a plugin adds; `themes` are inline theme files. */
+export type PluginProvides_Deserialize = {
+	auth?: PluginAuthType_Deserialize[],
+	functions?: string[],
+	importers?: PluginImporter_Deserialize[],
+	themes?: Value[],
+};
+
+/**  What a plugin adds; `themes` are inline theme files. */
+export type PluginProvides_Serialize = {
+	auth?: PluginAuthType_Serialize[],
+	functions?: string[],
+	importers?: PluginImporter_Serialize[],
+	themes?: Value[],
+};
+
 /**  The importer plugin that read an import source (`ImportFormat::Plugin`). */
 export type PluginRef = {
 	id: string,
 	label: string,
+};
+
+export type PluginRemoved = PluginRemoved_Serialize | PluginRemoved_Deserialize;
+
+export type PluginRemoved_Deserialize = {
+	warnings: Diagnostic_Deserialize[],
+	settings?: SettingsSnapshot_Deserialize | null,
+};
+
+export type PluginRemoved_Serialize = {
+	warnings: Diagnostic_Serialize[],
+	settings: SettingsSnapshot_Serialize | null,
+};
+
+/**  The installed version a preview would replace. */
+export type PluginReplaces = {
+	id: string,
+	version: string,
+	widens: boolean,
 };
 
 export type PluginStatus = "new" | "enabled" | "disabled";
@@ -4459,6 +4710,16 @@ export type SearchQuery = {
 
 /**  Where a secret value lives in the secret store. */
 export type SecretScope = { type: "globals" } | { type: "environment"; id: Id } | { type: "collection"; id: Id } | { type: "folder"; id: Id } | { type: "client_cert"; host: string } | { type: "proxy"; host: string };
+
+export type SecretsPermission = SecretsPermission_Serialize | SecretsPermission_Deserialize;
+
+export type SecretsPermission_Deserialize = {
+	reason?: string | null,
+};
+
+export type SecretsPermission_Serialize = {
+	reason?: string,
+};
 
 /**  A header as written on the wire, with where it came from. */
 export type SentHeader = SentHeader_Serialize | SentHeader_Deserialize;
@@ -5835,6 +6096,18 @@ export type Variable_Serialize = {
 	secret?: boolean,
 	description?: string,
 } & { [key in string]: Value };
+
+export type VariablesPermission = VariablesPermission_Serialize | VariablesPermission_Deserialize;
+
+export type VariablesPermission_Deserialize = {
+	prefix: string,
+	reason?: string | null,
+};
+
+export type VariablesPermission_Serialize = {
+	prefix: string,
+	reason?: string,
+};
 
 /**  Everything a freshly opened window needs to render its first frame. */
 export type WindowBootstrap = WindowBootstrap_Serialize | WindowBootstrap_Deserialize;

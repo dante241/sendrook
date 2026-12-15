@@ -97,7 +97,7 @@ const MAIN_PERMISSIONS: [&str; 7] = [
 const SETTINGS_PERMISSIONS: [&str; 2] = ["allow-theme-list", "allow-window-open-extensions"];
 
 /// › IPC: the exact permission set of `capabilities/extensions.json`.
-const EXTENSIONS_PERMISSIONS: [&str; 22] = [
+const EXTENSIONS_PERMISSIONS: [&str; 29] = [
     "core:default",
     "core:event:default",
     "core:window:allow-start-dragging",
@@ -120,6 +120,13 @@ const EXTENSIONS_PERMISSIONS: [&str; 22] = [
     "allow-template-read",
     "allow-template-rename",
     "allow-template-delete",
+    "allow-plugin-list",
+    "allow-plugin-preview",
+    "allow-plugin-install",
+    "allow-plugin-approve",
+    "allow-plugin-set-enabled",
+    "allow-plugin-set-grants",
+    "allow-plugin-remove",
 ];
 
 /// Valid arguments of each of the 14 commands, so Tauri never refuses them as malformed.
@@ -411,7 +418,7 @@ fn ac18_b_git_and_runner_windows_get_none_of_the_fourteen_commands() {
 fn ac18_b_default_and_settings_capabilities_gain_exactly_the_listed_permissions() {
     let (_, default) = capability("default.json");
     assert_eq!(new_permissions(&default), set(&MAIN_PERMISSIONS));
-    assert_eq!(default.len(), 177 + MAIN_PERMISSIONS.len(), "default.json");
+    assert_eq!(default.len(), 178 + MAIN_PERMISSIONS.len(), "default.json");
     let (cap, settings) = capability("settings.json");
     assert_eq!(cap["windows"], json!(["settings"]));
     assert_eq!(new_permissions(&settings), set(&SETTINGS_PERMISSIONS));

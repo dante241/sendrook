@@ -17,6 +17,7 @@ pub(crate) mod mcp;
 pub(crate) mod menu;
 pub(crate) mod mock;
 pub(crate) mod monitor;
+pub(crate) mod plugins;
 pub(crate) mod request;
 pub(crate) mod response;
 pub(crate) mod run;

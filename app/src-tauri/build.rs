@@ -232,6 +232,13 @@ const COMMANDS: &[&str] = &[
     "template_instantiate",
     "template_insert_snippet",
     "window_open_extensions",
+    "plugin_list",
+    "plugin_preview",
+    "plugin_install",
+    "plugin_approve",
+    "plugin_set_enabled",
+    "plugin_set_grants",
+    "plugin_remove",
 ];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {

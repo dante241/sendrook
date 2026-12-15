@@ -132,9 +132,10 @@ pub async fn window_open_git<R: Runtime>(window: WebviewWindow<R>) -> Result<Str
     windows::open_git(window.app_handle(), windows::engine(&window)?)
 }
 
-/// Opens the Extensions window on `item` (`themes`, `templates`, `theme:<id>`,
-/// `template:<path>`) for the caller's workspace, or for that of the main window used
-/// last when the caller is not a main window; an open one is rebound and shows `item`.
+/// Opens the Extensions window on `item` (`plugins`, `plugin:<id>`, `themes`,
+/// `templates`, `theme:<id>`, `template:<path>`) for the caller's workspace, or for
+/// that of the main window used last when the caller is not a main window; an open one
+/// is rebound and shows `item`.
 #[tauri::command]
 #[specta::specta]
 pub async fn window_open_extensions<R: Runtime>(

@@ -370,7 +370,7 @@ fn ac30_f_plugin_commands_are_thin() {
     let found = commands_in_source();
     for (cmd, _) in COMMANDS {
         assert!(
-            src.contains(&format!("fn {cmd}(")),
+            src.contains(&format!("fn {cmd}<")),
             "{cmd} not in commands/plugins.rs"
         );
         let (_, lines) = found

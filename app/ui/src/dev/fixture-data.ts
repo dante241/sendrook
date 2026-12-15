@@ -31,6 +31,7 @@ import type {
   McpCallResult,
   McpEntry_Serialize,
   McpServerInfo_Serialize,
+  PluginCatalog_Serialize,
   Request_Serialize,
   ResponseView_Serialize,
   SessionMessage_Serialize,
@@ -1613,6 +1614,13 @@ export function fixtureIpc(data: FixtureData): FixtureHandlers {
     }),
     theme_list: (): ThemeCatalog_Serialize => ({ themes: [DEFAULT_THEME.info, NORD_THEME], active: DEFAULT_THEME, warnings: [] }),
     template_list: (): TemplateList_Serialize => ({ workspace: null, items: [], warnings: [] }),
+    plugin_list: (): PluginCatalog_Serialize => ({
+      plugins: [],
+      auth_types: [],
+      functions: [],
+      limits: { timeout_ms: 5000, memory_bytes: 67108864 },
+      warnings: [],
+    }),
     app_reveal_data_dir: () => null,
     // A main window is open behind the settings window, so Cookies › Manage… can reach it.
     window_has_main: () => true,

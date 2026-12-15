@@ -139,8 +139,8 @@ pub(crate) fn check_tab(tab: &str) -> Result<(), ErrorInfo> {
 pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
     use commands::{
         app, auth, collection, console, cookie, env, example, git, grpc, history, import, item,
-        load, mcp, menu, mock, monitor, request, response, run, secret, session, settings, soap,
-        spec, templates, themes, trust, window, workspace, workspaces,
+        load, mcp, menu, mock, monitor, plugins, request, response, run, secret, session, settings,
+        soap, spec, templates, themes, trust, window, workspace, workspaces,
     };
     tauri_specta::Builder::new()
         .commands(tauri_specta::collect_commands![
@@ -375,6 +375,13 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
             templates::template_instantiate::<tauri::Wry>,
             templates::template_insert_snippet::<tauri::Wry>,
             window::window_open_extensions::<tauri::Wry>,
+            plugins::plugin_list::<tauri::Wry>,
+            plugins::plugin_preview::<tauri::Wry>,
+            plugins::plugin_install::<tauri::Wry>,
+            plugins::plugin_approve::<tauri::Wry>,
+            plugins::plugin_set_enabled::<tauri::Wry>,
+            plugins::plugin_set_grants::<tauri::Wry>,
+            plugins::plugin_remove::<tauri::Wry>,
         ])
         .typ::<ErrorInfo>()
         .typ::<appearance::Appearance>()

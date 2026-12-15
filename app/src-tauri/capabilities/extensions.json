@@ -27,6 +27,13 @@
     "allow-template-list",
     "allow-template-read",
     "allow-template-rename",
-    "allow-template-delete"
+    "allow-template-delete",
+    "allow-plugin-list",
+    "allow-plugin-preview",
+    "allow-plugin-install",
+    "allow-plugin-approve",
+    "allow-plugin-set-enabled",
+    "allow-plugin-set-grants",
+    "allow-plugin-remove"
   ]
 }

@@ -405,12 +405,51 @@ const EXTENSIONS_WINDOW_COMMANDS: &[&str] = &[
     "template_read",
     "template_rename",
     "template_delete",
+    "plugin_list",
+    "plugin_preview",
+    "plugin_install",
+    "plugin_approve",
+    "plugin_set_enabled",
+    "plugin_set_grants",
+    "plugin_remove",
 ];
 
 #[test]
 fn ac18_a_theme_and_template_commands_have_the_contract_ts_signature_and_are_wired() {
     assert_ts_signatures(M11A_SIGNATURES);
     assert_wired_into_invoke_handler(M11A_SIGNATURES);
+}
+
+/// The plugin commands (› IPC).
+const M11B_COMMANDS: &[&str] = &[
+    "plugin_list",
+    "plugin_preview",
+    "plugin_install",
+    "plugin_approve",
+    "plugin_set_enabled",
+    "plugin_set_grants",
+    "plugin_remove",
+];
+
+/// Same shape as `M2_SIGNATURES`, for every plugin command (› IPC).
+#[rustfmt::skip]
+const M11B_SIGNATURES: &[(&str, &str, &str)] = &[
+    ("plugin_list", "PluginCatalog", "undefined"),
+    ("plugin_preview", "PluginPreview", "{ path }"),
+    ("plugin_install", "PluginInfo", "{ path, replace }"),
+    ("plugin_approve", "PluginInfo", "{ id, grants }"),
+    ("plugin_set_enabled", "PluginInfo", "{ id, enabled }"),
+    ("plugin_set_grants", "PluginInfo", "{ id, grants }"),
+    ("plugin_remove", "PluginRemoved", "{ id }"),
+];
+
+/// M11B commands the main windows may call: the plugin list.
+const M11B_MAIN_COMMANDS: &[&str] = &["plugin_list"];
+
+#[test]
+fn ac30_a_plugin_commands_have_the_contract_ts_signature_and_are_wired() {
+    assert_ts_signatures(M11B_SIGNATURES);
+    assert_wired_into_invoke_handler(M11B_SIGNATURES);
 }
 
 #[test]
@@ -443,7 +482,7 @@ fn ac22_d_default_capability_does_not_match_apidesign_windows() {
     }
     assert_eq!(
         cap["permissions"].as_array().unwrap().len(),
-        184,
+        185,
         "default.json permission count"
     );
 }
@@ -1173,6 +1212,7 @@ fn all_commands() -> BTreeSet<&'static str> {
         .chain(M9B_COMMANDS)
         .chain(M10_COMMANDS)
         .chain(M11A_COMMANDS)
+        .chain(M11B_COMMANDS)
         .copied()
         .collect()
 }
@@ -1187,6 +1227,7 @@ fn main_window_commands() -> Vec<&'static str> {
         .filter(|c| !M9B_COMMANDS.contains(c))
         .filter(|c| !M10_COMMANDS.contains(c) || M10_MAIN_COMMANDS.contains(c))
         .filter(|c| !M11A_COMMANDS.contains(c) || M11A_MAIN_COMMANDS.contains(c))
+        .filter(|c| !M11B_COMMANDS.contains(c) || M11B_MAIN_COMMANDS.contains(c))
         .collect()
 }
 

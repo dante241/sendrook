@@ -92,7 +92,7 @@ const MAIN_NEW: [&str; 7] = [
 ];
 
 /// › IPC: the permissions of `capabilities/extensions.json`.
-const EXTENSIONS_WINDOW: [&str; 22] = [
+const EXTENSIONS_WINDOW: [&str; 29] = [
     "core:default",
     "core:event:default",
     "core:window:allow-start-dragging",
@@ -115,6 +115,13 @@ const EXTENSIONS_WINDOW: [&str; 22] = [
     "allow-template-read",
     "allow-template-rename",
     "allow-template-delete",
+    "allow-plugin-list",
+    "allow-plugin-preview",
+    "allow-plugin-install",
+    "allow-plugin-approve",
+    "allow-plugin-set-enabled",
+    "allow-plugin-set-grants",
+    "allow-plugin-remove",
 ];
 
 /// Whether permission `p` belongs to this phase's commands.

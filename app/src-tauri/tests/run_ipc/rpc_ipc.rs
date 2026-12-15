@@ -331,6 +331,8 @@ fn ac19_e_rpc_commands_are_registered_pinned_and_add_exactly_five_permissions() 
             "allow-template-save-snippet",
             "allow-template-instantiate",
             "allow-template-insert-snippet",
+            // Added later by the plugin list.
+            "allow-plugin-list",
         ]
         .map(String::from),
     );

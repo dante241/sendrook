@@ -201,6 +201,7 @@ const LATER_COMMANDS: &[&str] = &[
     "template_save_snippet",
     "template_instantiate",
     "template_insert_snippet",
+    "plugin_list",
 ];
 
 /// Non-command permissions of the previous phase.

@@ -190,6 +190,7 @@
     "allow-template-save-request",
     "allow-template-save-snippet",
     "allow-template-instantiate",
-    "allow-template-insert-snippet"
+    "allow-template-insert-snippet",
+    "allow-plugin-list"
   ]
 }
