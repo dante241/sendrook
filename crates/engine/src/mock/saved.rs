@@ -26,7 +26,6 @@ impl Engine {
     }
 
     /// Writes `knobs` to saved mock `id`; `false` when no saved mock has that id.
-    #[expect(dead_code, reason = "called once knobs can change")]
     pub(crate) fn save_mock_knobs(&self, _id: Id, _knobs: MockKnobs) -> Result<bool, EngineError> {
         Ok(false)
     }
