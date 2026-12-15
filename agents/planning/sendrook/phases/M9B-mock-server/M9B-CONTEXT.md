@@ -311,7 +311,7 @@ Trong workspace, người dùng mở spec trong cửa sổ **API Design**, bật
 - AC-25.a: request tới mock → cửa sổ ApiDesign nhận `mock://traffic` payload `MockHit` (hoặc `mock_traffic` của engine có hit đó khi listener không xác nhận được); cửa sổ main không nhận `mock://traffic` trong 2,5 s
 - AC-25.b: `mock_start`/`mock_stop` → ApiDesign nhận `mock://changed` payload `MockInfo` với `running` tương ứng
 - AC-25.c: đóng cửa sổ ApiDesign duy nhất của engine → cổng bị từ chối ≤ 2 s, `mock_list` rỗng
-- AC-25.d: hai cửa sổ ApiDesign cùng engine, đóng một → mock vẫn đáp
+- AC-25.d: mở lại ApiDesign (`window_open_api_design` lần 2, cửa sổ được dùng lại — mỗi engine một cửa sổ ApiDesign) → vẫn một cửa sổ, mock vẫn đáp (auto-decided in go: hai cửa sổ ApiDesign cùng engine không tạo được qua app)
 - AC-26.a: `loadMocks()` gọi `mock_server_list`, `mock_list`, rồi `mock_traffic({id})` chỉ cho mock đang chạy
 - AC-26.b: `mocks` ghép theo id; mock dừng có `info: null`
 - AC-26.c: seed seq 1–4 + sự kiện seq 4, 5, 6 → `traffic` của mock = seq `[2,3,4,5,6]` (≤ 5, cũ trước, không trùng)
@@ -536,6 +536,8 @@ Nguồn: `agents/planning/sendrook/ARCHITECTURE.md` (chép nguyên văn; dòng "
 | D33 | Thứ tự engine: T4 tách T4a (chọn response không `Prefer` + tiêm lỗi, AC-06/AC-08) → T4b (`Prefer` + `Resolver::{examples, generate}`, AC-07) vì T4 cũ 18+ mệnh đề; T5 chỉ cần T4a; T7 sau T5 nhận `serve.rs` + AC-09.c; T6 sau T7 (hit/traffic cần `live`), T8 sau T6 (AC-16.e cần `collect`), T9 sau T7. (auto-decided via plan-review, orchestrator; T5 ‖ T4b auto-decided via plan-review) | auto |
 | D34 | `loadMocks` lỗi → ghi `console.warn`, giữ danh sách rỗng, không `notify`/status message: cửa sổ ApiDesign của M9A (và test M9A với IPC giả nghiêm) không đổi hành vi khi lệnh mock lỗi; T15 vẫn thêm handler rỗng `mock_server_list`/`mock_list` vào ba bộ test M9A render cửa sổ. (auto-decided via plan-review, orchestrator) | auto |
 | D35 | Responsive của M9B chạy với danh sách màn tường minh `apidesign,apidesign-vi,apidesign-docs,apidesign-mock,apidesign-mock-vi`; GATE `responsive-mock-screens` đếm đủ 15 dòng `0` phát hiện trong `REPORT.md` (vì `responsive.js --check` không kiểm màn nào đã chụp). (auto-decided via plan-review, orchestrator) | auto |
+| D36 | `Prefer` also applies when a request matches a saved route example linked to an operation (`code`/`example`/`dynamic` rules from the Prefer table). With no `Prefer`, a route example replays as before. AC-07.h needs this, because scenario E always matches the saved `201 Created` example. (auto-decided in go) | auto |
+| D37 | Examples that spec sync commits from the spec get `extra.openapi.generated: true` (engine `spec_sync`, not the importer, whose M4 goldens pin output). Mock sources (spec and collection) skip them, because the spec operations already serve them; only examples the user saved count, so scenario E stays at `examples 3` (AC-19, AC-20, AC-22). (auto-decided in go) | auto |
 
 ### Plan-review notes
 
