@@ -60,7 +60,6 @@ pub fn repo() -> (tempfile::TempDir, PathBuf) {
 
 /// A bare repository made the `origin` of `repo`, with `main` pushed to it and
 /// set as its upstream.
-#[expect(dead_code)]
 pub fn bare_remote(repo: &Path) -> (tempfile::TempDir, PathBuf) {
     let tmp = tempfile::tempdir().unwrap();
     let remote = tmp.path().join("remote.git");
@@ -77,7 +76,6 @@ pub fn bare_remote(repo: &Path) -> (tempfile::TempDir, PathBuf) {
 }
 
 /// The `git` command line with [`env`].
-#[expect(dead_code)]
 pub fn cli() -> Cli {
     Cli::new("git".into(), None, env())
 }

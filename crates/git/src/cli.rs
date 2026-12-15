@@ -1,8 +1,11 @@
 //! Changes to the repository, made by running the `git` command line.
 
+use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
-use std::sync::atomic::AtomicBool;
+use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread::JoinHandle;
+use std::time::Duration;
 
 use sendrook_model::GitSide;
 
@@ -18,6 +21,29 @@ pub const FIXED_ENV: &[(&str, &str)] = &[
     ("GIT_ASKPASS", ""),
 ];
 
+/// How often a running command is checked for exit and cancellation.
+const POLL: Duration = Duration::from_millis(10);
+
+/// Longest `message` kept from a failed command, in characters.
+const MESSAGE_MAX: usize = 400;
+
+const AUTH: &[&str] = &[
+    "Authentication failed",
+    "could not read Username",
+    "terminal prompts disabled",
+    "Permission denied (publickey",
+];
+const NO_UPSTREAM: &[&str] = &[
+    "no upstream",
+    "has no upstream branch",
+    "no tracking information",
+];
+const IDENTITY: &[&str] = &[
+    "Please tell me who you are",
+    "unable to auto-detect email address",
+];
+const NOTHING: &[&str] = &["nothing to commit", "no changes added to commit"];
+
 /// The `git` command line: `program` run with `PATH` = `path` (the process `PATH`
 /// when `None`), [`FIXED_ENV`] and then `env`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -25,6 +51,13 @@ pub struct Cli {
     program: PathBuf,
     path: Option<String>,
     env: Vec<(String, String)>,
+}
+
+/// A finished command.
+struct Output {
+    success: bool,
+    stdout: String,
+    stderr: String,
 }
 
 impl Cli {
@@ -57,7 +90,6 @@ impl Cli {
 
     /// `git <args>` in `dir`: its stdout. A failure is classified from its output;
     /// `step` names it in [`GitError::CommandFailed`]. Setting `cancel` stops it.
-    #[expect(unused_variables)]
     pub fn run(
         &self,
         dir: &Path,
@@ -65,79 +97,265 @@ impl Cli {
         args: &[&str],
         cancel: &AtomicBool,
     ) -> Result<String, GitError> {
-        todo!()
+        let out = self.exec(dir, args, cancel)?;
+        if out.success {
+            return Ok(out.stdout);
+        }
+        let text = format!("{}\n{}", out.stderr, out.stdout);
+        let has = |needles: &[&str]| needles.iter().any(|n| text.contains(n));
+        let message = || {
+            let trimmed = match out.stderr.trim() {
+                "" => out.stdout.trim(),
+                stderr => stderr,
+            };
+            trimmed.chars().take(MESSAGE_MAX).collect::<String>()
+        };
+        Err(if has(AUTH) {
+            GitError::AuthFailed { message: message() }
+        } else if has(NO_UPSTREAM) {
+            GitError::NoUpstream {
+                branch: self.current_branch(dir),
+            }
+        } else if has(IDENTITY) {
+            GitError::IdentityMissing
+        } else if has(NOTHING) {
+            GitError::NothingToCommit
+        } else {
+            GitError::CommandFailed {
+                step,
+                message: message(),
+            }
+        })
+    }
+
+    /// Runs `git <args>` in `dir` to the end, or until `cancel` is set.
+    fn exec(&self, dir: &Path, args: &[&str], cancel: &AtomicBool) -> Result<Output, GitError> {
+        if cancel.load(Ordering::SeqCst) {
+            return Err(GitError::Cancelled);
+        }
+        let mut cmd = self.command();
+        cmd.args(args)
+            .current_dir(dir)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        detach(&mut cmd);
+        let mut child = cmd.spawn().map_err(|e| match e.kind() {
+            std::io::ErrorKind::NotFound => GitError::NotInstalled,
+            _ => GitError::CommandFailed {
+                step: "spawn",
+                message: e.to_string(),
+            },
+        })?;
+        let stdout = drain(child.stdout.take());
+        let stderr = drain(child.stderr.take());
+        let status = loop {
+            if cancel.load(Ordering::SeqCst) {
+                // The pipe readers are left behind: a process outside the group may
+                // still hold the pipes open.
+                kill(&mut child);
+                return Err(GitError::Cancelled);
+            }
+            match child.try_wait() {
+                Ok(Some(status)) => break status,
+                Ok(None) => std::thread::sleep(POLL),
+                Err(e) => {
+                    kill(&mut child);
+                    return Err(GitError::CommandFailed {
+                        step: "wait",
+                        message: e.to_string(),
+                    });
+                }
+            }
+        };
+        Ok(Output {
+            success: status.success(),
+            stdout: collect(stdout),
+            stderr: collect(stderr),
+        })
+    }
+
+    /// Name of the checked out branch, `""` when detached or unknown.
+    fn current_branch(&self, dir: &Path) -> String {
+        match self.exec(dir, &["branch", "--show-current"], &AtomicBool::new(false)) {
+            Ok(out) if out.success => out.stdout.trim().to_owned(),
+            _ => String::new(),
+        }
+    }
+
+    /// `run` without cancellation.
+    fn run_now(&self, dir: &Path, step: &'static str, args: &[&str]) -> Result<String, GitError> {
+        self.run(dir, step, args, &AtomicBool::new(false))
+    }
+
+    /// Sha of `HEAD`.
+    fn head(&self, dir: &Path, step: &'static str) -> Result<String, GitError> {
+        Ok(self
+            .run_now(dir, step, &["rev-parse", "HEAD"])?
+            .trim()
+            .to_owned())
     }
 
     /// `git add -A -- <paths>`.
-    #[expect(unused_variables)]
     pub fn stage(&self, dir: &Path, paths: &[String]) -> Result<(), GitError> {
-        todo!()
+        let mut args = vec!["add", "-A", "--"];
+        args.extend(paths.iter().map(String::as_str));
+        self.run_now(dir, "stage", &args).map(drop)
     }
 
     /// `git restore --staged -- <paths>`; before the first commit `git rm --cached -r --`.
-    #[expect(unused_variables)]
     pub fn unstage(&self, dir: &Path, paths: &[String]) -> Result<(), GitError> {
-        todo!()
+        let born = self
+            .exec(
+                dir,
+                &["rev-parse", "--verify", "-q", "HEAD"],
+                &AtomicBool::new(false),
+            )?
+            .success;
+        let mut args = if born {
+            vec!["restore", "--staged", "--"]
+        } else {
+            vec!["rm", "--cached", "-r", "-q", "--"]
+        };
+        args.extend(paths.iter().map(String::as_str));
+        self.run_now(dir, "unstage", &args).map(drop)
     }
 
     /// Commits the index with `message`: the new commit's sha.
-    #[expect(unused_variables)]
     pub fn commit(&self, dir: &Path, message: &str) -> Result<String, GitError> {
-        todo!()
+        self.run_now(dir, "commit", &["commit", "-q", "-m", message])?;
+        self.head(dir, "commit")
     }
 
     /// Commits a merge with its prepared message (`git commit --no-edit`): the sha.
-    #[expect(unused_variables)]
     pub fn commit_merge(&self, dir: &Path) -> Result<String, GitError> {
-        todo!()
+        self.run_now(dir, "commit", &["commit", "-q", "--no-edit"])?;
+        self.head(dir, "commit")
     }
 
     /// Switches to `branch`, creating it when `create`.
-    #[expect(unused_variables)]
     pub fn switch(&self, dir: &Path, branch: &str, create: bool) -> Result<(), GitError> {
-        todo!()
+        let args: &[&str] = if create {
+            &["switch", "-q", "-c", branch]
+        } else {
+            &["switch", "-q", branch]
+        };
+        self.run_now(dir, "switch", args).map(drop)
     }
 
-    #[expect(unused_variables)]
     pub fn fetch(&self, dir: &Path, cancel: &AtomicBool) -> Result<(), GitError> {
-        todo!()
+        self.run(dir, "fetch", &["fetch", "-q"], cancel).map(drop)
     }
 
     /// `git pull --no-rebase --no-edit`.
-    #[expect(unused_variables)]
     pub fn pull(&self, dir: &Path, cancel: &AtomicBool) -> Result<(), GitError> {
-        todo!()
+        self.run(
+            dir,
+            "pull",
+            &["pull", "-q", "--no-rebase", "--no-edit"],
+            cancel,
+        )
+        .map(drop)
     }
 
-    #[expect(unused_variables)]
     pub fn push(&self, dir: &Path, cancel: &AtomicBool) -> Result<(), GitError> {
-        todo!()
+        self.run(dir, "push", &["push", "-q"], cancel).map(drop)
     }
 
     /// `git merge --abort`.
-    #[expect(unused_variables)]
     pub fn merge_abort(&self, dir: &Path) -> Result<(), GitError> {
-        todo!()
+        self.run_now(dir, "merge_abort", &["merge", "--abort"])
+            .map(drop)
     }
 
     /// Resolves `path` to `side` whole: `git checkout --ours|--theirs -- path`, then
     /// `git add -- path`.
-    #[expect(unused_variables)]
     pub fn take(&self, dir: &Path, path: &str, side: GitSide) -> Result<(), GitError> {
-        todo!()
+        let side = match side {
+            GitSide::Ours => "--ours",
+            GitSide::Theirs => "--theirs",
+        };
+        self.run_now(dir, "take", &["checkout", side, "--", path])?;
+        self.run_now(dir, "take", &["add", "--", path]).map(drop)
     }
 
     /// `git rm -- path`.
-    #[expect(unused_variables)]
     pub fn remove(&self, dir: &Path, path: &str) -> Result<(), GitError> {
-        todo!()
+        self.run_now(dir, "remove", &["rm", "-q", "--", path])
+            .map(drop)
     }
 
     /// `user.email` of the repository in `dir`, when set.
-    #[expect(unused_variables)]
     pub fn user_email(&self, dir: &Path) -> Option<String> {
-        todo!()
+        let out = self
+            .exec(
+                dir,
+                &["config", "--get", "user.email"],
+                &AtomicBool::new(false),
+            )
+            .ok()?;
+        let email = out.stdout.trim();
+        (out.success && !email.is_empty()).then(|| email.to_owned())
     }
+}
+
+/// Reads `pipe` to its end on its own thread.
+fn drain(pipe: Option<impl Read + Send + 'static>) -> Option<JoinHandle<Vec<u8>>> {
+    pipe.map(|mut pipe| {
+        std::thread::spawn(move || {
+            let mut buf = Vec::new();
+            let _ = pipe.read_to_end(&mut buf);
+            buf
+        })
+    })
+}
+
+fn collect(reader: Option<JoinHandle<Vec<u8>>>) -> String {
+    reader
+        .and_then(|r| r.join().ok())
+        .map(|buf| String::from_utf8_lossy(&buf).into_owned())
+        .unwrap_or_default()
+}
+
+/// Runs the command in a session of its own: no controlling terminal, and its whole
+/// process group can be killed.
+#[cfg(unix)]
+fn detach(cmd: &mut Command) {
+    use std::os::unix::process::CommandExt;
+    // SAFETY: `setsid` is async-signal-safe and touches no memory of the parent.
+    unsafe {
+        cmd.pre_exec(|| {
+            if libc::setsid() == -1 {
+                return Err(std::io::Error::last_os_error());
+            }
+            Ok(())
+        });
+    }
+}
+
+/// Runs the command without a console window.
+#[cfg(windows)]
+fn detach(cmd: &mut Command) {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    cmd.creation_flags(CREATE_NO_WINDOW);
+}
+
+/// Kills the command's whole process group and reaps it.
+#[cfg(unix)]
+fn kill(child: &mut Child) {
+    if let Ok(pid) = i32::try_from(child.id()) {
+        // SAFETY: the child leads its own process group (`setsid`), so `-pid` names
+        // only the command and its descendants.
+        unsafe { libc::kill(-pid, libc::SIGKILL) };
+    }
+    let _ = child.wait();
+}
+
+/// Kills `git.exe`; its helpers end once their pipes close.
+#[cfg(windows)]
+fn kill(child: &mut Child) {
+    let _ = child.kill();
+    let _ = child.wait();
 }
 
 #[cfg(test)]
