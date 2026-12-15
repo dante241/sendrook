@@ -85,7 +85,7 @@ const EN_ARGS: Record<string, Record<string, string>> = {
 const ARGS = { ahead: 1, behind: 2, count: 2, commits: 2, remote: 'origin', branch: BRANCH, theirs: 'origin/main' };
 
 /** Status letters, the same in every language. "Git" alone is the product name. */
-const SAME = (id: string): boolean => id.startsWith('git-letter-') || tr('en', id) === 'Git';
+const SAME = (id: string): boolean => id.startsWith('git-letter-') || tr('en', id, ARGS) === 'Git';
 
 const GIT_FTL = ['git-bar', 'git', 'git-conflict'];
 
