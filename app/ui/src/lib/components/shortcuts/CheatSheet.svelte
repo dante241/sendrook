@@ -44,6 +44,7 @@
       'load-test',
       'monitors',
       'api-design',
+      'git-open',
     ],
     editing: ['focus-url', 'undo'],
     navigation: [

@@ -43,6 +43,8 @@ const DEFAULTS: Partial<Record<CommandId, ShortcutBinding[]>> = {
   'request-code': [mod('c', 'KeyC', { alt: true })],
   'open-settings': [mod(',', 'Comma')],
   'run-collection': [mod('r', 'KeyR', { shift: true })],
+  // The Control key itself on every platform (⌃⇧G on macOS, Ctrl+Shift+G elsewhere).
+  'git-open': [bind('g', 'KeyG', { ctrl: true, shift: true })],
   // ⌘Y as in Safari; off macOS Ctrl+Y is Redo, so Ctrl+H.
   'toggle-history': isMac() ? [mod('y', 'KeyY')] : [mod('h', 'KeyH')],
   ...Object.fromEntries(digits.map((n) => [`tab-${n}`, [mod(String(n), `Digit${n}`)]])),

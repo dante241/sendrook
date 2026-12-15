@@ -97,6 +97,7 @@ const EXPECTED_IDS = [
   'load-test',
   'monitors',
   'api-design',
+  'git-open',
 ];
 
 /** Every IPC command invoked since the last `trackIpc()`. */
@@ -228,6 +229,45 @@ describe('ac23_f api-design command', () => {
     await executeCommand('api-design');
     await waitFor(() => expect(callCount('window_open_api_design')).toBe(1));
     expect(lastCall('window_open_api_design')).toEqual({ open: { spec: null } });
+  });
+});
+
+// AC-26.b: `git-open` "Open Git" (⌃⇧G) opens the Git window of the open workspace; without one it is
+// disabled with a reason and calls nothing.
+describe('ac26 git-open command', () => {
+  const GIT = 'git-01HXGITOPENCMD00000000000W1';
+  const NO_REPO = { available: true, repo: null, files: [], items: [] };
+
+  afterEach(async () => {
+    cleanup();
+    await new Promise((r) => setTimeout(r, 50));
+  });
+
+  it('ac26_b_in_the_palette_with_its_label_and_ctrl_shift_g', () => {
+    expect(commandList().map((c) => c.id)).toContain('git-open');
+    expect(t('palette-cmd-git-open')).toBe('Open Git');
+    expect(hasKey('vi', 'palette-cmd-git-open')).toBe(true);
+    expect(effectiveBindings({}).get('git-open')).toEqual([{ key: 'g', code: 'KeyG', mod_key: false, alt: false, shift: true, ctrl: true }]);
+  });
+
+  it('ac26_b_runs_window_open_git_with_a_workspace', async () => {
+    await bootWorkspace({ handlers: { git_status: () => NO_REPO, window_open_git: () => GIT } });
+    await waitFor(() => expect(availability('git-open').enabled).toBe(true), { timeout: 3000 });
+    await executeCommand('git-open');
+    await waitFor(() => expect(callCount('window_open_git')).toBe(1));
+  });
+
+  it('ac26_b_is_disabled_with_a_reason_without_a_workspace', async () => {
+    await boot({
+      settings: userSettings({ recent_workspaces: [], onboarding_seen: true }),
+      handlers: { git_status: () => NO_REPO, window_open_git: () => GIT },
+    });
+    await waitFor(() => expect(one('welcome')).not.toBeNull(), { timeout: 3000 });
+    const state = availability('git-open');
+    expect(state.enabled).toBe(false);
+    expect(state.reasonKey).toBe('app-cmd-no-workspace');
+    await executeCommand('git-open');
+    expect(callCount('window_open_git')).toBe(0);
   });
 });
 
@@ -661,5 +701,6 @@ const _typed: CommandId[] = [
   'load-test',
   'monitors',
   'api-design',
+  'git-open',
 ];
 void _typed;

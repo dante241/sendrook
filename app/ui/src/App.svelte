@@ -12,6 +12,7 @@
   import CollectionDocs from './lib/components/docs/CollectionDocs.svelte';
   import DocsActions from './lib/components/docs/DocsActions.svelte';
   import DocsNav from './lib/components/docs/DocsNav.svelte';
+  import GitBar from './lib/components/git/GitBar.svelte';
   import EnvActions from './lib/components/env/EnvActions.svelte';
   import { envHeading, envScope } from './lib/components/env/env-view';
   import ManageEnvironments from './lib/components/env/ManageEnvironments.svelte';
@@ -49,6 +50,7 @@
   import { bindingLabel, bindShortcuts, effectiveBindings, isMac, type Overrides } from './lib/shortcuts';
   import { console as consolePanel } from './lib/stores/console';
   import { env } from './lib/stores/env';
+  import { followGit, loadGit, resetGit } from './lib/stores/git';
   import { clampRatio, layout, MAX_RATIO, MIN_RATIO } from './lib/stores/layout';
   import { inspector } from './lib/stores/inspector';
   import { responses } from './lib/stores/responses';
@@ -700,6 +702,10 @@
         }
       },
     },
+    'git-open': {
+      available: () => (get(workspace).tree ? ON : NO_WORKSPACE),
+      run: () => ipc.call('window_open_git'),
+    },
   } satisfies Partial<Record<CommandId, unknown>>);
 
   // ---------------------------------------------------------------- boot
@@ -777,11 +783,17 @@
       view.set('requests');
       showRequest(request_id);
     }).then((stop) => (destroyed ? stop() : (stopReveal = stop)));
-    // An inactive window greys its chrome (selection, title) as macOS does.
+    let stopGit: (() => void) | undefined;
+    void followGit().then((stop) => (destroyed ? stop() : (stopGit = stop)));
+    // An inactive window greys its chrome (selection, title) as macOS does. Coming back to the front
+    // reads the Git status again: a commit or checkout made outside the app shows at once.
     const root = document.documentElement;
     let stopFocus: (() => void) | undefined;
     void getCurrentWindow()
-      .onFocusChanged(({ payload }) => root.toggleAttribute('data-window-inactive', !payload))
+      .onFocusChanged(({ payload }) => {
+        root.toggleAttribute('data-window-inactive', !payload);
+        if (payload && get(workspace).tree) void loadGit();
+      })
       .then((stop) => (destroyed ? stop() : (stopFocus = stop)));
     view.set('requests');
     docsTarget.set(null);
@@ -797,6 +809,7 @@
       stopMenu?.();
       stopAlerts?.();
       stopReveal?.();
+      stopGit?.();
       stopFocus?.();
       stopDrop?.();
       root.removeAttribute('data-window-inactive');
@@ -816,10 +829,16 @@
     document.documentElement.lang = $lang;
   });
 
-  /** Root of the open workspace; its environments are read again whenever it changes. */
+  /** Root of the open workspace; its environments and Git status are read again whenever it changes. */
   const workspaceRoot = $derived($workspace.tree?.root ?? null);
   $effect(() => {
     if (workspaceRoot) void env.load();
+  });
+  $effect(() => {
+    if (!workspaceRoot) return;
+    // Nothing of the previous workspace's status may show over the new one, even a read still on its way.
+    resetGit();
+    void loadGit();
   });
 
   const envSnapshot = env.snapshot;
@@ -958,6 +977,7 @@
             oncopysnippet={(id) => (snippetOf = id)}
           />
         {/if}
+        <GitBar />
       </aside>
     {/if}
     <main class="content" class:over={$view === 'requests'} class:dropping={dropPaths !== null}>

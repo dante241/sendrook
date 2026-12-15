@@ -56,7 +56,8 @@ export type CommandId =
   | 'run-collection'
   | 'load-test'
   | 'monitors'
-  | 'api-design';
+  | 'api-design'
+  | 'git-open';
 
 export const COMMAND_IDS: readonly CommandId[] = [
   'send',
@@ -117,6 +118,7 @@ export const COMMAND_IDS: readonly CommandId[] = [
   'load-test',
   'monitors',
   'api-design',
+  'git-open',
 ];
 
 export type Availability = { enabled: boolean; reasonKey?: string };

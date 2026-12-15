@@ -17,6 +17,7 @@
   import { tabs } from '../../stores/tabs';
   import { notify } from '../../stores/notify';
   import { treeSelection, view } from '../../stores/view';
+  import { gitMarks } from '../../stores/git';
   import EnvList from '../env/EnvList.svelte';
   import HistoryList from '../history/HistoryList.svelte';
   import { historyText } from '../../stores/history';
@@ -778,6 +779,7 @@
   {@const block = blocks.get(n.id)}
   {@const ranges = query ? (filtered.matches.get(n.id)?.ranges ?? []) : []}
   {@const method = draftMethods.get(n.id) ?? n.method ?? ''}
+  {@const mark = $gitMarks.get(n.id)}
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <div
     class="row"
@@ -836,6 +838,16 @@
         {#each splitByRanges(n.name, ranges) as part, k (k)}{#if part.hit}<mark class="hl">{part.text}</mark>{:else}{part.text}{/if}{/each}
       </span>
       {#if n.kind !== 'Request'}<span class="dim" data-testid="tree-row-count">{row.count}</span>{/if}
+      {#if mark}
+        <span
+          class={['dim', 'git', n.kind !== 'Request' && 'counted']}
+          data-testid="tree-row-git"
+          data-git={mark}
+          title={t(`git-mark-${mark}`)}
+          aria-label={t(`git-mark-${mark}`)}
+          >{t(`git-letter-${mark}`)}</span
+        >
+      {/if}
     {/if}
   </div>
   {#if ghost?.id === n.id}
@@ -883,6 +895,16 @@
     min-inline-size: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  /* The Git status letter: after the count on a folder row, at the row's end on a request row. */
+  .git {
+    flex-shrink: 0;
+    font-family: var(--mono);
+    font-weight: var(--fw-semibold);
+  }
+  /* A folder row's count already takes the free space; the letter follows it. */
+  .git.counted {
+    margin-inline-start: 0;
   }
   /* The browser has its snapshot of the ghost; the element only waits for the drag to end. */
   .taken {
