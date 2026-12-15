@@ -81,11 +81,14 @@ impl Engine {
         .await
     }
 
-    /// Switches to `branch`, creating it when `create`. The watcher reloads the
-    /// files the switch changed.
+    /// Switches to `branch`, creating it when `create`, then reloads the files the
+    /// switch changed before returning, so later edits start from the new branch.
     pub async fn git_switch(&self, branch: String, create: bool) -> Result<(), EngineError> {
         self.git_op(move |engine, root, _| Ok(engine.git_cli()?.switch(root, &branch, create)?))
-            .await
+            .await?;
+        let mut s = self.session().await?;
+        self.refresh(&mut s).await?;
+        Ok(())
     }
 
     /// Runs `f` with the workspace root and its repository on the blocking pool,
