@@ -155,8 +155,8 @@ fn ac24_c_the_api_design_capability_gains_exactly_the_eight_mock_permissions() {
     );
 
     let default = permissions();
-    // 177 since the Git window.
-    assert_eq!(default.len(), 177, "default.json permission count");
+    // 184 since the Extensions window and the templates.
+    assert_eq!(default.len(), 184, "default.json permission count");
     assert!(
         default.iter().all(|p| !p.starts_with("allow-mock-")),
         "default.json changed: {default:?}"
@@ -173,13 +173,14 @@ fn ac24_c_the_api_design_capability_gains_exactly_the_eight_mock_permissions() {
         [
             "apidesign.json",
             "default.json",
+            "extensions.json",
             "git.json",
             "loadtest.json",
             "runner.json",
             "settings.json",
             "workspaces.json"
         ],
-        "no other new capability file than the Git window's"
+        "no other new capability file than the Git and Extensions windows'"
     );
 }
 

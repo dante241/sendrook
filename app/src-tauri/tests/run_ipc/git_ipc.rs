@@ -299,9 +299,9 @@ fn ac19_a_ac19_b_a_workspace_window_gets_git_status_init_and_open_only() {
 
 #[test]
 fn ac19_b_ac19_c_default_capability_adds_exactly_the_three_git_permissions() {
-    // AC-19.c: "177 quyền `default.json`".
+    // AC-19.c: "177 quyền `default.json`"; 184 since the Extensions window and templates.
     let perms = permissions();
-    assert_eq!(perms.len(), 177, "default.json permission count");
+    assert_eq!(perms.len(), 184, "default.json permission count");
     for p in [
         "allow-git-status",
         "allow-git-init",
@@ -336,8 +336,9 @@ fn ac19_b_git_capability_is_exactly_the_listed_set_for_git_windows() {
 }
 
 #[test]
-fn ac19_c_capability_files_are_the_seven_window_kinds() {
-    // AC-19.c: "7 file capability gồm `git.json`".
+fn ac19_c_capability_files_are_the_window_kinds() {
+    // AC-19.c: "7 file capability gồm `git.json`"; `extensions.json` since the Extensions
+    // window.
     let files: BTreeSet<String> = std::fs::read_dir(crate_dir().join("capabilities"))
         .unwrap()
         .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
@@ -345,6 +346,7 @@ fn ac19_c_capability_files_are_the_seven_window_kinds() {
     let want = [
         "apidesign.json",
         "default.json",
+        "extensions.json",
         "git.json",
         "loadtest.json",
         "runner.json",

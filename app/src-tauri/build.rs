@@ -218,6 +218,20 @@ const COMMANDS: &[&str] = &[
     "git_resolve",
     "git_merge_abort",
     "window_open_git",
+    "theme_list",
+    "theme_preview",
+    "theme_install",
+    "theme_remove",
+    "theme_export",
+    "template_list",
+    "template_read",
+    "template_save_request",
+    "template_save_snippet",
+    "template_rename",
+    "template_delete",
+    "template_instantiate",
+    "template_insert_snippet",
+    "window_open_extensions",
 ];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {

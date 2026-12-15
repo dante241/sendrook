@@ -35,6 +35,10 @@ import type {
   ResponseView_Serialize,
   SessionMessage_Serialize,
   SoapServices,
+  ActiveTheme_Serialize,
+  ThemeCatalog_Serialize,
+  ThemeInfo_Serialize,
+  TemplateList_Serialize,
   TreeNode_Serialize,
   UserSettings_Serialize,
   WorkspaceTree_Serialize,
@@ -1372,6 +1376,31 @@ export function fixtureData(theme: FixtureTheme, lang: FixtureLang): FixtureData
   };
 }
 
+/** The built-in Sendrook Default in use: both variants empty (the app's own tokens). */
+const DEFAULT_THEME: ActiveTheme_Serialize = {
+  info: {
+    id: 'builtin:sendrook-default',
+    name: 'Sendrook Default',
+    author: null,
+    source: { type: 'builtin' },
+    light: true,
+    dark: true,
+    swatch: { side: '#e6e6ea', main: '#ffffff' },
+  },
+  def: { schema: 'sendrook.theme/1', name: 'Sendrook Default', light: { colors: {} }, dark: { colors: {} } },
+  forced: null,
+};
+
+const NORD_THEME: ThemeInfo_Serialize = {
+  id: 'builtin:nord',
+  name: 'Nord',
+  author: null,
+  source: { type: 'builtin' },
+  light: false,
+  dark: true,
+  swatch: { side: '#3b4252', main: '#2e3440' },
+};
+
 /**
  * IPC double serving `data`: the workspace opens on its tree and tabs, sends answer with its
  * response, and the environment, cookie and console commands read and write its copies.
@@ -1469,7 +1498,10 @@ export function fixtureIpc(data: FixtureData): FixtureHandlers {
       // The mockups are macOS windows; installFixture paints the window that has no native material here.
       platform: 'macos',
       appearance: null,
+      color_theme: DEFAULT_THEME,
     }),
+    theme_list: (): ThemeCatalog_Serialize => ({ themes: [DEFAULT_THEME.info, NORD_THEME], active: DEFAULT_THEME, warnings: [] }),
+    template_list: (): TemplateList_Serialize => ({ workspace: null, items: [], warnings: [] }),
     app_reveal_data_dir: () => null,
     // A main window is open behind the settings window, so Cookies › Manage… can reach it.
     window_has_main: () => true,

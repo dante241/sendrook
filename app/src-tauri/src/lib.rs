@@ -18,7 +18,8 @@ use sendrook_engine::{
 use sendrook_model::{
     ApiDesignOpen, ConsoleChanged, ErrorInfo, HistoryChanged, LoadProgress, LoadTestOpen, MockDef,
     MockEvent, MonitorFailed, MonitorRan, PromptField, ResponseEvent, RunProgress, SessionEvent,
-    SettingsSnapshot, SpecChanged, TabDetached, UntrustedScripts, UserSettings, WorkspaceEvent,
+    SettingsSnapshot, SpecChanged, TabDetached, TemplatesChanged, ThemeCatalog, UntrustedScripts,
+    UserSettings, WorkspaceEvent,
 };
 use tauri::{AppHandle, Manager, Runtime};
 use tokio::sync::broadcast;
@@ -91,18 +92,28 @@ pub struct SettingsSection {
     pub section: String,
 }
 
+/// Payload of `extensions://select`: the Extensions window, already open, shows `item`
+/// (`themes`, `templates`, `theme:<id>`, `template:<path>`; `None` keeps its selection)
+/// of the workspace it is now bound to (`None` without one).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, specta::Type)]
+pub struct ExtensionsSelect {
+    pub item: Option<String>,
+    pub workspace: Option<String>,
+}
+
 /// Failures outside the engine (Tauri, OS) surface as `engine.internal`.
 pub(crate) fn internal(e: impl std::fmt::Display) -> ErrorInfo {
     error_info(EngineError::Internal(e.to_string()))
 }
 
-/// Shows `settings` in the native shell: the window theme, and the menu when `relabel`.
+/// Shows `settings` in the native shell: the window theme (the mode in effect with the
+/// theme in use), and the menu when `relabel`.
 pub(crate) fn apply_shell<R: Runtime>(
     app: &AppHandle<R>,
     settings: &UserSettings,
     relabel: bool,
 ) -> tauri::Result<()> {
-    appearance::apply_native_theme(app, &settings.theme);
+    appearance::apply_native_theme(app, &app.state::<AppState>().idle.effective_mode());
     if relabel {
         menu::apply(app, settings)?;
     }
@@ -129,7 +140,7 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
     use commands::{
         app, auth, collection, console, cookie, env, example, git, grpc, history, import, item,
         load, mcp, menu, mock, monitor, request, response, run, secret, session, settings, soap,
-        spec, trust, window, workspace, workspaces,
+        spec, templates, themes, trust, window, workspace, workspaces,
     };
     tauri_specta::Builder::new()
         .commands(tauri_specta::collect_commands![
@@ -350,6 +361,20 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
             git::git_resolve::<tauri::Wry>,
             git::git_merge_abort::<tauri::Wry>,
             window::window_open_git::<tauri::Wry>,
+            themes::theme_list::<tauri::Wry>,
+            themes::theme_preview::<tauri::Wry>,
+            themes::theme_install::<tauri::Wry>,
+            themes::theme_remove::<tauri::Wry>,
+            themes::theme_export::<tauri::Wry>,
+            templates::template_list::<tauri::Wry>,
+            templates::template_read::<tauri::Wry>,
+            templates::template_save_request::<tauri::Wry>,
+            templates::template_save_snippet::<tauri::Wry>,
+            templates::template_rename::<tauri::Wry>,
+            templates::template_delete::<tauri::Wry>,
+            templates::template_instantiate::<tauri::Wry>,
+            templates::template_insert_snippet::<tauri::Wry>,
+            window::window_open_extensions::<tauri::Wry>,
         ])
         .typ::<ErrorInfo>()
         .typ::<appearance::Appearance>()
@@ -381,6 +406,10 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
         // Mock types no command or event of the app carries.
         .typ::<MockDef>()
         .typ::<MockEvent>()
+        // Payloads of `themes://changed`, `templates://changed` and `extensions://select`.
+        .typ::<ThemeCatalog>()
+        .typ::<TemplatesChanged>()
+        .typ::<ExtensionsSelect>()
         .dangerously_cast_bigints_to_number()
 }
 

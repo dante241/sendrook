@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-template-save-snippet"
+description = "Enables the template_save_snippet command without any pre-configured scope."
+commands.allow = ["template_save_snippet"]
+
+[[permission]]
+identifier = "deny-template-save-snippet"
+description = "Denies the template_save_snippet command without any pre-configured scope."
+commands.deny = ["template_save_snippet"]

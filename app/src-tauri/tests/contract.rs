@@ -338,6 +338,92 @@ fn ac19_b_git_capability_is_only_git_windows_with_exactly_the_pinned_permissions
     assert_permissions("git", &perms, GIT_WINDOW_COMMANDS, CORE_PERMISSIONS);
 }
 
+/// Theme and template commands and the command opening the Extensions window.
+const M11A_COMMANDS: &[&str] = &[
+    "theme_list",
+    "theme_preview",
+    "theme_install",
+    "theme_remove",
+    "theme_export",
+    "template_list",
+    "template_read",
+    "template_save_request",
+    "template_save_snippet",
+    "template_rename",
+    "template_delete",
+    "template_instantiate",
+    "template_insert_snippet",
+    "window_open_extensions",
+];
+
+/// Same shape as `M2_SIGNATURES`, for every theme and template command (› IPC).
+#[rustfmt::skip]
+const M11A_SIGNATURES: &[(&str, &str, &str)] = &[
+    ("theme_list", "ThemeCatalog", "undefined"),
+    ("theme_preview", "ThemePreview", "{ path }"),
+    ("theme_install", "ThemeInfo", "{ path, replace }"),
+    ("theme_remove", "ThemeRemoved", "{ id }"),
+    ("theme_export", "null", "{ id, path }"),
+    ("template_list", "TemplateList", "undefined"),
+    ("template_read", "TemplateContent", "{ path }"),
+    ("template_save_request", "TemplateSaved", "{ requestId, name, replace }"),
+    ("template_save_snippet", "TemplateSaved", "{ name, snippet, replace }"),
+    ("template_rename", "TemplateInfo", "{ path, name }"),
+    ("template_delete", "null", "{ path }"),
+    ("template_instantiate", "[Id, WorkspaceTree]", "{ path, parent, name, index }"),
+    ("template_insert_snippet", "RequestDraft", "{ requestId, path }"),
+    ("window_open_extensions", "null", "{ item }"),
+];
+
+/// M11A commands the main windows may call: reading and using templates, saving them,
+/// and opening the Extensions window.
+const M11A_MAIN_COMMANDS: &[&str] = &[
+    "window_open_extensions",
+    "template_list",
+    "template_read",
+    "template_save_request",
+    "template_save_snippet",
+    "template_instantiate",
+    "template_insert_snippet",
+];
+
+/// Commands the `extensions` window may call (› IPC).
+const EXTENSIONS_WINDOW_COMMANDS: &[&str] = &[
+    "app_info",
+    "settings_get",
+    "settings_set",
+    "window_run_command",
+    "window_has_main",
+    "window_close",
+    "window_open_extensions",
+    "theme_list",
+    "theme_preview",
+    "theme_install",
+    "theme_remove",
+    "theme_export",
+    "template_list",
+    "template_read",
+    "template_rename",
+    "template_delete",
+];
+
+#[test]
+fn ac18_a_theme_and_template_commands_have_the_contract_ts_signature_and_are_wired() {
+    assert_ts_signatures(M11A_SIGNATURES);
+    assert_wired_into_invoke_handler(M11A_SIGNATURES);
+}
+
+#[test]
+fn ac18_b_extensions_capability_is_only_the_extensions_window_with_the_pinned_permissions() {
+    let perms = capability("extensions", &["extensions"]);
+    let extra: Vec<&str> = CORE_PERMISSIONS
+        .iter()
+        .copied()
+        .chain(["dialog:allow-open", "dialog:allow-save"])
+        .collect();
+    assert_permissions("extensions", &perms, EXTENSIONS_WINDOW_COMMANDS, &extra);
+}
+
 #[test]
 fn ac22_c_apidesign_capability_is_only_apidesign_windows_with_exactly_the_pinned_permissions() {
     let perms = capability("apidesign", &["apidesign-*"]);
@@ -357,7 +443,7 @@ fn ac22_d_default_capability_does_not_match_apidesign_windows() {
     }
     assert_eq!(
         cap["permissions"].as_array().unwrap().len(),
-        177,
+        184,
         "default.json permission count"
     );
 }
@@ -581,7 +667,7 @@ fn ac16_d_default_capability_does_not_match_runner_windows() {
 }
 
 #[test]
-fn ac07_d_capability_files_are_default_settings_workspaces_runner_loadtest_apidesign_and_git() {
+fn ac07_d_capability_files_are_every_window_kind() {
     let files: BTreeSet<String> = std::fs::read_dir(crate_dir().join("capabilities"))
         .unwrap()
         .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
@@ -589,6 +675,7 @@ fn ac07_d_capability_files_are_default_settings_workspaces_runner_loadtest_apide
     let want = [
         "apidesign.json",
         "default.json",
+        "extensions.json",
         "git.json",
         "loadtest.json",
         "runner.json",
@@ -1085,12 +1172,13 @@ fn all_commands() -> BTreeSet<&'static str> {
         .chain(M9A_COMMANDS)
         .chain(M9B_COMMANDS)
         .chain(M10_COMMANDS)
+        .chain(M11A_COMMANDS)
         .copied()
         .collect()
 }
 
-/// Commands the main windows may call: all but the M6B, spec, mock and Git ones only
-/// the LoadTest, API Design and Git windows use.
+/// Commands the main windows may call: all but the M6B, spec, mock, Git, theme and
+/// template ones only the LoadTest, API Design, Git and Extensions windows use.
 fn main_window_commands() -> Vec<&'static str> {
     all_commands()
         .into_iter()
@@ -1098,6 +1186,7 @@ fn main_window_commands() -> Vec<&'static str> {
         .filter(|c| !M9A_COMMANDS.contains(c) || M9A_MAIN_COMMANDS.contains(c))
         .filter(|c| !M9B_COMMANDS.contains(c))
         .filter(|c| !M10_COMMANDS.contains(c) || M10_MAIN_COMMANDS.contains(c))
+        .filter(|c| !M11A_COMMANDS.contains(c) || M11A_MAIN_COMMANDS.contains(c))
         .collect()
 }
 
@@ -1565,6 +1654,8 @@ fn the_settings_and_workspaces_windows_have_only_the_commands_they_use() {
             "history_clear",
             "window_run_command",
             "window_has_main",
+            "theme_list",
+            "window_open_extensions",
         ],
         &extra,
     );

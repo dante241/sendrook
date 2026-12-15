@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-template-instantiate"
+description = "Enables the template_instantiate command without any pre-configured scope."
+commands.allow = ["template_instantiate"]
+
+[[permission]]
+identifier = "deny-template-instantiate"
+description = "Denies the template_instantiate command without any pre-configured scope."
+commands.deny = ["template_instantiate"]

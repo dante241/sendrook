@@ -75,8 +75,10 @@ export const commands = {
 	settingsGet: (options?: InvokeOptions) => __TAURI_INVOKE<SettingsSnapshot_Serialize>("settings_get", undefined, options),
 	/**
 	 *  Saves the user settings when `expected_revision` is still current (else
-	 *  `settings.stale_revision`), sets the native window theme, rebuilds the menu when the
-	 *  language changed and sends the new snapshot to every window as `settings://changed`.
+	 *  `settings.stale_revision`), reschedules the monitors at once, sets the native window
+	 *  theme, rebuilds the menu when the language changed and sends the new snapshot to
+	 *  every window as `settings://changed`; a new colour theme also goes out as
+	 *  `themes://changed`.
 	 */
 	settingsSet: (settings: UserSettings_Deserialize, expectedRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<SettingsSnapshot_Serialize>("settings_set", { settings, expectedRevision }, options),
 	appInfo: (options?: InvokeOptions) => __TAURI_INVOKE<AppInfo_Serialize>("app_info", undefined, options),
@@ -501,9 +503,61 @@ export const commands = {
 	 *  returns its label.
 	 */
 	windowOpenGit: (options?: InvokeOptions) => __TAURI_INVOKE<string>("window_open_git", undefined, options),
+	themeList: (options?: InvokeOptions) => __TAURI_INVOKE<ThemeCatalog_Serialize>("theme_list", undefined, options),
+	/**  The theme file at `path`, read without installing it. */
+	themePreview: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<ThemePreview_Serialize>("theme_preview", { path }, options),
+	/**
+	 *  Installs the theme file at `path` (`replace` overwrites the installed theme of the
+	 *  same name).
+	 */
+	themeInstall: (path: string, replace: boolean, options?: InvokeOptions) => __TAURI_INVOKE<ThemeInfo_Serialize>("theme_install", { path, replace }, options),
+	/**
+	 *  Removes installed theme `id`; when it was in use, the settings that fall back to the
+	 *  default theme also go out as `settings://changed`.
+	 */
+	themeRemove: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<ThemeRemoved_Serialize>("theme_remove", { id }, options),
+	/**  Writes theme `id` to `path`. */
+	themeExport: (id: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("theme_export", { id, path }, options),
+	templateList: (options?: InvokeOptions) => __TAURI_INVOKE<TemplateList_Serialize>("template_list", undefined, options),
+	templateRead: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<TemplateContent_Serialize>("template_read", { path }, options),
+	/**  Saves the current draft of `request_id`, without its credentials, as template `name`. */
+	templateSaveRequest: (requestId: Id, name: string, replace: boolean, options?: InvokeOptions) => __TAURI_INVOKE<TemplateSaved_Serialize>("template_save_request", { requestId, name, replace }, options),
+	templateSaveSnippet: (name: string, snippet: SnippetDef_Deserialize, replace: boolean, options?: InvokeOptions) => __TAURI_INVOKE<TemplateSaved_Serialize>("template_save_snippet", { name, snippet, replace }, options),
+	templateRename: (path: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<TemplateInfo_Serialize>("template_rename", { path, name }, options),
+	templateDelete: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("template_delete", { path }, options),
+	/**
+	 *  Creates a request under `parent` from the request template at `path`, named `name`
+	 *  (the template's name when `None`).
+	 */
+	templateInstantiate: (path: string, parent: ParentRef, name: string | null, index: number | null, options?: InvokeOptions) => __TAURI_INVOKE<[Id, WorkspaceTree_Serialize]>("template_instantiate", { path, parent, name, index }, options),
+	/**  Merges the headers of the snippet at `path` into the draft of `request_id`. */
+	templateInsertSnippet: (requestId: Id, path: string, options?: InvokeOptions) => __TAURI_INVOKE<RequestDraft_Serialize>("template_insert_snippet", { requestId, path }, options),
+	/**
+	 *  Opens the Extensions window on `item` (`themes`, `templates`, `theme:<id>`,
+	 *  `template:<path>`) for the caller's workspace, or for that of the main window used
+	 *  last when the caller is not a main window; an open one is rebound and shows `item`.
+	 */
+	windowOpenExtensions: (item: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("window_open_extensions", { item }, options),
 };
 
 /* Types */
+/**  The theme in use; `forced` is the mode a single-variant theme imposes. */
+export type ActiveTheme = ActiveTheme_Serialize | ActiveTheme_Deserialize;
+
+/**  The theme in use; `forced` is the mode a single-variant theme imposes. */
+export type ActiveTheme_Deserialize = {
+	info: ThemeInfo_Deserialize,
+	def: ThemeDef_Deserialize,
+	forced?: Theme | null,
+};
+
+/**  The theme in use; `forced` is the mode a single-variant theme imposes. */
+export type ActiveTheme_Serialize = {
+	info: ThemeInfo_Serialize,
+	def: ThemeDef_Serialize,
+	forced: Theme | null,
+};
+
 /**  What an API Design window opens with. */
 export type ApiDesignOpen = ApiDesignOpen_Serialize | ApiDesignOpen_Deserialize;
 
@@ -548,6 +602,8 @@ export type AppInfo_Deserialize = {
 	platform: Platform,
 	/**  System accent and focus ring colors: only on macOS, `null` when unreadable. */
 	appearance?: Appearance | null,
+	/**  The colour theme in use. */
+	color_theme: ActiveTheme_Deserialize,
 };
 
 export type AppInfo_Serialize = {
@@ -573,6 +629,8 @@ export type AppInfo_Serialize = {
 	platform: Platform,
 	/**  System accent and focus ring colors: only on macOS, `null` when unreadable. */
 	appearance: Appearance | null,
+	/**  The colour theme in use. */
+	color_theme: ActiveTheme_Serialize,
 };
 
 /**  The system accent color and keyboard focus ring color. */
@@ -1558,6 +1616,33 @@ export type ExportSaved_Serialize = {
 	path: string,
 	bytes: number,
 	warnings: Diagnostic_Serialize[],
+};
+
+/**
+ *  Payload of `extensions://select`: the Extensions window, already open, shows `item`
+ *  (`themes`, `templates`, `theme:<id>`, `template:<path>`; `None` keeps its selection)
+ *  of the workspace it is now bound to (`None` without one).
+ */
+export type ExtensionsSelect = ExtensionsSelect_Serialize | ExtensionsSelect_Deserialize;
+
+/**
+ *  Payload of `extensions://select`: the Extensions window, already open, shows `item`
+ *  (`themes`, `templates`, `theme:<id>`, `template:<path>`; `None` keeps its selection)
+ *  of the workspace it is now bound to (`None` without one).
+ */
+export type ExtensionsSelect_Deserialize = {
+	item?: string | null,
+	workspace?: string | null,
+};
+
+/**
+ *  Payload of `extensions://select`: the Extensions window, already open, shows `item`
+ *  (`themes`, `templates`, `theme:<id>`, `template:<path>`; `None` keeps its selection)
+ *  of the workspace it is now bound to (`None` without one).
+ */
+export type ExtensionsSelect_Serialize = {
+	item: string | null,
+	workspace: string | null,
 };
 
 /**  What happens to a request with unsaved edits whose file changes on disk. */
@@ -4569,6 +4654,27 @@ export type Size = {
 /**  A request rendered as code in one language. */
 export type Snippet = Snippet_Serialize | Snippet_Deserialize;
 
+/**  A snippet file: headers and/or a body text inserted into a request. */
+export type SnippetDef = SnippetDef_Serialize | SnippetDef_Deserialize;
+
+/**  A snippet file: headers and/or a body text inserted into a request. */
+export type SnippetDef_Deserialize = {
+	name: string,
+	description?: string | null,
+	headers?: KeyValue_Deserialize[],
+	/**  Text inserted at the body editor's cursor. */
+	body?: string | null,
+};
+
+/**  A snippet file: headers and/or a body text inserted into a request. */
+export type SnippetDef_Serialize = {
+	name: string,
+	description?: string,
+	headers?: KeyValue_Serialize[],
+	/**  Text inserted at the body editor's cursor. */
+	body?: string,
+};
+
 /**  A language a request can be exported to as a code snippet. */
 export type SnippetLang = "curl" | "httpie" | "wget" | "rust-reqwest" | "js-fetch" | "python-requests" | "go-nethttp" | "php" | "java" | "csharp" | "swift" | "kotlin";
 
@@ -4993,6 +5099,15 @@ export type TabTransfer_Serialize = {
 	response: ResponseView_Serialize | null,
 };
 
+/**  What a template file holds. */
+export type TemplateContent = TemplateContent_Serialize | TemplateContent_Deserialize;
+
+/**  What a template file holds. */
+export type TemplateContent_Deserialize = { kind: "request"; request: Request_Deserialize } | { kind: "snippet"; snippet: SnippetDef_Deserialize };
+
+/**  What a template file holds. */
+export type TemplateContent_Serialize = { kind: "request"; request: Request_Serialize } | { kind: "snippet"; snippet: SnippetDef_Serialize };
+
 /**  The request field a template span lives in. */
 export type TemplateField = { type: "url" } | { type: "param"; index: number; part: KvPart } | { type: "header"; index: number; part: KvPart } | { type: "body" } | { type: "form"; index: number; part: KvPart } | { type: "multipart"; index: number; part: KvPart } | { type: "binary_path" } | 
 /**  The query of a GraphQL body. */
@@ -5022,6 +5137,47 @@ export type TemplateField = { type: "url" } | { type: "param"; index: number; pa
 /**  The WSDL location of a SOAP request. */
 { type: "soap_wsdl" };
 
+/**
+ *  A template as listed; `path` is relative to the workspace root (`templates/…`).
+ *  `method`, `url` and `request_kind` are set for request templates only;
+ *  `headers` counts header rows.
+ */
+export type TemplateInfo = TemplateInfo_Serialize | TemplateInfo_Deserialize;
+
+/**
+ *  A template as listed; `path` is relative to the workspace root (`templates/…`).
+ *  `method`, `url` and `request_kind` are set for request templates only;
+ *  `headers` counts header rows.
+ */
+export type TemplateInfo_Deserialize = {
+	path: string,
+	name: string,
+	kind: TemplateKind,
+	method?: string | null,
+	url?: string | null,
+	request_kind?: RequestKind | null,
+	headers: number,
+	has_body: boolean,
+	description?: string | null,
+};
+
+/**
+ *  A template as listed; `path` is relative to the workspace root (`templates/…`).
+ *  `method`, `url` and `request_kind` are set for request templates only;
+ *  `headers` counts header rows.
+ */
+export type TemplateInfo_Serialize = {
+	path: string,
+	name: string,
+	kind: TemplateKind,
+	method: string | null,
+	url: string | null,
+	request_kind: RequestKind | null,
+	headers: number,
+	has_body: boolean,
+	description: string | null,
+};
+
 /**  A template warning located in a field; `start..end` in the field text. */
 export type TemplateIssue = TemplateIssue_Serialize | TemplateIssue_Deserialize;
 
@@ -5039,6 +5195,45 @@ export type TemplateIssue_Serialize = {
 	start: number,
 	end: number,
 	diagnostic: Diagnostic_Serialize,
+};
+
+export type TemplateKind = "request" | "snippet";
+
+/**  The templates of the workspace named `workspace`, sorted by name then path. */
+export type TemplateList = TemplateList_Serialize | TemplateList_Deserialize;
+
+/**  The templates of the workspace named `workspace`, sorted by name then path. */
+export type TemplateList_Deserialize = {
+	workspace?: string | null,
+	items: TemplateInfo_Deserialize[],
+	warnings: Diagnostic_Deserialize[],
+};
+
+/**  The templates of the workspace named `workspace`, sorted by name then path. */
+export type TemplateList_Serialize = {
+	workspace: string | null,
+	items: TemplateInfo_Serialize[],
+	warnings: Diagnostic_Serialize[],
+};
+
+/**  A template just written. */
+export type TemplateSaved = TemplateSaved_Serialize | TemplateSaved_Deserialize;
+
+/**  A template just written. */
+export type TemplateSaved_Deserialize = {
+	info: TemplateInfo_Deserialize,
+	warnings: Diagnostic_Deserialize[],
+};
+
+/**  A template just written. */
+export type TemplateSaved_Serialize = {
+	info: TemplateInfo_Serialize,
+	warnings: Diagnostic_Serialize[],
+};
+
+/**  Template files that changed (written, renamed or removed). */
+export type TemplatesChanged = {
+	paths: string[],
 };
 
 export type TestResult = TestResult_Serialize | TestResult_Deserialize;
@@ -5079,6 +5274,178 @@ export type TextPage = {
 };
 
 export type Theme = "System" | "Light" | "Dark";
+
+/**  Every installed theme, the one in use and what went wrong reading them. */
+export type ThemeCatalog = ThemeCatalog_Serialize | ThemeCatalog_Deserialize;
+
+/**  Every installed theme, the one in use and what went wrong reading them. */
+export type ThemeCatalog_Deserialize = {
+	themes: ThemeInfo_Deserialize[],
+	active: ActiveTheme_Deserialize,
+	warnings: Diagnostic_Deserialize[],
+};
+
+/**  Every installed theme, the one in use and what went wrong reading them. */
+export type ThemeCatalog_Serialize = {
+	themes: ThemeInfo_Serialize[],
+	active: ActiveTheme_Serialize,
+	warnings: Diagnostic_Serialize[],
+};
+
+/**  A theme file: at least one of `light` and `dark`. */
+export type ThemeDef = ThemeDef_Serialize | ThemeDef_Deserialize;
+
+/**  A theme file: at least one of `light` and `dark`. */
+export type ThemeDef_Deserialize = {
+	schema: string,
+	name: string,
+	author?: string | null,
+	light?: ThemeVariant_Deserialize | null,
+	dark?: ThemeVariant_Deserialize | null,
+};
+
+/**  A theme file: at least one of `light` and `dark`. */
+export type ThemeDef_Serialize = {
+	schema: string,
+	name: string,
+	author?: string,
+	light?: ThemeVariant_Serialize,
+	dark?: ThemeVariant_Serialize,
+};
+
+/**  Font family names of a theme variant, 1-4 each; an empty list keeps the app font. */
+export type ThemeFonts = ThemeFonts_Serialize | ThemeFonts_Deserialize;
+
+/**  Font family names of a theme variant, 1-4 each; an empty list keeps the app font. */
+export type ThemeFonts_Deserialize = {
+	ui?: string[],
+	mono?: string[],
+};
+
+/**  Font family names of a theme variant, 1-4 each; an empty list keeps the app font. */
+export type ThemeFonts_Serialize = {
+	ui?: string[],
+	mono?: string[],
+};
+
+/**  An installed theme as listed. */
+export type ThemeInfo = ThemeInfo_Serialize | ThemeInfo_Deserialize;
+
+/**  An installed theme as listed. */
+export type ThemeInfo_Deserialize = {
+	id: string,
+	name: string,
+	author?: string | null,
+	source: ThemeSource,
+	light: boolean,
+	dark: boolean,
+	swatch: ThemeSwatch_Deserialize,
+};
+
+/**  An installed theme as listed. */
+export type ThemeInfo_Serialize = {
+	id: string,
+	name: string,
+	author: string | null,
+	source: ThemeSource,
+	light: boolean,
+	dark: boolean,
+	swatch: ThemeSwatch_Serialize,
+};
+
+/**
+ *  A theme file read before installing it; `replaces` is the id of an installed
+ *  theme with the same name.
+ */
+export type ThemePreview = ThemePreview_Serialize | ThemePreview_Deserialize;
+
+/**
+ *  A theme file read before installing it; `replaces` is the id of an installed
+ *  theme with the same name.
+ */
+export type ThemePreview_Deserialize = {
+	info: ThemeInfo_Deserialize,
+	def: ThemeDef_Deserialize,
+	warnings: Diagnostic_Deserialize[],
+	replaces?: string | null,
+};
+
+/**
+ *  A theme file read before installing it; `replaces` is the id of an installed
+ *  theme with the same name.
+ */
+export type ThemePreview_Serialize = {
+	info: ThemeInfo_Serialize,
+	def: ThemeDef_Serialize,
+	warnings: Diagnostic_Serialize[],
+	replaces: string | null,
+};
+
+/**
+ *  A removed theme; `settings` is set when the theme was in use and the
+ *  settings went back to the default theme.
+ */
+export type ThemeRemoved = ThemeRemoved_Serialize | ThemeRemoved_Deserialize;
+
+/**
+ *  A removed theme; `settings` is set when the theme was in use and the
+ *  settings went back to the default theme.
+ */
+export type ThemeRemoved_Deserialize = {
+	warnings: Diagnostic_Deserialize[],
+	settings?: SettingsSnapshot_Deserialize | null,
+};
+
+/**
+ *  A removed theme; `settings` is set when the theme was in use and the
+ *  settings went back to the default theme.
+ */
+export type ThemeRemoved_Serialize = {
+	warnings: Diagnostic_Serialize[],
+	settings: SettingsSnapshot_Serialize | null,
+};
+
+/**  Where a theme comes from; `file` is the file name in the theme store. */
+export type ThemeSource = { type: "builtin" } | { type: "file"; file: string } | { type: "plugin"; plugin_id: string };
+
+/**
+ *  Sidebar and main colours of the variant a theme is shown with; `None` = the
+ *  app's default token.
+ */
+export type ThemeSwatch = ThemeSwatch_Serialize | ThemeSwatch_Deserialize;
+
+/**
+ *  Sidebar and main colours of the variant a theme is shown with; `None` = the
+ *  app's default token.
+ */
+export type ThemeSwatch_Deserialize = {
+	side?: string | null,
+	main?: string | null,
+};
+
+/**
+ *  Sidebar and main colours of the variant a theme is shown with; `None` = the
+ *  app's default token.
+ */
+export type ThemeSwatch_Serialize = {
+	side: string | null,
+	main: string | null,
+};
+
+/**  Colours (by token name without `--`, e.g. `bg`, `fg-2`) and fonts of one mode. */
+export type ThemeVariant = ThemeVariant_Serialize | ThemeVariant_Deserialize;
+
+/**  Colours (by token name without `--`, e.g. `bg`, `fg-2`) and fonts of one mode. */
+export type ThemeVariant_Deserialize = {
+	colors?: { [key in string]: string },
+	fonts?: ThemeFonts_Deserialize,
+};
+
+/**  Colours (by token name without `--`, e.g. `bg`, `fg-2`) and fonts of one mode. */
+export type ThemeVariant_Serialize = {
+	colors: { [key in string]: string },
+	fonts?: ThemeFonts_Serialize,
+};
 
 /**  A checked threshold: `error_rate` in percent, `p95` in milliseconds. */
 export type ThresholdResult = {
@@ -5222,6 +5589,11 @@ export type UserSettings_Deserialize = {
 	/**  `None` = follow the system locale. */
 	language?: string | null,
 	theme?: Theme,
+	/**
+	 *  Colour theme id (`builtin:<name>`, `file:<slug>`, `plugin:<id>`); `None` =
+	 *  `builtin:sendrook-default`.
+	 */
+	color_theme?: string | null,
 	editor_font?: string | null,
 	editor_font_size?: number,
 	ui_zoom_pct?: number,
@@ -5270,6 +5642,11 @@ export type UserSettings_Serialize = {
 	/**  `None` = follow the system locale. */
 	language: string | null,
 	theme: Theme,
+	/**
+	 *  Colour theme id (`builtin:<name>`, `file:<slug>`, `plugin:<id>`); `None` =
+	 *  `builtin:sendrook-default`.
+	 */
+	color_theme?: string,
 	editor_font: string | null,
 	editor_font_size: number,
 	ui_zoom_pct: number,

@@ -321,6 +321,19 @@ fn ac19_e_rpc_commands_are_registered_pinned_and_add_exactly_five_permissions() 
         ]
         .map(String::from),
     );
+    // Added later by the templates and the Extensions window the main window uses.
+    want.extend(
+        [
+            "allow-window-open-extensions",
+            "allow-template-list",
+            "allow-template-read",
+            "allow-template-save-request",
+            "allow-template-save-snippet",
+            "allow-template-instantiate",
+            "allow-template-insert-snippet",
+        ]
+        .map(String::from),
+    );
     assert_eq!(permissions(), want, "default.json permissions");
     let contract = read("tests/contract.rs");
     let (h, _ws) = opened();

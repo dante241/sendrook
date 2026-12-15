@@ -40,8 +40,10 @@ pub async fn settings_get(state: State<'_, AppState>) -> Result<SettingsSnapshot
 }
 
 /// Saves the user settings when `expected_revision` is still current (else
-/// `settings.stale_revision`), sets the native window theme, rebuilds the menu when the
-/// language changed and sends the new snapshot to every window as `settings://changed`.
+/// `settings.stale_revision`), reschedules the monitors at once, sets the native window
+/// theme, rebuilds the menu when the language changed and sends the new snapshot to
+/// every window as `settings://changed`; a new colour theme also goes out as
+/// `themes://changed`.
 #[tauri::command]
 #[specta::specta]
 pub async fn settings_set<R: Runtime>(
@@ -50,16 +52,20 @@ pub async fn settings_set<R: Runtime>(
     settings: UserSettings,
     expected_revision: u64,
 ) -> Result<SettingsSnapshot, ErrorInfo> {
-    let language = state.idle.user_settings().language;
+    let before = state.idle.user_settings();
     let snapshot = state
         .idle
         .set_user_settings_checked(settings, expected_revision)
         .map_err(error_info)?;
-    // The scheduler takes the new monitor list at once.
-    let monitors = snapshot.settings.monitors.clone();
-    state.monitors.reload(monitors, crate::monitors::now_ms());
-    let relabel = snapshot.settings.language != language;
+    state.monitors.reload(
+        snapshot.settings.monitors.clone(),
+        crate::monitors::now_ms(),
+    );
+    let relabel = snapshot.settings.language != before.language;
     apply_shell(&app, &snapshot.settings, relabel).map_err(internal)?;
     emit(&app, "settings://changed", &snapshot).map_err(internal)?;
+    if snapshot.settings.color_theme != before.color_theme {
+        super::themes::themes_changed(&app, &state.idle).await?;
+    }
     Ok(snapshot)
 }

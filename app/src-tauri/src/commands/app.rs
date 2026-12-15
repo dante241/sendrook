@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use sendrook_engine::EngineError;
-use sendrook_model::{DataDirNotice, Diagnostic, ErrorInfo, PendingDataDir};
+use sendrook_model::{ActiveTheme, DataDirNotice, Diagnostic, ErrorInfo, PendingDataDir};
 use serde::Serialize;
 use tauri::{AppHandle, Runtime, State};
 
@@ -50,6 +50,8 @@ pub struct AppInfo {
     pub platform: Platform,
     /// System accent and focus ring colors: only on macOS, `null` when unreadable.
     pub appearance: Option<Appearance>,
+    /// The colour theme in use.
+    pub color_theme: ActiveTheme,
 }
 
 #[tauri::command]
@@ -71,6 +73,7 @@ pub async fn app_info<R: Runtime>(
         settings_error: shared.settings_error().map(error_info),
         platform: Platform::current(),
         appearance: system.current(),
+        color_theme: state.idle.active_theme(),
     })
 }
 

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-template-insert-snippet"
+description = "Enables the template_insert_snippet command without any pre-configured scope."
+commands.allow = ["template_insert_snippet"]
+
+[[permission]]
+identifier = "deny-template-insert-snippet"
+description = "Denies the template_insert_snippet command without any pre-configured scope."
+commands.deny = ["template_insert_snippet"]

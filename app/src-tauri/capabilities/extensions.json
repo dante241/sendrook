@@ -1,0 +1,32 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "extensions",
+  "description": "Permissions of the Extensions window: only the commands it uses",
+  "windows": [
+    "extensions"
+  ],
+  "permissions": [
+    "core:default",
+    "core:event:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-show",
+    "dialog:allow-open",
+    "dialog:allow-save",
+    "allow-app-info",
+    "allow-settings-get",
+    "allow-settings-set",
+    "allow-window-run-command",
+    "allow-window-has-main",
+    "allow-window-close",
+    "allow-window-open-extensions",
+    "allow-theme-list",
+    "allow-theme-preview",
+    "allow-theme-install",
+    "allow-theme-remove",
+    "allow-theme-export",
+    "allow-template-list",
+    "allow-template-read",
+    "allow-template-rename",
+    "allow-template-delete"
+  ]
+}

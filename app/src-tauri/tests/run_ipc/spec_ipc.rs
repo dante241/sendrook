@@ -276,8 +276,8 @@ fn ac22_d_default_capability_adds_only_window_open_api_design_and_skips_apidesig
             allow(cmd)
         );
     }
-    // 177 since the Git window.
-    assert_eq!(perms.len(), 177, "default.json permission count");
+    // 184 since the Extensions window and the templates.
+    assert_eq!(perms.len(), 184, "default.json permission count");
     let cap: Value = serde_json::from_str(&read("capabilities/default.json")).unwrap();
     let label = "apidesign-01ARZ3NDEKTSV4RRFFQ69G5FAV";
     for pattern in cap["windows"].as_array().unwrap() {
@@ -304,6 +304,7 @@ fn ac22_e_capability_files_are_the_seven_window_kinds() {
     let want = [
         "apidesign.json",
         "default.json",
+        "extensions.json",
         "git.json",
         "loadtest.json",
         "runner.json",

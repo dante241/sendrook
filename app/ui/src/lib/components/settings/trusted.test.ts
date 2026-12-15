@@ -73,6 +73,11 @@ const info = {
   history_error: null,
   platform: 'macos',
   appearance: null,
+  color_theme: {
+    info: { id: 'builtin:sendrook-default', name: 'Sendrook Default', author: null, source: { type: 'builtin' }, light: true, dark: true, swatch: { side: '#e6e6ea', main: '#ffffff' } },
+    def: { schema: 'sendrook.theme/1', name: 'Sendrook Default', light: { colors: {} }, dark: { colors: {} } },
+    forced: null,
+  },
 } as AppInfo_Serialize;
 
 interface World {

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-template-rename"
+description = "Enables the template_rename command without any pre-configured scope."
+commands.allow = ["template_rename"]
+
+[[permission]]
+identifier = "deny-template-rename"
+description = "Denies the template_rename command without any pre-configured scope."
+commands.deny = ["template_rename"]

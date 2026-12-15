@@ -19,7 +19,8 @@ use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::mpsc;
 
 use crate::{
-    AppState, CookiesChanged, SettingsSection, WorkspacesSelect, appearance, error_info, internal,
+    AppState, CookiesChanged, ExtensionsSelect, SettingsSection, WorkspacesSelect, appearance,
+    error_info, internal,
 };
 
 /// How long a detached tab waits for its new window to call `window_ready`.
@@ -73,10 +74,13 @@ pub(crate) const SETTINGS: &str = "settings";
 /// Label of the window managing the recent workspaces; at most one is open.
 pub(crate) const WORKSPACES: &str = "workspaces";
 
+/// Label of the Extensions window (themes and templates); at most one is open.
+pub(crate) const EXTENSIONS: &str = "extensions";
+
 /// What a window is for: a workspace window (sidebar vibrancy, overlaid title bar), the
 /// settings window (native title bar), the workspaces window, the runner window, the
-/// load test window or the API Design window (the last four shaped like a workspace
-/// window).
+/// load test window, the API Design window, the Git window or the Extensions window (the
+/// last six shaped like a workspace window).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WindowKind {
     Main,
@@ -86,6 +90,7 @@ pub enum WindowKind {
     LoadTest,
     ApiDesign,
     Git,
+    Extensions,
 }
 
 /// Label, page (relative to the app's own pages), sizes and kind of a window.
@@ -226,6 +231,24 @@ impl WindowSpec {
             size: (1100.0, 720.0),
             min_size: (820.0, 520.0),
             kind: WindowKind::Git,
+            traffic_light: Some(TRAFFIC_LIGHT),
+        }
+    }
+
+    /// The Extensions window, showing `item` when given:
+    /// `index.html?view=extensions[&item=…]`.
+    pub fn extensions(item: Option<&str>) -> WindowSpec {
+        let mut url = String::from("index.html?view=extensions");
+        if let Some(item) = item {
+            url.push_str("&item=");
+            url.push_str(&encode_uri_component(item));
+        }
+        WindowSpec {
+            label: EXTENSIONS.into(),
+            url,
+            size: (1100.0, 720.0),
+            min_size: (820.0, 520.0),
+            kind: WindowKind::Extensions,
             traffic_light: Some(TRAFFIC_LIGHT),
         }
     }
@@ -647,7 +670,8 @@ impl AppState {
     }
 
     /// The runner, load test, API Design and Git windows that must close with main
-    /// window `label`: those of its engine when no other main window shows that engine.
+    /// window `label`, and the Extensions window that must go idle with it: those of its
+    /// engine when no other main window shows that engine.
     fn companions_left_by(&self, label: &str) -> Vec<String> {
         if !is_main(label) {
             return Vec::new();
@@ -664,8 +688,42 @@ impl AppState {
         }
         labels
             .into_iter()
-            .filter(|l| is_runner(l) || is_load_test(l) || is_api_design(l) || is_git(l))
+            .filter(|l| {
+                is_runner(l) || is_load_test(l) || is_api_design(l) || is_git(l) || l == EXTENSIONS
+            })
             .collect()
+    }
+
+    /// Binds the Extensions window to `engine` (whether or not it is open yet) and
+    /// forwards the engine's workspace events to it.
+    fn bind_extensions<R: Runtime>(&self, app: &AppHandle<R>, engine: Arc<Engine>) {
+        self.forward_workspace_events(app, &engine);
+        let mut bound = lock(&self.windows.bound);
+        match bound.get_mut(EXTENSIONS) {
+            Some(b) => b.engine = engine,
+            None => {
+                bound.insert(
+                    EXTENSIONS.to_owned(),
+                    binding(engine, EXTENSIONS.to_owned()),
+                );
+            }
+        }
+    }
+
+    /// The engine a window opened from `label` works on: the caller's own for a main
+    /// window; otherwise that of the main window focused last, else of any main window,
+    /// else the engine without a workspace.
+    fn main_engine(&self, label: &str) -> Result<Arc<Engine>, ErrorInfo> {
+        if is_main(label) {
+            return Ok(self.binding(label)?.0);
+        }
+        let last = lock(&self.windows.last_main).clone();
+        let bound = lock(&self.windows.bound);
+        let mut mains: Vec<(&String, &Binding)> =
+            bound.iter().filter(|(l, _)| is_main(l)).collect();
+        mains.sort_by_key(|(l, _)| (Some(*l) != last.as_ref(), *l));
+        let engine = mains.first().map(|(_, b)| &b.engine).unwrap_or(&self.idle);
+        Ok(Arc::clone(engine))
     }
 
     fn forward_workspace_events<R: Runtime>(&self, app: &AppHandle<R>, engine: &Arc<Engine>) {
@@ -679,6 +737,7 @@ impl AppState {
         self.forward_spec_events(app, engine);
         self.forward_mock_events(app, engine);
         self.forward_git_events(app, engine);
+        self.forward_template_events(app, engine);
         let (mut events, weak, app) = (engine.subscribe(), Arc::downgrade(engine), app.clone());
         tauri::async_runtime::spawn(async move {
             loop {
@@ -782,6 +841,27 @@ impl AppState {
                         let labels = app.state::<AppState>().labels_of(&engine);
                         for label in labels.iter().filter(|l| is_main(l) || is_git(l)) {
                             let _ = emit_to(&app, label, "git://changed", status.clone());
+                        }
+                    }
+                    Err(RecvError::Lagged(_)) => {}
+                    Err(RecvError::Closed) => break,
+                }
+            }
+        });
+    }
+
+    /// Sends every template change of `engine` as `templates://changed`
+    /// (`TemplatesChanged`) to each window bound to it.
+    fn forward_template_events<R: Runtime>(&self, app: &AppHandle<R>, engine: &Arc<Engine>) {
+        let (mut events, weak) = (engine.subscribe_templates(), Arc::downgrade(engine));
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            loop {
+                match events.recv().await {
+                    Ok(changed) => {
+                        let Some(engine) = weak.upgrade() else { break };
+                        for label in app.state::<AppState>().labels_of(&engine) {
+                            let _ = emit_to(&app, &label, "templates://changed", changed.clone());
                         }
                     }
                     Err(RecvError::Lagged(_)) => {}
@@ -1279,8 +1359,7 @@ fn spawn_window<R: Runtime>(
     });
     match build_window(app, WindowSpec::main(&label)) {
         Ok(window) => {
-            let theme = state.idle.user_settings().theme;
-            let _ = window.set_theme(appearance::native_theme(&theme));
+            let _ = window.set_theme(appearance::native_theme(&state.idle.effective_mode()));
             Ok(label)
         }
         Err(e) => {
@@ -1408,8 +1487,7 @@ pub(crate) fn open_runner<R: Runtime>(
     lock(&state.windows.bound).insert(label.clone(), binding(engine, key));
     match build_window(app, WindowSpec::runner(&label, target)) {
         Ok(runner) => {
-            let theme = state.idle.user_settings().theme;
-            let _ = runner.set_theme(appearance::native_theme(&theme));
+            let _ = runner.set_theme(appearance::native_theme(&state.idle.effective_mode()));
             Ok(label)
         }
         Err(e) => {
@@ -1447,8 +1525,7 @@ pub(crate) fn open_load_test<R: Runtime>(
     lock(&state.windows.bound).insert(label.clone(), binding(engine, key));
     match build_window(app, WindowSpec::load_test(&label, &open)) {
         Ok(window) => {
-            let theme = state.idle.user_settings().theme;
-            let _ = window.set_theme(appearance::native_theme(&theme));
+            let _ = window.set_theme(appearance::native_theme(&state.idle.effective_mode()));
             Ok(label)
         }
         Err(e) => {
@@ -1486,8 +1563,7 @@ pub(crate) fn open_api_design<R: Runtime>(
     lock(&state.windows.bound).insert(label.clone(), binding(engine, key));
     match build_window(app, WindowSpec::api_design(&label, &open)) {
         Ok(window) => {
-            let theme = state.idle.user_settings().theme;
-            let _ = window.set_theme(appearance::native_theme(&theme));
+            let _ = window.set_theme(appearance::native_theme(&state.idle.effective_mode()));
             Ok(label)
         }
         Err(e) => {
@@ -1522,8 +1598,7 @@ pub(crate) fn open_git<R: Runtime>(
     lock(&state.windows.bound).insert(label.clone(), binding(engine, key));
     match build_window(app, WindowSpec::git(&label)) {
         Ok(window) => {
-            let theme = state.idle.user_settings().theme;
-            let _ = window.set_theme(appearance::native_theme(&theme));
+            let _ = window.set_theme(appearance::native_theme(&state.idle.effective_mode()));
             Ok(label)
         }
         Err(e) => {
@@ -1531,6 +1606,36 @@ pub(crate) fn open_git<R: Runtime>(
             Err(internal(e))
         }
     }
+}
+
+/// Opens the Extensions window on `item`, bound to the engine of the main window that
+/// `window` is or, from another window, of the main window used last (the engine without
+/// a workspace when there is none); when it is open already, rebinds it, sends it
+/// `extensions://select` and focuses it.
+pub(crate) async fn open_extensions<R: Runtime>(
+    window: &WebviewWindow<R>,
+    item: Option<String>,
+) -> Result<(), ErrorInfo> {
+    let (app, state) = (window.app_handle(), window.state::<AppState>());
+    let engine = state.main_engine(window.label())?;
+    let open = app.get_webview_window(EXTENSIONS);
+    state.bind_extensions(app, Arc::clone(&engine));
+    let Some(extensions) = open else {
+        return match build_window(app, WindowSpec::extensions(item.as_deref())) {
+            Ok(w) => {
+                let _ = w.set_theme(appearance::native_theme(&state.idle.effective_mode()));
+                Ok(())
+            }
+            Err(e) => {
+                lock(&state.windows.bound).remove(EXTENSIONS);
+                Err(internal(e))
+            }
+        };
+    };
+    let workspace = engine.tree().await.ok().map(|t| t.name);
+    let select = ExtensionsSelect { item, workspace };
+    emit_to(app, EXTENSIONS, "extensions://select", select).map_err(internal)?;
+    extensions.set_focus().map_err(internal)
 }
 
 /// Shows `open` in the load test window of `engine`: an open one gets it as
@@ -1590,8 +1695,7 @@ fn open_single<R: Runtime>(app: &AppHandle<R>, spec: WindowSpec) -> Result<(), E
     );
     match build_window(app, spec) {
         Ok(window) => {
-            let theme = state.idle.user_settings().theme;
-            let _ = window.set_theme(appearance::native_theme(&theme));
+            let _ = window.set_theme(appearance::native_theme(&state.idle.effective_mode()));
             Ok(())
         }
         Err(e) => {
@@ -1723,9 +1827,20 @@ async fn discard<R: Runtime>(app: AppHandle<R>, label: String) {
 
 /// Closes window `label` left alone by the last main window of its engine: an API
 /// Design window is asked first (`window://close-requested`, so its UI flushes and calls
-/// `window_close`) and destroyed after [`FLUSH_TIMEOUT`] at the latest; any other closes
-/// at once.
+/// `window_close`) and destroyed after [`FLUSH_TIMEOUT`] at the latest; the Extensions
+/// window stays open, bound to the engine without a workspace and told so by
+/// `extensions://select` with no item; any other closes at once.
 async fn close_companion<R: Runtime>(app: &AppHandle<R>, label: String) {
+    if label == EXTENSIONS {
+        let state = app.state::<AppState>();
+        state.bind_extensions(app, Arc::clone(&state.idle));
+        let select = ExtensionsSelect {
+            item: None,
+            workspace: None,
+        };
+        let _ = emit_to(app, EXTENSIONS, "extensions://select", select);
+        return;
+    }
     if !is_api_design(&label) {
         destroy(app, &label).await;
         return;

@@ -40,5 +40,6 @@ menu-window-detach-tab = Move Tab to New Window
 menu-window-new = New Window
 menu-window-api-design = API Design…
 menu-window-git = Git
+menu-window-extensions = Extensions
 menu-help = Help
 menu-help-shortcuts = Keyboard Shortcuts

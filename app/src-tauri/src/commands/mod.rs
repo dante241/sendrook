@@ -25,6 +25,8 @@ pub(crate) mod session;
 pub(crate) mod settings;
 pub(crate) mod soap;
 pub(crate) mod spec;
+pub(crate) mod templates;
+pub(crate) mod themes;
 pub(crate) mod trust;
 pub(crate) mod window;
 pub(crate) mod workspace;
