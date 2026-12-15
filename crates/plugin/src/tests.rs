@@ -4,7 +4,7 @@
 use sendrook_model::{Collection, PluginManifest};
 use serde::Deserialize;
 
-use crate::{MANIFEST_SECTION, wasm_features};
+use crate::{MANIFEST_SECTION, embedded_manifest, parse_manifest, validate_module, wasm_features};
 
 /// Text of every fixture by name.
 const FIXTURES: &[(&str, &str)] = &[
@@ -89,13 +89,18 @@ pub(crate) fn fixture_wasm(name: &str, vars: &[(&str, &str)]) -> Vec<u8> {
     wat::parse_str(&text).unwrap_or_else(|e| panic!("fixture {name}: {e}"))
 }
 
-/// The first manifest section of `wasm`, read with wasmparser directly.
+/// The manifest in the first manifest section of `wasm`, without the crate's checks.
 fn manifest_of(wasm: &[u8]) -> PluginManifest {
+    serde_json::from_slice(section_of(wasm)).unwrap()
+}
+
+/// The bytes of the first manifest section of `wasm`, read with wasmparser directly.
+fn section_of(wasm: &[u8]) -> &[u8] {
     for payload in wasmparser::Parser::new(0).parse_all(wasm) {
         if let wasmparser::Payload::CustomSection(section) = payload.unwrap()
             && section.name() == MANIFEST_SECTION
         {
-            return serde_json::from_slice(section.data()).unwrap();
+            return section.data();
         }
     }
     panic!("no {MANIFEST_SECTION} section");
@@ -127,6 +132,60 @@ fn every_fixture_compiles_validates_and_carries_its_manifest() {
             .validate_all(&wasm)
             .unwrap_or_else(|e| panic!("fixture {name}: {e}"));
         assert_eq!(manifest_of(&wasm).id, id, "fixture {name}");
+    }
+}
+
+/// An expected error: its code and its single argument (name, value).
+type Failure = (&'static str, &'static str, &'static str);
+
+#[test]
+fn every_fixture_passes_the_install_checks_or_fails_with_its_code() {
+    let url = [("__URL__", "http://127.0.0.1:9/echo")];
+    // `None` = validates.
+    let expected: [(&str, Option<Failure>); 14] = [
+        ("auth_const", None),
+        ("auth_http", None),
+        ("auth_vars", None),
+        ("fn_const", None),
+        ("import_const", None),
+        ("theme_only", None),
+        ("loop", None),
+        ("grow", None),
+        ("bad_ptr", None),
+        ("bad_json", None),
+        ("fail", None),
+        ("trap", None),
+        (
+            "wasi",
+            Some((
+                "plugin.import_unknown",
+                "import",
+                "wasi_snapshot_preview1.fd_write",
+            )),
+        ),
+        (
+            "no_export",
+            Some(("plugin.export_missing", "export", "sr_auth")),
+        ),
+    ];
+    assert_eq!(expected.len(), FIXTURES.len());
+    for (name, failure) in expected {
+        let wasm = fixture_wasm(name, &url);
+        let bytes = embedded_manifest(&wasm)
+            .unwrap_or_else(|e| panic!("fixture {name}: {e}"))
+            .unwrap_or_else(|| panic!("fixture {name}: no manifest"));
+        assert_eq!(bytes, section_of(&wasm), "fixture {name}");
+        let manifest = parse_manifest(&bytes, &format!("{name}.wasm"))
+            .unwrap_or_else(|e| panic!("fixture {name}: {e}"));
+        let result = validate_module(&wasm, &manifest);
+        match failure {
+            None => result.unwrap_or_else(|e| panic!("fixture {name}: {e}")),
+            Some((code, key, value)) => {
+                let err = result.unwrap_err();
+                assert_eq!(err.code(), code, "fixture {name}");
+                assert_eq!(err.args()[key], value, "fixture {name}");
+            }
+        }
     }
 }
 

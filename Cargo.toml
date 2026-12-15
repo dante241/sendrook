@@ -119,7 +119,8 @@ url = "2"
 uuid = { version = "1", features = ["v4"] }
 wasmparser = "0.263"
 wasmtime = { version = "51.0.1", default-features = false, features = ["runtime", "cranelift", "std"] }
-wat = "1.263"
+# Same wasm-tools release as wasmtime 51, so one wasmparser/wasm-encoder is built.
+wat = "~1.263"
 windows-native-keyring-store = "1"
 x509-parser = "0.18"
 zbus-secret-service-keyring-store = { version = "1", features = ["crypto-rust"] }

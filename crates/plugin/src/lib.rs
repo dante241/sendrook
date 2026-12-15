@@ -25,11 +25,13 @@ pub const THEME_LIMIT: u64 = 65_536;
 pub const RESERVED_PREFIXES: &[&str] = &["process"];
 
 /// The WebAssembly features a plugin may use: MVP, bulk memory, multi-value,
-/// sign extension and reference types. Module validation and the runtime
-/// `Config` both read this one set.
+/// sign extension and reference types, without the GC types that `WASM1`
+/// includes (the runtime is built without GC support). Module validation and
+/// the runtime `Config` both read this one set.
 pub fn wasm_features() -> wasmparser::WasmFeatures {
     use wasmparser::WasmFeatures as F;
-    F::WASM1 | F::BULK_MEMORY | F::MULTI_VALUE | F::SIGN_EXTENSION | F::REFERENCE_TYPES
+    (F::WASM1 | F::BULK_MEMORY | F::MULTI_VALUE | F::SIGN_EXTENSION | F::REFERENCE_TYPES)
+        & !F::GC_TYPES
 }
 
 /// Time and memory limits of one plugin call.
