@@ -1530,6 +1530,10 @@ export function fixtureIpc(data: FixtureData): FixtureHandlers {
     mock_server_list: () => [],
     mock_list: () => [],
     mock_traffic: () => [],
+    // The workspace is no Git repository; the Git screens bring their own status.
+    git_status: () => ({ available: true, repo: null, files: [], items: [] }),
+    git_branches: () => [],
+    git_log: () => [],
   };
 }
 

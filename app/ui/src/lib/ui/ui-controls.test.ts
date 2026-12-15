@@ -140,6 +140,28 @@ describe('PopUp', () => {
     const pop = render(PopUp, { value: 'a', options, onchange: () => {} }).container.querySelector('.pop')!;
     expect(pop.querySelector('.tag')).toBeNull();
   });
+
+  it('an icon leads the value and a caption follows it, both outside the select', async () => {
+    const PopUp = await ui('PopUp');
+    const pop = render(PopUp, { value: 'a', options, onchange: () => {}, icon: 'git-branch', caption: '↑1 ↓2' }).container.querySelector('.pop')!;
+    const icon = [...pop.querySelectorAll('svg')].find((s) => !s.closest('.chev'));
+    expect(icon).toBeDefined();
+    const caption = [...pop.querySelectorAll<HTMLElement>('*')].find((el) => el.textContent?.trim() === '↑1 ↓2' && el.children.length === 0);
+    expect(caption).toBeDefined();
+    expect(caption!.closest('select')).toBeNull();
+    const face = [...pop.querySelectorAll<HTMLElement>('*')].find((el) => el.textContent?.trim() === 'Alpha' && el.children.length === 0 && !el.closest('select'));
+    expect(face).toBeDefined();
+    expect(icon!.compareDocumentPosition(face!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(face!.compareDocumentPosition(caption!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect((pop.querySelector('select') as HTMLSelectElement).value).toBe('a');
+  });
+
+  it('without icon or caption only the value and the chevron are drawn', async () => {
+    const PopUp = await ui('PopUp');
+    const pop = render(PopUp, { value: 'a', options, onchange: () => {} }).container.querySelector('.pop')!;
+    expect(pop.querySelectorAll('svg')).toHaveLength(1);
+    expect(pop.textContent?.replace(/\s/g, '')).toBe('AlphaAlphaBeta');
+  });
 });
 
 describe('TextField', () => {
@@ -166,6 +188,34 @@ describe('TextField', () => {
     const { container } = render(TextField, { value: '', help: 'Seconds' });
     expect(container.querySelector('.help')?.textContent).toContain('Seconds');
     expect(container.querySelector('.err')).toBeNull();
+  });
+
+  it('multiline is a textarea.input with the value, rows and placeholder; single-line by default', async () => {
+    const TextField = await ui('TextField');
+    const { container } = render(TextField, { value: 'a\nb', multiline: true, rows: 4, placeholder: 'Message', testid: 'msg' });
+    const ta = container.querySelector('textarea.input') as HTMLTextAreaElement;
+    expect(ta).not.toBeNull();
+    expect(ta.value).toBe('a\nb');
+    expect(ta.rows).toBe(4);
+    expect(ta.placeholder).toBe('Message');
+    expect(ta.dataset.testid).toBe('msg');
+    expect(container.querySelector('input')).toBeNull();
+    cleanup();
+    const single = render(TextField, { value: '' }).container;
+    expect(single.querySelector('textarea')).toBeNull();
+    expect(single.querySelector('input.input')).not.toBeNull();
+  });
+
+  it('multiline keeps the error state and leaves Enter to the textarea', async () => {
+    const TextField = await ui('TextField');
+    const { container } = render(TextField, { value: '', multiline: true, invalid: true, help: 'Required' });
+    const ta = container.querySelector('textarea') as HTMLTextAreaElement;
+    expect(ta.getAttribute('aria-invalid')).toBe('true');
+    expect(ta.classList.contains('err')).toBe(true);
+    expect(ta.getAttribute('aria-describedby')).toBe(container.querySelector('.help')!.id);
+    const ev = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    ta.dispatchEvent(ev);
+    expect(ev.defaultPrevented).toBe(false);
   });
 });
 
@@ -357,6 +407,14 @@ describe('two-way binding', () => {
     select.value = 'b';
     await fireEvent.change(select);
     expect(box.current).toBe('b');
+  });
+
+  it('multiline TextField value follows typing, new lines included', async () => {
+    const { target, box } = await bound('TextField', 'value', '', { multiline: true });
+    const ta = target.querySelector('textarea') as HTMLTextAreaElement;
+    ta.value = 'feat: x\n\nbody';
+    await fireEvent.input(ta);
+    expect(box.current).toBe('feat: x\n\nbody');
   });
 
   it('TextField value follows typing', async () => {

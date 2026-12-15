@@ -927,3 +927,9 @@ for (const tree of [...SOURCE_TREES, 'lib/ui', 'dev', 'cm', 'app']) {
     });
   });
 }
+
+describe('source tree components/git', () => {
+  it('takes every style value from the design tokens', () => {
+    expect(treeViolations('git')).toEqual([]);
+  });
+});
