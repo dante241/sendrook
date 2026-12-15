@@ -6,7 +6,9 @@
 // responsive entries, sample data and fake IPC, and no `phase: "M8B"` mask left (AC-26.b–d); the API Design
 // screens with their fidelity pairs, the exempt mock areas, no M9 phase mask and their responsive entries
 // (AC-32.c, AC-33.a); the Git screens with their fidelity pairs, the Git window state of the artboard, the
-// main window's Git status, no M10 phase mask and their responsive entries (AC-28).
+// main window's Git status, no M10 phase mask and their responsive entries (AC-28); the Extensions screen with
+// the artboard's themes and templates, its fidelity pairs scored on three regions with the plugin areas exempt,
+// the Cognito auth-type mask deferred to the plugins phase and its responsive entries (AC-29).
 
 import { cleanup, waitFor } from '@testing-library/svelte';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -109,6 +111,7 @@ const TABLE: [string, string][] = [
   ['git', 'git-window'],
   ['git-diff', 'git-window'],
   ['git-branch', 'prompt-dialog'],
+  ['extensions', 'ext-gallery'],
 ];
 const TABLE_ROOT = new Map(TABLE);
 /** Screens of the table whose module exists. */
@@ -913,6 +916,89 @@ describe('Git screens', () => {
         [ID.create, 'new'],
       ].sort(),
     );
+  }, 60_000);
+});
+
+describe('Extensions screen', () => {
+  type Box = [number, number, number, number];
+  type Tagged = { phase?: string; reason?: string };
+  type Pair = {
+    id: string;
+    screen: string;
+    theme: string;
+    artboard: string;
+    regions?: { name: string; app: Box; ref: Box }[];
+    exempt?: (Tagged & { name: string; app?: Box[]; ref?: Box[] })[];
+    masks: Tagged[];
+  };
+  const pairs = (): Pair[] => JSON.parse(fs.readFileSync(`${repo}/tools/fidelity/screens.json`, 'utf8'));
+  const all = (id: string) => [...document.querySelectorAll<HTMLElement>(`[data-testid="${id}"]`)];
+  const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+  it('AC-29.b: extensions-light and extensions-dark score three regions; the rest is exempt for plugins or masked', () => {
+    const got = pairs().filter((p) => p.screen === 'extensions');
+    expect(got.map(({ id, theme, artboard }) => ({ id, theme, artboard }))).toEqual([
+      { id: 'extensions-light', theme: 'light', artboard: 'tools/fidelity/refs/Extensions.png' },
+      { id: 'extensions-dark', theme: 'dark', artboard: 'tools/fidelity/refs/ExtensionsDark.png' },
+    ]);
+    for (const pair of got) {
+      const regions = pair.regions ?? [];
+      expect(regions.map((r) => r.name), pair.id).toEqual(['sidebar themes + templates', 'sidebar foot', 'themes gallery']);
+      for (const r of regions) expect([r.app[2], r.app[3]], `${pair.id} ${r.name}`).toEqual([r.ref[2], r.ref[3]]);
+      const exempt = pair.exempt ?? [];
+      expect(exempt.length, pair.id).toBeGreaterThan(0);
+      for (const e of exempt) {
+        expect(e.phase, `${pair.id} exempt ${e.name}`).toBe('M11B');
+        expect(e.reason, `${pair.id} exempt ${e.name}`).toBeTruthy();
+      }
+      expect(pair.masks.filter((m) => m.phase !== 'native' && m.phase !== 'D65'), pair.id).toEqual([]);
+      expect(pair.masks.filter((m) => m.phase === 'native'), pair.id).toHaveLength(9);
+      // Every window pixel, on either side, lies in a region or an exempt area.
+      for (const side of ['app', 'ref'] as const) {
+        const boxes = [...regions.map((r) => r[side]), ...exempt.flatMap((e) => e[side] ?? [])];
+        const covered = (x: number, y: number) => boxes.some(([bx, by, w, h]) => x >= bx && x < bx + w && y >= by && y < by + h);
+        const holes: string[] = [];
+        for (let y = 0; y < 854; y += 2) for (let x = 0; x < 1416; x += 2) if (!covered(x, y)) holes.push(`${x},${y}`);
+        expect(holes.slice(0, 5), `${pair.id} ${side}`).toEqual([]);
+      }
+    }
+  });
+
+  it('AC-29.e: the Cognito auth type of auth-types-light waits for plugins, and no mask or exempt area names a theme-phase deferral', () => {
+    const auth = pairs().find((p) => p.id === 'auth-types-light');
+    expect(auth!.masks.filter((m) => m.reason?.includes('Amazon Cognito')).map((m) => m.phase)).toEqual(['M11B']);
+    const tagged = pairs().flatMap((p) => [...p.masks, ...(p.exempt ?? [])].map((m) => ({ pair: p.id, phase: m.phase ?? '' })));
+    expect(tagged.filter((m) => m.phase === 'M11' || (m.phase.startsWith('M11') && m.phase !== 'M11B'))).toEqual([]);
+  });
+
+  it('AC-29.d: the responsive gate renders extensions in English and Vietnamese', () => {
+    const got = responsiveScreens()
+      .filter((s) => s.screen === 'extensions')
+      .map(({ id, screen, lang }) => ({ id, screen, lang }));
+    expect(got).toEqual([
+      { id: 'extensions', screen: 'extensions', lang: 'en' },
+      { id: 'extensions-vi', screen: 'extensions', lang: 'vi' },
+    ]);
+  });
+
+  it('extensions shows the artboard themes and templates with Sendrook Default selected and in use', async () => {
+    resetPage();
+    setLang('en');
+    expect((await outcomeOf('?fixture=extensions&theme=light&lang=en')).ready, 'extensions').toBe(true);
+    expect(all('ext-row').map((r) => [r.dataset.item, text(r), r.getAttribute('aria-selected')])).toEqual([
+      ['theme:builtin:sendrook-default', 'Sendrook Default', 'true'],
+      ['theme:builtin:nord', 'Nord', 'false'],
+      ['template:templates/paginated-get.req.yaml', `Paginated GET ${t('extensions-badge-request')}`, 'false'],
+      ['template:templates/tenant-headers.snippet.yaml', `Tenant headers ${t('extensions-badge-snippet')}`, 'false'],
+    ]);
+    expect(text(document.querySelector('[data-testid="ext-toolbar-title"]'))).toBe('Sendrook Default');
+    const use = document.querySelector<HTMLButtonElement>('[data-testid="ext-use-theme"]');
+    expect([text(use), use?.disabled]).toEqual([t('extensions-in-use'), true]);
+    expect(all('ext-swatch').map((s) => [s.dataset.id, s.getAttribute('aria-checked')])).toEqual([
+      ['builtin:sendrook-default', 'true'],
+      ['builtin:nord', 'false'],
+    ]);
+    expect(document.querySelector('[data-testid="ext-import-theme"]')).not.toBeNull();
   }, 60_000);
 });
 

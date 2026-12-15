@@ -49,8 +49,9 @@ Vietnamese), editor-details, auth-types, environments, settings, docs, console, 
 sheets, the workspace popover, history, settings-data (Settings on its Data section), the Save to Collection sheet (English and Vietnamese), drag-drop (the drop-to-import overlay with a sidebar row mid-drag), scripts-tests (the Scripts tab, the Tests response tab and the console), scripts-tests-fail (the same with a failing test and its long reason), workspace-trust (the trust alert over the dimmed window), runner (the
 Runner window, English and Vietnamese), settings-privacy (Settings on its Privacy section with the trusted workspaces), loadtest (the
 LoadTest window with a finished run, English and Vietnamese), monitor-sheet (the New Monitor sheet over it), git (the Git
-window on its merge conflict, English and Vietnamese), git-diff (the Git window on a file's diff) and git-branch (the New
-Branch sheet over the Git window, English and Vietnamese). Plain Node (22 or
+window on its merge conflict, English and Vietnamese), git-diff (the Git window on a file's diff), git-branch (the New
+Branch sheet over the Git window, English and Vietnamese) and extensions (the Extensions window on its theme in use,
+English and Vietnamese). Plain Node (22 or
 later), no dependency; headless Chrome as in `capture.js`.
 
 ```sh
@@ -162,6 +163,17 @@ protocol windows without the letters). "Clone Git Repository…" and the Workspa
 built (clone is out of scope), masked `phase: "D48"`. The shortcut sheet's Open Git row (D41), with the rows it
 pushes down, is masked `phase: "D41"`, and the sheet's footer region moves down with it.
 
+The `extensions-light` and `extensions-dark` pairs (refs `Extensions`, `ExtensionsDark`, `render-refs.sh Extensions
+ExtensionsDark`) score the `extensions` fixture screen: Sendrook Default (in use, selected) and Nord, the `Shop`
+templates Paginated GET and Tenant headers, and the Themes gallery. `ExtensionsDark` is a variant
+(`Extensions.dc.html` with `dark=true`) with no export, so the sanity table has no row for it. The mockup draws
+the Plugins section above Themes and the Cognito Auth plugin detail above the gallery, so the three regions
+(sidebar themes + templates, sidebar foot, themes gallery) have ref boxes 124 px and 456 px lower than their app
+boxes. Everything else is `exempt` with `phase: "M11B"` (plugins): on the ref side the traffic-light strip with
+the Plugins section and the plugin toolbar and detail; on the app side the traffic-light strip, the sidebar space
+the Plugins section takes in the mockup, the theme toolbar and the content below the gallery. Masks: the native
+chrome and the D65 selected theme row.
+
 Sanity, original export vs ref over the whole artboard (text rendering differs, layout does not):
 
 | artboard | pixel · SSIM |
@@ -212,3 +224,4 @@ Sanity, original export vs ref over the whole artboard (text rendering differs, 
 | LoadTest | 98.60 % · 0.975 |
 | Git | 98.30 % · 0.966 |
 | GitDark | 98.30 % · 0.966 |
+| Extensions | 98.08 % · 0.958 |

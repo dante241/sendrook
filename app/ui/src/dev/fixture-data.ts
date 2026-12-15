@@ -1402,6 +1402,43 @@ const NORD_THEME: ThemeInfo_Serialize = {
 };
 
 /**
+ * The Extensions window's templates for the Extensions artboard: the workspace `Shop` with the request
+ * template `Paginated GET` and the snippet `Tenant headers` (two headers). The themes are the shared
+ * Sendrook Default (in use) and Nord of `fixtureIpc`.
+ */
+export function extensionsHandlers(): FixtureHandlers {
+  const list: TemplateList_Serialize = {
+    workspace: 'Shop',
+    items: [
+      {
+        path: 'templates/paginated-get.req.yaml',
+        name: 'Paginated GET',
+        kind: 'request',
+        method: 'GET',
+        url: '{{baseUrl}}/items?page={{page}}&per_page=50',
+        request_kind: 'http',
+        headers: 0,
+        has_body: false,
+        description: null,
+      },
+      {
+        path: 'templates/tenant-headers.snippet.yaml',
+        name: 'Tenant headers',
+        kind: 'snippet',
+        method: null,
+        url: null,
+        request_kind: null,
+        headers: 2,
+        has_body: false,
+        description: null,
+      },
+    ],
+    warnings: [],
+  };
+  return { template_list: () => list };
+}
+
+/**
  * IPC double serving `data`: the workspace opens on its tree and tabs, sends answer with its
  * response, and the environment, cookie and console commands read and write its copies.
  */

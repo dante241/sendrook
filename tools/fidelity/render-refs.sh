@@ -9,6 +9,7 @@
 # GraphQL, GraphQLDark, Realtime and RealtimeDark each have their own source (dark included), so they need no
 # variant: `render-refs.sh GraphQL GraphQLDark Realtime RealtimeDark` reproduces their refs from screens.json.
 # ApiDesignDark is ApiDesign.dc.html with dark=true: `render-refs.sh ApiDesign ApiDesignDark` reproduces both refs.
+# ExtensionsDark is Extensions.dc.html with dark=true: `render-refs.sh Extensions ExtensionsDark` reproduces both refs.
 # Usage: tools/fidelity/render-refs.sh [Artboard ...]   (default: every artboard of screens.json)
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -32,7 +33,8 @@ import json, re, sys
 root, only = sys.argv[1], set(sys.argv[2:])
 boards = json.load(open(f'{root}/docs/design/sendrook-ui/source/canvas.json'))['boards']
 VARIANTS = {'SettingsData': ('Settings', 'state.t=data'), 'SettingsDataDark': ('SettingsDark', 'state.t=data'),
-            'LoadTestDark': ('LoadTest', 'dark=true'), 'ApiDesignDark': ('ApiDesign', 'dark=true')}
+            'LoadTestDark': ('LoadTest', 'dark=true'), 'ApiDesignDark': ('ApiDesign', 'dark=true'),
+            'ExtensionsDark': ('Extensions', 'dark=true')}
 seen = []
 for p in json.load(open(f'{root}/tools/fidelity/screens.json')):
     a = re.search(r'([A-Za-z]+)\.png$', p['artboard']).group(1)
