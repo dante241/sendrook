@@ -24,7 +24,7 @@ settings-client-cert-path = Certificate file (PEM)
 settings-client-key-path = Private key file (PEM)
 settings-display-limit = Response preview limit
 settings-display-limit-hint = Bodies over { $mb } MB stream to disk
-settings-theme = Theme
+settings-theme = Appearance
 settings-theme-system = System
 settings-theme-light = Light
 settings-theme-dark = Dark
@@ -114,4 +114,11 @@ settings-history-clear-confirm = Clear History
 settings-history-cleared = { $count ->
         [one] Cleared { $count } history entry
        *[other] Cleared { $count } history entries
+    }
+settings-color-theme = Theme
+settings-color-theme-caption = Installed from a theme file or plugin
+settings-color-theme-manage = Manage…
+settings-theme-forced = { $mode ->
+        [light] { $name } has only a light version
+       *[dark] { $name } has only a dark version
     }

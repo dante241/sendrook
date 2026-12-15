@@ -20,6 +20,8 @@ const TESTIDS = [
   'settings-client-cert',
   'settings-display-limit',
   'settings-theme',
+  'settings-color-theme',
+  'settings-color-theme-manage',
   'settings-font',
   'settings-font-size',
   'settings-zoom',
@@ -77,6 +79,7 @@ async function open(language: string | null) {
     app_info: () => info,
     app_reveal_data_dir: () => null,
     window_has_main: () => true,
+    theme_list: () => ({ themes: [info.color_theme.info], active: info.color_theme, warnings: [] }),
   });
   await settings.load(null);
   return render(SettingsScreen, {});

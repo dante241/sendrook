@@ -28,7 +28,11 @@
         'settings-file-change',
       ],
     },
-    { id: 'appearance', icon: 'eye', rows: ['settings-theme', 'settings-font', 'settings-font-size', 'settings-zoom'] },
+    {
+      id: 'appearance',
+      icon: 'eye',
+      rows: ['settings-theme', 'settings-color-theme', 'settings-font', 'settings-font-size', 'settings-zoom'],
+    },
     { id: 'language', icon: 'globe', rows: ['settings-language'] },
     {
       id: 'network',
@@ -76,11 +80,13 @@
     HistorySettings_Serialize,
     RequestSettings_Serialize,
     Theme,
+    ThemeCatalog,
   } from '../../bindings';
   import { available, t, tCode } from '../../i18n';
   import { formatDay, formatSize } from '../../i18n/format';
   import { errorInfo, ipc } from '../../ipc';
   import { settings, type UserSettings } from '../../stores/settings';
+  import { THEMES_CHANGED } from '../../styles/window-look';
   import { notify } from '../../stores/notify';
   import Alert from '../../ui/Alert.svelte';
   import Icon from '../../ui/Icon.svelte';
@@ -102,6 +108,8 @@
   const uid = $props.id();
   const MIB = 1024 * 1024;
   const THEMES: Theme[] = ['System', 'Light', 'Dark'];
+  /** The built-in color theme, used when the settings name none (`color_theme` unset). */
+  const DEFAULT_COLOR_THEME = 'builtin:sendrook-default';
   const FILE_CHANGE: FileChangePolicy[] = ['ask', 'keep_mine', 'reload_if_clean'];
   /** The engine's own defaults, for settings this machine leaves unset. */
   const DEFAULT_MAX_REDIRECTS = 10;
@@ -120,8 +128,20 @@
   let historyError = $state<ErrorInfo | null>(null);
   /** A Sendrook window is open to run Cookies › Manage… in; asked again whenever this window is focused. */
   let hasMain = $state(true);
+  /** The installed color themes and the one in use; `null` until `theme_list` answers. */
+  let catalog = $state<ThemeCatalog | null>(null);
 
   onMount(() => {
+    let stop: (() => void) | null = null;
+    let gone = false;
+    void ipc
+      .listen<ThemeCatalog>(THEMES_CHANGED, (next) => (catalog = next))
+      .then((un) => (gone ? un() : (stop = un)))
+      .catch((e) => notify.error(errorInfo(e)));
+    ipc
+      .call('theme_list')
+      .then((next) => (catalog ??= next))
+      .catch((e) => notify.error(errorInfo(e)));
     ipc
       .call('app_info')
       .then((info) => {
@@ -131,7 +151,29 @@
       })
       .catch((e) => notify.error(errorInfo(e)));
     void checkMain();
+    return () => {
+      gone = true;
+      stop?.();
+    };
   });
+
+  /** The color theme shown as picked: the saved one while installed, else the default the engine falls back to. */
+  function pickedTheme(saved: string | null | undefined): string {
+    return saved && catalog?.themes.some((theme) => theme.id === saved) ? saved : DEFAULT_COLOR_THEME;
+  }
+
+  /** Saves the picked color theme; the default one is saved as no theme at all. */
+  function setColorTheme(id: string) {
+    settings.update(({ color_theme: _, ...rest }) => (id === DEFAULT_COLOR_THEME ? rest : { ...rest, color_theme: id }));
+  }
+
+  async function manageThemes() {
+    try {
+      await ipc.call('window_open_extensions', { item: 'themes' });
+    } catch (e) {
+      notify.error(errorInfo(e));
+    }
+  }
 
   async function checkMain() {
     try {
@@ -402,6 +444,7 @@
             </FormRow>
           </Card>
         {:else if id === 'appearance'}
+          {@const forced = catalog?.active.forced ?? null}
           <Card>
             <FormRow label={t('settings-theme')} id="{uid}-theme">
               <PopUp
@@ -409,9 +452,32 @@
                 value={s.theme}
                 options={THEMES.map((theme) => ({ value: theme, label: t(`settings-theme-${theme.toLowerCase()}`) }))}
                 aria-labelledby="{uid}-theme"
+                aria-describedby={forced ? `${uid}-theme-forced` : undefined}
+                disabled={forced !== null}
                 onchange={(theme) => change({ theme })}
               />
             </FormRow>
+            {#if forced && catalog}
+              <p class="help forced" id="{uid}-theme-forced" data-testid="settings-theme-forced">
+                {t('settings-theme-forced', { name: catalog.active.info.name, mode: forced.toLowerCase() })}
+              </p>
+            {/if}
+          </Card>
+          <Card>
+            <FormRow label={t('settings-color-theme')} hint={t('settings-color-theme-caption')} id="{uid}-color-theme">
+              <span class="theme-pick">
+                <PopUp
+                  testid="settings-color-theme"
+                  value={pickedTheme(s.color_theme)}
+                  options={(catalog?.themes ?? []).map((theme) => ({ value: theme.id, label: theme.name }))}
+                  aria-labelledby="{uid}-color-theme"
+                  onchange={setColorTheme}
+                />
+              </span>
+              <Button testid="settings-color-theme-manage" variant="link" onclick={manageThemes}>{t('settings-color-theme-manage')}</Button>
+            </FormRow>
+          </Card>
+          <Card>
             <FormRow label={t('settings-font')} id="{uid}-font">
               <input
                 data-testid="settings-font"
@@ -698,8 +764,15 @@
   .help {
     margin: 0;
   }
-  .limit-err {
+  .limit-err,
+  .forced {
     padding: 0 var(--s3) var(--s2);
+  }
+  .theme-pick {
+    display: contents;
+  }
+  .theme-pick > :global(.pop) {
+    min-inline-size: calc(var(--s1) * 40);
   }
   .trusted-clip {
     border-radius: inherit;

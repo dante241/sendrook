@@ -112,3 +112,10 @@ settings-history-clear-title = Xoá toàn bộ lịch sử?
 settings-history-clear-message = Mọi lần gửi đã ghi ở mọi workspace đều bị xoá. Không thể hoàn tác.
 settings-history-clear-confirm = Xoá lịch sử
 settings-history-cleared = Đã xoá { $count } bản lịch sử
+settings-color-theme = Chủ đề màu
+settings-color-theme-caption = Cài từ tệp chủ đề hoặc plugin
+settings-color-theme-manage = Quản lý…
+settings-theme-forced = { $mode ->
+        [light] { $name } chỉ có bản sáng
+       *[dark] { $name } chỉ có bản tối
+    }
