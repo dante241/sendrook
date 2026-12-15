@@ -5,7 +5,9 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::slug::slugify;
-use crate::{TrashBin, WorkspaceError, drop_files, fingerprint, io_err, write_atomic};
+use crate::{
+    TrashBin, WorkspaceError, drop_files, fingerprint, io_err, remove_files, write_atomic,
+};
 
 pub const SPECS_DIR: &str = "specs";
 /// Largest spec file read as text.
@@ -18,15 +20,35 @@ pub struct SpecFile {
     pub bytes: u64,
 }
 
-/// Every `yaml`/`yml`/`json` file under `specs/`, sorted by `path`. Hidden
-/// files and directories (temp files included) and symlinks leaving the root
-/// are skipped.
+/// Whether the workspace path `path` (`specs/…`, `/`-separated) names a spec
+/// file: a `yaml`/`yml`/`json` file with no hidden part (temp files included).
+/// The one rule for `list_specs` and for the engine's spec watcher, which
+/// adopts it in its own change (`sendrook-engine` `watch.rs`).
+pub fn is_spec_file(path: &str) -> bool {
+    let Some(rest) = path
+        .strip_prefix(SPECS_DIR)
+        .and_then(|r| r.strip_prefix('/'))
+    else {
+        return false;
+    };
+    let ext = rest.rsplit_once('.').map(|(_, e)| e);
+    matches!(ext, Some("yaml" | "yml" | "json"))
+        && rest
+            .split('/')
+            .all(|c| !c.is_empty() && !c.starts_with('.'))
+}
+
+/// Every spec file under `specs/`, sorted by `path`. Symlinks leaving the
+/// root are skipped, and so is all of `specs/` when it leaves the root.
 pub fn list_specs(root: &Path) -> Result<Vec<SpecFile>, WorkspaceError> {
     let dir = root.join(SPECS_DIR);
     if !dir.is_dir() {
         return Ok(vec![]);
     }
     let canon_root = root.canonicalize().map_err(|e| io_err(root, e))?;
+    if !dir.canonicalize().is_ok_and(|d| d.starts_with(&canon_root)) {
+        return Ok(vec![]);
+    }
     let mut out = vec![];
     collect(&canon_root, &dir, SPECS_DIR, &mut out)?;
     out.sort_by(|a, b| a.path.cmp(&b.path));
@@ -54,8 +76,7 @@ fn collect(
             collect(root, &path, &rel, out)?;
             continue;
         }
-        let ext = name.rsplit_once('.').map(|(_, e)| e);
-        if !matches!(ext, Some("yaml" | "yml" | "json")) {
+        if !is_spec_file(&rel) {
             continue;
         }
         if kind.is_symlink() && !path.canonicalize().is_ok_and(|p| p.starts_with(root)) {
@@ -74,7 +95,8 @@ fn collect(
 }
 
 /// The real path of the spec file at `path`: `specs/…` without `.`/`..`
-/// parts, resolved through symlinks to a file inside the root (AR-86).
+/// parts, in a folder inside the root, resolved through symlinks to a file
+/// inside the root (AR-86).
 fn resolve(root: &Path, path: &str) -> Result<PathBuf, WorkspaceError> {
     let invalid = || WorkspaceError::SpecPathInvalid { path: path.into() };
     let rest = path
@@ -85,6 +107,15 @@ fn resolve(root: &Path, path: &str) -> Result<PathBuf, WorkspaceError> {
         return Err(invalid());
     }
     let full = root.join(path);
+    let canon_root = root.canonicalize().map_err(|e| io_err(root, e))?;
+    match parent_of(&full).canonicalize() {
+        Ok(dir) if dir.starts_with(&canon_root) => {}
+        Ok(_) => return Err(invalid()),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {
+            return Err(WorkspaceError::SpecNotFound { path: path.into() });
+        }
+        Err(e) => return Err(io_err(&full, e)),
+    }
     let real = match full.canonicalize() {
         Ok(p) => p,
         Err(e) if e.kind() == io::ErrorKind::NotFound => {
@@ -92,12 +123,32 @@ fn resolve(root: &Path, path: &str) -> Result<PathBuf, WorkspaceError> {
         }
         Err(e) => return Err(io_err(&full, e)),
     };
-    let root = root.canonicalize().map_err(|e| io_err(root, e))?;
-    if !real.starts_with(&root) {
+    if !real.starts_with(&canon_root) {
         return Err(invalid());
     }
     if !real.is_file() {
         return Err(WorkspaceError::SpecNotFound { path: path.into() });
+    }
+    Ok(real)
+}
+
+fn parent_of(path: &Path) -> &Path {
+    path.parent().unwrap_or(path)
+}
+
+/// The real path of folder `dir` (created when missing), refused when it or
+/// its nearest existing ancestor leaves the root; `shown` names it in errors.
+fn real_dir(root: &Path, dir: &Path, shown: &str) -> Result<PathBuf, WorkspaceError> {
+    let canon_root = root.canonicalize().map_err(|e| io_err(root, e))?;
+    let inside = |p: &Path| p.canonicalize().is_ok_and(|p| p.starts_with(&canon_root));
+    let existing = dir.ancestors().find(|a| a.symlink_metadata().is_ok());
+    if !existing.is_some_and(inside) {
+        return Err(WorkspaceError::SpecPathInvalid { path: shown.into() });
+    }
+    fs::create_dir_all(dir).map_err(|e| io_err(dir, e))?;
+    let real = dir.canonicalize().map_err(|e| io_err(dir, e))?;
+    if !real.starts_with(&canon_root) {
+        return Err(WorkspaceError::SpecPathInvalid { path: shown.into() });
     }
     Ok(real)
 }
@@ -119,14 +170,23 @@ pub fn read_spec(root: &Path, path: &str) -> Result<(String, String), WorkspaceE
     Ok((text, revision))
 }
 
-/// Writes `text` atomically when the file still has revision `expected`; the new revision.
+/// Writes `text` atomically when the file still has revision `expected`; the
+/// new revision. With no `expected`, a missing file is created again.
 pub fn write_spec(
     root: &Path,
     path: &str,
     text: &str,
     expected: Option<&str>,
 ) -> Result<String, WorkspaceError> {
-    let real = resolve(root, path)?;
+    let real = match resolve(root, path) {
+        Ok(real) => real,
+        Err(WorkspaceError::SpecNotFound { .. }) if expected.is_none() => {
+            let full = root.join(path);
+            let file = full.file_name().unwrap_or_default();
+            real_dir(root, parent_of(&full), path)?.join(file)
+        }
+        Err(e) => return Err(e),
+    };
     if let Some(expected) = expected {
         let on_disk = fs::read(&real).map_err(|e| io_err(&real, e))?;
         if spec_revision(&on_disk) != expected {
@@ -153,7 +213,7 @@ fn name_slug(name: &str) -> Result<String, WorkspaceError> {
 /// Creates `specs/<slug of name>.yaml` (`-2`… when taken) with `text`; its path.
 pub fn create_spec(root: &Path, name: &str, text: &str) -> Result<String, WorkspaceError> {
     let slug = name_slug(name)?;
-    let dir = root.join(SPECS_DIR);
+    let dir = real_dir(root, &root.join(SPECS_DIR), SPECS_DIR)?;
     let stem = (1..)
         .map(|n| match n {
             1 => slug.clone(),
@@ -185,14 +245,24 @@ pub fn rename_spec(root: &Path, path: &str, name: &str) -> Result<String, Worksp
     Ok(target)
 }
 
-/// Moves the spec at `path` to `bin` (deleted when there is none).
+/// Moves the spec at `path` to `bin` (deleted when there is none); a symlink
+/// goes itself, its target stays.
 pub fn trash_spec(
     root: &Path,
     path: &str,
     bin: Option<&dyn TrashBin>,
 ) -> Result<(), WorkspaceError> {
     resolve(root, path)?;
-    drop_files(&[root.join(path)], bin)?;
+    let file = root.join(path);
+    if !file.symlink_metadata().is_ok_and(|m| m.is_symlink()) {
+        drop_files(&[file], bin)?;
+        return Ok(());
+    }
+    // Per `TrashBin`, a link the bin leaves behind is deleted here.
+    let links = [file];
+    if bin.is_none_or(|b| b.trash(&links).is_err()) {
+        remove_files(&links)?;
+    }
     Ok(())
 }
 

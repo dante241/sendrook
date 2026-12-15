@@ -340,3 +340,154 @@ fn ac04_i_bad_names_are_invalid_for_create_and_rename() {
     }
     assert_eq!(paths(root), ["specs/pets.yaml"]);
 }
+
+#[test]
+fn ac04_d_save_without_revision_recreates_a_spec_deleted_outside() {
+    let ws = workspace();
+    let root = ws.path();
+    put(root, "specs/pets.yaml", TEXT.as_bytes());
+    fs::remove_dir_all(root.join("specs")).unwrap();
+    match write_spec(
+        root,
+        "specs/pets.yaml",
+        "mine: 1\n",
+        Some(&spec_revision(TEXT.as_bytes())),
+    ) {
+        Err(WorkspaceError::SpecNotFound { path }) => assert_eq!(path, "specs/pets.yaml"),
+        other => panic!("{other:?}"),
+    }
+    let rev = write_spec(root, "specs/pets.yaml", "mine: 1\n", None).unwrap();
+    assert_eq!(rev, spec_revision(b"mine: 1\n"));
+    let rev = write_spec(root, "specs/team/users.yaml", "mine: 2\n", None).unwrap();
+    assert_eq!(rev, spec_revision(b"mine: 2\n"));
+    assert_eq!(read_spec(root, "specs/pets.yaml").unwrap().0, "mine: 1\n");
+    assert_eq!(
+        read_spec(root, "specs/team/users.yaml").unwrap().0,
+        "mine: 2\n"
+    );
+    assert_eq!(paths(root), ["specs/pets.yaml", "specs/team/users.yaml"]);
+    match write_spec(root, "specs/../x.yaml", "mine: 3\n", None) {
+        Err(WorkspaceError::SpecPathInvalid { path }) => assert_eq!(path, "specs/../x.yaml"),
+        other => panic!("{other:?}"),
+    }
+}
+
+fn assert_invalid<T: std::fmt::Debug>(got: Result<T, WorkspaceError>) {
+    assert!(
+        matches!(got, Err(WorkspaceError::SpecPathInvalid { .. })),
+        "{got:?}"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn ac03_g_specs_folder_symlinked_out_of_root_is_refused_by_every_op() {
+    let ws = workspace();
+    let root = ws.path().join("ws");
+    let outside = ws.path().join("outside");
+    put(&outside, "secret.yaml", TEXT.as_bytes());
+    fs::create_dir_all(&root).unwrap();
+    std::os::unix::fs::symlink(&outside, root.join("specs")).unwrap();
+    let rev = spec_revision(TEXT.as_bytes());
+
+    assert_eq!(list_specs(&root).unwrap(), []);
+    assert_invalid(read_spec(&root, "specs/secret.yaml"));
+    assert_invalid(write_spec(&root, "specs/secret.yaml", "x: 1\n", Some(&rev)));
+    assert_invalid(write_spec(&root, "specs/secret.yaml", "x: 1\n", None));
+    assert_invalid(write_spec(&root, "specs/new.yaml", "x: 1\n", None));
+    assert_invalid(write_spec(&root, "specs/deep/new.yaml", "x: 1\n", None));
+    assert_invalid(create_spec(&root, "Pwn", TEXT));
+    assert_invalid(rename_spec(&root, "specs/secret.yaml", "Moved"));
+    assert_invalid(trash_spec(&root, "specs/secret.yaml", None));
+
+    let mut left: Vec<String> = fs::read_dir(&outside)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    left.sort();
+    assert_eq!(left, ["secret.yaml"]);
+    assert_eq!(
+        fs::read(outside.join("secret.yaml")).unwrap(),
+        TEXT.as_bytes()
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn ac03_g_sub_folder_symlinked_out_of_root_is_refused() {
+    let ws = workspace();
+    let root = ws.path().join("ws");
+    let outside = ws.path().join("outside");
+    put(&outside, "secret.yaml", TEXT.as_bytes());
+    put(&root, "specs/pets.yaml", TEXT.as_bytes());
+    std::os::unix::fs::symlink(&outside, root.join("specs/sub")).unwrap();
+
+    assert_invalid(read_spec(&root, "specs/sub/secret.yaml"));
+    assert_invalid(write_spec(&root, "specs/sub/secret.yaml", "x: 1\n", None));
+    assert_invalid(write_spec(&root, "specs/sub/deep/new.yaml", "x: 1\n", None));
+    assert_invalid(trash_spec(&root, "specs/sub/secret.yaml", None));
+    assert_eq!(paths(&root), ["specs/pets.yaml"]);
+    assert!(!outside.join("deep").exists());
+    assert_eq!(
+        fs::read(outside.join("secret.yaml")).unwrap(),
+        TEXT.as_bytes()
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn ac04_h_trash_of_a_symlinked_spec_removes_the_link_not_its_target() {
+    let ws = workspace();
+    let root = ws.path().join("ws");
+    let bin_dir = ws.path().join("bin");
+    fs::create_dir_all(&bin_dir).unwrap();
+    put(&root, "shared/pets.yaml", TEXT.as_bytes());
+    fs::create_dir_all(root.join("specs")).unwrap();
+    for link in ["specs/a.yaml", "specs/b.yaml"] {
+        std::os::unix::fs::symlink(root.join("shared/pets.yaml"), root.join(link)).unwrap();
+    }
+    assert_eq!(paths(&root), ["specs/a.yaml", "specs/b.yaml"]);
+
+    let bin = DirBin(bin_dir.clone(), Mutex::new(vec![]));
+    trash_spec(&root, "specs/a.yaml", Some(&bin)).unwrap();
+    assert!(
+        bin_dir
+            .join("a.yaml")
+            .symlink_metadata()
+            .unwrap()
+            .is_symlink()
+    );
+    trash_spec(&root, "specs/b.yaml", None).unwrap();
+
+    assert_eq!(paths(&root), Vec::<String>::new());
+    assert!(root.join("specs/b.yaml").symlink_metadata().is_err());
+    assert_eq!(
+        fs::read(root.join("shared/pets.yaml")).unwrap(),
+        TEXT.as_bytes()
+    );
+}
+
+#[test]
+fn ac03_a_is_spec_file_is_the_list_rule() {
+    for yes in [
+        "specs/a.yaml",
+        "specs/a.yml",
+        "specs/sub/a.json",
+        "specs/a.openapi.yaml",
+    ] {
+        assert!(is_spec_file(yes), "{yes}");
+    }
+    for no in [
+        "specs/a.txt",
+        "specs/yaml",
+        "specs/.a.yaml",
+        "specs/.git/a.yaml",
+        "specs/.tmpX.yaml",
+        "specs//a.yaml",
+        "other/a.yaml",
+        "specsx/a.yaml",
+        "a.yaml",
+    ] {
+        assert!(!is_spec_file(no), "{no}");
+    }
+}

@@ -7,8 +7,8 @@ mod trash;
 mod watch;
 
 pub use specs::{
-    SPEC_FILE_LIMIT, SPECS_DIR, SpecFile, create_spec, list_specs, read_spec, rename_spec,
-    spec_revision, trash_spec, write_spec,
+    SPEC_FILE_LIMIT, SPECS_DIR, SpecFile, create_spec, is_spec_file, list_specs, read_spec,
+    rename_spec, spec_revision, trash_spec, write_spec,
 };
 pub use trash::{OsTrash, TrashBin};
 pub use watch::{WatchHandle, watch};
