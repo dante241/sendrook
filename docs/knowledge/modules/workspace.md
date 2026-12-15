@@ -22,6 +22,7 @@ response:
     path: collections/users/list-users.success.example.body   # root-relative, `/` separators
 ```
 - The body is never inline: bytes live in the `.example.body` sidecar, copied as received (`write_example_body`, atomic). Unknown keys at the top and under `response` survive load → save (`Example.extra`, `ExampleResponse.extra`).
+- An example that spec sync drew from the spec carries `openapi: {generated: true}` at the top (`Example.extra`, kept like any unknown key, no format bump); mock servers skip such examples ([mock.md](mock.md#traps)). Saved mock servers are not workspace files: they live in user settings (`UserSettings.mock_servers`).
 - `Workspace.examples: BTreeMap<Id, Example>`; `Request`, `Folder`, `Collection` carry `description` (Markdown, plain string field in their YAML).
 - `save` raises the manifest to `EXAMPLE_FORMAT_VERSION` (2) as soon as the workspace has an example.
 
