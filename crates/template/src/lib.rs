@@ -170,6 +170,20 @@ fn dynamic_var(name: &str) -> Option<DynamicVar> {
     }
 }
 
+/// `$<ns>.<fn>` (`^[a-z][a-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*$` after `$`) → `<ns>.<fn>`.
+fn function_name(name: &str) -> Option<&str> {
+    let call = name.strip_prefix('$')?;
+    let (ns, func) = call.split_once('.')?;
+    let ident = |s: &str, first: fn(&u8) -> bool, rest: fn(&u8) -> bool| {
+        s.as_bytes().first().is_some_and(first)
+            && s.as_bytes().iter().all(|b| rest(b) || *b == b'_')
+    };
+    let ns_ok = ident(ns, u8::is_ascii_lowercase, |b| {
+        b.is_ascii_lowercase() || b.is_ascii_digit()
+    });
+    (ns_ok && ident(func, u8::is_ascii_alphabetic, u8::is_ascii_alphanumeric)).then_some(call)
+}
+
 /// `"text"` at the start of `s` → (`text`, rest after the closing quote).
 fn quoted(s: &str) -> Option<(&str, &str)> {
     let s = s.trim_start().strip_prefix('"')?;
@@ -303,6 +317,7 @@ fn field_args(field: &TemplateField) -> (Cow<'static, str>, Option<u32>) {
 struct Ctx<'s, 'v> {
     vars: BTreeMap<&'s str, (&'s str, bool)>,
     dynamic: Option<&'v mut dyn FnMut(DynamicVar) -> String>,
+    functions: Option<FunctionValue<'v>>,
     env: Option<&'v Variables>,
     responses: Option<&'v BTreeMap<String, ChainValue>>,
     refs: References,
@@ -320,6 +335,7 @@ impl<'s> Ctx<'s, '_> {
         Ctx {
             vars: winners(scopes),
             dynamic: None,
+            functions: None,
             env: None,
             responses: None,
             refs: References::default(),
@@ -472,11 +488,15 @@ impl<'s> Ctx<'s, '_> {
                 Some(out)
             }
             TokenKind::Dynamic => {
-                let Some(d) = dynamic_var(&t.name) else {
+                if let Some(d) = dynamic_var(&t.name) {
+                    return self.dynamic.as_mut().map(|f| f(d));
+                }
+                let Some(name) = function_name(&t.name) else {
                     self.warn(field, span, "template.unknown_dynamic", &t.name);
                     return None;
                 };
-                self.dynamic.as_mut().map(|f| f(d))
+                self.refs.functions.push(name.to_string());
+                self.functions.as_mut().and_then(|f| f(name))
             }
             TokenKind::Env => {
                 let env = self.env;
@@ -693,6 +713,10 @@ pub fn resolve(
 ) -> TemplateResolution {
     let mut ctx = Ctx::new(scopes);
     ctx.dynamic = match &mut values.dynamic {
+        Some(f) => Some(&mut **f),
+        None => None,
+    };
+    ctx.functions = match &mut values.functions {
         Some(f) => Some(&mut **f),
         None => None,
     };
