@@ -1,0 +1,9 @@
+{
+  "id": "git-light",
+  "url": "http://localhost:5191/?fixture=git&theme=light&lang=en",
+  "viewport": {
+    "width": 1416,
+    "height": 854
+  },
+  "src_hash": "75422a7f63e415221cf4e5e5a5166e9759160082f317c11824d5407f28b560f7"
+}
