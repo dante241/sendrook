@@ -113,19 +113,28 @@ impl Engine {
     ) -> Result<String, EngineError> {
         let root = self.spec_root().await?;
         // Known before the write lands, so the watcher never reports it.
-        self.spec_seen_lock()
-            .insert(path.to_owned(), spec_revision(text.as_bytes()));
-        let (path, text) = (path.to_owned(), text.to_owned());
+        let own = spec_revision(text.as_bytes());
+        self.spec_seen_lock().insert(path.to_owned(), own.clone());
+        let (rel, text) = (path.to_owned(), text.to_owned());
         let expected = expected_revision.map(str::to_owned);
-        self.blocking(move || {
-            Ok(sendrook_workspace::write_spec(
-                &root,
-                &path,
-                &text,
-                expected.as_deref(),
-            )?)
-        })
-        .await?
+        let saved = self
+            .blocking(move || {
+                Ok(sendrook_workspace::write_spec(
+                    &root,
+                    &rel,
+                    &text,
+                    expected.as_deref(),
+                )?)
+            })
+            .await?;
+        // A refused save wrote nothing: its revision must not hide a later change.
+        if saved.is_err() {
+            let mut seen = self.spec_seen_lock();
+            if seen.get(path) == Some(&own) {
+                seen.remove(path);
+            }
+        }
+        saved
     }
 
     /// Creates `specs/<slug of name>.yaml` from the starter text.

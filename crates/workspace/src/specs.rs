@@ -22,8 +22,7 @@ pub struct SpecFile {
 
 /// Whether the workspace path `path` (`specs/…`, `/`-separated) names a spec
 /// file: a `yaml`/`yml`/`json` file with no hidden part (temp files included).
-/// The one rule for `list_specs` and for the engine's spec watcher, which
-/// adopts it in its own change (`sendrook-engine` `watch.rs`).
+/// The one rule used by both `list_specs` and the engine's spec watcher.
 pub fn is_spec_file(path: &str) -> bool {
     let Some(rest) = path
         .strip_prefix(SPECS_DIR)

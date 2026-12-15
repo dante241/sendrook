@@ -158,3 +158,46 @@ async fn ac05_f_outside_collection_write_still_reloads() {
     assert!(event.changed.contains(&id), "{event:?}");
     assert_eq!(engine.request(id).await.unwrap().request.url, DISK_URL);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn ac05_e_outside_revert_to_the_own_saved_bytes_is_reported() {
+    let dir = tempfile::tempdir().unwrap();
+    let (engine, _events) = watched(dir.path()).await;
+    let mut rx = engine.subscribe_specs();
+    let own = engine.spec_save(PETS, V2, None).await.unwrap();
+    let other = format!("{V1}# outside\n");
+    put(dir.path(), PETS, &other);
+    assert_eq!(
+        next(&mut rx).await.revision,
+        Some(spec_revision(other.as_bytes()))
+    );
+    put(dir.path(), PETS, V2);
+    assert_eq!(next(&mut rx).await.revision, Some(own));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn ac05_f_fifo_under_specs_does_not_block_a_collection_reload() {
+    let dir = tempfile::tempdir().unwrap();
+    let (engine, mut events) = watched(dir.path()).await;
+    let mut rx = engine.subscribe_specs();
+    let id = engine.tree().await.unwrap().nodes[0].children[0].id;
+    // Seen once the watcher is past every earlier batch.
+    put(dir.path(), PETS, V2);
+    next(&mut rx).await;
+    // Made outside and moved in: the move is a change the watcher always sees.
+    let fifo = dir.path().join("pipe");
+    let made = std::process::Command::new("mkfifo")
+        .arg(&fifo)
+        .status()
+        .unwrap();
+    assert!(made.success());
+    fs::rename(&fifo, dir.path().join("specs/pipe.yaml")).unwrap();
+    write_url(&login_file(dir.path()), DISK_URL);
+    let event = timeout(BUDGET, events.recv())
+        .await
+        .expect("no WorkspaceEvent within the budget")
+        .unwrap();
+    assert!(event.changed.contains(&id), "{event:?}");
+    let got = of(&collect(&mut rx, QUIET).await, "specs/pipe.yaml");
+    assert!(got.is_empty(), "{got:?}");
+}
