@@ -85,6 +85,7 @@ pub enum WindowKind {
     Runner,
     LoadTest,
     ApiDesign,
+    Git,
 }
 
 /// Label, page (relative to the app's own pages), sizes and kind of a window.
@@ -213,6 +214,18 @@ impl WindowSpec {
             size: (1280.0, 800.0),
             min_size: (900.0, 560.0),
             kind: WindowKind::ApiDesign,
+            traffic_light: Some(TRAFFIC_LIGHT),
+        }
+    }
+
+    /// The Git window `label`: `index.html?view=git`.
+    pub fn git(label: &str) -> WindowSpec {
+        WindowSpec {
+            label: label.to_owned(),
+            url: "index.html?view=git".into(),
+            size: (1100.0, 720.0),
+            min_size: (820.0, 520.0),
+            kind: WindowKind::Git,
             traffic_light: Some(TRAFFIC_LIGHT),
         }
     }
@@ -380,6 +393,14 @@ const APIDESIGN_PREFIX: &str = "apidesign-";
 /// Whether `label` names an API Design window.
 fn is_api_design(label: &str) -> bool {
     label.starts_with(APIDESIGN_PREFIX)
+}
+
+/// Label prefix of the Git windows.
+const GIT_PREFIX: &str = "git-";
+
+/// Whether `label` names a Git window.
+fn is_git(label: &str) -> bool {
+    label.starts_with(GIT_PREFIX)
 }
 
 /// Labels of the open main windows.
@@ -625,8 +646,8 @@ impl AppState {
         labels
     }
 
-    /// The runner, load test and API Design windows that must close with main window
-    /// `label`: those of its engine when no other main window shows that engine.
+    /// The runner, load test, API Design and Git windows that must close with main
+    /// window `label`: those of its engine when no other main window shows that engine.
     fn companions_left_by(&self, label: &str) -> Vec<String> {
         if !is_main(label) {
             return Vec::new();
@@ -643,7 +664,7 @@ impl AppState {
         }
         labels
             .into_iter()
-            .filter(|l| is_runner(l) || is_load_test(l) || is_api_design(l))
+            .filter(|l| is_runner(l) || is_load_test(l) || is_api_design(l) || is_git(l))
             .collect()
     }
 
@@ -657,6 +678,7 @@ impl AppState {
         self.forward_cookie_events(app, engine);
         self.forward_spec_events(app, engine);
         self.forward_mock_events(app, engine);
+        self.forward_git_events(app, engine);
         let (mut events, weak, app) = (engine.subscribe(), Arc::downgrade(engine), app.clone());
         tauri::async_runtime::spawn(async move {
             loop {
@@ -738,6 +760,28 @@ impl AppState {
                                     emit_to(&app, label, "mock://changed", info.clone())
                                 }
                             };
+                        }
+                    }
+                    Err(RecvError::Lagged(_)) => {}
+                    Err(RecvError::Closed) => break,
+                }
+            }
+        });
+    }
+
+    /// Sends every status change of `engine` as `git://changed` (`GitStatus`) to each
+    /// main and Git window bound to it.
+    fn forward_git_events<R: Runtime>(&self, app: &AppHandle<R>, engine: &Arc<Engine>) {
+        let (mut events, weak) = (engine.subscribe_git(), Arc::downgrade(engine));
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            loop {
+                match events.recv().await {
+                    Ok(status) => {
+                        let Some(engine) = weak.upgrade() else { break };
+                        let labels = app.state::<AppState>().labels_of(&engine);
+                        for label in labels.iter().filter(|l| is_main(l) || is_git(l)) {
+                            let _ = emit_to(&app, label, "git://changed", status.clone());
                         }
                     }
                     Err(RecvError::Lagged(_)) => {}
@@ -1441,6 +1485,42 @@ pub(crate) fn open_api_design<R: Runtime>(
     state.forward_workspace_events(app, &engine);
     lock(&state.windows.bound).insert(label.clone(), binding(engine, key));
     match build_window(app, WindowSpec::api_design(&label, &open)) {
+        Ok(window) => {
+            let theme = state.idle.user_settings().theme;
+            let _ = window.set_theme(appearance::native_theme(&theme));
+            Ok(label)
+        }
+        Err(e) => {
+            lock(&state.windows.bound).remove(&label);
+            Err(internal(e))
+        }
+    }
+}
+
+/// Opens the Git window of `engine` and returns its label; when that engine has one
+/// already, focuses it. An engine without a workspace gets `engine.no_workspace`.
+pub(crate) fn open_git<R: Runtime>(
+    app: &AppHandle<R>,
+    engine: Arc<Engine>,
+) -> Result<String, ErrorInfo> {
+    let state = app.state::<AppState>();
+    if Arc::ptr_eq(&engine, &state.idle) {
+        return Err(error_info(EngineError::NoWorkspace));
+    }
+    let shown = state
+        .labels_of(&engine)
+        .into_iter()
+        .filter(|l| is_git(l))
+        .find_map(|l| app.get_webview_window(&l));
+    if let Some(window) = shown {
+        window.set_focus().map_err(internal)?;
+        return Ok(window.label().to_owned());
+    }
+    let id = Id::new();
+    let (label, key) = (format!("{GIT_PREFIX}{id}"), format!("g-{id}"));
+    state.forward_workspace_events(app, &engine);
+    lock(&state.windows.bound).insert(label.clone(), binding(engine, key));
+    match build_window(app, WindowSpec::git(&label)) {
         Ok(window) => {
             let theme = state.idle.user_settings().theme;
             let _ = window.set_theme(appearance::native_theme(&theme));

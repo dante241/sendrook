@@ -468,6 +468,39 @@ export const commands = {
 	 *  the one already open) and returns its label.
 	 */
 	windowOpenApiDesign: (open: ApiDesignOpen_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<string>("window_open_api_design", { open }, options),
+	/**  Source control state of the workspace. */
+	gitStatus: (options?: InvokeOptions) => __TAURI_INVOKE<GitStatus_Serialize>("git_status", undefined, options),
+	/**  Makes the workspace folder a repository with a first commit of its files. */
+	gitInit: (options?: InvokeOptions) => __TAURI_INVOKE<null>("git_init", undefined, options),
+	/**  Local branches. */
+	gitBranches: (options?: InvokeOptions) => __TAURI_INVOKE<GitBranch_Serialize[]>("git_branches", undefined, options),
+	/**  The last `limit` commits. */
+	gitLog: (limit: number, options?: InvokeOptions) => __TAURI_INVOKE<GitCommit[]>("git_log", { limit }, options),
+	/**  Diff of `path` (relative to the workspace root), staged or not. */
+	gitDiff: (path: string, staged: boolean, options?: InvokeOptions) => __TAURI_INVOKE<GitDiff>("git_diff", { path, staged }, options),
+	/**  Stages `paths`. */
+	gitStage: (paths: string[], options?: InvokeOptions) => __TAURI_INVOKE<null>("git_stage", { paths }, options),
+	/**  Unstages `paths`. */
+	gitUnstage: (paths: string[], options?: InvokeOptions) => __TAURI_INVOKE<null>("git_unstage", { paths }, options),
+	/**  Commits the staged changes with `message`. */
+	gitCommit: (message: string, options?: InvokeOptions) => __TAURI_INVOKE<GitCommit>("git_commit", { message }, options),
+	/**  Switches to `branch`, creating it from `HEAD` when `create`. */
+	gitSwitch: (branch: string, create: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("git_switch", { branch, create }, options),
+	/**  Fetches, pulls or pushes as operation `op` (cancelled with `git_cancel`). */
+	gitSync: (kind: GitSyncKind, op: Id, options?: InvokeOptions) => __TAURI_INVOKE<null>("git_sync", { kind, op }, options),
+	/**  Cancels sync `op`; `false` when none runs under that id. */
+	gitCancel: (op: Id, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("git_cancel", { op }, options),
+	/**  Both sides of conflicted file `path`. */
+	gitConflict: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<GitConflict_Serialize>("git_conflict", { path }, options),
+	/**  Resolves conflicted file `path` as `resolution` says. */
+	gitResolve: (path: string, resolution: GitResolution, options?: InvokeOptions) => __TAURI_INVOKE<null>("git_resolve", { path, resolution }, options),
+	/**  Aborts the merge in progress. */
+	gitMergeAbort: (options?: InvokeOptions) => __TAURI_INVOKE<null>("git_merge_abort", undefined, options),
+	/**
+	 *  Opens the Git window of the caller's workspace (or focuses the one already open) and
+	 *  returns its label.
+	 */
+	windowOpenGit: (options?: InvokeOptions) => __TAURI_INVOKE<string>("window_open_git", undefined, options),
 };
 
 /* Types */
@@ -1545,6 +1578,252 @@ export type FilterSpec = {
 	language: FilterLanguage,
 	expression: string,
 };
+
+/**  A local branch and how far it is from its upstream. */
+export type GitBranch = GitBranch_Serialize | GitBranch_Deserialize;
+
+/**  A local branch and how far it is from its upstream. */
+export type GitBranch_Deserialize = {
+	name: string,
+	current: boolean,
+	upstream?: string | null,
+	ahead: number,
+	behind: number,
+};
+
+/**  A local branch and how far it is from its upstream. */
+export type GitBranch_Serialize = {
+	name: string,
+	current: boolean,
+	upstream: string | null,
+	ahead: number,
+	behind: number,
+};
+
+/**  A commit of the commit list; `mine` when its author email is the user's. */
+export type GitCommit = {
+	id: string,
+	short: string,
+	summary: string,
+	author: string,
+	mine: boolean,
+	time_ms: number,
+};
+
+/**
+ *  A conflicted file. `base`, `ours` and `theirs` are set for a request file each
+ *  side of which parses; `fields` are where `ours` and `theirs` differ.
+ */
+export type GitConflict = GitConflict_Serialize | GitConflict_Deserialize;
+
+/**  A request field the two sides of a merge set differently. */
+export type GitConflictField = GitConflictField_Serialize | GitConflictField_Deserialize;
+
+/**  A request field the two sides of a merge set differently. */
+export type GitConflictField_Deserialize = {
+	key: string,
+	ours?: string | null,
+	theirs?: string | null,
+};
+
+/**  A request field the two sides of a merge set differently. */
+export type GitConflictField_Serialize = {
+	key: string,
+	ours: string | null,
+	theirs: string | null,
+};
+
+/**
+ *  A conflicted file. `base`, `ours` and `theirs` are set for a request file each
+ *  side of which parses; `fields` are where `ours` and `theirs` differ.
+ */
+export type GitConflict_Deserialize = {
+	path: string,
+	item?: Id | null,
+	base?: Request_Deserialize | null,
+	ours?: Request_Deserialize | null,
+	theirs?: Request_Deserialize | null,
+	fields: GitConflictField_Deserialize[],
+	ours_text?: string | null,
+	theirs_text?: string | null,
+};
+
+/**
+ *  A conflicted file. `base`, `ours` and `theirs` are set for a request file each
+ *  side of which parses; `fields` are where `ours` and `theirs` differ.
+ */
+export type GitConflict_Serialize = {
+	path: string,
+	item: Id | null,
+	base: Request_Serialize | null,
+	ours: Request_Serialize | null,
+	theirs: Request_Serialize | null,
+	fields: GitConflictField_Serialize[],
+	ours_text: string | null,
+	theirs_text: string | null,
+};
+
+/**  Unified diff of a file, of the index (`staged`) or of the work tree. */
+export type GitDiff = {
+	path: string,
+	staged: boolean,
+	binary: boolean,
+	text: string,
+};
+
+/**
+ *  A changed file. `path` and `from` (the old path of a rename) are relative to the
+ *  workspace root with `/`. `staged`: the index differs from `HEAD`; `unstaged`: the
+ *  file differs from the index or is untracked. A conflicted file is unstaged only.
+ *  `item` is the sidebar node of the file: the request (the parent request of an
+ *  example), or the folder or collection of `_folder.yaml` / `_collection.yaml`.
+ */
+export type GitFile = GitFile_Serialize | GitFile_Deserialize;
+
+/**  How a changed file differs from the last commit. */
+export type GitFileState = "new" | "modified" | "deleted" | "renamed" | "conflicted";
+
+/**
+ *  A changed file. `path` and `from` (the old path of a rename) are relative to the
+ *  workspace root with `/`. `staged`: the index differs from `HEAD`; `unstaged`: the
+ *  file differs from the index or is untracked. A conflicted file is unstaged only.
+ *  `item` is the sidebar node of the file: the request (the parent request of an
+ *  example), or the folder or collection of `_folder.yaml` / `_collection.yaml`.
+ */
+export type GitFile_Deserialize = {
+	path: string,
+	from?: string | null,
+	state: GitFileState,
+	staged: boolean,
+	unstaged: boolean,
+	item?: Id | null,
+};
+
+/**
+ *  A changed file. `path` and `from` (the old path of a rename) are relative to the
+ *  workspace root with `/`. `staged`: the index differs from `HEAD`; `unstaged`: the
+ *  file differs from the index or is untracked. A conflicted file is unstaged only.
+ *  `item` is the sidebar node of the file: the request (the parent request of an
+ *  example), or the folder or collection of `_folder.yaml` / `_collection.yaml`.
+ */
+export type GitFile_Serialize = {
+	path: string,
+	from: string | null,
+	state: GitFileState,
+	staged: boolean,
+	unstaged: boolean,
+	item: Id | null,
+};
+
+/**  The mark of sidebar node `id`. */
+export type GitItemMark = {
+	id: Id,
+	mark: GitMark,
+};
+
+/**  What the sidebar shows on a node whose files changed. */
+export type GitMark = "new" | "modified" | "conflicted";
+
+/**
+ *  A merge in progress. `theirs` is the upstream branch name when the merged commit
+ *  is its tip, else the short sha; `remote` the part of the upstream before `/`;
+ *  `commits` how many merged commits `HEAD` does not have.
+ */
+export type GitMerge = GitMerge_Serialize | GitMerge_Deserialize;
+
+/**
+ *  A merge in progress. `theirs` is the upstream branch name when the merged commit
+ *  is its tip, else the short sha; `remote` the part of the upstream before `/`;
+ *  `commits` how many merged commits `HEAD` does not have.
+ */
+export type GitMerge_Deserialize = {
+	theirs: string,
+	remote?: string | null,
+	commits: number,
+};
+
+/**
+ *  A merge in progress. `theirs` is the upstream branch name when the merged commit
+ *  is its tip, else the short sha; `remote` the part of the upstream before `/`;
+ *  `commits` how many merged commits `HEAD` does not have.
+ */
+export type GitMerge_Serialize = {
+	theirs: string,
+	remote: string | null,
+	commits: number,
+};
+
+/**
+ *  The repository around the workspace. `branch` is `None` on a detached `HEAD`;
+ *  `head` is the 7-character sha, `None` before the first commit.
+ */
+export type GitRepo = GitRepo_Serialize | GitRepo_Deserialize;
+
+/**
+ *  The repository around the workspace. `branch` is `None` on a detached `HEAD`;
+ *  `head` is the 7-character sha, `None` before the first commit.
+ */
+export type GitRepo_Deserialize = {
+	branch?: string | null,
+	head?: string | null,
+	upstream?: string | null,
+	ahead: number,
+	behind: number,
+	merging?: GitMerge_Deserialize | null,
+};
+
+/**
+ *  The repository around the workspace. `branch` is `None` on a detached `HEAD`;
+ *  `head` is the 7-character sha, `None` before the first commit.
+ */
+export type GitRepo_Serialize = {
+	branch: string | null,
+	head: string | null,
+	upstream: string | null,
+	ahead: number,
+	behind: number,
+	merging: GitMerge_Serialize | null,
+};
+
+/**  How a conflicted file is resolved: one side whole, or a side per field. */
+export type GitResolution = { type: "ours" } | { type: "theirs" } | { type: "fields"; keep: { [key in string]: GitSide } };
+
+/**  One side of a merge: `Ours` is the local branch, `Theirs` the one merged in. */
+export type GitSide = "ours" | "theirs";
+
+/**
+ *  Source control state of the open workspace. `available`: the Git command line
+ *  runs; `repo` is `None` outside a repository. `files` are sorted by path, `items`
+ *  by id.
+ */
+export type GitStatus = GitStatus_Serialize | GitStatus_Deserialize;
+
+/**
+ *  Source control state of the open workspace. `available`: the Git command line
+ *  runs; `repo` is `None` outside a repository. `files` are sorted by path, `items`
+ *  by id.
+ */
+export type GitStatus_Deserialize = {
+	available: boolean,
+	repo?: GitRepo_Deserialize | null,
+	files: GitFile_Deserialize[],
+	items: GitItemMark[],
+};
+
+/**
+ *  Source control state of the open workspace. `available`: the Git command line
+ *  runs; `repo` is `None` outside a repository. `files` are sorted by path, `items`
+ *  by id.
+ */
+export type GitStatus_Serialize = {
+	available: boolean,
+	repo: GitRepo_Serialize | null,
+	files: GitFile_Serialize[],
+	items: GitItemMark[],
+};
+
+/**  Exchange with the upstream branch. */
+export type GitSyncKind = "fetch" | "pull" | "push";
 
 /**  Introspected schema of a GraphQL endpoint. */
 export type GraphqlSchemaInfo = {

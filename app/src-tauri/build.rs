@@ -203,6 +203,21 @@ const COMMANDS: &[&str] = &[
     "mock_server_create",
     "mock_server_delete",
     "window_open_api_design",
+    "git_status",
+    "git_init",
+    "git_branches",
+    "git_log",
+    "git_diff",
+    "git_stage",
+    "git_unstage",
+    "git_commit",
+    "git_switch",
+    "git_sync",
+    "git_cancel",
+    "git_conflict",
+    "git_resolve",
+    "git_merge_abort",
+    "window_open_git",
 ];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {

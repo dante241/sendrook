@@ -1,0 +1,35 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "git",
+  "description": "Permissions of the Git windows: only the commands they use",
+  "windows": [
+    "git-*"
+  ],
+  "permissions": [
+    "core:default",
+    "core:event:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-show",
+    "allow-app-info",
+    "allow-app-open-link",
+    "allow-settings-get",
+    "allow-window-open",
+    "allow-window-run-command",
+    "allow-window-close",
+    "allow-git-available",
+    "allow-git-status",
+    "allow-git-init",
+    "allow-git-branches",
+    "allow-git-log",
+    "allow-git-diff",
+    "allow-git-stage",
+    "allow-git-unstage",
+    "allow-git-commit",
+    "allow-git-switch",
+    "allow-git-sync",
+    "allow-git-cancel",
+    "allow-git-conflict",
+    "allow-git-resolve",
+    "allow-git-merge-abort"
+  ]
+}

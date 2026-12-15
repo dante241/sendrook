@@ -53,6 +53,7 @@ const COMMAND_IDS: &[&str] = &[
     "detach-tab",
     "open-window",
     "api-design",
+    "git-open",
     "undo",
     "run-collection",
     "load-test",
@@ -345,6 +346,7 @@ fn ac12_a_each_menu_has_its_items_in_order() {
             "detach-tab",
             "open-window",
             "api-design",
+            "git-open",
         ],
         vec!["cheatsheet"],
     ];

@@ -290,10 +290,10 @@ fn ac24_c_api_design_capability_adds_exactly_the_eight_mock_permissions() {
 }
 
 #[test]
-fn ac24_c_default_capability_is_unchanged_and_no_capability_file_is_new() {
-    // AC-24.c: "`default.json` không đổi (174)".
+fn ac24_c_default_capability_has_no_mock_permission_and_the_capability_files_are_pinned() {
+    // AC-24.c: "`default.json` không đổi"; 177 since the Git window.
     let perms = permissions();
-    assert_eq!(perms.len(), 174, "default.json permission count");
+    assert_eq!(perms.len(), 177, "default.json permission count");
     for cmd in COMMANDS {
         assert!(
             !perms.contains(&allow(cmd)),
@@ -301,7 +301,7 @@ fn ac24_c_default_capability_is_unchanged_and_no_capability_file_is_new() {
             allow(cmd)
         );
     }
-    // AC-24.c: "không capability file mới".
+    // AC-24.c: "không capability file mới"; `git.json` since the Git window.
     let files: BTreeSet<String> = std::fs::read_dir(crate_dir().join("capabilities"))
         .unwrap()
         .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
@@ -309,6 +309,7 @@ fn ac24_c_default_capability_is_unchanged_and_no_capability_file_is_new() {
     let want = [
         "apidesign.json",
         "default.json",
+        "git.json",
         "loadtest.json",
         "runner.json",
         "settings.json",

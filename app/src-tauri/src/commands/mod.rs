@@ -7,6 +7,7 @@ pub(crate) mod console;
 pub(crate) mod cookie;
 pub(crate) mod env;
 pub(crate) mod example;
+pub(crate) mod git;
 pub(crate) mod grpc;
 pub(crate) mod history;
 pub(crate) mod import;

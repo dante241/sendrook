@@ -258,6 +258,86 @@ fn ac22_a_spec_commands_have_the_contract_ts_signature_and_are_wired() {
     }
 }
 
+/// Git commands and the command opening the Git window.
+const M10_COMMANDS: &[&str] = &[
+    "git_status",
+    "git_init",
+    "git_branches",
+    "git_log",
+    "git_diff",
+    "git_stage",
+    "git_unstage",
+    "git_commit",
+    "git_switch",
+    "git_sync",
+    "git_cancel",
+    "git_conflict",
+    "git_resolve",
+    "git_merge_abort",
+    "window_open_git",
+];
+
+/// Same shape as `M2_SIGNATURES`, for every Git command (› IPC).
+#[rustfmt::skip]
+const M10_SIGNATURES: &[(&str, &str, &str)] = &[
+    ("git_status", "GitStatus", "undefined"),
+    ("git_init", "null", "undefined"),
+    ("git_branches", "GitBranch[]", "undefined"),
+    ("git_log", "GitCommit[]", "{ limit }"),
+    ("git_diff", "GitDiff", "{ path, staged }"),
+    ("git_stage", "null", "{ paths }"),
+    ("git_unstage", "null", "{ paths }"),
+    ("git_commit", "GitCommit", "{ message }"),
+    ("git_switch", "null", "{ branch, create }"),
+    ("git_sync", "null", "{ kind, op }"),
+    ("git_cancel", "boolean", "{ op }"),
+    ("git_conflict", "GitConflict", "{ path }"),
+    ("git_resolve", "null", "{ path, resolution }"),
+    ("git_merge_abort", "null", "undefined"),
+    ("window_open_git", "string", "undefined"),
+];
+
+/// Git commands the main windows may call: the status, creating the repository and
+/// opening the Git window.
+const M10_MAIN_COMMANDS: &[&str] = &["git_status", "git_init", "window_open_git"];
+
+/// Commands the `git-*` windows may call (› IPC).
+const GIT_WINDOW_COMMANDS: &[&str] = &[
+    "app_info",
+    "app_open_link",
+    "settings_get",
+    "window_open",
+    "window_run_command",
+    "window_close",
+    "git_available",
+    "git_status",
+    "git_init",
+    "git_branches",
+    "git_log",
+    "git_diff",
+    "git_stage",
+    "git_unstage",
+    "git_commit",
+    "git_switch",
+    "git_sync",
+    "git_cancel",
+    "git_conflict",
+    "git_resolve",
+    "git_merge_abort",
+];
+
+#[test]
+fn ac19_a_git_commands_have_the_contract_ts_signature_and_are_wired() {
+    assert_ts_signatures(M10_SIGNATURES);
+    assert_wired_into_invoke_handler(M10_SIGNATURES);
+}
+
+#[test]
+fn ac19_b_git_capability_is_only_git_windows_with_exactly_the_pinned_permissions() {
+    let perms = capability("git", &["git-*"]);
+    assert_permissions("git", &perms, GIT_WINDOW_COMMANDS, CORE_PERMISSIONS);
+}
+
 #[test]
 fn ac22_c_apidesign_capability_is_only_apidesign_windows_with_exactly_the_pinned_permissions() {
     let perms = capability("apidesign", &["apidesign-*"]);
@@ -277,7 +357,7 @@ fn ac22_d_default_capability_does_not_match_apidesign_windows() {
     }
     assert_eq!(
         cap["permissions"].as_array().unwrap().len(),
-        174,
+        177,
         "default.json permission count"
     );
 }
@@ -501,7 +581,7 @@ fn ac16_d_default_capability_does_not_match_runner_windows() {
 }
 
 #[test]
-fn ac07_d_capability_files_are_default_settings_workspaces_runner_loadtest_and_apidesign() {
+fn ac07_d_capability_files_are_default_settings_workspaces_runner_loadtest_apidesign_and_git() {
     let files: BTreeSet<String> = std::fs::read_dir(crate_dir().join("capabilities"))
         .unwrap()
         .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
@@ -509,6 +589,7 @@ fn ac07_d_capability_files_are_default_settings_workspaces_runner_loadtest_and_a
     let want = [
         "apidesign.json",
         "default.json",
+        "git.json",
         "loadtest.json",
         "runner.json",
         "settings.json",
@@ -1003,18 +1084,20 @@ fn all_commands() -> BTreeSet<&'static str> {
         .chain(M8B_COMMANDS)
         .chain(M9A_COMMANDS)
         .chain(M9B_COMMANDS)
+        .chain(M10_COMMANDS)
         .copied()
         .collect()
 }
 
-/// Commands the main windows may call: all but the M6B, spec and mock ones only the
-/// LoadTest and API Design windows use.
+/// Commands the main windows may call: all but the M6B, spec, mock and Git ones only
+/// the LoadTest, API Design and Git windows use.
 fn main_window_commands() -> Vec<&'static str> {
     all_commands()
         .into_iter()
         .filter(|c| !M6B_COMMANDS.contains(c) || M6B_MAIN_COMMANDS.contains(c))
         .filter(|c| !M9A_COMMANDS.contains(c) || M9A_MAIN_COMMANDS.contains(c))
         .filter(|c| !M9B_COMMANDS.contains(c))
+        .filter(|c| !M10_COMMANDS.contains(c) || M10_MAIN_COMMANDS.contains(c))
         .collect()
 }
 

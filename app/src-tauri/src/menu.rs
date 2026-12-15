@@ -180,6 +180,7 @@ const BAR: &[Bar] = &[
             Command("detach-tab", "menu-window-detach-tab"),
             Command("open-window", "menu-window-new"),
             Command("api-design", "menu-window-api-design"),
+            Command("git-open", "menu-window-git"),
         ],
     },
     Bar {

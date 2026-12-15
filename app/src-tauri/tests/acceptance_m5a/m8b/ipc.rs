@@ -223,8 +223,8 @@ fn ac15_g_capability_adds_the_five_permissions_and_the_contracts_list_them() {
         let id = format!("allow-{}", cmd.replace('_', "-"));
         assert!(perms.contains(&id), "capability lacks {id}");
     }
-    // 174 since `allow-window-open-api-design` (the API Design window).
-    assert_eq!(perms.len(), 174, "permission count");
+    // 177 since `allow-git-status`, `allow-git-init`, `allow-window-open-git` (the Git window).
+    assert_eq!(perms.len(), 177, "permission count");
     for file in ["tests/contract.rs", "tests/acceptance_m2/contract.rs"] {
         let text = read(file);
         for cmd in COMMANDS {

@@ -124,6 +124,14 @@ pub async fn window_open_api_design<R: Runtime>(
     windows::open_api_design(window.app_handle(), windows::engine(&window)?, open)
 }
 
+/// Opens the Git window of the caller's workspace (or focuses the one already open) and
+/// returns its label.
+#[tauri::command]
+#[specta::specta]
+pub async fn window_open_git<R: Runtime>(window: WebviewWindow<R>) -> Result<String, ErrorInfo> {
+    windows::open_git(window.app_handle(), windows::engine(&window)?)
+}
+
 /// Shows request `request_id` in a main window of the caller's workspace; `false` when
 /// no main window shows that workspace.
 #[tauri::command]

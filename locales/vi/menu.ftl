@@ -39,5 +39,6 @@ menu-window-zoom = Phóng to
 menu-window-detach-tab = Chuyển tab sang cửa sổ mới
 menu-window-new = Cửa sổ mới
 menu-window-api-design = Thiết kế API…
+menu-window-git = Git
 menu-help = Trợ giúp
 menu-help-shortcuts = Phím tắt

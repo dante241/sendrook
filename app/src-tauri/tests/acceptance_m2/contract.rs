@@ -85,7 +85,8 @@ const NEW_COMMANDS: &[&str] = &[
 /// Commands added by later phases (M3, M3B AC-22.c, M4 AC-14.a, M4R Workspaces window
 /// AC-31/D40 and menu bindings, M4B request history and data folder, M5C Runner
 /// AC-16.i/D41, M6B D27 monitors and the LoadTest window, M7A AC-18.g GraphQL schema and
-/// live sessions, the API Design window); granted by the same capability.
+/// live sessions, the API Design window, the Git status and window); granted by the same
+/// capability.
 const LATER_COMMANDS: &[&str] = &[
     "env_list",
     "env_select",
@@ -190,6 +191,9 @@ const LATER_COMMANDS: &[&str] = &[
     "soap_operations",
     "soap_envelope",
     "window_open_api_design",
+    "git_status",
+    "git_init",
+    "window_open_git",
 ];
 
 /// Non-command permissions of the previous phase.

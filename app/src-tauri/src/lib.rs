@@ -127,9 +127,9 @@ pub(crate) fn check_tab(tab: &str) -> Result<(), ErrorInfo> {
 /// Command list and IPC types; the TypeScript bindings are generated from it.
 pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
     use commands::{
-        app, auth, collection, console, cookie, env, example, grpc, history, import, item, load,
-        mcp, menu, mock, monitor, request, response, run, secret, session, settings, soap, spec,
-        trust, window, workspace, workspaces,
+        app, auth, collection, console, cookie, env, example, git, grpc, history, import, item,
+        load, mcp, menu, mock, monitor, request, response, run, secret, session, settings, soap,
+        spec, trust, window, workspace, workspaces,
     };
     tauri_specta::Builder::new()
         .commands(tauri_specta::collect_commands![
@@ -335,6 +335,21 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
             mock::mock_server_create::<tauri::Wry>,
             mock::mock_server_delete::<tauri::Wry>,
             window::window_open_api_design::<tauri::Wry>,
+            git::git_status::<tauri::Wry>,
+            git::git_init::<tauri::Wry>,
+            git::git_branches::<tauri::Wry>,
+            git::git_log::<tauri::Wry>,
+            git::git_diff::<tauri::Wry>,
+            git::git_stage::<tauri::Wry>,
+            git::git_unstage::<tauri::Wry>,
+            git::git_commit::<tauri::Wry>,
+            git::git_switch::<tauri::Wry>,
+            git::git_sync::<tauri::Wry>,
+            git::git_cancel::<tauri::Wry>,
+            git::git_conflict::<tauri::Wry>,
+            git::git_resolve::<tauri::Wry>,
+            git::git_merge_abort::<tauri::Wry>,
+            window::window_open_git::<tauri::Wry>,
         ])
         .typ::<ErrorInfo>()
         .typ::<appearance::Appearance>()

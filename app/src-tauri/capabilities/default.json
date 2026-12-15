@@ -180,6 +180,9 @@
     "allow-session-unsubscribe",
     "allow-soap-operations",
     "allow-soap-envelope",
-    "allow-window-open-api-design"
+    "allow-window-open-api-design",
+    "allow-git-status",
+    "allow-git-init",
+    "allow-window-open-git"
   ]
 }
