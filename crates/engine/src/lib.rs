@@ -535,7 +535,6 @@ impl Engine {
 
     /// Records that this engine left the template file `path` at `revision` (`None` =
     /// absent), so the watcher does not report it.
-    #[expect(dead_code)]
     pub(crate) fn note_template_write(&self, path: &str, revision: Option<String>) {
         self.template_seen
             .lock()
