@@ -458,6 +458,12 @@ impl Reply {
         serde_json::from_slice(&self.body)
             .unwrap_or_else(|e| panic!("body is not JSON ({e}): {}", self.text()))
     }
+
+    /// The `code` of a JSON problem body, if any.
+    pub fn code(&self) -> Option<String> {
+        let body: Value = serde_json::from_slice(&self.body).ok()?;
+        body["code"].as_str().map(str::to_owned)
+    }
 }
 
 /// A raw HTTP/1.1 connection to `127.0.0.1`; responses are read by their framing
@@ -611,6 +617,11 @@ pub fn raw_request(
     let mut raw = head.into_bytes();
     raw.extend_from_slice(body.unwrap_or_default());
     raw
+}
+
+/// Sends the raw request `raw` on a new connection and reads one response.
+pub async fn exchange(port: u16, raw: &[u8]) -> Reply {
+    Conn::open(port).await.send(raw).await
 }
 
 /// One request on its own connection.

@@ -17,16 +17,15 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::Duration;
 
 use sendrook_engine::{Engine, EngineError, EngineShared, MemoryStore, SecretStore, SharedOptions};
-use sendrook_model::{Id, MockKnobs, MockSource, SavedMock, UserSettings, WorkspaceTemplate};
+use sendrook_model::{Id, MockSource, SavedMock, UserSettings, WorkspaceTemplate};
 use sendrook_spec::fixture::{MOCK_USERS, PETS_V1};
 use tempfile::TempDir;
 use tokio::net::TcpStream;
-use tokio::time::{Instant, sleep};
 
-const USERS: &str = "specs/users.yaml";
+use crate::support::mock::{USERS, knobs, refused};
+
 const PETS: &str = "specs/pets.yaml";
 const BARE: &str = "specs/bare-api.yaml";
 /// An OpenAPI document whose `info` has no `title`.
@@ -128,13 +127,6 @@ impl Fx {
     }
 }
 
-fn knobs(latency_ms: u32, error_rate: f64) -> MockKnobs {
-    MockKnobs {
-        latency_ms,
-        error_rate,
-    }
-}
-
 /// Every file under `root` with its bytes.
 fn files(root: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
     let mut out = BTreeMap::new();
@@ -150,20 +142,6 @@ fn files(root: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
         }
     }
     out
-}
-
-/// Whether connecting to `127.0.0.1:port` is refused within 2 s.
-async fn refused_within_2s(port: u16) -> bool {
-    let end = Instant::now() + Duration::from_secs(2);
-    loop {
-        if TcpStream::connect(("127.0.0.1", port)).await.is_err() {
-            return true;
-        }
-        if Instant::now() >= end {
-            return false;
-        }
-        sleep(Duration::from_millis(50)).await;
-    }
 }
 
 #[tokio::test]
@@ -215,6 +193,21 @@ async fn ac18_c_another_workspace_lists_none() {
     // B: `mock_servers() == []`.
     assert_eq!(f.b.engine.mock_servers(), Vec::<SavedMock>::new());
     assert_eq!(f.a.engine.mock_servers().len(), 1);
+}
+
+// D17: saved-mock ports are numbered per workspace, so B's first mock takes 4010 while
+// A's mock holds it.
+#[tokio::test]
+async fn saved_mock_ports_are_numbered_per_workspace() {
+    let f = fx().await;
+    let a = f.a.engine.mock_server_create(USERS).await.unwrap();
+    assert_eq!(a.port, 4010);
+    let p = Path::new(&f.b.root).join(USERS);
+    fs::create_dir_all(p.parent().unwrap()).unwrap();
+    fs::write(p, MOCK_USERS).unwrap();
+    let b = f.b.engine.mock_server_create(USERS).await.unwrap();
+    assert_ne!(b.id, a.id);
+    assert_eq!((b.workspace_id, b.port), (f.b.id, 4010));
 }
 
 #[tokio::test]
@@ -276,7 +269,7 @@ async fn ac18_f_delete_stops_a_running_mock_and_removes_it() {
     f.a.engine.mock_server_delete(m.id).await.unwrap();
     // The port is refused within 2 s, `mock_servers()` no longer has the entry.
     assert!(
-        refused_within_2s(info.port).await,
+        refused(info.port).await,
         "port {} still open",
         info.port
     );

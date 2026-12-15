@@ -27,7 +27,8 @@ use tokio::sync::broadcast;
 use tokio::sync::broadcast::error::TryRecvError;
 use tokio::time::{Instant, sleep, timeout};
 
-const USERS: &str = "specs/users.yaml";
+use crate::support::mock::{Conn, USERS, exchange, raw_request};
+
 /// Upper bound of one raw HTTP exchange without latency.
 const EXCHANGE: Duration = Duration::from_secs(10);
 /// Upper bound of waiting for one event.
@@ -137,134 +138,13 @@ async fn next_changed(rx: &mut broadcast::Receiver<MockEvent>, id: Id) -> MockIn
 
 // ---------------------------------------------------------------- raw HTTP/1.1
 
-struct Reply {
-    status: u16,
-    headers: Vec<(String, String)>,
-    body: Vec<u8>,
-}
-
-impl Reply {
-    fn header(&self, name: &str) -> Option<&str> {
-        self.headers
-            .iter()
-            .find(|(k, _)| k.eq_ignore_ascii_case(name))
-            .map(|(_, v)| v.as_str())
-    }
-
-    fn code(&self) -> Option<String> {
-        let body: serde_json::Value = serde_json::from_slice(&self.body).ok()?;
-        body["code"].as_str().map(str::to_owned)
-    }
-}
-
-/// One keep-alive HTTP/1.1 connection; replies are framed by `content-length` or chunked.
-struct Conn {
-    stream: TcpStream,
-    buf: Vec<u8>,
-}
-
-impl Conn {
-    async fn open(port: u16) -> Conn {
-        Conn {
-            stream: TcpStream::connect(("127.0.0.1", port)).await.unwrap(),
-            buf: Vec::new(),
-        }
-    }
-
-    async fn send(&mut self, request: &[u8]) -> Reply {
-        timeout(EXCHANGE, async {
-            self.stream.write_all(request).await.unwrap();
-            self.read_reply().await
-        })
-        .await
-        .expect("reply in time")
-    }
-
-    async fn fill(&mut self) {
-        let mut chunk = [0u8; 4096];
-        let n = self.stream.read(&mut chunk).await.unwrap();
-        assert!(n > 0, "connection closed mid reply");
-        self.buf.extend_from_slice(&chunk[..n]);
-    }
-
-    async fn line(&mut self) -> String {
-        loop {
-            if let Some(i) = self.buf.windows(2).position(|w| w == b"\r\n") {
-                let line = String::from_utf8(self.buf[..i].to_vec()).unwrap();
-                self.buf.drain(..i + 2);
-                return line;
-            }
-            self.fill().await;
-        }
-    }
-
-    async fn take(&mut self, n: usize) -> Vec<u8> {
-        while self.buf.len() < n {
-            self.fill().await;
-        }
-        self.buf.drain(..n).collect()
-    }
-
-    async fn read_reply(&mut self) -> Reply {
-        let status_line = self.line().await;
-        let status = status_line
-            .split(' ')
-            .nth(1)
-            .and_then(|s| s.parse().ok())
-            .unwrap_or_else(|| panic!("status line {status_line:?}"));
-        let mut headers = Vec::new();
-        loop {
-            let line = self.line().await;
-            if line.is_empty() {
-                break;
-            }
-            let (k, v) = line.split_once(':').unwrap();
-            headers.push((k.trim().to_owned(), v.trim().to_owned()));
-        }
-        let mut reply = Reply {
-            status,
-            headers,
-            body: Vec::new(),
-        };
-        if let Some(len) = reply.header("content-length") {
-            let len = len.parse().unwrap();
-            reply.body = self.take(len).await;
-        } else if reply
-            .header("transfer-encoding")
-            .is_some_and(|v| v.eq_ignore_ascii_case("chunked"))
-        {
-            loop {
-                let size = self.line().await;
-                let size =
-                    usize::from_str_radix(size.split(';').next().unwrap().trim(), 16).unwrap();
-                if size == 0 {
-                    self.line().await;
-                    break;
-                }
-                let chunk = self.take(size).await;
-                reply.body.extend_from_slice(&chunk);
-                self.take(2).await;
-            }
-        }
-        reply
-    }
-}
-
+/// A keep-alive `method` request with `extra` headers.
 fn request(method: &str, port: u16, path: &str, extra: &[(&str, &str)]) -> Vec<u8> {
-    let mut req = format!("{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n");
-    for (k, v) in extra {
-        req.push_str(&format!("{k}: {v}\r\n"));
-    }
-    req.push_str("\r\n");
-    req.into_bytes()
+    raw_request(port, method, path, extra, None, false)
 }
 
 fn get(port: u16, path: &str) -> Vec<u8> {
     request("GET", port, path, &[])
-}
-
-async fn exchange(port: u16, req: &[u8]) -> Reply {
-    Conn::open(port).await.send(req).await
 }
 
 // ---------------------------------------------------------------- AC-09.c

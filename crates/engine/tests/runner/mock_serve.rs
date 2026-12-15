@@ -17,7 +17,6 @@
 //! - AC-12.a: the url is `http://127.0.0.1:<port>`, no `host` key in `MockDef`/`MockInfo`
 
 use std::sync::Arc;
-use std::time::Duration;
 
 use sendrook_engine::{
     CancellationToken, Engine, EngineError, EngineShared, MemoryStore, SecretStore, SharedOptions,
@@ -29,15 +28,9 @@ use sendrook_model::{
 };
 use sendrook_spec::fixture::{MOCK_USERS, MOCK_USERS_BROKEN, PETS_SWAGGER2, USERS_SPEC};
 use tempfile::TempDir;
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
-use tokio::time::{Instant, sleep, timeout};
 
-const USERS: &str = "specs/users.yaml";
-/// Upper bound of one raw HTTP exchange.
-const EXCHANGE: Duration = Duration::from_secs(10);
-/// A stopped mock releases its port within this long.
-const BUDGET: Duration = Duration::from_secs(2);
+use crate::support::mock::{Conn, USERS, exchange, loopback_port, raw_request, refused};
 
 // ---------------------------------------------------------------- fixture
 
@@ -103,160 +96,16 @@ impl Fx {
     }
 }
 
-/// The port of `url` when it is exactly `http://127.0.0.1:<digits>`.
-fn loopback_port(url: &str) -> Option<u16> {
-    let digits = url.strip_prefix("http://127.0.0.1:")?;
-    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
-        return None;
-    }
-    digits.parse().ok()
-}
-
-/// Connecting to `port` is refused within `BUDGET`.
-async fn refused_within_budget(port: u16) -> bool {
-    let end = Instant::now() + BUDGET;
-    loop {
-        if TcpStream::connect(("127.0.0.1", port)).await.is_err() {
-            return true;
-        }
-        if Instant::now() >= end {
-            return false;
-        }
-        sleep(Duration::from_millis(50)).await;
-    }
-}
-
 // ---------------------------------------------------------------- raw HTTP/1.1
 
-struct Reply {
-    status: u16,
-    headers: Vec<(String, String)>,
-    body: Vec<u8>,
-}
-
-impl Reply {
-    fn header(&self, name: &str) -> Option<&str> {
-        self.headers
-            .iter()
-            .find(|(k, _)| k.eq_ignore_ascii_case(name))
-            .map(|(_, v)| v.as_str())
-    }
-}
-
-/// One HTTP/1.1 connection that reads replies framed by `content-length` or chunked.
-struct Conn {
-    stream: TcpStream,
-    buf: Vec<u8>,
-}
-
-impl Conn {
-    async fn open(port: u16) -> Conn {
-        let stream = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
-        Conn {
-            stream,
-            buf: Vec::new(),
-        }
-    }
-
-    async fn send(&mut self, request: &[u8]) -> Reply {
-        timeout(EXCHANGE, async {
-            self.stream.write_all(request).await.unwrap();
-            self.read_reply().await
-        })
-        .await
-        .expect("reply in time")
-    }
-
-    async fn fill(&mut self) {
-        let mut chunk = [0u8; 4096];
-        let n = self.stream.read(&mut chunk).await.unwrap();
-        assert!(n > 0, "connection closed mid reply");
-        self.buf.extend_from_slice(&chunk[..n]);
-    }
-
-    async fn line(&mut self) -> String {
-        loop {
-            if let Some(i) = self.buf.windows(2).position(|w| w == b"\r\n") {
-                let line = String::from_utf8(self.buf[..i].to_vec()).unwrap();
-                self.buf.drain(..i + 2);
-                return line;
-            }
-            self.fill().await;
-        }
-    }
-
-    async fn take(&mut self, n: usize) -> Vec<u8> {
-        while self.buf.len() < n {
-            self.fill().await;
-        }
-        self.buf.drain(..n).collect()
-    }
-
-    async fn read_reply(&mut self) -> Reply {
-        let status_line = self.line().await;
-        let status = status_line
-            .split(' ')
-            .nth(1)
-            .and_then(|s| s.parse().ok())
-            .unwrap_or_else(|| panic!("status line {status_line:?}"));
-        let mut headers = Vec::new();
-        loop {
-            let line = self.line().await;
-            if line.is_empty() {
-                break;
-            }
-            let (k, v) = line.split_once(':').unwrap();
-            headers.push((k.trim().to_owned(), v.trim().to_owned()));
-        }
-        let mut reply = Reply {
-            status,
-            headers,
-            body: Vec::new(),
-        };
-        if let Some(len) = reply.header("content-length") {
-            let len = len.parse().unwrap();
-            reply.body = self.take(len).await;
-        } else if reply
-            .header("transfer-encoding")
-            .is_some_and(|v| v.eq_ignore_ascii_case("chunked"))
-        {
-            loop {
-                let size = self.line().await;
-                let size =
-                    usize::from_str_radix(size.split(';').next().unwrap().trim(), 16).unwrap();
-                if size == 0 {
-                    self.line().await;
-                    break;
-                }
-                let chunk = self.take(size).await;
-                reply.body.extend_from_slice(&chunk);
-                self.take(2).await;
-            }
-        }
-        reply
-    }
-}
-
+/// A keep-alive `GET` request with `extra` headers.
 fn get(port: u16, path: &str, extra: &[(&str, &str)]) -> Vec<u8> {
-    let mut req = format!("GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n");
-    for (k, v) in extra {
-        req.push_str(&format!("{k}: {v}\r\n"));
-    }
-    req.push_str("\r\n");
-    req.into_bytes()
+    raw_request(port, "GET", path, extra, None, false)
 }
 
+/// A keep-alive `OPTIONS` request with `extra` headers.
 fn options(port: u16, path: &str, extra: &[(&str, &str)]) -> Vec<u8> {
-    let mut req = format!("OPTIONS {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n");
-    for (k, v) in extra {
-        req.push_str(&format!("{k}: {v}\r\n"));
-    }
-    req.push_str("\r\n");
-    req.into_bytes()
-}
-
-async fn exchange(port: u16, request: &[u8]) -> Reply {
-    Conn::open(port).await.send(request).await
+    raw_request(port, "OPTIONS", path, extra, None, false)
 }
 
 fn resolved_get(url: &str) -> ResolvedRequest {
@@ -417,7 +266,7 @@ async fn ac10_e_stop_frees_the_port() {
     // `mock_stop(id)` lần hai → `false`"
     assert!(fx.engine.mock_stop(d.id).await.unwrap());
     assert!(
-        refused_within_budget(info.port).await,
+        refused(info.port).await,
         "port {} still open",
         info.port
     );
