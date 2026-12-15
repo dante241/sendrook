@@ -9,6 +9,8 @@
 //! - AC-19.e: an example body over `MOCK_EXAMPLE_LIMIT` is skipped with a warning
 //! - AC-19.f: disabled, templated, auto and sensitive values are no constraints
 //! - AC-19.g: the mock's CORS header and framing win over the example's headers
+//! - refused bodies: a `../` path, an absolute path, a symlink out of the workspace and
+//!   a FIFO are skipped as `unreadable`; the mock starts, other routes answer
 //! - AC-20.a: the generated collection calls the mock
 //! - AC-20.b: `mock_traffic` holds both calls
 
@@ -576,6 +578,107 @@ async fn ac19_g_cors_header_of_the_mock_wins_and_framing_is_the_mocks() {
     assert_eq!(r.all("access-control-allow-origin"), vec!["*"]);
     assert_eq!(r.all("content-length"), vec!["2"]);
     assert_eq!(r.body, b"ok");
+}
+
+// ------------------------------------------------- refused example bodies
+
+/// Points the body of example `201 Created` at `path` in its YAML file (a save would
+/// rewrite it to the sidecar) and reopens the workspace.
+async fn set_created_body(e: &E, path: &str) {
+    let ws = sendrook_workspace::open(&e.fx.root).unwrap().workspace;
+    let created = (ws.examples.values())
+        .find(|x| x.name == "201 Created")
+        .expect("example 201 Created");
+    let ExampleBody::File { path: rel } = &created.response.body;
+    let yaml = e.fx.root.join(rel.replace(".example.body", ".example.yaml"));
+    let text = std::fs::read_to_string(&yaml).unwrap();
+    assert!(text.contains(rel.as_str()), "{} names {rel}", yaml.display());
+    std::fs::write(&yaml, text.replace(rel.as_str(), path)).unwrap();
+    e.fx.engine.open_workspace(&e.fx.root).await.unwrap();
+    let ws = sendrook_workspace::open(&e.fx.root).unwrap().workspace;
+    let created = (ws.examples.values())
+        .find(|x| x.name == "201 Created")
+        .expect("example 201 Created");
+    assert_eq!(created.response.body, ExampleBody::File { path: path.into() });
+}
+
+/// The absolute path of the body file of example `201 Created`.
+fn created_body(e: &E) -> PathBuf {
+    let ws = sendrook_workspace::open(&e.fx.root).unwrap().workspace;
+    let created = (ws.examples.values())
+        .find(|x| x.name == "201 Created")
+        .expect("example 201 Created");
+    let ExampleBody::File { path } = &created.response.body;
+    e.fx.root.join(path)
+}
+
+/// A file outside the workspace root holding `secret`.
+fn outside_file(e: &E) -> PathBuf {
+    let outside = e.fx.root.parent().unwrap().join("outside.json");
+    std::fs::write(&outside, br#"{"secret":true}"#).unwrap();
+    outside
+}
+
+/// The mock still starts, skips `201 Created` as `unreadable`, and the other routes answer.
+async fn assert_created_unreadable(e: &E) {
+    let info = e.fx.start(spec_def()).await;
+    let skipped: Vec<_> = (info.warnings.iter())
+        .filter(|w| w.code == "mock.example_skipped")
+        .map(|w| w.args.clone())
+        .collect();
+    let want = BTreeMap::from([
+        ("name".to_owned(), "201 Created".to_owned()),
+        ("reason".to_owned(), "unreadable".to_owned()),
+    ]);
+    assert_eq!(skipped, vec![want]);
+    assert_eq!(info.examples, 2);
+    let page = get(info.port, "/v1/users?page=1", &[]).await;
+    assert_eq!(page.body, br#"[{"id":1,"name":"Page One"}]"#);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn example_body_path_climbing_out_is_refused() {
+    let e = scenario_e().await;
+    outside_file(&e);
+    set_created_body(&e, "../outside.json").await;
+    assert_created_unreadable(&e).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn example_body_absolute_path_is_refused() {
+    let e = scenario_e().await;
+    let outside = outside_file(&e);
+    set_created_body(&e, outside.to_str().unwrap()).await;
+    assert_created_unreadable(&e).await;
+}
+
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread")]
+async fn example_body_symlink_out_of_the_workspace_is_refused() {
+    let e = scenario_e().await;
+    let outside = outside_file(&e);
+    let body = created_body(&e);
+    std::fs::remove_file(&body).unwrap();
+    std::os::unix::fs::symlink(&outside, &body).unwrap();
+    assert_created_unreadable(&e).await;
+}
+
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread")]
+async fn example_body_fifo_is_refused_without_hanging() {
+    let e = scenario_e().await;
+    let body = created_body(&e);
+    std::fs::remove_file(&body).unwrap();
+    let status = std::process::Command::new("mkfifo")
+        .arg(&body)
+        .status()
+        .unwrap();
+    assert!(status.success(), "mkfifo {}", body.display());
+    if timeout(WAIT, assert_created_unreadable(&e)).await.is_err() {
+        // Release a reader blocked on the FIFO so the runtime can shut down.
+        drop(std::fs::OpenOptions::new().write(true).open(&body));
+        panic!("mock_start blocked reading a FIFO example body");
+    }
 }
 
 // ---------------------------------------------------------------- AC-20

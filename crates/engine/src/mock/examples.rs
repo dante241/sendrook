@@ -1,15 +1,17 @@
 //! Saved examples a mock replays.
 
-use std::fs;
+use std::fs::File;
+use std::io::Read;
 use std::path::Path;
 
 use sendrook_model::{
-    Diagnostic, Example, ExampleBody, Id, Item, KeyValue, MOCK_EXAMPLE_LIMIT, Request, Workspace,
+    Diagnostic, Example, Id, Item, KeyValue, MOCK_EXAMPLE_LIMIT, Request, Workspace,
 };
 use sendrook_spec::link;
 use sendrook_spec::mock::MockExample;
 use sendrook_spec::mock::route::request_template;
 
+use crate::examples::body_file;
 use crate::{EngineError, sensitive};
 
 /// Header names the transport sets on its own; a request row of one of them is no
@@ -90,15 +92,19 @@ fn generated(e: &Example) -> bool {
         == Some(true)
 }
 
-/// The body bytes of `e`, or the Fluent reason key it is skipped for.
+/// The body bytes of `e`, or the Fluent reason key it is skipped for. The file is
+/// resolved by `body_file`, so a path outside the workspace (symlinks included) or a
+/// non-regular file is `unreadable`; at most `MOCK_EXAMPLE_LIMIT + 1` bytes are read.
 fn body(root: &Path, e: &Example) -> Result<Vec<u8>, &'static str> {
-    let ExampleBody::File { path } = &e.response.body;
-    let path = root.join(path);
-    let len = fs::metadata(&path).map_err(|_| "unreadable")?.len();
-    if len > MOCK_EXAMPLE_LIMIT {
+    let path = body_file(root, e).map_err(|_| "unreadable")?;
+    let mut bytes = Vec::new();
+    File::open(&path)
+        .and_then(|f| f.take(MOCK_EXAMPLE_LIMIT + 1).read_to_end(&mut bytes))
+        .map_err(|_| "unreadable")?;
+    if bytes.len() as u64 > MOCK_EXAMPLE_LIMIT {
         return Err("too_large");
     }
-    fs::read(&path).map_err(|_| "unreadable")
+    Ok(bytes)
 }
 
 fn mock_example(req: &Request, e: &Example, body: Vec<u8>) -> MockExample {
