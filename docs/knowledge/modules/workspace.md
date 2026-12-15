@@ -230,6 +230,16 @@ soap:
 - `CURRENT_FORMAT_VERSION` = 10. `save` raises the manifest to `MQTT_SOAP_FORMAT_VERSION` (10) for a `kind: mqtt` or `kind: soap` request (through `kinds_format_version`); keyed on `kind`, so an `mqtt:` / `soap:` block left on a request of another kind does not raise it. Raise-only.
 - An app older than format 10 opens such a workspace read-only (`workspace.format_too_new` on save).
 
+## Spec files (`specs/`)
+Module `specs.rs` (`pub mod specs`, re-exported): raw OpenAPI files under `SPECS_DIR` (`specs/`). They are **not** part of the model: `open` / `save` never read, write or index them, and nothing here parses them (that is `sendrook-spec`, [spec.md](spec.md)). Engine side: [engine.md](engine.md#spec-design-api-design-window).
+- `list_specs(root) -> Vec<SpecFile { path, bytes }>`: every `yaml` / `yml` / `json` file under `specs/`, recursive, sorted by `path` (`specs/…`, `/`-separated); hidden files and directories (so `.tmp*` temp files) and symlinks leaving the root are skipped.
+- `read_spec(root, path) -> (text, revision)`: `path` must be a file under `specs/` without `.` / `..` parts, resolved through symlinks to a file inside the root (`resolve`; else `spec.path_invalid` / `spec.not_found`); larger than `SPEC_FILE_LIMIT` (50 MiB) → `spec.too_large {bytes, max}`; not UTF-8 → `spec.not_utf8`.
+- `write_spec(root, path, text, expected) -> revision`: with `expected`, the bytes on disk must still have that revision (else `spec.changed_on_disk`, nothing written); then `write_atomic`. `None` overwrites.
+- `spec_revision(bytes)`: 16 hex digits of the workspace `fingerprint`, in memory only (never stored).
+- `create_spec(root, name, text)`: `specs/<slug of name>.yaml`, `-2`, `-3`… when taken. `rename_spec(root, path, name)`: same folder, extension kept, a taken target → `spec.exists`. Names that are blank or hold `/`, `\`, `..` or a control character → `spec.path_invalid` (`name_slug`).
+- `trash_spec(root, path, bin)`: through `drop_files`, so the OS trash when the engine has a bin, else deleted.
+- `FileIndex::format_version`: the manifest version as last read or written (the engine copies it into the model after a save).
+
 ## Want to change X → touch
 | Want | Change |
 |---|---|
@@ -253,4 +263,4 @@ soap:
 - An empty secret value in the model is normal (the store holds it): never treat `value: ''` of a `secret: true` row as "cleared". Store entries are the engine's job (`write_vars` deletes entries of secret rows that disappeared, before saving; values only enter through `secret_set` / `secret_extract`).
 
 ## Verify
-`cargo test -p sendrook-workspace` (layout, slugs, byte-identical re-save, proptest round-trip incl. variables/headers/environments, permissions, rename chain, `save_faults`; `--test examples --test descriptions --test local_state --test vars --test secrets_auth --test scripts_store` (scripts and assertion rows, format 5/6); MQTT/SOAP format 10: `--test acceptance_extra format_mqtt_soap::`).
+Spec files: `cargo test -p sendrook-workspace --lib specs::`. `cargo test -p sendrook-workspace` (layout, slugs, byte-identical re-save, proptest round-trip incl. variables/headers/environments, permissions, rename chain, `save_faults`; `--test examples --test descriptions --test local_state --test vars --test secrets_auth --test scripts_store` (scripts and assertion rows, format 5/6); MQTT/SOAP format 10: `--test acceptance_extra format_mqtt_soap::`).

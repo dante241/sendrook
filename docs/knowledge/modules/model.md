@@ -96,6 +96,13 @@ All `Serialize` + `Deserialize` + `specta::Type`; flow: [../flows/monitors.md](.
 - Events: `MonitorRan { monitor_id, run }` (`monitor://ran`), `MonitorFailed { monitor_id, run_id, name, error: ErrorInfo }` (`monitor://failed`).
 - `UserSettings.load_tests: Vec<SavedLoadTest>` and `monitors: Vec<Monitor>` (`#[serde(default, skip_serializing_if = "Vec::is_empty")]`): entries of every workspace, scoped by their `workspace_id` + `root`.
 
+## Spec design (`spec.rs`)
+IPC types of the API Design window, all `specta::Type`; flow: [../flows/api-design.md](../flows/api-design.md), producers in [spec.md](spec.md). A spec is not part of `Workspace`; links to it live in `extra["openapi"]` of collections / folders / requests (no typed field, `CURRENT_FORMAT_VERSION` unchanged).
+- Lint: `SpecSeverity (error|warning|hint)`, `SpecProblem { rule, code, severity, path (unescaped pointer segments), line, column, end_line, end_column (1-based, column in chars, the key token), args, message (English fallback) }`, `SpecLint { version, paths, operations, errors, warnings, hints, problems }` (problems sorted by line, column, rule).
+- Files: `SpecEntry { path, name, version, errors, warnings, revision, collections: Vec<SpecLink> }`, `SpecLink { collection, name, stale }`, `SpecText { path, text, revision }`, `SpecChanged { path, revision: Option<String> }` (`None` = removed; `spec://changed`), `ApiDesignOpen { spec }` (`window_open_api_design`, `apidesign://open`).
+- Docs: `SpecDoc { title, version, description, servers: Vec<DocServer>, tags: Vec<DocTag> }`, `DocTag { name, description, operations }`, `DocOperation { key, method, path, summary, description, operation_id, deprecated, line, params, body, responses }`, `DocParam { name, location, required, schema, description }`, `DocBody { media, example }` (pretty JSON), `DocResponse { status, description, media, example }`.
+- Sync: `SyncGroup` (snake_case, declaration order canonical: `name`, `url`, `params`, `headers`, `body`, `auth`, `description`, `base_url`), `SyncPlan { id, spec, spec_revision, collection: Option<Id> (None = new), collection_name, added, updated, conflicts, moved, orphaned, unchanged, relink, warnings }` with `SyncAdd { key, operation, name, folder }`, `SyncUpdate { key, request: Option<Id> (None = the collection), name, groups }`, `SyncConflict { key, request, name, group, ours, theirs }` (previews ≤ 200 chars), `SyncMove { key, request, name, from, to }`, `SyncOrphan { key, request, name, operation }`; `SyncReport { collection, created, updated, deleted, undo, delete_undo, tree, warnings }`, `SyncUndone { tree, warnings }`.
+
 ## Want to change X → touch
 | Want | Change |
 |---|---|
@@ -109,6 +116,7 @@ All `Serialize` + `Deserialize` + `specta::Type`; flow: [../flows/monitors.md](.
 | New monitor / run history field | `Monitor` / `RunRecordSummary` in `monitor.rs` (+ re-export in `lib.rs`) → engine `saved.rs` / `monitor.rs`, store `runs.rs` (a new column = a migration, [store.md](store.md)) → regen bindings |
 | New run option / report field | `RunOptions` / `RunReport` / `RunItem` in `run.rs` (+ re-export in `lib.rs`) → engine `run_collection` ([engine.md](engine.md#collection-runner--reports)) → serde pins in `tests/model_serde.rs`; `sendrook.run/1` consumers read the serde names, so rename only with a new schema version |
 | New assertion target / operator | `AssertTarget` / `AssertOp` (+ `symbol`) in `assertions.rs` → engine `assertions::evaluate` ([engine.md](engine.md#assertions)) → UI `AssertionsTable` + `editor.ftl` → Bruno `assert` mapping ([import.md](import.md)) |
+| New spec / sync DTO field | `spec.rs` (+ re-export in `lib.rs`) → producer in `sendrook-spec` or engine `spec.rs` / `spec_sync.rs` → serde pins in `tests/m3_model/m9a.rs` → regen bindings |
 | New script block kind | field on `Scripts` (+ `is_empty`, `block_count`, both Postman converters) → YAML in [workspace.md](workspace.md) → engine `Blocks::of` + trust census ([engine.md](engine.md#scripts--workspace-trust)) |
 
 ## Traps
@@ -118,4 +126,4 @@ All `Serialize` + `Deserialize` + `specta::Type`; flow: [../flows/monitors.md](.
 - `WireAuth` and the secret-carrying auth structs must never reach a log or error text; `WireAuth` has a masking `Debug`, the console masks generated auth values through the send's secret list (engine).
 
 ## Verify
-`cargo test -p sendrook-model` (`--test m3_model --test model_serde --test m2_model --test m3b_model --test m4b_model --test scripts_types --test edit_scripts`).
+`cargo test -p sendrook-model` (`--test m3_model` (spec types: `m9a::`) `--test model_serde --test m2_model --test m3b_model --test m4b_model --test scripts_types --test edit_scripts`).
