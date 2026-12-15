@@ -164,6 +164,76 @@ describe('PopUp', () => {
   });
 });
 
+describe('MenuPopUp', () => {
+  const options = [
+    { value: 'get', label: 'GET', group: 'Method' },
+    { value: 'post', label: 'POST', group: 'Method' },
+    { value: 'kind:http', label: 'HTTP', group: 'Change request type', current: true },
+    { value: 'kind:websocket', label: 'WebSocket', face: 'WS', group: 'Change request type' },
+    { value: 'kind:sse', label: 'Server-Sent Events', face: 'SSE', group: 'Change request type' },
+  ];
+  const rows = (list: Element) =>
+    [...list.querySelectorAll('[role="option"], .mh')].map((el) =>
+      el.classList.contains('mh') ? `# ${el.textContent}` : `${el.getAttribute('aria-current') ? '✓ ' : ''}${el.textContent}`,
+    );
+  const listOf = (face: HTMLElement) => document.getElementById(face.getAttribute('aria-controls') ?? '');
+
+  it('a click opens the app list under the face: group headers, the value and the current option marked', async () => {
+    const MenuPopUp = await ui('MenuPopUp');
+    const { container } = render(MenuPopUp, { value: 'get', options, label: 'Method', testid: 'm' });
+    const face = container.querySelector('button.pop') as HTMLButtonElement;
+    expect(face.textContent?.trim()).toBe('GET');
+    expect(face.getAttribute('aria-haspopup')).toBe('listbox');
+    expect(container.querySelector('select')).toBeNull();
+    await fireEvent.click(face);
+    expect(face.getAttribute('aria-expanded')).toBe('true');
+    expect(rows(listOf(face)!)).toEqual(['# Method', '✓ GET', 'POST', '# Change request type', '✓ HTTP', 'WebSocket', 'Server-Sent Events']);
+  });
+
+  it('one click on an option reports it, closes the list and keeps the focus on the face', async () => {
+    const MenuPopUp = await ui('MenuPopUp');
+    const onchange = vi.fn();
+    const { container } = render(MenuPopUp, { value: 'get', options, label: 'Method', onchange });
+    const face = container.querySelector('button.pop') as HTMLButtonElement;
+    face.focus();
+    await fireEvent.click(face);
+    const ws = [...listOf(face)!.querySelectorAll('[role="option"]')].find((o) => o.textContent === 'WebSocket')!;
+    await fireEvent.click(ws);
+    expect(onchange).toHaveBeenCalledTimes(1);
+    expect(onchange).toHaveBeenCalledWith('kind:websocket');
+    expect(face.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(face);
+  });
+
+  it('keys: ArrowDown opens on the value, arrows skip headers, Enter picks; Escape closes without a pick', async () => {
+    const MenuPopUp = await ui('MenuPopUp');
+    const onchange = vi.fn();
+    const { container } = render(MenuPopUp, { value: 'post', options, label: 'Method', onchange });
+    const face = container.querySelector('button.pop') as HTMLButtonElement;
+    const highlighted = () => document.getElementById(face.getAttribute('aria-activedescendant') ?? '')?.textContent;
+    await fireEvent.keyDown(face, { key: 'ArrowDown' });
+    expect(highlighted()).toBe('POST');
+    await fireEvent.keyDown(face, { key: 'ArrowDown' });
+    expect(highlighted()).toBe('HTTP');
+    await fireEvent.keyDown(face, { key: 's' });
+    expect(highlighted()).toBe('Server-Sent Events');
+    await fireEvent.keyDown(face, { key: 'Escape' });
+    expect(listOf(face)).toBeNull();
+    expect(onchange).not.toHaveBeenCalled();
+    await fireEvent.keyDown(face, { key: 'Enter' });
+    await fireEvent.keyDown(face, { key: 'End' });
+    await fireEvent.keyDown(face, { key: 'Enter' });
+    expect(onchange).toHaveBeenCalledWith('kind:sse');
+    expect(listOf(face)).toBeNull();
+  });
+
+  it('the face reads the face text of a value that has one', async () => {
+    const MenuPopUp = await ui('MenuPopUp');
+    const { container } = render(MenuPopUp, { value: 'kind:websocket', options, label: 'Kind' });
+    expect(container.querySelector('button.pop')?.textContent?.trim()).toBe('WS');
+  });
+});
+
 describe('TextField', () => {
   it('is an .input showing its value, valid by default', async () => {
     const TextField = await ui('TextField');

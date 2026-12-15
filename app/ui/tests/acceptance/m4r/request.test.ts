@@ -25,7 +25,8 @@ import { describe, expect, it } from 'vitest';
 import { MAC, byTestId, calls, emitEvent, kv, one, openRequest, requestTab, tr, typeInto, type Json } from '../harness';
 import { templateSpans } from '../m3/helpers';
 import { leakIssue, varsCtx } from '../m3b/helpers';
-import { ID, bootShop, calledTimes, choose, click, find, lastArg, optionValues, selectOf, settle, shopRequests, text } from './helpers';
+import { ID, bootShop, calledTimes, choose, click, find, lastArg, optionValues, settle, shopRequests, text } from './helpers';
+import { faceLabel, listLabels } from '../../../src/test/picker';
 
 function withList(patch: Json): Record<string, Json> {
   const base = shopRequests();
@@ -43,9 +44,9 @@ describe('url bar', () => {
     await openList();
     const method = await find('method-select');
     expect(method.closest('.pop') ?? method.querySelector('.pop') ?? (method.classList.contains('pop') ? method : null)).not.toBeNull();
-    // The methods and Custom…; the request kinds follow after a rule (M7A).
-    expect(optionValues(method).slice(0, 8)).toEqual(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS', '__custom__']);
-    await choose(method, '__custom__');
+    // The methods and Custom…; the request kinds follow under their header (M7A).
+    expect((await listLabels(method)).slice(0, 8)).toEqual(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS', 'Custom…']);
+    await choose(method, 'Custom…');
     const custom = await find('method-custom');
     const input = (custom instanceof HTMLInputElement ? custom : custom.querySelector('input'))!;
     await typeInto(input, 'PURGE');
@@ -57,8 +58,8 @@ describe('url bar', () => {
 
   it('ac18_b_unknown_method_shown_as_temporary_option', async () => {
     await openList({ method: 'PURGE' });
-    const select = selectOf(await find('method-select'));
-    await waitFor(() => expect(select.selectedOptions[0]?.textContent?.trim()).toBe('PURGE'));
+    const face = await find('method-select');
+    await waitFor(() => expect(faceLabel(face)).toBe('PURGE'));
     const custom = await find('method-custom');
     expect(((custom instanceof HTMLInputElement ? custom : custom.querySelector('input')) as HTMLInputElement).value).toBe('PURGE');
   });

@@ -36,6 +36,7 @@ import {
   tr,
   type Json,
 } from '../../../../tests/acceptance/harness';
+import { choose, faceLabel } from '../../../test/picker';
 import { executeCommand } from '../../commands';
 import ResponseViewer from '../viewer/ResponseViewer.svelte';
 
@@ -175,10 +176,15 @@ describe('request line', () => {
     await boot();
     const el = await editorOf(CONVERTER);
     expect(one('realtime-editor')).toBeNull();
-    const kind = one('soap-kind', el) as HTMLSelectElement;
-    expect(kind.value).toBe('soap');
-    expect(textOf(kind.selectedOptions[0])).toBe('SOAP');
+    expect(faceLabel(one('soap-kind', el)!)).toBe('SOAP');
     expect((one('soap-url', el) as HTMLInputElement).value).toBe(URL);
+  });
+
+  it('the kind pop-up switches the request back to HTTP', async () => {
+    await boot();
+    const el = await editorOf(CONVERTER);
+    await choose(one('soap-kind', el)!, 'HTTP');
+    await waitFor(() => expect(calls('request_edit')).toContainEqual(expect.objectContaining({ id: CONVERTER, edit: { Kind: 'http' } })));
   });
 
   it('ac23_b_send_and_mod_enter_send_the_request', async () => {

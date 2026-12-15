@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { get } from 'svelte/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { calls, mockCommands } from '../../../test/ipc-mock';
+import { choose, faceLabel, listLabels, openList, pickerFace } from '../../../test/picker';
 import type { KeyValue_Serialize, RequestEdit_Deserialize, Request_Serialize, VariableContext } from '../../bindings';
 import { defineCommands, type CommandId } from '../../commands';
 import { setLang } from '../../i18n';
@@ -87,24 +88,11 @@ function text(el: Element | null): string {
   return (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 }
 
-/** The native `<select>` of the method pop-up (the testid element itself or the one inside it). */
-function methodSelect(): HTMLSelectElement {
-  const el = must('method-select');
-  const select = el instanceof HTMLSelectElement ? el : el.querySelector('select');
-  if (!select) throw new Error('method-select has no <select>');
-  return select;
-}
-
 function customInput(): HTMLInputElement {
   const el = must('method-custom');
   const input = el instanceof HTMLInputElement ? el : el.querySelector('input');
   if (!input) throw new Error('method-custom has no input');
   return input;
-}
-
-async function choose(select: HTMLSelectElement, value: string) {
-  select.value = value;
-  await fireEvent.change(select, { target: { value } });
 }
 
 async function commit(input: HTMLInputElement, value: string) {
@@ -131,17 +119,18 @@ afterEach(() => {
 describe('method pop-up', () => {
   it('ac18_a_method_popup_lists_standard_methods_and_custom', async () => {
     await mount(request());
-    const select = methodSelect();
-    await waitFor(() => expect(select.value).toBe('GET'));
-    const options = Array.from(select.options);
-    // The methods, Custom…, then (after a rule) the request kinds.
-    expect(options.map((o) => o.value).slice(0, STANDARD.length + 1)).toEqual([...STANDARD, '__custom__']);
-    expect(text(options[STANDARD.length])).toBe('Custom…');
+    const face = pickerFace('method-select');
+    await waitFor(() => expect(faceLabel(face)).toBe('GET'));
+    // The methods, Custom…, then (under their header) the request kinds.
+    expect((await listLabels(face)).slice(0, STANDARD.length + 1)).toEqual([...STANDARD, 'Custom…']);
     // Each method in its colour (DELETE as m-del), as on its badge.
-    expect(options.find((o) => o.value === 'DELETE')?.classList.contains('m-del')).toBe(true);
+    const list = await openList(face);
+    const del = [...list.querySelectorAll('[role="option"]')].find((o) => text(o) === 'DELETE');
+    expect(del?.classList.contains('m-del')).toBe(true);
+    await fireEvent.keyDown(face, { key: 'Escape' });
     expect(one('method-custom')).toBeNull();
 
-    await choose(select, '__custom__');
+    await choose(face, 'Custom…');
     await waitFor(() => expect(one('method-custom')).not.toBeNull());
     await commit(customInput(), 'PURGE');
     await waitFor(() => expect(methodEdits()).toContain('PURGE'));
@@ -149,20 +138,20 @@ describe('method pop-up', () => {
 
   it('ac18_a_standard_method_choice_edits_the_method', async () => {
     await mount(request());
-    await choose(methodSelect(), 'POST');
+    await choose(pickerFace('method-select'), 'POST');
     await waitFor(() => expect(methodEdits()).toEqual(['POST']));
   });
 
   it('ac18_b_unknown_method_shown_as_temporary_option_and_custom_field_kept', async () => {
     await mount(request({ method: 'PURGE' }));
-    const select = methodSelect();
-    await waitFor(() => expect(text(select.selectedOptions[0] ?? null)).toBe('PURGE'));
+    const face = pickerFace('method-select');
+    await waitFor(() => expect(faceLabel(face)).toBe('PURGE'));
     expect(customInput().value).toBe('PURGE');
 
-    await choose(select, 'GET');
+    await choose(face, 'GET');
     await waitFor(() => expect(methodEdits()).toEqual(['GET']));
     await waitFor(() => expect(one('method-custom')).toBeNull());
-    await choose(methodSelect(), '__custom__');
+    await choose(pickerFace('method-select'), 'Custom…');
     await waitFor(() => expect(customInput().value).toBe('PURGE'));
   });
 });

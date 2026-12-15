@@ -447,7 +447,9 @@ describe('templates and inherited headers in the editor', () => {
       return el as HTMLElement;
     });
     const rows = [...list.querySelectorAll<HTMLElement>('[data-testid="template-suggest-item"]')];
-    expect(rows.map((r) => r.firstChild?.textContent)).toEqual(['known']);
+    // The row's own text is the label; the hint is in its `.kbd` child.
+    const label = (r: HTMLElement) => [...r.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent).join('');
+    expect(rows.map(label)).toEqual(['known']);
     expect(rows[0].textContent).toContain('K-value');
     expect(input.getAttribute('aria-activedescendant')).toBe(rows[0].id);
     await fireEvent.keyDown(input, { key: 'Enter' });
@@ -500,7 +502,9 @@ describe('templates and inherited headers in the editor', () => {
     await mount(engine(initial, [], { vars_context: () => ctx }));
     await waitFor(() => expect(urlInput().value).toBe('https://api.x/{{$nope}}'));
     const url = urlInput().parentElement!;
-    await waitFor(() => expect(tokenIn(url, 'undefined', '{{$nope}}')?.title).toContain('$nope'));
+    // The problem reads as the token's description; hovering shows it in the variable card.
+    const described = (el: HTMLElement | undefined) => document.getElementById(el?.getAttribute('aria-describedby') ?? '')?.textContent;
+    await waitFor(() => expect(described(tokenIn(url, 'undefined', '{{$nope}}'))).toContain('$nope'));
     await fireEvent.click(await reveal('[data-testid="req-tab-headers"]'));
     const header = await reveal(kvRowSel('X-A'));
     await waitFor(() => expect(tokenIn(header, 'undefined', '{{loop}}')).toBeDefined());

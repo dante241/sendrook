@@ -57,6 +57,8 @@ const RUNTIME_GEOMETRY: Record<string, string[]> = {
   'App.svelte': ['inline-size', 'flex-basis'],
   // The Design System page draws each token by name.
   'dev/DesignSystem.svelte': ['background', 'font-size', 'inline-size', 'border-radius', 'box-shadow'],
+  // The list opens under the pop-up face, as tall as the window leaves it.
+  'lib/ui/MenuPopUp.svelte': ['left', 'top', 'max-block-size'],
   'lib/ui/VirtualList.svelte': ['block-size', 'inset-block-start'],
   'lib/components/kv/KvTable.svelte': ['left', 'top', 'inset-inline-start', 'inset-block-start', 'min-inline-size'],
   'lib/components/layout/SplitPane.svelte': ['flex-basis'],
@@ -69,6 +71,8 @@ const RUNTIME_GEOMETRY: Record<string, string[]> = {
   'lib/components/template/TemplateOverlay.svelte': ['translate'],
   // The suggestion list opens under the input it completes.
   'lib/components/template/TemplateSuggest.svelte': ['left', 'top'],
+  // The variable card opens under the token it describes.
+  'lib/components/template/VariableCard.svelte': ['left', 'top'],
   'lib/components/viewer/BodyView.svelte': ['padding-inline-start'],
   'lib/components/viewer/VirtualLines.svelte': ['padding-block-start', 'padding-block-end', 'min-inline-size'],
 };

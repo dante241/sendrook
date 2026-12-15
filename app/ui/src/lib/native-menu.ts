@@ -2,11 +2,16 @@
 // labels; tests and the fixture mode swap the backend with `setMenuBackend`.
 
 import { LogicalPosition } from '@tauri-apps/api/dpi';
-import { CheckMenuItem, Menu, Submenu } from '@tauri-apps/api/menu';
+import { CheckMenuItem, Menu, PredefinedMenuItem, Submenu } from '@tauri-apps/api/menu';
+import { t } from './i18n';
+
+/** Edit commands the system runs on the focused text field itself (a paste replaces its selection). */
+export type EditCommand = 'Cut' | 'Copy' | 'Paste' | 'SelectAll';
 
 /**
- * An entry with `checked` becomes a native check item showing that state, one with `items` a submenu;
- * others are plain items. `accelerator` (Tauri form, `CmdOrCtrl+N`) only shows the keys beside the label.
+ * An entry with `checked` becomes a native check item showing that state, one with `items` a submenu,
+ * one with `predefined` the system's own edit command; others are plain items. `accelerator` (Tauri
+ * form, `CmdOrCtrl+N`) only shows the keys beside the label.
  */
 export type MenuEntry =
   | {
@@ -18,12 +23,13 @@ export type MenuEntry =
       action: () => void | Promise<unknown>;
     }
   | { id: string; label: string; enabled?: boolean; items: MenuEntry[] }
+  | { predefined: EditCommand; label: string }
   | { separator: true };
 
 export type MenuBackend = (items: MenuEntry[], at: { x: number; y: number }) => Promise<void>;
 
-/** A native resource created for one menu (check item, submenu), closed together with it. */
-type Owned = CheckMenuItem | Submenu;
+/** A native resource created for one menu (check item, submenu, edit command), closed together with it. */
+type Owned = CheckMenuItem | Submenu | PredefinedMenuItem;
 
 let backend: MenuBackend | null = null;
 // `popup()` resolves as soon as the menu is shown, so the resource stays alive until an item runs,
@@ -54,6 +60,11 @@ const tauriBackend: MenuBackend = async (items, at) => {
     Promise.all(
       entries.map(async (entry) => {
         if ('separator' in entry) return { item: 'Separator' as const };
+        if ('predefined' in entry) {
+          const command = await PredefinedMenuItem.new({ item: entry.predefined, text: entry.label });
+          owned.push(command);
+          return command;
+        }
         const base = { id: entry.id, text: entry.label, enabled: entry.enabled ?? true };
         if ('items' in entry) {
           const sub = await Submenu.new({ ...base, items: await build(entry.items) });
@@ -90,6 +101,17 @@ const tauriBackend: MenuBackend = async (items, at) => {
   open = menu;
   await menu.popup(new LogicalPosition(at.x, at.y));
 };
+
+/** Cut, Copy, Paste and Select All for a menu replacing the webview's own on a text field. */
+export function editCommands(): MenuEntry[] {
+  return [
+    { predefined: 'Cut', label: t('menu-edit-cut') },
+    { predefined: 'Copy', label: t('menu-edit-copy') },
+    { predefined: 'Paste', label: t('menu-edit-paste') },
+    { separator: true },
+    { predefined: 'SelectAll', label: t('menu-edit-select-all') },
+  ];
+}
 
 export function setMenuBackend(next: MenuBackend | null): void {
   backend = next;

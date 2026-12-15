@@ -1,6 +1,7 @@
-// `{{…}}` highlighting, hover text and completion in CodeMirror, and the spans the engine flags as
-// plain-text secrets (`secret.plaintext`) with their quick fix. Display only: values and warnings
-// come from the engine's `vars_context` and nothing is interpolated here.
+// `{{…}}` highlighting, the variable card on hover and completion in CodeMirror, the spans the
+// engine flags as plain-text secrets (`secret.plaintext`) with their quick fix, and "Add to
+// Environment…" on selected text. Display only: values and warnings come from the engine's
+// `vars_context` and nothing is interpolated here.
 
 import type { Completion, CompletionSource } from '@codemirror/autocomplete';
 import { EditorState, RangeSetBuilder, StateEffect, StateField, type Extension } from '@codemirror/state';
@@ -11,12 +12,15 @@ import {
   showTooltip,
   type DecorationSet,
   type Tooltip,
+  type TooltipView,
   type ViewUpdate,
 } from '@codemirror/view';
-import { mount, unmount } from 'svelte';
+import { mount, unmount, type Component } from 'svelte';
 import type { TemplateField, TemplateIssue, VariableContext } from '../bindings';
 import LeakFix from '../components/template/LeakFix.svelte';
+import VariableCard from '../components/template/VariableCard.svelte';
 import { t, tCode } from '../i18n';
+import { editCommands, showContextMenu } from '../native-menu';
 import { templateSuggestions } from '../template-complete';
 import { tokenizeTemplate, type TemplateToken } from '../template-tokens';
 
@@ -163,14 +167,11 @@ function decorations(state: EditorState): DecorationSet {
   for (const token of tokenizeTemplate(state.doc.toString())) {
     if (token.kind === 'invalid') continue;
     const s = classifyToken(token, ctx, BODY);
-    const title = tokenTitle(token, s, ctx, BODY);
+    // What a token holds or lacks shows in its variable card on hover (`cardOnHover`).
     builder.add(
       token.start,
       token.end,
-      Decoration.mark({
-        class: `template-token ${MARK_CLASS[s]}`,
-        attributes: title === undefined ? { 'data-template-state': s } : { 'data-template-state': s, title },
-      }),
+      Decoration.mark({ class: `template-token ${MARK_CLASS[s]}`, attributes: { 'data-template-state': s } }),
     );
   }
   return builder.finish();
@@ -274,6 +275,229 @@ const fixOnClick = EditorView.domEventHandlers({
   },
 });
 
+// ---------------------------------------------------------------- variable card
+
+/** A token's card, or the card turning selected text `text` into a variable. */
+type Card = { from: number; to: number } & ({ token: TemplateToken } | { text: string });
+type OpenCard = { card: Card; pinned: boolean };
+
+/** Opens a card (`pinned`: it stays until Escape, a press outside it or its Save / Add) or closes it. */
+const setCard = StateEffect.define<OpenCard | null>();
+/** Pins the open card: its token was clicked or the user works in it. */
+const pinCard = StateEffect.define<null>();
+
+/** How long the pointer rests on a token before its card opens, and may wander off before it closes. */
+const HOVER_MS = 300;
+const LEAVE_MS = 200;
+const CARD_CLASS = 'cm-var-card';
+
+/**
+ * A tooltip view holding `component` with the props `props(ctx)` gives for the editor's context;
+ * mounted again when the context changes, so a variable just added or edited shows as it is now.
+ */
+function cardView<P extends Record<string, unknown>>(
+  view: EditorView,
+  component: Component<P>,
+  props: (ctx: VariableContext) => P,
+): TooltipView {
+  const dom = document.createElement('div');
+  let ctx = view.state.field(contextField);
+  let card = ctx ? mount(component, { target: dom, props: props(ctx) }) : null;
+  return {
+    dom,
+    update(u) {
+      const next = u.state.field(contextField);
+      if (next === ctx) return;
+      ctx = next;
+      if (card) void unmount(card);
+      card = ctx ? mount(component, { target: dom, props: props(ctx) }) : null;
+    },
+    destroy: () => {
+      if (card) void unmount(card);
+    },
+  };
+}
+
+/** The card tooltip per card, so pinning an open card keeps its view (and the focus in it). */
+const cardTips = new WeakMap<Card, Tooltip>();
+
+function cardTooltip(card: Card): Tooltip {
+  const known = cardTips.get(card);
+  if (known) return known;
+  const tip: Tooltip = {
+    pos: card.from,
+    end: card.to,
+    above: false,
+    create(view) {
+      const close = () => view.dispatch({ effects: setCard.of(null) });
+      // `{{name}}` replaces the selected text, unless it changed meanwhile.
+      const onreplace = (name: string) => {
+        if (!('text' in card) || view.state.sliceDoc(card.from, card.to) !== card.text) return close();
+        view.dispatch({ changes: { from: card.from, to: card.to, insert: `{{${name}}}` }, effects: setCard.of(null) });
+        view.focus();
+      };
+      const tv = cardView(view, VariableCard, (c) =>
+        'token' in card
+          ? { requestId: c.request_id, context: c, token: card.token, field: BODY, ondone: close }
+          : { requestId: c.request_id, context: c, selection: card.text, onreplace },
+      );
+      tv.dom.classList.add(CARD_CLASS);
+      tv.dom.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        e.preventDefault();
+        close();
+        view.focus();
+      });
+      tv.dom.addEventListener('focusin', () => {
+        if (view.state.field(cardField)?.pinned === false) view.dispatch({ effects: pinCard.of(null) });
+      });
+      tv.dom.addEventListener('mouseenter', () => view.plugin(cardHover)?.cancelClose());
+      tv.dom.addEventListener('mouseleave', () => view.plugin(cardHover)?.closeSoon());
+      return tv;
+    },
+  };
+  cardTips.set(card, tip);
+  return tip;
+}
+
+/** The open card; editing the text closes it, as its span may have moved. */
+const cardField = StateField.define<OpenCard | null>({
+  create: () => null,
+  update(value, tr) {
+    if (tr.docChanged) value = null;
+    for (const e of tr.effects) {
+      if (e.is(setCard)) value = e.value;
+      else if (e.is(pinCard) && value) value = { card: value.card, pinned: true };
+    }
+    return value;
+  },
+  provide: (f) => showTooltip.compute([f], (state) => {
+    const open = state.field(f);
+    return open ? cardTooltip(open.card) : null;
+  }),
+});
+
+/** The `{{token}}` mark (not a leak) `target` is in. */
+function tokenMark(target: EventTarget | null): Element | null {
+  return target instanceof Element ? target.closest('.template-token:not(.cm-template-leak)') : null;
+}
+
+/** The token marked by `mark`. */
+function markedToken(view: EditorView, mark: Element): TemplateToken | undefined {
+  const pos = view.posAtDOM(mark);
+  return tokenizeTemplate(view.state.doc.toString()).find((t) => t.kind !== 'invalid' && t.start <= pos && pos < t.end);
+}
+
+/** Opens a token's card after the pointer rests on it, pins it on a click, closes it when left. */
+const cardHover = ViewPlugin.fromClass(
+  class {
+    openTimer: ReturnType<typeof setTimeout> | undefined;
+    closeTimer: ReturnType<typeof setTimeout> | undefined;
+    constructor(readonly view: EditorView) {
+      document.addEventListener('mousedown', this.outside, true);
+    }
+    /** A press outside the card (and its own token) closes it. */
+    outside = (e: MouseEvent) => {
+      const open = this.view.state.field(cardField);
+      const target = e.target as Node | null;
+      if (!open || !target || this.tip()?.contains(target)) return;
+      const mark = tokenMark(target);
+      if (mark && this.view.contentDOM.contains(mark) && this.view.posAtDOM(mark) === open.card.from) return;
+      this.view.dispatch({ effects: setCard.of(null) });
+    };
+    tip(): HTMLElement | null {
+      return this.view.dom.querySelector<HTMLElement>(`.${CARD_CLASS}`);
+    }
+    over(mark: Element | null) {
+      clearTimeout(this.openTimer);
+      const open = this.view.state.field(cardField);
+      if (!mark) {
+        if (open && !open.pinned) this.closeSoon();
+        return;
+      }
+      this.cancelClose();
+      const token = markedToken(this.view, mark);
+      if (!token || (open && (open.pinned || open.card.from === token.start))) return;
+      this.openTimer = setTimeout(() => {
+        if (this.view.state.field(cardField)?.pinned) return;
+        this.view.dispatch({ effects: setCard.of({ card: { from: token.start, to: token.end, token }, pinned: false }) });
+      }, HOVER_MS);
+    }
+    pin(mark: Element) {
+      clearTimeout(this.openTimer);
+      const token = markedToken(this.view, mark);
+      if (!token) return;
+      const open = this.view.state.field(cardField);
+      if (open && 'token' in open.card && open.card.from === token.start) {
+        if (!open.pinned) this.view.dispatch({ effects: pinCard.of(null) });
+        return;
+      }
+      this.view.dispatch({ effects: setCard.of({ card: { from: token.start, to: token.end, token }, pinned: true }) });
+    }
+    /** Closes a hover card soon, unless the pointer or the focus is in it by then. */
+    closeSoon() {
+      clearTimeout(this.openTimer);
+      this.cancelClose();
+      this.closeTimer = setTimeout(() => {
+        const open = this.view.state.field(cardField);
+        const tip = this.tip();
+        if (!open || open.pinned || tip?.matches(':hover') || tip?.contains(document.activeElement)) return;
+        this.view.dispatch({ effects: setCard.of(null) });
+      }, LEAVE_MS);
+    }
+    cancelClose() {
+      clearTimeout(this.closeTimer);
+    }
+    destroy() {
+      clearTimeout(this.openTimer);
+      clearTimeout(this.closeTimer);
+      document.removeEventListener('mousedown', this.outside, true);
+    }
+  },
+  {
+    eventHandlers: {
+      mousemove(e) {
+        this.over(tokenMark(e.target));
+      },
+      mouseleave() {
+        this.closeSoon();
+      },
+      click(e) {
+        const mark = tokenMark(e.target);
+        if (mark) this.pin(mark);
+      },
+      keydown(e, view) {
+        if (e.key !== 'Escape' || !view.state.field(cardField)) return false;
+        view.dispatch({ effects: setCard.of(null) });
+        return true;
+      },
+    },
+  },
+);
+
+const addOnMenu = EditorView.domEventHandlers({
+  // Selected plain text: "Add to Environment…" beside the system's edit commands; otherwise the webview's own menu.
+  contextmenu(e, view) {
+    const { from, to } = view.state.selection.main;
+    const text = view.state.sliceDoc(from, to);
+    if (!view.state.field(contextField) || !text.trim() || text.includes('{{')) return false;
+    e.preventDefault();
+    void showContextMenu(
+      [
+        {
+          id: 'var-card-add',
+          label: t('var-card-menu-add'),
+          action: () => view.dispatch({ effects: setCard.of({ card: { from, to, text }, pinned: true }) }),
+        },
+        { separator: true },
+        ...editCommands(),
+      ],
+      { x: e.clientX, y: e.clientY },
+    );
+    return true;
+  },
+});
+
 // ---------------------------------------------------------------- completion
 
 /** Completes the name after an open `{{`, replacing what was typed since it and closing the token. */
@@ -290,8 +514,9 @@ export function templateCompletions(ctx: VariableContext | null): CompletionSour
 const completionSource: CompletionSource = (c) => templateCompletions(c.state.field(contextField, false) ?? null)(c);
 
 /**
- * Highlighting, hover text and completion of templates against `ctx`, plus the plain-text secrets
- * it reports with their quick fix (click the mark); change it with `updateVariableContext`.
+ * Highlighting, the variable card on hover and completion of templates against `ctx`, the
+ * plain-text secrets it reports with their quick fix (click the mark) and "Add to Environment…" on
+ * selected text; change it with `updateVariableContext`.
  */
 export function variableExtensions(ctx: VariableContext | null): Extension[] {
   return [
@@ -300,6 +525,9 @@ export function variableExtensions(ctx: VariableContext | null): Extension[] {
     leakMarks,
     fixField,
     fixOnClick,
+    cardField,
+    cardHover,
+    addOnMenu,
     EditorState.languageData.of(() => [{ autocomplete: completionSource }]),
   ];
 }

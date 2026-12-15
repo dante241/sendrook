@@ -18,8 +18,8 @@
     row: Snippet<[T, number]>;
     keep?: number;
     onscroll?: (atEnd: boolean) => void;
-    /** A side list: the list's end padding (the standard side-list inset) lives inside the scroller,
-     *  so its scroll bar sits on the panel's edge outside it; the owner pads only the start. */
+    /** A side list (`.edge-scroll`): the scroll bar's column is always reserved and is the list's end
+     *  inset, so its bar sits on the panel's edge; the owner pads only the start. */
     edge?: boolean;
   } = $props();
 
@@ -125,7 +125,7 @@
     position: relative;
   }
   .edge {
-    padding-inline-end: calc(var(--s1) * 2.5);
+    overflow-y: scroll;
   }
   .slot {
     position: absolute;

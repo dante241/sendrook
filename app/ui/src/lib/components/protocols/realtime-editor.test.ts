@@ -43,6 +43,7 @@ import {
   tr,
   type Json,
 } from "../../../../tests/acceptance/harness";
+import { choose, faceLabel, listLabels } from "../../../test/picker";
 import { executeCommand } from "../../commands";
 import { setLang, t, tCode } from "../../i18n";
 import { sessions } from "../../stores/session";
@@ -387,6 +388,24 @@ afterEach(() => {
 });
 
 describe("request line", () => {
+  it("the kind pop-up lists every kind and switches the request back to HTTP", async () => {
+    await boot();
+    const el = await editorOf(CHAT);
+    const kind = await find("realtime-request-kind", el);
+    expect(faceLabel(kind)).toBe("WS");
+    expect(await listLabels(kind)).toEqual(
+      ["http", "graphql", "websocket", "sse", "grpc", "mcp", "socketio", "mqtt", "soap"].map((k) =>
+        tr("en", `request-kind-${k}`),
+      ),
+    );
+    await choose(kind, tr("en", "request-kind-http"));
+    await waitFor(() =>
+      expect(kindEdits()).toEqual([
+        expect.objectContaining({ id: CHAT, edit: { Kind: "http" } }),
+      ]),
+    );
+  });
+
   it("ac23_a_connect_listens_on_the_session_channel_before_session_open", async () => {
     await boot();
     const el = await editorOf(CHAT);

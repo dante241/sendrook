@@ -544,6 +544,7 @@ const WIDE_KEYWORDS = new Set(['inherit', 'initial', 'unset', 'revert', 'revert-
 export const RUNTIME_EXCEPTIONS: Record<string, RegExp> = {
   'App.svelte': /^(inline-size|flex-basis)$/,
   'dev/DesignSystem.svelte': /^(background|font-size|inline-size|border-radius|box-shadow)$/,
+  'lib/ui/MenuPopUp.svelte': /^(left|top|max-block-size)$/,
   'lib/ui/VirtualList.svelte': /^(block-size|inset-block-start)$/,
   'lib/components/kv/KvTable.svelte': /^(left|top|min-inline-size)$/,
   'lib/components/layout/SplitPane.svelte': /^flex-basis$/,
@@ -551,6 +552,7 @@ export const RUNTIME_EXCEPTIONS: Record<string, RegExp> = {
   'lib/components/sidebar/Sidebar.svelte': /^padding-inline-start$/,
   'lib/components/template/TemplateOverlay.svelte': /^translate$/,
   'lib/components/template/TemplateSuggest.svelte': /^(left|top)$/,
+  'lib/components/template/VariableCard.svelte': /^(left|top)$/,
   'lib/components/viewer/BodyView.svelte': /^padding-inline-start$/,
   'lib/components/viewer/VirtualLines.svelte': /^(padding-block-start|padding-block-end|min-inline-size)$/,
 };

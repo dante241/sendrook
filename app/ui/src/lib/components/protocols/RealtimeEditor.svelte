@@ -1,6 +1,7 @@
 <script lang="ts">
-  // The request pane of a WebSocket, Server-Sent Events, MQTT or Socket.IO request. The request line: the kind switch,
-  // the status pill (a polite live region), the URL (cut with `…`, the full URL as its title), Connect ⇄
+  // The request pane of a WebSocket, Server-Sent Events, MQTT or Socket.IO request. The request line: the
+  // kind pop-up (every request kind, as at the start of every editor's line), the switch between the four
+  // realtime kinds, the status pill (a polite live region), the URL (cut with `…`, the full URL as its title), Connect ⇄
   // Disconnect and the summary of the open connection. Under it the folded Headers / Auth / Settings
   // strip and the message log of the tab's session, with the composer (WebSocket, MQTT and Socket.IO) under
   // the log's rows and the Connection card in its aside; Socket.IO adds the listener chips to the log
@@ -17,6 +18,7 @@
     RealtimeSpec_Deserialize,
     RequestDraft_Serialize,
     RequestEdit_Deserialize,
+    RequestKind,
     Request_Serialize,
     SavedEmit,
     SavedMessage,
@@ -45,6 +47,7 @@
   import RequestSettings from '../request-settings/RequestSettings.svelte';
   import TemplateOverlay from '../template/TemplateOverlay.svelte';
   import Composer from './Composer.svelte';
+  import KindPicker from './KindPicker.svelte';
   import ConnectionCard from './ConnectionCard.svelte';
   import MessageLog from './MessageLog.svelte';
   import MqttSubscriptions from './MqttSubscriptions.svelte';
@@ -256,8 +259,19 @@
     }),
   );
 
-  function pickKind(next: Kind) {
-    void workspace.setRequestKind(id, next);
+  /** The kind just picked from the pop-up or the protocol control: both show it until the engine has
+   *  switched the request (the pane then swaps editors). */
+  let switching = $state<RequestKind | null>(null);
+  const shownKind = $derived(switching ?? kind);
+  async function pickKind(next: RequestKind) {
+    switching = next;
+    try {
+      if (urlEl) onUrlChange(urlEl.value);
+      await queue;
+      await workspace.setRequestKind(id, next);
+    } finally {
+      if (switching === next) switching = null;
+    }
   }
 
   async function toggleConnection() {
@@ -285,7 +299,14 @@
 
 <section class="realtime" data-testid="realtime-editor" data-request-id={id} aria-label={t(`request-kind-${kind}`)}>
   <div class="url-row">
-    <Segmented options={KINDS} value={kind} label={t('ctx-request-kind')} testid="realtime-kind" onchange={pickKind} />
+    <KindPicker testid="realtime-request-kind" kind={shownKind} disabled={!request} onkind={pickKind} />
+    <Segmented
+      options={KINDS}
+      value={shownKind}
+      label={t('ctx-request-kind')}
+      testid="realtime-kind"
+      onchange={(next) => void pickKind(next)}
+    />
     <span class="status" data-testid="realtime-status" aria-live="polite">
       {#if phase !== 'idle'}
         <StatusPill tone={STATUS[phase].tone}>{t(STATUS[phase].key)}</StatusPill>
@@ -466,7 +487,7 @@
     flex: 1;
     min-block-size: 0;
   }
-  /* Kind switch, pill, URL, Connect and summary on one line that wraps when the pane is narrow. */
+  /* Kind pop-up, kind switch, pill, URL, Connect and summary on one line that wraps when the pane is narrow. */
   .url-row {
     display: flex;
     flex-wrap: wrap;

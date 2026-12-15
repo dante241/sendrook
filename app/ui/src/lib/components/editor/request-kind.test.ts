@@ -24,6 +24,7 @@ import {
   type Json,
 } from '../../../../tests/acceptance/harness';
 import { mockCommands } from '../../../test/ipc-mock';
+import { choose, faceLabel, listRows, pickerFace } from '../../../test/picker';
 import RunnerWindow from '../../../RunnerWindow.svelte';
 import { executeCommand } from '../../commands';
 import { setLang, t } from '../../i18n';
@@ -380,24 +381,60 @@ describe('kind from the HTTP pop-ups', () => {
     await fireEvent.change(select, { target: { value: option.value } });
   }
 
-  it('ac20_d_method_popup_lists_the_six_kinds_after_the_methods', async () => {
+  it('ac20_d_method_popup_groups_the_methods_and_the_other_kinds_without_a_blank_row', async () => {
     await boot();
     await paneOf(JSON_REQ);
-    const labels = Array.from(selectOf('method-select').options).map((o) => o.textContent?.trim() ?? '');
-    const lastMethod = labels.indexOf('OPTIONS');
-    expect(lastMethod).toBeGreaterThanOrEqual(0);
-    for (const kind of KINDS) expect(labels.indexOf(t(`request-kind-${kind}`))).toBeGreaterThan(lastMethod);
+    expect(await listRows(pickerFace('method-select'))).toEqual([
+      `# ${t('request-kind-picker-methods')}`,
+      '✓ GET',
+      ...['POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS', t('editor-method-custom')],
+      `# ${t('request-kind-picker-change')}`,
+      // Every kind, HTTP (the current one) marked.
+      ...KINDS.map((k) => `${k === 'http' ? '✓ ' : ''}${t(`request-kind-${k}`)}`),
+    ]);
   });
 
-  it('ac20_d_method_popup_kind_edits_the_kind_and_the_current_kind_does_nothing', async () => {
+  it('ac20_d_method_popup_kind_edits_the_kind', async () => {
     await boot();
     await paneOf(JSON_REQ);
-    await chooseLabel(selectOf('method-select'), t('request-kind-http'));
-    await settle();
-    expect(kindEdits()).toEqual([]);
-    await chooseLabel(selectOf('method-select'), t('request-kind-graphql'));
-    await waitFor(() => expect(kindEdits()).toEqual(['graphql']));
-    expect(calls('request_edit')).toContainEqual(expect.objectContaining({ id: JSON_REQ, edit: { Kind: 'graphql' } }));
+    await choose(pickerFace('method-select'), t('request-kind-websocket'));
+    await waitFor(() => expect(kindEdits()).toEqual(['websocket']));
+    expect(calls('request_edit')).toContainEqual(expect.objectContaining({ id: JSON_REQ, edit: { Kind: 'websocket' } }));
+  });
+
+  it('one pick switches the kind and the editor at once, and back from that editor', async () => {
+    await boot();
+    await paneOf(JSON_REQ);
+    await choose(pickerFace('method-select'), t('request-kind-websocket'));
+    await waitFor(() => expect(one('realtime-editor')).not.toBeNull());
+    expect(faceLabel(pickerFace('realtime-request-kind'))).toBe('WS');
+    expect(one('request-editor')).toBeNull();
+    // The same picker in the realtime editor, one pick back to HTTP.
+    await choose(pickerFace('realtime-request-kind'), t('request-kind-http'));
+    await waitFor(() => expect(one('request-editor')).not.toBeNull());
+    expect(faceLabel(pickerFace('method-select'))).toBe('GET');
+    expect(kindEdits()).toEqual(['websocket', 'http']);
+  });
+
+  it('edits made before a kind switch survive it: the new editor shows the current draft', async () => {
+    await boot();
+    await paneOf(JSON_REQ);
+    const url = one('url-input') as HTMLInputElement;
+    // Typed and not yet committed: the switch hands it to the engine first.
+    await fireEvent.input(url, { target: { value: 'https://api.example.com/v2/items' } });
+    await choose(pickerFace('method-select'), t('request-kind-graphql'));
+    const editor = await waitFor(() => {
+      const el = one('graphql-editor');
+      if (!el) throw new Error('no GraphQL editor yet');
+      return el;
+    });
+    await waitFor(() => expect((editor.querySelector('input.url') as HTMLInputElement).value).toBe('https://api.example.com/v2/items'));
+    // Back to HTTP after another edit: the HTTP editor shows it, not the draft the tab opened with.
+    const gqlUrl = editor.querySelector('input.url') as HTMLInputElement;
+    await fireEvent.input(gqlUrl, { target: { value: 'https://api.example.com/v3' } });
+    await choose(pickerFace('graphql-kind'), t('request-kind-http'));
+    await waitFor(() => expect((one('url-input') as HTMLInputElement | null)?.value).toBe('https://api.example.com/v3'));
+    expect(kindEdits()).toEqual(['graphql', 'http']);
   });
 
   it('ac20_d_body_popup_graphql_edits_the_kind', async () => {

@@ -127,8 +127,8 @@
     display: flex;
     flex-direction: column;
     gap: calc(var(--s1) / 4);
-    padding: 0 var(--s2) var(--s2);
-    overflow: auto;
+    padding: 0 0 var(--s2) var(--s2);
+    overflow-y: scroll;
   }
   .none {
     margin: var(--s2);

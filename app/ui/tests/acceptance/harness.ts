@@ -293,6 +293,9 @@ function applyEdit(r: Json, edit: Json): Json {
     case 'Method':
       next.method = value;
       break;
+    case 'Kind':
+      next.kind = value;
+      break;
     case 'Description':
       next.description = value;
       break;

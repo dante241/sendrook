@@ -34,8 +34,7 @@
   import Alert from '../../ui/Alert.svelte';
   import Button from '../../ui/Button.svelte';
   import AutoHeaders from '../editor/AutoHeaders.svelte';
-  import { kindLook } from '../../ui/method';
-  import PopUp from '../../ui/PopUp.svelte';
+  import KindPicker from './KindPicker.svelte';
   import SectionTabs from '../../ui/SectionTabs.svelte';
   import AuthEditor from '../auth/AuthEditor.svelte';
   import InheritedAuth from '../auth/InheritedAuth.svelte';
@@ -55,9 +54,6 @@
   type Section = 'envelope' | 'headers' | 'auth' | 'scripts' | 'settings';
   type RawBody = Extract<Body_Deserialize, { type: 'raw' }>;
 
-  const REQUEST_KINDS: readonly RequestKind[] = ['http', 'graphql', 'websocket', 'sse', 'grpc', 'mcp', 'socketio', 'mqtt', 'soap'];
-  /** Short labels, as the GraphQL editor's kind pop-up reads them. */
-  const SHORT_KINDS: readonly RequestKind[] = ['graphql', 'websocket', 'sse'];
   /** Typing settles this long before the text is sent to the draft. */
   const EDIT_DELAY_MS = 300;
   /** An envelope whose Body holds nothing yet: picking an operation fills it without asking. */
@@ -84,8 +80,6 @@
   let confirming = $state<SoapPick | null>(null);
   /** Folder or collection whose settings are open from the inherited-auth line. */
   let configuring = $state<string | null>(null);
-  /** Bumped to redraw the kind pop-up on SOAP after another kind was picked from it. */
-  let kindPicks = $state(0);
   /** Below 1285 px the Operations aside lies over the panes while open. */
   let asideOpen = $state(false);
   let context = $state<VariableContext | null>(null);
@@ -123,9 +117,6 @@
       id: `soap-tab-${key}-${id}`,
       controls: `soap-panel-${id}`,
     })),
-  );
-  const kindOptions = $derived(
-    REQUEST_KINDS.map((k) => ({ value: k, label: SHORT_KINDS.includes(k) ? kindLook(k, '').short : t(`request-kind-${k}`) })),
   );
 
   function composeUrl(r: Request_Serialize): string {
@@ -299,8 +290,8 @@
   }
 
   async function pickKind(kind: RequestKind) {
-    kindPicks++;
-    await flush();
+    if (urlEl) onUrlChange(urlEl.value);
+    await Promise.all([commitWsdl(), flush()]);
     await workspace.setRequestKind(id, kind);
   }
 
@@ -336,19 +327,7 @@
 
 <section class="soap" data-testid="soap-editor" aria-label={t('request-kind-soap')}>
   <div class="url-row">
-    <span class="kind {kindLook('soap', '').cls}">
-      {#key kindPicks}
-        <PopUp
-          testid="soap-kind"
-          value="soap"
-          options={kindOptions}
-          size="lg"
-          disabled={!request}
-          aria-label={t('ctx-request-kind')}
-          onchange={(kind) => void pickKind(kind)}
-        />
-      {/key}
-    </span>
+    <KindPicker testid="soap-kind" kind="soap" disabled={!request} onkind={pickKind} />
     <span class="fld lg url-field">
       <input
         class="url"
@@ -494,18 +473,6 @@
     gap: var(--s2);
     padding: calc(var(--s1) * 2.5) var(--s3);
     border-bottom: var(--hairline) solid var(--sep);
-  }
-  .kind {
-    display: flex;
-    flex: none;
-    font-family: var(--mono);
-    font-size: var(--fs-mono);
-    font-weight: var(--fw-semibold);
-  }
-  .kind > :global(*) {
-    flex: 1;
-    color: inherit;
-    border-radius: var(--r-inset);
   }
   .url-field {
     position: relative;

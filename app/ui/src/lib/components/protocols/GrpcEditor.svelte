@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The request pane of a gRPC request. The request line: the kind badge, the URL (cut with `…`, the full
+  // The request pane of a gRPC request. The request line: the kind pop-up, the URL (cut with `…`, the full
   // URL as its title), the method pop-up, Invoke and the descriptor source (server reflection or .proto
   // files). Under it three columns: the Services aside (folds away below 1285 px), the request (Message
   // in a JSON code editor with its input type and Fill with example, Metadata, Auth) and the results of
@@ -19,6 +19,7 @@
     GrpcSpec_Deserialize,
     RequestDraft_Serialize,
     RequestEdit_Deserialize,
+    RequestKind,
     Request_Serialize,
     VariableContext,
   } from '../../bindings';
@@ -34,8 +35,8 @@
   import { vars } from '../../stores/vars';
   import { findParent, workspace } from '../../stores/workspace';
   import Button from '../../ui/Button.svelte';
-  import MethodBadge from '../../ui/MethodBadge.svelte';
   import PopUp from '../../ui/PopUp.svelte';
+  import KindPicker from './KindPicker.svelte';
   import SectionTabs from '../../ui/SectionTabs.svelte';
   import Segmented from '../../ui/Segmented.svelte';
   import StatusPill from '../../ui/StatusPill.svelte';
@@ -310,6 +311,12 @@
     }
   }
 
+  async function pickKind(kind: RequestKind) {
+    commitUrl();
+    await flushMessage();
+    await workspace.setRequestKind(id, kind);
+  }
+
   async function invoke() {
     if (!tab || active) return;
     invokeError = '';
@@ -350,7 +357,7 @@
 
 <section class="grpc" data-testid="grpc-editor" data-request-id={id} aria-label={t('request-kind-grpc')}>
   <div class="url-row">
-    <MethodBadge method={request?.method ?? 'POST'} kind="grpc" fit />
+    <KindPicker testid="grpc-kind" kind="grpc" disabled={!request} onkind={pickKind} />
     <span class="fld lg url-field">
       <input
         class="url"

@@ -1217,6 +1217,10 @@ textarea.input {
   position: relative;
   animation: none;
 }
+/* A menu that takes the room its host leaves it (the host sets the height). */
+.menu.fit {
+  max-block-size: inherit;
+}
 .mi {
   display: flex;
   align-items: center;
@@ -1252,6 +1256,25 @@ textarea.input {
   height: var(--hairline);
   background: var(--sep);
   margin: calc(var(--s1) * 1.25) calc(var(--s1) * 2.5);
+}
+/* A group header in a menu: small secondary text over its items, never highlighted. */
+.mh {
+  display: flex;
+  align-items: flex-end;
+  height: calc(var(--s1) * 6);
+  padding: 0 calc(var(--s1) * 2.5) var(--s1);
+  font-family: var(--font);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-semibold);
+  color: var(--fg-2);
+  white-space: nowrap;
+}
+/* The check-mark column of a menu that marks its current item. */
+.mi .mck {
+  flex: none;
+  display: flex;
+  inline-size: var(--s3);
+  margin-inline-start: calc(var(--s1) * -1);
 }
 .pop-over {
   position: absolute;
@@ -1431,7 +1454,6 @@ textarea.input {
   color: var(--fg);
 }
 .utabs > button.on {
-  background: var(--sel-bg);
   color: var(--sel-fg);
   font-weight: var(--fw-semibold);
 }
@@ -1750,6 +1772,18 @@ textarea.input {
 .side-tree .meth {
   width: var(--w-meth-tree);
 }
+/* One lead grid per tree row: a chevron column (empty on a request) and the icon column (the method badge,
+   or the folder glyph in a slot as wide), so folder and request names at one depth start at one x. A depth
+   step is the chevron column plus the row gap: a child's chevron sits under its parent's icon column. */
+.side-tree .chevron {
+  width: calc(var(--indent-tree) - var(--s2));
+}
+.side-tree .lead {
+  width: var(--w-meth-tree);
+  /* `ch` in the column width is the badge's: the slot takes the badge's font metrics. */
+  font-family: var(--mono);
+  font-size: var(--fs-micro);
+}
 .row.ind1 {
   padding-left: var(--s6);
 }
@@ -1963,7 +1997,8 @@ svg.fold {
   border-radius: var(--r-pill);
 }
 
-/* One-level section tabs: tinted capsule with the selection bar inside it, under the label */
+/* One-level section tabs: the lightest selected look of the window (request tabs are a tinted pill,
+   sidebar rows a tint): the label in the selection colour over a short --sel-mark bar under it (3:1). */
 .utabs {
   align-items: center;
   gap: var(--s05);
@@ -1973,10 +2008,14 @@ svg.fold {
   border-radius: var(--r-pill);
   padding: 0 calc(var(--s1) * 2.5);
 }
-/* Selected: the tint, plus a ring in --sel-mark so the selection reads (3:1) without the faint tint. */
-.utabs > button.on {
-  background: var(--sel-bg);
-  box-shadow: var(--sh-sel-mark);
+.utabs > button.on::after {
+  content: '';
+  position: absolute;
+  inset-inline: var(--s2);
+  inset-block-end: 0;
+  block-size: var(--s05);
+  border-radius: var(--r-pill);
+  background: var(--sel-mark);
 }
 @container (max-width: 640px) {
   .utabs > button {

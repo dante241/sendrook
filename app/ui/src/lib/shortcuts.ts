@@ -37,7 +37,7 @@ const DEFAULTS: Partial<Record<CommandId, ShortcutBinding[]>> = {
   'toggle-inspector': [mod('b', 'KeyB', { alt: true })],
   palette: [mod('k', 'KeyK')],
   undo: [mod('z', 'KeyZ')],
-  'env-switch': [bind('e', 'KeyE', { ctrl: true })],
+  'env-switch': [mod('e', 'KeyE')],
   duplicate: [mod('d', 'KeyD')],
   'copy-curl': [mod('c', 'KeyC', { shift: true })],
   'request-code': [mod('c', 'KeyC', { alt: true })],

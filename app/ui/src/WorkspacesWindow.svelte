@@ -152,8 +152,8 @@
     display: flex;
     flex-direction: column;
     gap: var(--hairline);
-    padding: 0 var(--s2) var(--s2);
-    overflow: auto;
+    padding: 0 0 var(--s2) var(--s2);
+    overflow-y: scroll;
   }
   .item {
     flex: none;

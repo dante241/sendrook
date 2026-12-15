@@ -35,6 +35,7 @@ import {
   variable,
   type Json,
 } from '../../../../tests/acceptance/harness';
+import { choose, faceLabel, listRows, pickerFace } from '../../../test/picker';
 import type { GraphqlSchemaInfo } from '../../bindings';
 import { executeCommand } from '../../commands';
 import { setLang, t } from '../../i18n';
@@ -452,37 +453,37 @@ describe('variables editor', () => {
 });
 
 describe('GQL kind pop-up', () => {
-  // The pop-up shows the kinds' short labels, as its face reads `GQL ▾`.
-  // gRPC and MCP read their `request-kind-*` strings (M7B T16 spec).
-  const labels = () => [
-    'HTTP',
-    'GQL',
-    'WS',
-    'SSE',
-    t('request-kind-grpc'),
-    t('request-kind-mcp'),
-    t('request-kind-socketio'),
-    t('request-kind-mqtt'),
-    t('request-kind-soap'),
-  ];
+  // The face reads the short label `GQL`; the list names the nine kinds in full under one header, the
+  // current one marked (no methods: those belong to HTTP).
+  const KINDS = ['http', 'graphql', 'websocket', 'sse', 'grpc', 'mcp', 'socketio', 'mqtt', 'soap'];
   const kindEdits = () => editsOf('Kind');
+  const face = () => waitFor(() => pickerFace('graphql-kind'));
 
   it('ac20_g_lists_the_nine_kinds', async () => {
     await boot();
     await editorOf(COUNTRIES);
-    const shown = await waitFor(() => optionLabels(selectOf('graphql-kind')));
-    expect(shown).toEqual(labels());
+    expect(faceLabel(await face())).toBe('GQL');
+    expect(await listRows(await face())).toEqual([
+      `# ${t('request-kind-picker-change')}`,
+      ...KINDS.map((k) => `${k === 'graphql' ? '✓ ' : ''}${t(`request-kind-${k}`)}`),
+    ]);
   });
 
   it('ac20_g_another_kind_edits_the_kind_and_the_current_kind_does_nothing', async () => {
     await boot();
     await editorOf(COUNTRIES);
-    await waitFor(() => selectOf('graphql-kind'));
-    await chooseLabel(selectOf('graphql-kind'), 'GQL');
+    await choose(await face(), t('request-kind-graphql'));
     await settle();
     expect(kindEdits()).toEqual([]);
-    await chooseLabel(selectOf('graphql-kind'), 'WS');
+    await choose(await face(), t('request-kind-websocket'));
     await waitFor(() => expect(kindEdits()).toEqual([expect.objectContaining({ id: COUNTRIES, edit: { Kind: 'websocket' } })]));
+  });
+
+  it('picking HTTP switches the request back to HTTP', async () => {
+    await boot();
+    await editorOf(COUNTRIES);
+    await choose(await face(), t('request-kind-http'));
+    await waitFor(() => expect(kindEdits()).toEqual([expect.objectContaining({ id: COUNTRIES, edit: { Kind: 'http' } })]));
   });
 });
 

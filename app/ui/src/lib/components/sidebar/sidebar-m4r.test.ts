@@ -271,6 +271,23 @@ describe('rows', () => {
     expect(row(LIST).classList.contains('row')).toBe(true);
   });
 
+  it('lays folder and request rows on one lead grid: chevron column, icon column, then the name', async () => {
+    await mount();
+    // Account (a folder) and List users (a request) sit at one depth.
+    expect(row(ACCOUNT).getAttribute('aria-level')).toBe(row(LIST).getAttribute('aria-level'));
+    expect(row(ACCOUNT).style.paddingInlineStart).toBe(row(LIST).style.paddingInlineStart);
+    const lead = (el: HTMLElement) => Array.from(el.children, (c) => c.classList);
+    const [fChev, fIcon, fName] = lead(row(ACCOUNT));
+    const [rChev, rIcon, rName] = lead(row(LIST));
+    expect(fChev.contains('chevron') && rChev.contains('chevron')).toBe(true);
+    // A request keeps the chevron column, empty.
+    expect(one('tree-row-chevron', row(ACCOUNT))!.querySelector('svg')).not.toBeNull();
+    expect(one('tree-row-chevron', row(LIST))!.childElementCount).toBe(0);
+    expect(fIcon.contains('lead')).toBe(true);
+    expect(rIcon.contains('meth')).toBe(true);
+    expect(fName.contains('name') && rName.contains('name')).toBe(true);
+  });
+
   it('dragging a row draws a ghost with its name', async () => {
     await mount();
     await fireEvent.dragStart(row(REMOVE), { dataTransfer: { setData: () => {}, effectAllowed: 'all' } });

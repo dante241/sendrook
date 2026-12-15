@@ -1,8 +1,12 @@
 <script lang="ts">
   import type { TemplateField, TemplateIssue, VariableContext } from '../../bindings';
   import { classifyToken, leakIssues, leakTitle, tokenTitle, type TemplateState } from '../../cm/variables';
-  import { tokenizeTemplate } from '../../template-tokens';
+  import { t } from '../../i18n';
+  import { editCommands, openContextMenu } from '../../native-menu';
+  import { tokenizeTemplate, type TemplateToken } from '../../template-tokens';
   import LeakFix from './LeakFix.svelte';
+  import TemplateSuggest from './TemplateSuggest.svelte';
+  import VariableCard from './VariableCard.svelte';
 
   // Colours the `{{…}}` tokens of the native input placed right before it, without replacing the
   // input: the overlay sits on top, lets clicks through to the input (except on a token, which
@@ -15,6 +19,9 @@
   // marked `leak`; clicking it opens its quick fix below. With `draw` the overlay draws the whole
   // text, as typed, in `--fg` and the host hides the input's own text but keeps its caret, so a
   // token is drawn once instead of over the input's glyphs.
+  // Hovering a token for a moment opens its variable card under it (clicking pins it open); its
+  // text (value, hint, problem) is also the token's description. Right-click on selected plain text
+  // offers "Add to Environment…", which turns the selection into `{{name}}` through the card.
   let {
     value,
     context,
@@ -30,7 +37,15 @@
   });
   const text = $derived(typed ?? value);
 
-  type Part = { text: string; start: number; end: number; state?: TemplateState; title?: string; issue?: TemplateIssue };
+  type Part = {
+    text: string;
+    start: number;
+    end: number;
+    state?: TemplateState;
+    title?: string;
+    token?: TemplateToken;
+    issue?: TemplateIssue;
+  };
 
   /** Tokens and leaks of the text in order; a leak overlapping a token (stale context) is dropped. */
   const marked = $derived.by(() => {
@@ -38,7 +53,8 @@
     for (const token of tokenizeTemplate(text)) {
       if (token.kind === 'invalid') continue;
       const state = classifyToken(token, context, field);
-      spans.push({ text: text.slice(token.start, token.end), ...token, state, title: tokenTitle(token, state, context, field) });
+      const title = tokenTitle(token, state, context, field);
+      spans.push({ text: text.slice(token.start, token.end), start: token.start, end: token.end, state, title, token });
     }
     // The engine's leak spans are on the committed value.
     for (const issue of typed === null ? leakIssues(context, field) : []) {
@@ -62,13 +78,15 @@
     return out;
   });
 
-  /** The translated problem texts (undefined tokens, plain-text secrets), read as the input's description. */
-  const undefinedTexts = $derived(
-    parts.flatMap((p) => ((p.state === 'undefined' || p.state === 'leak') && p.title ? [p.title] : [])),
-  );
+  const isProblem = (p: Part) => (p.state === 'undefined' || p.state === 'leak') && !!p.title;
+  /** The problems (undefined tokens, plain-text secrets), read as the input's description. */
+  const problems = $derived(parts.filter(isProblem));
+  /** The other tokens with a text (value, prompt or secret hint), read as their own description. */
+  const notes = $derived(parts.filter((p) => p.title && !isProblem(p)));
 
   const uid = $props.id();
   const descriptionId = `template-overlay-${uid}`;
+  const partDescription = (p: Part) => `${descriptionId}-${p.start}`;
 
   /** The leak whose quick fix is open. */
   let fixing = $state<TemplateIssue | null>(null);
@@ -84,6 +102,127 @@
     };
     window.addEventListener('pointerdown', outside, true);
     return () => window.removeEventListener('pointerdown', outside, true);
+  });
+
+  // ---------------------------------------------------------------- variable card
+
+  /** How long the pointer rests on a token before its card opens, and may wander off before it closes. */
+  const HOVER_MS = 300;
+  const LEAVE_MS = 200;
+
+  type Selected = { start: number; end: number; text: string };
+  type Card = { left: number; top: number; pinned: boolean } & ({ token: TemplateToken } | { selection: Selected });
+
+  let card = $state<Card | null>(null);
+  let cardPop = $state<HTMLElement>();
+  let openTimer: ReturnType<typeof setTimeout> | undefined;
+  let closeTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** The viewport point under `el` where a card opens. */
+  function under(el: Element): { left: number; top: number } {
+    const r = el.getBoundingClientRect();
+    return { left: r.left, top: r.bottom };
+  }
+
+  function hoverToken(e: PointerEvent, token: TemplateToken) {
+    clearTimeout(closeTimer);
+    clearTimeout(openTimer);
+    if (card && (card.pinned || ('token' in card && card.token.start === token.start))) return;
+    const at = under(e.currentTarget as Element);
+    openTimer = setTimeout(() => {
+      if (!card?.pinned) card = { ...at, token, pinned: false };
+    }, HOVER_MS);
+  }
+
+  function leaveSoon() {
+    clearTimeout(openTimer);
+    if (!card || card.pinned) return;
+    clearTimeout(closeTimer);
+    closeTimer = setTimeout(() => {
+      if (card && !card.pinned && !cardPop?.matches(':hover') && !cardPop?.contains(document.activeElement)) card = null;
+    }, LEAVE_MS);
+  }
+
+  function pinToken(e: MouseEvent, token: TemplateToken) {
+    clearTimeout(openTimer);
+    clearTimeout(closeTimer);
+    card = { ...under(e.currentTarget as Element), token, pinned: true };
+  }
+
+  function closeCard() {
+    clearTimeout(openTimer);
+    clearTimeout(closeTimer);
+    card = null;
+  }
+
+  // A card closes on Escape (below), on a press outside it and the field, and once its owner unmounts.
+  $effect(() => {
+    if (!card) return;
+    const outside = (e: PointerEvent) => {
+      const target = e.target as Node | null;
+      if (target && (cardPop?.contains(target) || root?.contains(target))) return;
+      closeCard();
+    };
+    window.addEventListener('pointerdown', outside, true);
+    return () => window.removeEventListener('pointerdown', outside, true);
+  });
+  $effect(() => () => {
+    clearTimeout(openTimer);
+    clearTimeout(closeTimer);
+  });
+
+  /** Puts `{{name}}` over the selection the card was opened for; the owner sees it as typing. */
+  function replaceSelection(sel: Selected, name: string) {
+    const el = input;
+    closeCard();
+    if (!el || el.value.slice(sel.start, sel.end) !== sel.text) return;
+    const token = `{{${name}}}`;
+    el.value = el.value.slice(0, sel.start) + token + el.value.slice(sel.end);
+    const caret = sel.start + token.length;
+    el.focus();
+    el.setSelectionRange(caret, caret);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  /**
+   * Right-click on selected plain text: "Add to Environment…" beside the system's edit commands
+   * (they act on the focused input, a paste replaces the selection); else the webview's own menu.
+   */
+  function selectionMenu(e: MouseEvent) {
+    const el = input;
+    if (!el || !context) return;
+    const start = el.selectionStart ?? 0;
+    const end = el.selectionEnd ?? 0;
+    const text = el.value.slice(start, end);
+    if (!text.trim() || text.includes('{{')) return;
+    const sel = { start, end, text };
+    const left = e.clientX;
+    void openContextMenu(e, [
+      {
+        id: 'var-card-add',
+        label: t('var-card-menu-add'),
+        action: () => {
+          clearTimeout(openTimer);
+          card = { left, top: el.getBoundingClientRect().bottom, selection: sel, pinned: true };
+        },
+      },
+      { separator: true },
+      ...editCommands(),
+    ]);
+  }
+
+  $effect(() => {
+    const el = input;
+    if (!el) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && card) closeCard();
+    };
+    el.addEventListener('contextmenu', selectionMenu);
+    el.addEventListener('keydown', onKey);
+    return () => {
+      el.removeEventListener('contextmenu', selectionMenu);
+      el.removeEventListener('keydown', onKey);
+    };
   });
 
   let root = $state<HTMLElement>();
@@ -125,7 +264,7 @@
   // Assistive tech reads the undefined variables as the input's description, not just their colour.
   $effect(() => {
     const el = input;
-    if (!el || undefinedTexts.length === 0) return;
+    if (!el || problems.length === 0) return;
     const ids = (el.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean);
     el.setAttribute('aria-describedby', [...ids, descriptionId].join(' '));
     return () => {
@@ -148,19 +287,33 @@
     >{#each parts as part (part.start)}{#if part.state}<!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events --><span
           class={['template-token', part.state !== 'leak' && 'var', part.state === 'undefined' && 'bad']}
           data-template-state={part.state}
-          title={part.title}
+          aria-describedby={part.title ? partDescription(part) : undefined}
           onpointerdown={(e) => selectToken(e, part)}
-          onclick={() => part.issue && (fixing = fixing === part.issue ? null : part.issue)}>{shown(part)}</span
+          onpointerenter={part.token ? (e) => hoverToken(e, part.token!) : undefined}
+          onpointerleave={part.token ? leaveSoon : undefined}
+          onclick={(e) => {
+            if (part.issue) fixing = fixing === part.issue ? null : part.issue;
+            else if (part.token) pinToken(e, part.token);
+          }}>{shown(part)}</span
         >{:else}{part.text}{/if}{/each}</span
   >
-  {#if undefinedTexts.length}
+  {#if problems.length}
     <span id={descriptionId} class="visually-hidden">
-      {#each undefinedTexts as text, i (i)}
-        <span>{text}</span>
+      {#each problems as part (part.start)}
+        <span id={partDescription(part)}>{part.title}</span>
+      {/each}
+    </span>
+  {/if}
+  {#if notes.length}
+    <span class="visually-hidden">
+      {#each notes as part (part.start)}
+        <span id={partDescription(part)}>{part.title}</span>
       {/each}
     </span>
   {/if}
 </span>
+<!-- Every templated input (URL bars, header/param/form cells, auth fields) suggests after `{{`. -->
+{#if context}<TemplateSuggest input={input ?? undefined} {context} />{/if}
 {#if fixing && context}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
@@ -174,6 +327,41 @@
     }}
   >
     <LeakFix requestId={context.request_id} issue={fixing} onapplied={() => (fixing = null)} />
+  </div>
+{/if}
+{#if card && context}
+  {@const open = card}
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div
+    class="var-card-pop"
+    bind:this={cardPop}
+    onpointerenter={() => clearTimeout(closeTimer)}
+    onpointerleave={leaveSoon}
+    onfocusin={() => {
+      // Working in the card (typing a value) keeps it open like a click on its token.
+      if (card) card.pinned = true;
+    }}
+    onkeydown={(e) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      closeCard();
+      input?.focus();
+    }}
+  >
+    {#key 'selection' in open ? open.selection : open.token.start}
+      {#if 'selection' in open}
+        {@const sel = open.selection}
+        <VariableCard
+          requestId={context.request_id}
+          {context}
+          selection={sel.text}
+          at={open}
+          onreplace={(name) => replaceSelection(sel, name)}
+        />
+      {:else}
+        <VariableCard requestId={context.request_id} {context} {field} token={open.token} at={open} />
+      {/if}
+    {/key}
   </div>
 {/if}
 
@@ -201,6 +389,10 @@
     margin: 0;
     font: inherit;
     pointer-events: auto;
+  }
+  /* Holds the card's pointer and key handling; the card places itself (`at`). */
+  .var-card-pop {
+    display: contents;
   }
   .leak-fix-pop {
     position: absolute;

@@ -325,14 +325,18 @@ describe('selected style', () => {
     const kit = componentsSheet().filter((r) => r.at.length === 0);
     const last = (sel: string, prop: string) =>
       kit.filter((r) => selectors(r).includes(sel)).flatMap((r) => r.decls).filter((d) => d.prop === prop).at(-1)?.value;
-    // Sidebar row, request tab, section and response tabs (.utabs), segmented controls.
-    for (const sel of ['.row.on', '.tab.on', '.utabs > button.on', '.seg > .on']) {
+    // Sidebar row, request tab, segmented controls: the tint.
+    for (const sel of ['.row.on', '.tab.on', '.seg > .on']) {
       expect(last(sel, 'background'), sel).toBe('var(--sel-bg)');
       expect(last(sel, 'color'), sel).toBe('var(--sel-fg)');
       expect(last(sel, 'font-weight'), sel).toBe('var(--fw-semibold)');
     }
-    // A selected section tab also carries the selection mark (3:1, see contrast.test.ts): an inset ring.
-    expect(last('.utabs > button.on', 'box-shadow')).toBe('var(--sh-sel-mark)');
+    // Section and response tabs (.utabs), the lowest level, are the lightest: the selected text over the
+    // selection mark (3:1, see contrast.test.ts) as an underline, with no tint and no ring.
+    expect(last('.utabs > button.on', 'color')).toBe('var(--sel-fg)');
+    expect(last('.utabs > button.on', 'background')).toBeUndefined();
+    expect(last('.utabs > button.on', 'box-shadow')).toBeUndefined();
+    expect(last('.utabs > button.on::after', 'background')).toBe('var(--sel-mark)');
     expect(tokenSheet().flatMap((r) => r.decls.map((d) => d.prop))).toContain('--sel-mark');
     // A rename field inside a selected row keeps its own background and the normal text colour.
     const rename = parseCss(mustRead('app/ui/src/lib/components/sidebar/Sidebar.svelte').match(/<style[^>]*>([\s\S]*?)<\/style>/)![1])

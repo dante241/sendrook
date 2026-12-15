@@ -22,6 +22,7 @@ import {
   tabs as tabEls,
   type Json,
 } from "../../../../tests/acceptance/harness";
+import { choose as chooseLabel, kindFace, listLabels } from "../../../test/picker";
 import type { ShortcutBinding } from "../../bindings";
 import { COMMAND_IDS, executeCommand } from "../../commands";
 import { setLang, t } from "../../i18n";
@@ -176,34 +177,9 @@ function kindEdits(): Json[] {
   );
 }
 
-const optionLabels = (select: HTMLSelectElement) =>
-  Array.from(select.options).map((o) => o.textContent?.trim() ?? "");
-
-/** The pop-up in the request pane that offers the MQTT kind (by its `request-kind-mqtt` label). */
-function kindPopup(): Promise<HTMLSelectElement> {
-  return waitFor(
-    () => {
-      const selects = Array.from(
-        document.querySelectorAll<HTMLSelectElement>(
-          '[data-testid="request-pane"] select',
-        ),
-      );
-      return (
-        selects.find((s) => optionLabels(s).includes(t("request-kind-mqtt"))) ??
-        Promise.reject(new Error("no kind pop-up offers MQTT"))
-      );
-    },
-    { timeout: 3000 },
-  );
-}
-
-async function chooseLabel(select: HTMLSelectElement, label: string) {
-  const option = Array.from(select.options).find(
-    (o) => o.textContent?.trim() === label,
-  );
-  if (!option) throw new Error(`no option ${label}`);
-  select.value = option.value;
-  await fireEvent.change(select, { target: { value: option.value } });
+/** The kind picker of the request pane. */
+function kindPopup(): Promise<HTMLButtonElement> {
+  return waitFor(() => kindFace(), { timeout: 3000 });
 }
 
 /** Waits until the realtime editor shows inside the request pane. */
@@ -432,7 +408,7 @@ describe("Request Kind", () => {
     await boot();
     await openRequest(PING, true);
     const select = await kindPopup();
-    expect(optionLabels(select).slice(-3)).toEqual([
+    expect((await listLabels(select)).slice(-3)).toEqual([
       t("request-kind-socketio"),
       t("request-kind-mqtt"),
       t("request-kind-soap"),
@@ -449,7 +425,7 @@ describe("Request Kind", () => {
     await boot();
     await openRequest(COUNTRIES, true);
     const select = await kindPopup();
-    expect(optionLabels(select).slice(-3)).toEqual([
+    expect((await listLabels(select)).slice(-3)).toEqual([
       t("request-kind-socketio"),
       t("request-kind-mqtt"),
       t("request-kind-soap"),

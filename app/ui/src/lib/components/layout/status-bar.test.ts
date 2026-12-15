@@ -24,13 +24,13 @@ const withNetwork = (net: Json, patch: Json = {}) =>
   bootShop({ settings: userSettings({ network: network(net), onboarding_seen: true, ...patch }) });
 
 describe('status bar items', () => {
-  it('lists workspace, env, proxy, message, stack and console in that order, with no settings button', async () => {
+  it('lists workspace, env, variables peek, proxy, message, stack and console in that order, with no settings button', async () => {
     await bootShop();
     notify.status('notify-moved-to-trash', { count: 1 }, { undo: async () => undefined });
     const bar = await find('status-bar');
     await find('status-message', bar);
     const ids = Array.from(bar.children).map((e) => e.getAttribute('data-testid'));
-    expect(ids.filter(Boolean)).toEqual(['status-workspace', 'status-env', 'status-proxy', 'status-message', 'status-stack', 'console-toggle']);
+    expect(ids.filter(Boolean)).toEqual(['status-workspace', 'status-env', 'status-env-peek', 'status-proxy', 'status-message', 'status-stack', 'console-toggle']);
     expect(bar.querySelector('[aria-label="Settings"], [title="Settings"], [data-testid="status-settings"]')).toBeNull();
     expect(Array.from(bar.querySelectorAll('button')).map(text)).not.toContain('Settings');
   });

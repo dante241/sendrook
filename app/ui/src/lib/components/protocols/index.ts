@@ -31,6 +31,15 @@ export const loadMcpEditor = loader(() => import('./McpEditor.svelte'));
 
 export const loadSoapEditor = loader(() => import('./SoapEditor.svelte'));
 
+/** Loads every protocol editor ahead of a kind switch (the kind picker is about to open), so the pane
+ *  swaps editors in one frame instead of waiting for a chunk. A failed preload is left to the real load,
+ *  which tries again and reports. */
+export function preloadEditors(): void {
+  for (const load of [loadGraphqlEditor, loadRealtimeEditor, loadGrpcEditor, loadMcpEditor, loadSoapEditor]) {
+    Promise.resolve(load()).catch(() => undefined);
+  }
+}
+
 /** The composer of each tab, so Send (Mod+Enter) sends what it holds. */
 const composers = new Map<string, () => Promise<void>>();
 

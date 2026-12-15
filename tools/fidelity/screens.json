@@ -13419,6 +13419,28 @@
      "sidebar rows below Live prices",
      "sidebar foot"
     ]
+   },
+   {
+    "x": 325,
+    "y": 84,
+    "w": 226,
+    "h": 36,
+    "reason": "D57 one method/kind picker face at the fixed width --w-kind-face (~108 px) in every editor, wider than the mockup's auto-width face, so the face edge, the URL field start and its text sit further right (app and mockup box of the moved part)",
+    "phase": "D57",
+    "regions": [
+     "url bar"
+    ]
+   },
+   {
+    "x": 8,
+    "y": 110,
+    "w": 225,
+    "h": 360,
+    "reason": "D56 sidebar tree on one grid: chevron column, folder and request names aligned, fixed scroll-bar room, so every tree row element sits off the mockup's positions (tree rows box, app and mockup)",
+    "phase": "D56",
+    "regions": [
+     "sidebar"
+    ]
    }
   ],
   "regions": [
@@ -17479,6 +17501,17 @@
     "h": 10,
     "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
     "phase": "D73"
+   },
+   {
+    "x": 325,
+    "y": 84,
+    "w": 226,
+    "h": 36,
+    "reason": "D57 one method/kind picker face at the fixed width --w-kind-face (~108 px) in every editor, wider than the mockup's auto-width face, so the face edge, the URL field start and its text sit further right (app and mockup box of the moved part)",
+    "phase": "D57",
+    "regions": [
+     "url bar"
+    ]
    }
   ],
   "regions": [
@@ -21133,6 +21166,28 @@
     "h": 10,
     "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
     "phase": "D73"
+   },
+   {
+    "x": 325,
+    "y": 84,
+    "w": 226,
+    "h": 36,
+    "reason": "D57 one method/kind picker face at the fixed width --w-kind-face (~108 px) in every editor, wider than the mockup's auto-width face, so the face edge, the URL field start and its text sit further right (app and mockup box of the moved part)",
+    "phase": "D57",
+    "regions": [
+     "url bar"
+    ]
+   },
+   {
+    "x": 8,
+    "y": 110,
+    "w": 225,
+    "h": 360,
+    "reason": "D56 sidebar tree on one grid: chevron column, folder and request names aligned, fixed scroll-bar room, so every tree row element sits off the mockup's positions (tree rows box, app and mockup)",
+    "phase": "D56",
+    "regions": [
+     "sidebar"
+    ]
    }
   ],
   "regions": [
@@ -30252,6 +30307,17 @@
     "h": 10,
     "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
     "phase": "D73"
+   },
+   {
+    "x": 8,
+    "y": 110,
+    "w": 225,
+    "h": 360,
+    "reason": "D56 sidebar tree on one grid: chevron column, folder and request names aligned, fixed scroll-bar room, so every tree row element sits off the mockup's positions (tree rows box, app and mockup)",
+    "phase": "D56",
+    "regions": [
+     "sidebar"
+    ]
    }
   ],
   "regions": [
@@ -32066,6 +32132,17 @@
     "h": 10,
     "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
     "phase": "D73"
+   },
+   {
+    "x": 8,
+    "y": 110,
+    "w": 225,
+    "h": 360,
+    "reason": "D56 sidebar tree on one grid: chevron column, folder and request names aligned, fixed scroll-bar room, so every tree row element sits off the mockup's positions (tree rows box, app and mockup)",
+    "phase": "D56",
+    "regions": [
+     "sidebar"
+    ]
    }
   ],
   "regions": [
@@ -33952,6 +34029,17 @@
     "h": 10,
     "reason": "sidebar tree: a child is indented one level (16 px, was 30) and the method column is as wide as PATCH (was 40 px), so its badge and name sit left of the mockup's (D73; app and mockup box)",
     "phase": "D73"
+   },
+   {
+    "x": 325,
+    "y": 84,
+    "w": 226,
+    "h": 36,
+    "reason": "D57 one method/kind picker face at the fixed width --w-kind-face (~108 px) in every editor, wider than the mockup's auto-width face, so the face edge, the URL field start and its text sit further right (app and mockup box of the moved part)",
+    "phase": "D57",
+    "regions": [
+     "url bar"
+    ]
    }
   ],
   "regions": [
@@ -47520,6 +47608,28 @@
     "regions": [
      "console"
     ]
+   },
+   {
+    "x": 325,
+    "y": 84,
+    "w": 226,
+    "h": 36,
+    "reason": "D57 one method/kind picker face at the fixed width --w-kind-face (~108 px) in every editor, wider than the mockup's auto-width face, so the face edge, the URL field start and its text sit further right (app and mockup box of the moved part)",
+    "phase": "D57",
+    "regions": [
+     "url bar"
+    ]
+   },
+   {
+    "x": 8,
+    "y": 110,
+    "w": 225,
+    "h": 360,
+    "reason": "D56 sidebar tree on one grid: chevron column, folder and request names aligned, fixed scroll-bar room, so every tree row element sits off the mockup's positions (tree rows box, app and mockup)",
+    "phase": "D56",
+    "regions": [
+     "sidebar"
+    ]
    }
   ],
   "regions": [
@@ -47878,6 +47988,14 @@
     "h": 15,
     "reason": "D63 status bar colours: proxy status dot and label (app and mockup box)",
     "phase": "D63"
+   },
+   {
+    "x": 461,
+    "y": 830,
+    "w": 138,
+    "h": 22,
+    "reason": "D53: user-requested variables button after the environment pop-up (2026-12-15)",
+    "phase": "D53"
    },
    {
     "x": 1345,
@@ -49362,6 +49480,17 @@
     "phase": "D61",
     "regions": [
      "overlay trust-alert icon"
+    ]
+   },
+   {
+    "x": 325,
+    "y": 84,
+    "w": 226,
+    "h": 36,
+    "reason": "D57 one method/kind picker face at the fixed width --w-kind-face (~108 px) in every editor, wider than the mockup's auto-width face, so the face edge, the URL field start and its text sit further right (app and mockup box of the moved part)",
+    "phase": "D57",
+    "regions": [
+     "url bar"
     ]
    }
   ],
@@ -51142,6 +51271,17 @@
     "h": 32,
     "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
     "phase": "D70"
+   },
+   {
+    "x": 294,
+    "y": 53,
+    "w": 262,
+    "h": 30,
+    "reason": "D57 one method/kind picker face at the fixed width --w-kind-face (~108 px) in every editor, wider than the mockup's auto-width face, so the face edge, the URL field start and its text sit further right (app and mockup box of the moved part)",
+    "phase": "D57",
+    "regions": [
+     "request line"
+    ]
    }
   ],
   "regions": [
@@ -52378,6 +52518,17 @@
     "h": 32,
     "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
     "phase": "D70"
+   },
+   {
+    "x": 294,
+    "y": 53,
+    "w": 262,
+    "h": 30,
+    "reason": "D57 one method/kind picker face at the fixed width --w-kind-face (~108 px) in every editor, wider than the mockup's auto-width face, so the face edge, the URL field start and its text sit further right (app and mockup box of the moved part)",
+    "phase": "D57",
+    "regions": [
+     "request line"
+    ]
    }
   ],
   "regions": [
@@ -53545,6 +53696,17 @@
     "h": 32,
     "reason": "D70 compact sidebar: workspace avatar and name moved into the traffic-light row, no Collections header, + beside the Filter field, 28 px tree rows and tighter gaps move every sidebar element; its selected row, Collections/Environments halves and avatar follow D65, D68 and D66 (app and mockup box)",
     "phase": "D70"
+   },
+   {
+    "x": 251,
+    "y": 53,
+    "w": 370,
+    "h": 30,
+    "reason": "D57 one method/kind picker face at the fixed width --w-kind-face (~108 px) in every editor, wider than the mockup's auto-width face, so the face edge, the URL field start and its text sit further right (app and mockup box of the moved part)",
+    "phase": "D57",
+    "regions": [
+     "request line pill and URL"
+    ]
    }
   ],
   "regions": [
@@ -53583,18 +53745,18 @@
    {
     "name": "request line pill and URL",
     "app": [
-     540,
+     603,
      40,
-     588,
+     525,
      49
     ],
     "ref": [
      251,
      44,
-     588,
+     525,
      49
     ],
-    "reason": "status and URL field, their own boxes (D64): the app's request line starts with the protocol switch (M7A-D21), so they sit 289 px right of the mockup's"
+    "reason": "status and URL field, their own boxes (D64): the app's request line starts with the kind pop-up (D54 user-requested way back from every request type, 2026-12-15) and the protocol switch (M7A-D21), so they sit 352 px right of the mockup's"
    },
    {
     "name": "request line Disconnect",
@@ -53872,11 +54034,11 @@
      [
       241,
       40,
-      299,
+      362,
       49
      ]
     ],
-    "reason": "protocol switch on the request line: the mockup draws it in the 44 px header the app replaces with its tab row (M7A-D21, T18)"
+    "reason": "protocol switch on the request line: the mockup draws it in the 44 px header the app replaces with its tab row (M7A-D21, T18); the kind pop-up leads it (D54 user-requested way back from every request type, 2026-12-15)"
    },
    {
     "name": "connection summary",
@@ -53932,9 +54094,9 @@
       49
      ],
      [
-      839,
+      776,
       44,
-      467,
+      530,
       49
      ],
      [
@@ -54826,18 +54988,18 @@
    {
     "name": "request line pill and URL",
     "app": [
-     540,
+     603,
      40,
-     588,
+     525,
      49
     ],
     "ref": [
      251,
      44,
-     588,
+     525,
      49
     ],
-    "reason": "status and URL field, their own boxes (D64): the app's request line starts with the protocol switch (M7A-D21), so they sit 289 px right of the mockup's"
+    "reason": "status and URL field, their own boxes (D64): the app's request line starts with the kind pop-up (D54 user-requested way back from every request type, 2026-12-15) and the protocol switch (M7A-D21), so they sit 352 px right of the mockup's"
    },
    {
     "name": "request line Disconnect",
@@ -55115,11 +55277,11 @@
      [
       241,
       40,
-      299,
+      362,
       49
      ]
     ],
-    "reason": "protocol switch on the request line: the mockup draws it in the 44 px header the app replaces with its tab row (M7A-D21, T18)"
+    "reason": "protocol switch on the request line: the mockup draws it in the 44 px header the app replaces with its tab row (M7A-D21, T18); the kind pop-up leads it (D54 user-requested way back from every request type, 2026-12-15)"
    },
    {
     "name": "connection summary",
@@ -55175,9 +55337,9 @@
       49
      ],
      [
-      839,
+      776,
       44,
-      467,
+      530,
       49
      ],
      [
@@ -55322,18 +55484,18 @@
    {
     "name": "request line URL",
     "app": [
-     287,
+     331,
      40,
-     560,
+     523,
      49
     ],
     "ref": [
      331,
      44,
-     560,
+     523,
      49
     ],
-    "reason": "URL field, its own boxes (D64): 44 px further left in the app, after the GRPC kind badge (AC-22.d) where the mockup draws a kind pop-up; 4 px higher (D62)"
+    "reason": "URL field, its own boxes (D64): after the kind pop-up as on the mockup (D54 user-requested way back from every request type, 2026-12-15); 4 px higher (D62), shorter (the source switch shares its line)"
    },
    {
     "name": "request line method and Invoke",
@@ -55526,6 +55688,22 @@
      560
     ],
     "reason": "empty message table under the rows, its own box (D64)"
+   },
+   {
+    "name": "request line kind pop-up",
+    "app": [
+     241,
+     40,
+     90,
+     49
+    ],
+    "ref": [
+     241,
+     44,
+     90,
+     49
+    ],
+    "reason": "kind pop-up at the start of the request line, as on the mockup (D54 user-requested way back from every request type, 2026-12-15)"
    }
   ],
   "exempt": [
@@ -55602,40 +55780,20 @@
     "reason": "the mockup pane rows level with the app status bar (the empty foot of the aside and results, the editor rows above its foot)"
    },
    {
-    "name": "kind badge",
-    "app": [
-     [
-      241,
-      40,
-      46,
-      49
-     ]
-    ],
-    "ref": [
-     [
-      241,
-      44,
-      90,
-      49
-     ]
-    ],
-    "reason": "kind on the request line: the app shows the GRPC kind badge with its tooltip (AC-22.d), the mockup a gRPC kind pop-up"
-   },
-   {
     "name": "URL tail",
     "app": [
      [
-      847,
+      854,
       40,
-      15,
+      8,
       49
      ]
     ],
     "ref": [
      [
-      891,
+      854,
       44,
-      153,
+      190,
       49
      ]
     ],
@@ -56500,7 +56658,7 @@
    {
     "name": "request line transport and command",
     "app": [
-     241,
+     312,
      40,
      455,
      49
@@ -56511,12 +56669,12 @@
      455,
      49
     ],
-    "reason": "transport switch and the start of the command field, 4 px higher in the app (D62); the field is shorter in the app, so its text ends earlier in `…`"
+    "reason": "transport switch and the start of the command field, its own boxes (D64): 71 px right of the mockup's after the kind pop-up (D54 user-requested way back from every request type, 2026-12-15), 4 px higher (D62); the field is shorter in the app, so its text ends earlier in `…`"
    },
    {
     "name": "request line Restart",
     "app": [
-     736,
+     770,
      40,
      79,
      49
@@ -56791,9 +56949,9 @@
     "name": "command field tail",
     "app": [
      [
-      696,
+      767,
       40,
-      40,
+      3,
       49
      ]
     ],
@@ -56811,7 +56969,7 @@
     "name": "Disconnect",
     "app": [
      [
-      815,
+      849,
       40,
       105,
       49
@@ -56823,9 +56981,9 @@
     "name": "status and capability switch",
     "app": [
      [
-      920,
+      954,
       40,
-      496,
+      462,
       49
      ]
     ],
@@ -56932,6 +57090,18 @@
      ]
     ],
     "reason": "the mockup call pane under its shorter result box: the app box ends 128 px lower, so these empty rows have no counterpart"
+   },
+   {
+    "name": "kind pop-up",
+    "app": [
+     [
+      241,
+      40,
+      71,
+      49
+     ]
+    ],
+    "reason": "kind pop-up at the start of the request line (D54 user-requested way back from every request type, 2026-12-15); the mockup has none"
    }
   ],
   "masks": [

@@ -22,6 +22,7 @@ import {
   tabs as tabEls,
   type Json,
 } from '../../../../tests/acceptance/harness';
+import { choose as chooseLabel, kindFace, listLabels } from '../../../test/picker';
 import { COMMAND_IDS, executeCommand } from '../../commands';
 import { setLang, t } from '../../i18n';
 import type { MenuEntry } from '../../native-menu';
@@ -136,24 +137,9 @@ function kindEdits(): Json[] {
   return (calls('request_edit') as Json[]).filter((a) => a.edit && 'Kind' in a.edit);
 }
 
-const optionLabels = (select: HTMLSelectElement) => Array.from(select.options).map((o) => o.textContent?.trim() ?? '');
-
-/** The pop-up in the request pane that offers the gRPC kind (by its `request-kind-grpc` label). */
-function kindPopup(): Promise<HTMLSelectElement> {
-  return waitFor(
-    () => {
-      const selects = Array.from(document.querySelectorAll<HTMLSelectElement>('[data-testid="request-pane"] select'));
-      return selects.find((s) => optionLabels(s).includes(t('request-kind-grpc'))) ?? Promise.reject(new Error('no kind pop-up offers gRPC'));
-    },
-    { timeout: 3000 },
-  );
-}
-
-async function chooseLabel(select: HTMLSelectElement, label: string) {
-  const option = Array.from(select.options).find((o) => o.textContent?.trim() === label);
-  if (!option) throw new Error(`no option ${label}`);
-  select.value = option.value;
-  await fireEvent.change(select, { target: { value: option.value } });
+/** The kind picker of the request pane. */
+function kindPopup(): Promise<HTMLButtonElement> {
+  return waitFor(() => kindFace(), { timeout: 3000 });
 }
 
 beforeEach(() => setLang('en'));
@@ -268,7 +254,8 @@ describe('Request Kind', () => {
     await boot();
     await openRequest(PING, true);
     const select = await kindPopup();
-    for (const kind of RPC_KINDS) expect(optionLabels(select)).toContain(t(`request-kind-${kind}`));
+    const labels = await listLabels(select);
+    for (const kind of RPC_KINDS) expect(labels).toContain(t(`request-kind-${kind}`));
     await chooseLabel(select, t('request-kind-mcp'));
     await waitFor(() => expect(kindEdits()).toEqual([expect.objectContaining({ id: PING, edit: { Kind: 'mcp' } })]));
   });
@@ -279,7 +266,8 @@ describe('Request Kind', () => {
     await boot();
     await openRequest(COUNTRIES, true);
     const select = await kindPopup();
-    for (const kind of RPC_KINDS) expect(optionLabels(select)).toContain(t(`request-kind-${kind}`));
+    const labels = await listLabels(select);
+    for (const kind of RPC_KINDS) expect(labels).toContain(t(`request-kind-${kind}`));
     await chooseLabel(select, t('request-kind-grpc'));
     await waitFor(() => expect(kindEdits()).toEqual([expect.objectContaining({ id: COUNTRIES, edit: { Kind: 'grpc' } })]));
   });

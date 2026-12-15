@@ -64,11 +64,24 @@ function cmToken(root: ParentNode, text: string): HTMLElement {
 const SECRET_CTX = varsCtx(ID.list, [info('token', 'environment', null, { secret: true }), info('base', 'environment', 'https://b')]);
 
 describe('AC-05.h secret hover', () => {
-  it('ac05_h_codemirror_secret_title_no_value', () => {
-    const v = cmView('{"a":"{{token}}"}', [cmVariables.variableExtensions(SECRET_CTX)]);
+  it('ac05_h_codemirror_secret_title_no_value', async () => {
+    // The card reads the environments: run it inside the booted app.
+    await bootM3b({ envSnapshot: secretWorld() });
+    const doc = '{"a":"{{token}}"}';
+    const v = cmView(doc, [cmVariables.variableExtensions(SECRET_CTX)]);
     const token = cmToken(v.dom, '{{token}}');
     expect(token.getAttribute('data-template-state')).not.toBe('undefined');
-    const title = token.getAttribute('title') ?? '';
+    // Hovering shows the variable card (jsdom has no layout: the pointer is placed by position).
+    const pos = doc.indexOf('token');
+    v.posAtCoords = (() => pos) as typeof v.posAtCoords;
+    v.coordsAtPos = (() => ({ left: 0, right: 0, top: 0, bottom: 0 })) as typeof v.coordsAtPos;
+    token.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: 0, clientY: 0 }));
+    const card = await waitFor(() => {
+      const el = v.dom.querySelector<HTMLElement>('.cm-tooltip [data-testid="var-card"]');
+      if (!el) throw new Error('no variable card');
+      return el;
+    });
+    const title = card.textContent ?? '';
     expect(title).not.toBe('');
     expect(title).not.toContain(tr('en', 'template-undefined', { name: 'token' }));
     expect(messagesIn('en', title, { name: 'token' }).length, `"${title}" carries a translated label`).toBeGreaterThan(0);

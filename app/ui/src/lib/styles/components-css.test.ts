@@ -100,13 +100,32 @@ describe('components.css', () => {
       .at(-1)?.value;
 
   it('draws every selected state in the one selected style: tint, accent text, semibold, no grey pill', () => {
-    for (const on of ['.row.on', '.row.multi', '.tab.on', '.utabs > button.on', '.seg > .on']) {
+    for (const on of ['.row.on', '.row.multi', '.tab.on', '.seg > .on']) {
       expect(effective(on, 'background'), on).toBe('var(--sel-bg)');
       expect(effective(on, 'color'), on).toBe('var(--sel-fg)');
       expect(effective(on, 'font-weight'), on).toBe('var(--fw-semibold)');
     }
-    // A selected section tab also carries the 3:1 selection mark, an inset ring.
-    expect(effective('.utabs > button.on', 'box-shadow')).toBe('var(--sh-sel-mark)');
+  });
+
+  it('draws a selected section tab as the lightest look: accent label over a 3:1 underline, no tint, no ring', () => {
+    expect(effective('.utabs > button.on', 'color')).toBe('var(--sel-fg)');
+    expect(effective('.utabs > button.on', 'font-weight')).toBe('var(--fw-semibold)');
+    expect(effective('.utabs > button.on', 'background')).toBeUndefined();
+    expect(effective('.utabs > button.on', 'box-shadow')).toBeUndefined();
+    expect(effective('.utabs > button.on::after', 'background')).toBe('var(--sel-mark)');
+    expect(effective('.utabs > button.on::after', 'inset-block-end')).toBe('0');
+    expect(effective('.utabs > button.on::after', 'block-size')).toBe('var(--s05)');
+  });
+
+  it('starts folder and request names at one x in the tree; a depth step is the chevron column plus the gap', () => {
+    // Row: [chevron column] gap [icon column] gap name; the indent per depth is `--indent-tree`.
+    const gap = effective('.row', 'gap');
+    expect(gap).toBe('var(--s2)');
+    expect(effective('.side-tree .chevron', 'width')).toBe(`calc(var(--indent-tree) - ${gap})`);
+    // The folder glyph's slot is as wide as the method badge, measured in the badge's font (`ch`).
+    expect(effective('.side-tree .lead', 'width')).toBe(effective('.side-tree .meth', 'width'));
+    expect(effective('.side-tree .lead', 'font-family')).toBe(effective('.meth', 'font-family'));
+    expect(effective('.side-tree .lead', 'font-size')).toBe(effective('.meth', 'font-size'));
   });
 
   it('splits the sidebar section switcher into two equal halves with centred labels', () => {

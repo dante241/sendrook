@@ -282,6 +282,11 @@
   /* Method column of the sidebar tree: the longest label (PATCH, 5 monospace characters) plus a little
      room, so rounding never cuts it into an ellipsis. */
   --w-meth-tree: calc(5ch + 5 * var(--ls-meth) + var(--s05));
+  /* Face of the kind picker at the start of a request line, one width in every editor: the longest
+     label (Socket.IO, 9 monospace characters; OPTIONS has 7) plus the pop-up's paddings, gap and
+     chevron, and room for its border and rounding so it is never cut into an ellipsis. Resolved at the
+     face's font. */
+  --w-kind-face: calc(9ch + var(--s1) * 3.25 + var(--s2) + var(--s4) + var(--s1));
   --row-line: 19px;
 
   /* Motion (at most 200ms) and layering. */

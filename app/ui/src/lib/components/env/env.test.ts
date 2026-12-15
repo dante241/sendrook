@@ -462,6 +462,22 @@ describe('ManageEnvironments', () => {
   });
 });
 
+describe('{{ suggestions in the environment editor', () => {
+  it('typing {{ in a value of dev lists a Globals variable', async () => {
+    const dlg = await manage();
+    const base = await openVariables(dlg, item(dlg, 'dev'), 'base');
+    base.focus();
+    await fireEvent.focus(base);
+    base.value = '{{';
+    base.setSelectionRange(2, 2);
+    await fireEvent.input(base);
+    const list = await find('template-suggest');
+    const labels = byTestId('template-suggest-item', list).map((i) => i.textContent ?? '');
+    expect(labels.some((l) => l.includes('host'))).toBe(true);
+    expect(labels.some((l) => l.includes('token'))).toBe(true);
+  });
+});
+
 // ---------------------------------------------------------------- AC-05 secret variables
 
 describe('AC-05 secret variables in ManageEnvironments', () => {

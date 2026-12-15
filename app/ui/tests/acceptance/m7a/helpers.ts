@@ -5,6 +5,7 @@
 
 import { fireEvent, waitFor } from '@testing-library/svelte';
 import { EditorView } from '@codemirror/view';
+import { choose } from '../../../src/test/picker';
 import { expect } from 'vitest';
 import {
   arg,
@@ -367,9 +368,10 @@ export async function chooseLabel(el: HTMLElement, label: string): Promise<void>
   await fireEvent.change(s, { target: { value: opt.value } });
 }
 
-/** Picks `label` on a pop-up or a segmented control. */
+/** Picks `label` on a pop-up (native, or an app list such as the kind picker) or a segmented control. */
 export async function pick(el: HTMLElement, label: string): Promise<void> {
-  if (el instanceof HTMLSelectElement || el.querySelector('select')) await chooseLabel(el, label);
+  if (el.getAttribute('aria-haspopup') === 'listbox') await choose(el, label);
+  else if (el instanceof HTMLSelectElement || el.querySelector('select')) await chooseLabel(el, label);
   else await fireEvent.click(control(el, label));
 }
 

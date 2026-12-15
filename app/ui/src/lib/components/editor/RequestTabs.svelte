@@ -9,7 +9,7 @@
   // The one row of section tabs of the request pane, labels only (no row counts, so switching requests
   // never moves them); tabs the pane has no room for move into the row's More menu. At the end of the
   // row, past a separator so it never reads as one more tab, the Cookies link, then the code snippet
-  // button. Tabs in `filled` (Body, Scripts, Docs) show a dot when the request has that content, and
+  // button. Tabs in `filled` (Body, Scripts, Docs) show a small ring when the request has that content, and
   // keep its room when it has none. `tabs` replaces the HTTP sections (another request kind's editor).
   let {
     tabs: sections,

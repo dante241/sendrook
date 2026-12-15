@@ -195,8 +195,8 @@
     flex: 1;
     flex-direction: column;
     min-block-size: 0;
-    overflow: auto;
-    padding: 0 calc(var(--s1) * 2.5);
+    overflow-y: scroll;
+    padding: 0 0 0 calc(var(--s1) * 2.5);
   }
   .name {
     min-inline-size: 0;

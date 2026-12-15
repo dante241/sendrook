@@ -348,8 +348,10 @@ describe('ac11_c control key label', () => {
 describe('ac11_d new defaults', () => {
   const first = (id: CommandId) => effectiveBindings({}).get(id)?.[0];
 
-  it('ac11_d_env_switch_is_ctrl_e', () => {
-    expect(first('env-switch')).toMatchObject({ code: 'KeyE', ctrl: true, mod_key: false, alt: false, shift: false });
+  it('ac11_d_env_switch_is_mod_e', () => {
+    const b = first('env-switch');
+    expect(b).toMatchObject({ code: 'KeyE', mod_key: true, alt: false, shift: false });
+    expect(b?.ctrl).toBeFalsy();
   });
 
   const modDefaults: [CommandId, Partial<ShortcutBinding>][] = [

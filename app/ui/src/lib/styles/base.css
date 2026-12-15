@@ -229,7 +229,13 @@ button.subtle:hover:not(:disabled) {
   background-color: color-mix(in oklch, var(--fg-3), transparent 25%);
 }
 /* A side list (sidebar tree, history, settings sections…) scrolls on an element that reaches the panel's
-   edge and holds the list's end padding, so the bar sits on the edge; the pill hugs that edge. */
+   edge, so the bar sits on the edge; the pill hugs that edge. Its column is always there, overflow or not,
+   and is the list's end inset (the owner pads only the start), so rows never change width when the bar comes
+   and goes. WebKit reserves the column only for `overflow-y: scroll` (the owner sets it), Chrome with hidden
+   scroll bars (fidelity captures) only for `scrollbar-gutter`: both, so captures match the app. */
+.edge-scroll {
+  scrollbar-gutter: stable;
+}
 .edge-scroll::-webkit-scrollbar-thumb {
   border-width: var(--s1) var(--s05) var(--s1) calc(var(--s1) + var(--hairline));
 }

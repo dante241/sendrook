@@ -4,7 +4,7 @@
   // Home / End the first / last, and focus follows. With `overflow`, the tabs the bar has no room for
   // move into a More menu after the row (the active tab always stays in the row), so no label is cut.
   // Labels never carry a row count, so switching requests never moves them; a tab that can hold content
-  // keeps the room of its dot whether or not the dot shows.
+  // keeps the room of its content ring whether or not the ring shows.
   import { tick, untrack, type Snippet } from 'svelte';
   import { t } from '../i18n';
   import Icon from './Icon.svelte';
@@ -25,10 +25,10 @@
     controls?: string;
     /** Test id of the count after the label. */
     countTestid?: string;
-    /** The tab holds content: a dot after the label, named for screen readers. A tab that can hold
-     *  content passes `false` when it holds none: the dot's room stays, empty. */
+    /** The tab holds content: a small ring after the label, named for screen readers. A tab that can hold
+     *  content passes `false` when it holds none: the ring's room stays, empty. */
     dot?: boolean;
-    /** Test id of the dot. */
+    /** Test id of the content ring. */
     dotTestid?: string;
   }
 
@@ -183,9 +183,9 @@
         onkeydown={(e) => onkeydown(e, i)}
       >
         {t(tab.labelKey)}{#if tab.count}<span class={['n', tab.countTone]} data-testid={tab.countTestid}>{tab.count}</span
-          >{/if}{#if tab.dot}<span class="dot" data-testid={tab.dotTestid} aria-hidden="true"></span><span class="visually-hidden"
+          >{/if}{#if tab.dot}<span class="has" data-testid={tab.dotTestid} aria-hidden="true"></span><span class="visually-hidden"
             >{' '}{t('editor-tab-has-content')}</span
-          >{:else if tab.dot === false}<span class="dot off" aria-hidden="true"></span>{/if}
+          >{:else if tab.dot === false}<span class="has off" aria-hidden="true"></span>{/if}
       </button>
     {/each}
   </div>
@@ -221,14 +221,16 @@
   button .n.err {
     color: var(--err);
   }
-  .dot {
+  /* Has content: a small hollow ring in a muted colour, a different shape from the unsaved dot of a request tab. */
+  .has {
     flex: none;
+    box-sizing: border-box;
     inline-size: var(--s15);
     block-size: var(--s15);
+    border: calc(var(--s05) * 0.75) solid var(--fg-3);
     border-radius: var(--r-pill);
-    background: var(--accent);
   }
-  .dot.off {
+  .has.off {
     visibility: hidden;
   }
   /* The More button reads as one more tab; its menu drops below it, aligned to its start. */

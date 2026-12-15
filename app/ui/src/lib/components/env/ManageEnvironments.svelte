@@ -16,6 +16,8 @@
   import StatusPill from '../../ui/StatusPill.svelte';
   import Table from '../../ui/Table.svelte';
   import Tag from '../../ui/Tag.svelte';
+  import TemplateSuggest from '../template/TemplateSuggest.svelte';
+  import { envContext } from './env-context';
   import { credentialName, envFilter, envMode, envScope, removeEnvironment } from './env-view';
   import { sortedEnvironments } from './sorted';
 
@@ -47,6 +49,10 @@
       .filter(({ v }) => !query || v.key.toLowerCase().includes(query) || (!v.secret && v.value.toLowerCase().includes(query))),
   );
   const secretScope = $derived<SecretScope>(selected ? { type: 'environment', id: selected.id } : { type: 'globals' });
+  /** The `{{` suggestions of a value: the globals, and the chosen environment's variables over them. */
+  const suggestContext = $derived(envContext($snapshot, selected?.id ?? null));
+  /** The value field being edited; the one suggestion list follows it. */
+  let valueInput = $state<HTMLInputElement>();
 
   let picked = $state<string | null>(null);
   const variable = $derived(picked === null ? undefined : variables.find((v) => v.key === picked));
@@ -317,6 +323,7 @@
                     aria-label={t('env-shared-label', { name: v.key })}
                     spellcheck="false"
                     autocomplete="off"
+                    onfocus={(e) => (valueInput = e.currentTarget)}
                     onchange={(e) => setText(index, 'value', e.currentTarget.value)}
                   />
                 {/if}
@@ -337,6 +344,7 @@
                     aria-label={t('env-local-label', { name: v.key })}
                     spellcheck="false"
                     autocomplete="off"
+                    onfocus={(e) => (valueInput = e.currentTarget)}
                     onchange={(e) => setLocal(v.key, e.currentTarget.value)}
                   />
                 {:else}
@@ -380,6 +388,7 @@
         </tbody>
       </Table>
     </Card>
+    <TemplateSuggest input={valueInput} context={suggestContext} />
 
     <div class="cards">
       {#if variable}

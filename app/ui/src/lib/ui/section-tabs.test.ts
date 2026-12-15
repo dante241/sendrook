@@ -6,6 +6,7 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SectionTabs from './SectionTabs.svelte';
 import { fitTabs } from './section-tabs';
+import { t } from '../i18n';
 
 const KEYS = ['params', 'auth', 'headers', 'body', 'settings', 'docs', 'examples'] as const;
 type Key = (typeof KEYS)[number];
@@ -125,5 +126,26 @@ describe('SectionTabs overflow', () => {
     await fireEvent.keyDown(tab('settings'), { key: 'End' });
     await waitFor(() => expect(document.activeElement).toBe(tab('examples')));
     expect(inRow()).toContain('examples');
+  });
+});
+
+describe('SectionTabs content marker', () => {
+  it('marks a tab holding content with the content ring (class has), not the unsaved dot class, and keeps the room of an empty one', () => {
+    const tabs = [
+      { key: 'params', labelKey: 'editor-tab-params', testid: 't-params' },
+      { key: 'body', labelKey: 'editor-tab-body', testid: 't-body', dot: true, dotTestid: 'has-body' },
+      { key: 'docs', labelKey: 'editor-tab-docs', testid: 't-docs', dot: false, dotTestid: 'has-docs' },
+    ] as const;
+    render(SectionTabs, { tabs, active: 'params', testid: 'row', label: 'Parts' });
+    const ring = document.querySelector<HTMLElement>('[data-testid="has-body"]')!;
+    expect(ring.classList.contains('has')).toBe(true);
+    expect(ring.classList.contains('dot')).toBe(false);
+    expect(ring.getAttribute('aria-hidden')).toBe('true');
+    expect(tab('body').textContent).toContain(t('editor-tab-has-content'));
+    // An empty tab keeps the ring's room (hidden) and says nothing.
+    const room = tab('docs').querySelector<HTMLElement>('.has.off')!;
+    expect(room).not.toBeNull();
+    expect(tab('docs').textContent).not.toContain(t('editor-tab-has-content'));
+    expect(tab('params').querySelector('.has')).toBeNull();
   });
 });

@@ -25,7 +25,7 @@ vi.mock('@tauri-apps/api/menu', () => {
   };
   const PredefinedMenuItem = {
     new: vi.fn(async (opts: { item?: unknown } = {}) => {
-      const sep = { predefined: true, item: opts.item };
+      const sep = { predefined: true, ...opts, close: vi.fn(async () => {}) };
       tauri.separators.push(sep);
       return sep;
     }),
@@ -148,6 +148,14 @@ describe('tauri backend', () => {
     expect(isSeparator(items[1])).toBe(true);
     expect(items[0]).toMatchObject({ id: 'a' });
     expect(items[2]).toMatchObject({ id: 'b' });
+  });
+
+  it('maps an edit command entry to the native predefined item with its label, closed with the menu', async () => {
+    await showContextMenu([{ predefined: 'Paste', label: 'Dán' }], { x: 0, y: 0 });
+    const [paste] = nativeItems(tauri.menus[0]);
+    expect(paste).toMatchObject({ predefined: true, item: 'Paste', text: 'Dán' });
+    disposeContextMenus();
+    expect(paste.close).toHaveBeenCalled();
   });
 
   it('maps a disabled entry to a disabled native item', async () => {

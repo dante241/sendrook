@@ -258,14 +258,14 @@ describe('request editor sub-tabs', () => {
       request(bare),
     ]);
     const labels = () => [...tablist().querySelectorAll<HTMLElement>('[role="tab"]')].map((el) => el.textContent?.trim());
-    const slots = () => [...tablist().querySelectorAll<HTMLElement>('[role="tab"]')].map((el) => el.querySelectorAll('.dot').length);
+    const slots = () => [...tablist().querySelectorAll<HTMLElement>('[role="tab"]')].map((el) => el.querySelectorAll('.has').length);
     await mount(full);
     await waitFor(() => expect(tab('body').querySelector('[data-testid="req-tab-dot"]')).not.toBeNull());
     const fullSlots = slots();
     expect(labels()).not.toContainEqual(expect.stringMatching(/\d/));
     cleanup();
     await mount(bare);
-    // The same labels, and a dot (hidden, keeping its room) wherever the other request showed one.
+    // The same labels, and a content ring (hidden, keeping its room) wherever the other request showed one.
     await waitFor(() => expect(slots()).toEqual(fullSlots));
     expect(tab('body').querySelector('[data-testid="req-tab-dot"]')).toBeNull();
     expect(labels()).not.toContainEqual(expect.stringMatching(/\d/));

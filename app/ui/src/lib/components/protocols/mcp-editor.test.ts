@@ -46,6 +46,7 @@ import {
   tr,
   type Json,
 } from "../../../../tests/acceptance/harness";
+import { choose, faceLabel } from "../../../test/picker";
 import { executeCommand } from "../../commands";
 import { setLang } from "../../i18n";
 import { tabs } from "../../stores/tabs";
@@ -367,6 +368,22 @@ afterEach(() => {
   vi.restoreAllMocks();
   cleanup();
   setLang("en");
+});
+
+describe("request kind", () => {
+  it("the kind pop-up leads the bar on MCP and switches the request back to HTTP", async () => {
+    await boot();
+    const el = await editorOf(FS);
+    const kind = await find("mcp-kind", el);
+    expect(faceLabel(kind)).toBe(tr("en", "request-kind-mcp"));
+    expect(el.querySelector("[data-testid]")).toBe(kind);
+    await choose(kind, tr("en", "request-kind-http"));
+    await waitFor(() =>
+      expect(calls("request_edit")).toContainEqual(
+        expect.objectContaining({ id: FS, edit: { Kind: "http" } }),
+      ),
+    );
+  });
 });
 
 describe("transport", () => {

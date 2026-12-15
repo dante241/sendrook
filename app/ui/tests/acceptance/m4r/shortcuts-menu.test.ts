@@ -32,10 +32,12 @@ const key = (k: string, code: string, mods: KeyboardEventInit = {}) => new Keybo
 const ctrlE = { key: 'e', code: 'KeyE', mod_key: false, alt: false, shift: false, ctrl: true } as never;
 
 describe('shortcuts', () => {
+  // The environment switch is Mod+E (⌘E on macOS, Ctrl+E elsewhere): on a Mac ⌃E stays the text
+  // field's own key.
   it('ac11_b_mac_ctrl_e_differs_from_cmd_e', () => {
     platform(true);
-    expect(commandFor(key('e', 'KeyE', { ctrlKey: true }))).toBe('env-switch');
-    expect(commandFor(key('e', 'KeyE', { metaKey: true }))).not.toBe('env-switch');
+    expect(commandFor(key('e', 'KeyE', { metaKey: true }))).toBe('env-switch');
+    expect(commandFor(key('e', 'KeyE', { ctrlKey: true }))).not.toBe('env-switch');
   });
 
   it('ac11_b_non_mac_ctrl_is_mod', () => {
@@ -56,7 +58,7 @@ describe('shortcuts', () => {
     const b = effectiveBindings({});
     const first = (id: string) => (b.get(id as never) ?? [])[0] as Json;
     const want: [string, Json][] = [
-      ['env-switch', { code: 'KeyE', ctrl: true, mod_key: false, alt: false, shift: false }],
+      ['env-switch', { code: 'KeyE', mod_key: true, alt: false, shift: false }],
       ['duplicate', { code: 'KeyD', mod_key: true, alt: false, shift: false }],
       ['copy-curl', { code: 'KeyC', mod_key: true, alt: false, shift: true }],
       ['request-code', { code: 'KeyC', mod_key: true, alt: true, shift: false }],

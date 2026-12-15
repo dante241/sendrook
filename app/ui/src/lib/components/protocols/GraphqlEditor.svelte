@@ -36,8 +36,8 @@
   import { vars } from '../../stores/vars';
   import { findParent, workspace } from '../../stores/workspace';
   import Button from '../../ui/Button.svelte';
-  import { kindLook } from '../../ui/method';
   import PopUp from '../../ui/PopUp.svelte';
+  import KindPicker from './KindPicker.svelte';
   import SectionTabs from '../../ui/SectionTabs.svelte';
   import Card from '../../ui/Card.svelte';
   import FormRow from '../../ui/FormRow.svelte';
@@ -61,7 +61,6 @@
   type Section = 'query' | 'variables' | 'headers' | 'auth' | 'scripts' | 'settings' | 'docs';
   type GraphqlBody = Extract<Body_Deserialize, { type: 'graphql' }>;
 
-  const REQUEST_KINDS: readonly RequestKind[] = ['http', 'graphql', 'websocket', 'sse', 'grpc', 'mcp', 'socketio', 'mqtt', 'soap'];
   /** Typing settles this long before the text is sent to the draft. */
   const EDIT_DELAY_MS = 300;
   /** From this window width the docs sit in an aside beside the editor; below, behind the Docs tab. */
@@ -83,8 +82,6 @@
   let variablesView: EditorView | null = null;
   /** Folder or collection whose settings are open from the inherited-auth line. */
   let configuring = $state<string | null>(null);
-  /** Bumped to redraw the kind pop-up on GraphQL after another kind was picked from it. */
-  let kindPicks = $state(0);
   let windowWidth = $state(0);
   const docsAside = $derived(windowWidth >= DOCS_ASIDE_MIN_WIDTH);
   /** The field a chosen completion shows in the docs. */
@@ -145,12 +142,6 @@
     })),
   );
 
-  // Short labels (`GQL`), as the method pop-up of an HTTP request shows `GET` (M7A AC-20.g); gRPC and
-  // MCP read their `request-kind-*` strings (M7B T16 spec).
-  const SHORT_KINDS: readonly RequestKind[] = ['graphql', 'websocket', 'sse'];
-  const kindOptions = $derived(
-    REQUEST_KINDS.map((k) => ({ value: k, label: SHORT_KINDS.includes(k) ? kindLook(k, '').short : t(`request-kind-${k}`) })),
-  );
   const operationOptions = $derived.by(() => {
     const named = [...new Map(operations.filter((o) => o.name).map((o) => [o.name, o])).values()];
     const options = named.map((o) => ({ value: o.name, label: `${o.type} ${o.name}`, disabled: false }));
@@ -331,7 +322,7 @@
   }
 
   async function pickKind(kind: RequestKind) {
-    kindPicks++;
+    if (urlEl) onUrlChange(urlEl.value);
     await flush();
     await workspace.setRequestKind(id, kind);
   }
@@ -421,19 +412,7 @@
 
 <section class="graphql" data-testid="graphql-editor" aria-label={t('request-kind-graphql')}>
   <div class="url-row">
-    <span class="kind m-gql">
-      {#key kindPicks}
-        <PopUp
-          testid="graphql-kind"
-          value="graphql"
-          options={kindOptions}
-          size="lg"
-          disabled={!request}
-          aria-label={t('ctx-request-kind')}
-          onchange={(kind) => void pickKind(kind)}
-        />
-      {/key}
-    </span>
+    <KindPicker testid="graphql-kind" kind="graphql" disabled={!request} onkind={pickKind} />
     <span class="fld lg url-field">
       <input
         class="url"
@@ -640,18 +619,6 @@
     gap: var(--s2);
     padding: calc(var(--s1) * 2.5) var(--s3);
     border-bottom: var(--hairline) solid var(--sep);
-  }
-  .kind {
-    display: flex;
-    flex: none;
-    font-family: var(--mono);
-    font-size: var(--fs-mono);
-    font-weight: var(--fw-semibold);
-  }
-  .kind > :global(*) {
-    flex: 1;
-    color: inherit;
-    border-radius: var(--r-inset);
   }
   .url-field {
     position: relative;

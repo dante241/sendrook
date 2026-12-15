@@ -8,6 +8,7 @@
   import { responses } from '../../stores/responses';
   import { tabs, type Tab } from '../../stores/tabs';
   import { findNode, workspace } from '../../stores/workspace';
+  import { requestLabel } from '../../request-label';
   import Icon from '../../ui/Icon.svelte';
   import MethodBadge from '../../ui/MethodBadge.svelte';
   import { detachTab, openInNewWindow } from '../../windows';
@@ -149,6 +150,8 @@
     {#each $tabs.items as tab (tab.id)}
       {@const node = findNode($workspace.tree, tab.requestId)}
       {@const name = node?.name ?? tab.draft?.name ?? tab.requestId}
+      <!-- A request still named like a new one shows its URL path; the tooltip keeps its real name. -->
+      {@const label = node ? requestLabel(node) : name}
       <!-- The draft's method once its editor has loaded it (unsaved changes included), else the saved one. -->
       {@const method = tab.method ?? node?.method}
       {@const conflicted = tab.requestId in $workspace.conflicts}
@@ -231,7 +234,7 @@
           {#if tab.pinned}<Icon name="pin" size={12} label={t('tabs-pinned')} />{/if}
           <!-- A pinned tab shows its pin only; method and name stay for its name and tooltip. -->
           {#if method}<span class:sr={tab.pinned}><MethodBadge {method} kind={node?.request_kind ?? 'http'} testid="tab-method" /></span>{/if}
-          <span class="t" class:sr={tab.pinned}>{name}</span>
+          <span class="t" class:sr={tab.pinned}>{label}</span>
           {#if tab.dirty}<span class="dot" role="img" aria-label={t('tabs-unsaved')} data-testid="tab-dirty"></span>{/if}
         </div>
         {#if conflicted}

@@ -49,6 +49,7 @@
   import { flattenRequests } from './lib/palette-search';
   import { bindingLabel, bindShortcuts, effectiveBindings, isMac, type Overrides } from './lib/shortcuts';
   import { console as consolePanel } from './lib/stores/console';
+  import { draftKinds } from './lib/stores/draft-kinds';
   import { env } from './lib/stores/env';
   import { followGit, loadGit, resetGit } from './lib/stores/git';
   import { clampRatio, layout, MAX_RATIO, MIN_RATIO } from './lib/stores/layout';
@@ -203,10 +204,12 @@
     return $tabs.items.find((t) => t.id === tab)?.requestId ?? '';
   }
 
-  /** Per pane, the request on show and the draft it opened with. A switch keeps the previous request on
-   *  show until the next one's draft has loaded, so the pane changes in one frame: no empty editor (blank
-   *  URL bar, no section tabs) is painted in between. */
-  let onShow = $state<Partial<Record<Pane, { tab: string; requestId: string; draft: RequestDraft_Serialize | null }>>>({});
+  /** Per pane, the request on show and the draft it opened with (read after draft-kind stamp `at`). A
+   *  switch keeps the previous request on show until the next one's draft has loaded, so the pane changes
+   *  in one frame: no empty editor (blank URL bar, no section tabs) is painted in between. */
+  let onShow = $state<
+    Partial<Record<Pane, { tab: string; requestId: string; draft: RequestDraft_Serialize | null; at: number }>>
+  >({});
   /** Per pane, the draft load of the request about to be shown, and which one it is. */
   const showing: Partial<Record<Pane, { key: string; done: Promise<void> }>> = {};
   $effect(() => {
@@ -221,6 +224,7 @@
         continue;
       }
       if (showing[pane]?.key === key) continue;
+      const at = draftKinds.stamp();
       const done = ipc
         .call('request_get', { id: requestId })
         // No draft (the request is gone): the editor loads it itself and reports why.
@@ -228,7 +232,7 @@
         .then((draft) => {
           if (showing[pane]?.key !== key) return;
           delete showing[pane];
-          onShow[pane] = { tab, requestId, draft };
+          onShow[pane] = { tab, requestId, draft, at };
         });
       showing[pane] = { key, done };
     }
@@ -922,16 +926,23 @@
         <!-- The inspector toggle hides the response pane of every request pane in the window. -->
         {@const kind = kindOf(requestId)}
         <!-- MQTT falls to the realtime editor. -->
+        <!-- An editor swapped in by a kind change starts from the draft that change left, not the one the
+             pane opened with (read as each editor mounts). -->
         {#if kind === 'http'}
           <RequestEditor
             id={requestId}
-            initial={shown.draft}
+            initial={draftKinds.newer(requestId, shown.at) ?? shown.draft}
             onopenexample={(example) => openExample(tab, example)}
             response={$inspector ? response : undefined}
           />
         {:else}
           {#await kind === 'graphql' ? loadGraphqlEditor() : kind === 'grpc' ? loadGrpcEditor() : kind === 'mcp' ? loadMcpEditor() : kind === 'soap' ? loadSoapEditor() : loadRealtimeEditor() then Editor}
-            <Editor id={requestId} tabId={tab} initial={shown.draft} response={$inspector ? response : undefined} />
+            <Editor
+              id={requestId}
+              tabId={tab}
+              initial={draftKinds.newer(requestId, shown.at) ?? shown.draft}
+              response={$inspector ? response : undefined}
+            />
           {/await}
         {/if}
       {/key}

@@ -1,13 +1,14 @@
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { get } from 'svelte/store';
 import type { Component } from 'svelte';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { calls, mockCommands } from '../../../test/ipc-mock';
 import type { Body_Serialize, TemplateField, TemplateIssue, VariableContext } from '../../bindings';
 import { setLang, t } from '../../i18n';
 import { notify } from '../../stores/notify';
 import { env } from '../../stores/env';
 import { tabs } from '../../stores/tabs';
+import { setMenuBackend, type MenuEntry } from '../../native-menu';
 import BodyEditor from '../body/BodyEditor.svelte';
 import TemplateOverlay from './TemplateOverlay.svelte';
 
@@ -33,6 +34,14 @@ const CTX: VariableContext = {
   requests: ['Login'],
   issues: [],
 };
+
+// The variable card reads the environments; describes that need more mock their own world.
+beforeEach(() => {
+  mockCommands({
+    env_list: () => ({ environments: [], globals: [], active: null, revision: 1, local: {} }),
+    vars_context: () => CTX,
+  });
+});
 
 afterEach(() => {
   cleanup();
@@ -66,6 +75,16 @@ function fixedParts(id: string): string[] {
   const parts = text.split(/\{[^}]*\}/).map((part) => part.trim()).filter(Boolean);
   expect(parts.length, `fixed wording of ${id}`).toBeGreaterThan(0);
   return parts;
+}
+
+/** The variable card opened by resting the pointer on token span `el`. */
+async function hoverCard(el: HTMLElement): Promise<HTMLElement> {
+  await fireEvent.pointerEnter(el);
+  return waitFor(() => {
+    const card = document.querySelector<HTMLElement>('[data-testid="var-card"]');
+    expect(card, 'variable card').not.toBeNull();
+    return card!;
+  });
 }
 
 /** What assistive tech reads as the span's description: `title` plus `aria-describedby` targets. */
@@ -118,15 +137,17 @@ describe('AC-09.g token text alternatives and hover', () => {
     for (const part of fixedParts('template-undefined')) expect(text).toContain(part);
   });
 
-  it('hovering a regular variable shows its value', () => {
+  it('hovering a regular variable shows its value in the card, not a native tooltip', async () => {
     const root = overlay('{{known}}');
-    expect(span(root, 'known').getAttribute('title')).toBe('K-value');
+    expect(span(root, 'known').getAttribute('title')).toBeNull();
+    const card = await hoverCard(span(root, 'known'));
+    expect((card.querySelector('[data-testid="var-card-value-input"]') as HTMLInputElement).value).toBe('K-value');
   });
 
-  it('hovering a prompt variable shows the translated prompt hint', () => {
+  it('hovering a prompt variable shows the translated prompt hint', async () => {
     const root = overlay('{{pw}}');
-    const title = span(root, 'pw').getAttribute('title') ?? '';
-    for (const part of fixedParts('template-prompt-hint')) expect(title).toContain(part);
+    const text = (await hoverCard(span(root, 'pw'))).textContent ?? '';
+    for (const part of fixedParts('template-prompt-hint')) expect(text).toContain(part);
   });
 
   it('process.env tokens never show a value', () => {
@@ -144,7 +165,7 @@ describe('AC-09.g token text alternatives and hover', () => {
     render(TemplateOverlay, { target: field, props: { value: '{{a}} {{b}}', context: CTX } });
     await waitFor(() => expect(url.getAttribute('aria-describedby')).toBeTruthy());
     const target = document.getElementById(url.getAttribute('aria-describedby')!)!;
-    const titles = ['a', 'b'].map((name) => span(field, name).getAttribute('title'));
+    const titles = ['a', 'b'].map((name) => description(span(field, name)).trim());
     expect([...target.children].map((el) => el.textContent)).toEqual(titles);
     expect(target.textContent).not.toContain('. ');
   });
@@ -257,7 +278,7 @@ describe('AC-09.c template overlay follows the engine warnings (ctx.issues)', ()
     ]) {
       const s = span(container, name);
       expect(s.dataset.templateState, name).toBe('undefined');
-      for (const part of fixedParts(code)) expect(s.title, name).toContain(part);
+      for (const part of fixedParts(code)) expect(description(s), name).toContain(part);
     }
   });
 
@@ -272,7 +293,7 @@ describe('AC-09.c template overlay follows the engine warnings (ctx.issues)', ()
   it('a malformed response(...) reference is a problem', () => {
     const s = span(overlay('{{response("Login").token}}'), 'response');
     expect(s.dataset.templateState).toBe('undefined');
-    for (const part of fixedParts('template-invalid_response')) expect(s.title).toContain(part);
+    for (const part of fixedParts('template-invalid_response')) expect(description(s)).toContain(part);
   });
 });
 
@@ -559,5 +580,113 @@ describe('AC-21.e leak-fix quick fix', () => {
       expect(get(notify.errors).some((x) => x.error.code === 'secret.name_taken')).toBe(true),
     );
     expect(onapplied).not.toHaveBeenCalled();
+  });
+});
+
+describe('variable card in templated inputs', () => {
+  const ENV_DEV = '01HXTPLOVR00000000000ENV1';
+  const ENV_CTX: VariableContext = {
+    ...CTX,
+    variables: [...CTX.variables, { name: 'host', layer: 'environment', value: 'api.dev', prompt: false, secret: false }],
+  };
+
+  async function envWorld(variables: Array<{ key: string; value: string }> = [{ key: 'host', value: 'api.dev' }]) {
+    let snap = {
+      environments: [{ id: ENV_DEV, name: 'dev', color: 'amber', variables }],
+      globals: [],
+      active: ENV_DEV,
+      revision: 2,
+      local: {},
+    };
+    mockCommands({
+      env_list: () => snap,
+      env_save: (a: any) => (snap = { ...snap, revision: snap.revision + 1, environments: [a.environment] }),
+      vars_context: () => ENV_CTX,
+    });
+    await env.load();
+  }
+
+  /** A native input holding `value` with its overlay beside it, as the URL bar draws them. */
+  function field(value: string): HTMLInputElement {
+    const box = document.createElement('div');
+    document.body.append(box);
+    const url = document.createElement('input');
+    url.value = value;
+    box.append(url);
+    render(TemplateOverlay, { target: box, props: { value, context: ENV_CTX, field: { type: 'url' } } });
+    return url;
+  }
+
+  afterEach(() => setMenuBackend(null));
+
+  it('hovering an environment token shows its value and the environment name', async () => {
+    await envWorld();
+    const url = field('https://{{host}}/x');
+    const card = await hoverCard(span(url.parentElement!, 'host'));
+    expect((card.querySelector('[data-testid="var-card-value-input"]') as HTMLInputElement).value).toBe('api.dev');
+    expect(card.querySelector('[data-testid="var-card-source"]')?.textContent).toContain('dev');
+  });
+
+  it('the card closes on Escape and stays open while the pointer is in it', async () => {
+    await envWorld();
+    const url = field('{{host}}');
+    const token = span(url.parentElement!, 'host');
+    const card = await hoverCard(token);
+    await fireEvent.pointerLeave(token);
+    await fireEvent.pointerEnter(card.parentElement!);
+    await new Promise((r) => setTimeout(r, 300));
+    expect(document.querySelector('[data-testid="var-card"]')).not.toBeNull();
+    await fireEvent.keyDown(card, { key: 'Escape' });
+    await waitFor(() => expect(document.querySelector('[data-testid="var-card"]')).toBeNull());
+  });
+
+  it('editing the value in the card and pressing Enter saves it into the environment', async () => {
+    await envWorld();
+    const url = field('{{host}}');
+    const card = await hoverCard(span(url.parentElement!, 'host'));
+    const input = card.querySelector('[data-testid="var-card-value-input"]') as HTMLInputElement;
+    await fireEvent.input(input, { target: { value: 'api.prod' } });
+    await fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(calls('env_save')).toHaveLength(1));
+    expect((calls('env_save')[0] as any).environment.variables).toEqual([{ key: 'host', value: 'api.prod' }]);
+  });
+
+  it('selected text → right-click → Add to Environment… → the input holds {{name}} and the variable is saved', async () => {
+    await envWorld();
+    const menus: MenuEntry[][] = [];
+    setMenuBackend(async (items) => void menus.push(items));
+    const url = field('https://api.x/users?team=core');
+    const typed: string[] = [];
+    url.addEventListener('input', () => typed.push(url.value));
+    const start = url.value.indexOf('core');
+    url.focus();
+    url.setSelectionRange(start, start + 4);
+    await fireEvent.contextMenu(url);
+    const add = menus[0]?.find((e) => 'id' in e && e.id === 'var-card-add');
+    expect(add && 'action' in add, 'Add to Environment… item').toBe(true);
+    // The webview menu it replaces keeps its edit commands, run by the system on the focused input.
+    expect(menus[0].flatMap((e) => ('predefined' in e ? [e.predefined] : []))).toEqual(['Cut', 'Copy', 'Paste', 'SelectAll']);
+    if (add && 'action' in add) await add.action();
+    const name = await waitFor(() => {
+      const el = document.querySelector<HTMLInputElement>('[data-testid="var-card-name"]');
+      expect(el).not.toBeNull();
+      return el!;
+    });
+    expect(document.querySelector('[data-testid="var-card-preview"]')?.textContent).toBe('core');
+    await fireEvent.input(name, { target: { value: 'team' } });
+    await fireEvent.click(document.querySelector('[data-testid="var-card-add"]')!);
+    await waitFor(() => expect(url.value).toBe('https://api.x/users?team={{team}}'));
+    expect(typed).toEqual(['https://api.x/users?team={{team}}']);
+    expect((calls('env_save')[0] as any).environment.variables).toContainEqual({ key: 'team', value: 'core' });
+  });
+
+  it('a selection holding a token keeps the webview menu', async () => {
+    await envWorld();
+    const menus: MenuEntry[][] = [];
+    setMenuBackend(async (items) => void menus.push(items));
+    const url = field('{{host}}/x');
+    url.setSelectionRange(0, 8);
+    await fireEvent.contextMenu(url);
+    expect(menus).toHaveLength(0);
   });
 });

@@ -1,6 +1,6 @@
 <script lang="ts">
   // The window's status bar: the workspace switcher (with its tile colour), the active environment pop-up tinted by
-  // its colour, the proxy in use with a state dot, the one-line status message, then the pane
+  // its colour with the variables peek button after it, the proxy in use with a state dot, the one-line status message, then the pane
   // orientation and console toggles; the console toggle counts the errors and warnings not seen yet.
   import type { NetworkSettings_Serialize } from '../../bindings';
   import { ariaKeyshortcuts, bindingLabel, effectiveBindings } from '../../shortcuts';
@@ -14,6 +14,7 @@
   import Button from '../../ui/Button.svelte';
   import Icon from '../../ui/Icon.svelte';
   import StatusMessage from '../../ui/StatusMessage.svelte';
+  import EnvPeek from '../env/EnvPeek.svelte';
   import { sortedEnvironments } from '../env/sorted';
   import WorkspaceSwitcher from '../workspace/WorkspaceSwitcher.svelte';
 
@@ -21,6 +22,14 @@
   const environments = $derived(sortedEnvironments($snapshot?.environments ?? [], currentLang()));
   const active = $derived(environments.find((e) => e.id === $snapshot?.active) ?? null);
   const envName = $derived(active?.name ?? t('status-env-none'));
+
+  let peekOpen = $state(false);
+  let peekHead = $state<HTMLElement>();
+  const peekButton = () => peekHead?.querySelector<HTMLButtonElement>('[data-testid="env-peek-button"]') ?? undefined;
+  function closePeek(refocus: boolean) {
+    peekOpen = false;
+    if (refocus) peekButton()?.focus();
+  }
 
   async function chooseEnv(e: Event & { currentTarget: HTMLSelectElement }) {
     const select = e.currentTarget;
@@ -102,6 +111,19 @@
       {/each}
     </select>
   </span>
+  <span class="peek-head" data-testid="status-env-peek" bind:this={peekHead}>
+    <Button
+      variant="icon"
+      size="sm"
+      testid="env-peek-button"
+      title={t('env-peek-show')}
+      aria-haspopup="dialog"
+      aria-expanded={peekOpen}
+      disabled={!$snapshot}
+      onclick={() => (peekOpen ? closePeek(false) : (peekOpen = true))}><Icon name="eye" size={13} /></Button
+    >
+    {#if peekOpen}<EnvPeek anchor={peekButton()} onclose={closePeek} />{/if}
+  </span>
   <span aria-hidden="true">·</span>
   <span class="proxy" data-testid="status-proxy" data-proxy-color={proxyColor} title={$settings?.network?.proxy_url ?? proxy}>
     <span class={['dotc', `env-${proxyColor}`]} data-testid="status-proxy-dot" aria-hidden="true"></span>
@@ -157,6 +179,12 @@
   .env {
     min-inline-size: 0;
     max-inline-size: calc(var(--s8) * 6);
+  }
+  .peek-head {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex: none;
   }
   .face {
     overflow: hidden;

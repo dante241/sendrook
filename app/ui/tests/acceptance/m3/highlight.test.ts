@@ -254,7 +254,16 @@ describe('AC-09.g not colour only', () => {
     await editorWith({ url }, world);
     const nope = await templateSpan('{{nope}}');
     expect(describedText(nope)).toContain(tr('en', 'template-undefined', { name: 'nope' }));
-    expect((await templateSpan('{{base}}')).getAttribute('title')).toBe('https://b');
+    const base = await templateSpan('{{base}}');
+    expect(base.getAttribute('title')).toBeNull();
+    await fireEvent.pointerEnter(base);
+    const card = await waitFor(() => {
+      const el = one('var-card');
+      if (!el) throw new Error('no variable card');
+      return el;
+    });
+    const shown = card.querySelector<HTMLInputElement>('[data-testid="var-card-value-input"]')?.value ?? card.textContent;
+    expect(shown).toContain('https://b');
     expect(describedText(await templateSpan('{{otp}}'))).toContain(tr('en', 'template-prompt-hint', { name: 'otp' }));
     const env = await templateSpan('{{process.env.HOME}}');
     expect(describedText(env)).not.toContain('/Users/secret');

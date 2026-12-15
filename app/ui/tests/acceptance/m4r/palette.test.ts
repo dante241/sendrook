@@ -1,5 +1,5 @@
 // Command palette: requests + commands with key labels, `>` and `@` modes, environment pick,
-// Mod+Enter to open and send, ⌃E opening the `@` mode, no results; and the shortcut sheet
+// Mod+Enter to open and send, Mod+E opening the `@` mode, no results; and the shortcut sheet
 // filter, two columns and Customize link (AC-23).
 //
 // | Clause  | Tests |
@@ -75,9 +75,9 @@ describe('palette', () => {
     expect(lastArg('request_send', 'id')).toBe(ID.list);
   });
 
-  it('ac23_d_ctrl_e_opens_environment_mode', async () => {
+  it('ac23_d_mod_e_opens_environment_mode', async () => {
     await bootShop();
-    await fireEvent.keyDown(document.body, { key: 'e', code: 'KeyE', ctrlKey: true, bubbles: true });
+    await fireEvent.keyDown(document.body, { key: 'e', code: 'KeyE', metaKey: MAC, ctrlKey: !MAC, bubbles: true });
     const input = (await find('palette-input')) as HTMLInputElement;
     await waitFor(() => expect(input.value).toBe('@'));
     await waitFor(() => expect(kinds()).toEqual(['env']));
@@ -106,7 +106,7 @@ describe('shortcut sheet', () => {
     await settle(60);
     const label = tr('en', 'palette-cmd-env-switch');
     await waitFor(() => expect(text(sheet)).toContain(label));
-    expect(text(sheet)).toContain(MAC ? '⌃E' : 'Ctrl+E');
+    expect(text(sheet)).toContain(MAC ? '⌘E' : 'Ctrl+E');
     for (const other of ['send', 'save', 'palette', 'toggle-sidebar']) expect(text(sheet)).not.toContain(tr('en', `shortcuts-cmd-${other}`));
 
     const css = uiSources('src', /\.(svelte|css)$/).map(([, s]) => s).join('\n');

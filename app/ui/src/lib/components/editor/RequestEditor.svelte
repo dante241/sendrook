@@ -35,13 +35,12 @@
   import AutoHeaders from './AutoHeaders.svelte';
   import Kbd from '../../ui/Kbd.svelte';
   import { METHODS, methodLook } from '../../ui/method';
-  import PopUp from '../../ui/PopUp.svelte';
+  import KindPicker from '../protocols/KindPicker.svelte';
   import Table from '../../ui/Table.svelte';
   import TextField from '../../ui/TextField.svelte';
   import RequestSettings from '../request-settings/RequestSettings.svelte';
   import LeakFix from '../template/LeakFix.svelte';
   import TemplateOverlay from '../template/TemplateOverlay.svelte';
-  import TemplateSuggest from '../template/TemplateSuggest.svelte';
   import { LEAK_CODE } from '../../cm/variables';
   import { vars } from '../../stores/vars';
   import InheritedHeaders from './InheritedHeaders.svelte';
@@ -81,10 +80,6 @@
 
   /** Value of the method pop-up option that opens the field for any other method. */
   const CUSTOM = '__custom__';
-  /** The disabled line between the methods and the request kinds, and the prefix of a kind's value. */
-  const RULE = '__rule__';
-  const KIND = 'kind:';
-  const REQUEST_KINDS: readonly RequestKind[] = ['http', 'graphql', 'websocket', 'sse', 'grpc', 'mcp', 'socketio', 'mqtt', 'soap'];
 
   let request = $state<Request_Serialize | null>(null);
   let auto = $state<AutoHeader_Serialize[]>([]);
@@ -160,15 +155,8 @@
     // A method outside the standard list is shown as a temporary option of its own.
     ...(method && !standard ? [{ value: method, label: method }] : []),
     { value: CUSTOM, label: t('editor-method-custom') },
-    // After a rule, the request kinds: choosing one switches this request to that kind.
-    { value: RULE, label: '', disabled: true },
-    ...REQUEST_KINDS.map((k) => ({ value: `${KIND}${k}`, label: t(`request-kind-${k}`) })),
   ]);
-  /** Bumped to redraw the pop-up on the method after a kind was picked from it. */
-  let methodPicks = $state(0);
   const methodChoice = $derived(customOpen ? CUSTOM : method);
-  /** The method's colour class, as on its badge. */
-  const methodClass = $derived(methodLook(method).cls);
   const showCustom = $derived(customOpen || (method !== '' && !standard));
   let root = $state<HTMLElement>();
 
@@ -367,12 +355,14 @@
     void edit({ Method: next }).then(() => (sentMethod = ''));
   }
 
+  /** Hands the engine what is typed, then switches the request to `kind`. */
+  async function switchKind(kind: RequestKind) {
+    if (urlEl) onUrlChange(urlEl.value);
+    await queue;
+    await workspace.setRequestKind(id, kind);
+  }
+
   async function pickMethod(value: string) {
-    if (value.startsWith(KIND)) {
-      methodPicks++;
-      await workspace.setRequestKind(id, value.slice(KIND.length) as RequestKind);
-      return;
-    }
     if (value === CUSTOM) {
       customOpen = true;
       await tick();
@@ -413,19 +403,15 @@
 
 <div class="editor" data-testid="request-editor" bind:this={root}>
   <div class="url-row" data-testid="url-bar">
-    <span class={['method', methodClass]}>
-      {#key methodPicks}
-        <PopUp
-          testid="method-select"
-          value={methodChoice}
-          options={methodOptions}
-          size="lg"
-          disabled={!request}
-          aria-label={t('editor-method')}
-          onchange={(value) => void pickMethod(value)}
-        />
-      {/key}
-    </span>
+    <KindPicker
+      testid="method-select"
+      kind="http"
+      methods={methodOptions}
+      method={methodChoice}
+      disabled={!request}
+      onmethod={(value) => void pickMethod(value)}
+      onkind={switchKind}
+    />
     {#if showCustom}
       <span class="custom">
         <TextField
@@ -460,7 +446,6 @@
         onchange={(e) => onUrlChange(e.currentTarget.value)}
       />
       {#if context}<TemplateOverlay value={typedUrl ?? shownUrl} {context} field={{ type: 'url' }} draw />{/if}
-      <TemplateSuggest input={urlEl} {context} />
     </span>
     <Button testid="save-button" size="lg" disabled={!request || !dirty} onclick={(e) => press(e, 'save')}>
       {t('editor-save')}{#if saveKeys}<Kbd>{saveKeys}</Kbd>{/if}
@@ -665,21 +650,6 @@
     gap: var(--s2);
     padding: calc(var(--s1) * 2.5) var(--s3);
     border-bottom: var(--hairline) solid var(--sep);
-  }
-  /* One width for every method, so the URL field never moves when the method changes. */
-  .method {
-    display: flex;
-    flex: none;
-    inline-size: calc(var(--s1) * 23);
-    font-family: var(--mono);
-    font-size: var(--fs-mono);
-    font-weight: var(--fw-semibold);
-  }
-  /* The pop-up shows the method in its colour, in a rounded rectangle like the URL field. */
-  .method > :global(*) {
-    flex: 1;
-    color: inherit;
-    border-radius: var(--r-inset);
   }
   .custom {
     display: flex;

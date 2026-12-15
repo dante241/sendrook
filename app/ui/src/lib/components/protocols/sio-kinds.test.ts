@@ -20,6 +20,7 @@ import {
   tabs as tabEls,
   type Json,
 } from '../../../../tests/acceptance/harness';
+import { choose as chooseLabel, kindFace } from '../../../test/picker';
 import { COMMAND_IDS, executeCommand } from '../../commands';
 import { setLang, t } from '../../i18n';
 import type { MenuEntry } from '../../native-menu';
@@ -112,27 +113,9 @@ function kindEdits(): Json[] {
   return (calls('request_edit') as Json[]).filter((a) => a.edit && 'Kind' in a.edit);
 }
 
-const optionLabels = (select: HTMLSelectElement) => Array.from(select.options).map((o) => o.textContent?.trim() ?? '');
-
-/** The pop-up in the request pane that offers the Socket.IO kind (by its `request-kind-socketio` label). */
-function kindPopup(): Promise<HTMLSelectElement> {
-  return waitFor(
-    () => {
-      const selects = Array.from(document.querySelectorAll<HTMLSelectElement>('[data-testid="request-pane"] select'));
-      return (
-        selects.find((s) => optionLabels(s).includes(t('request-kind-socketio'))) ??
-        Promise.reject(new Error('no kind pop-up offers Socket.IO'))
-      );
-    },
-    { timeout: 3000 },
-  );
-}
-
-async function chooseLabel(select: HTMLSelectElement, label: string) {
-  const option = Array.from(select.options).find((o) => o.textContent?.trim() === label);
-  if (!option) throw new Error(`no option ${label}`);
-  select.value = option.value;
-  await fireEvent.change(select, { target: { value: option.value } });
+/** The kind picker of the request pane. */
+function kindPopup(): Promise<HTMLButtonElement> {
+  return waitFor(() => kindFace(), { timeout: 3000 });
 }
 
 /** Waits until the realtime editor shows inside the request pane. */

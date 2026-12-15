@@ -15,6 +15,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { calls, menuIds, menuItem, menus, openMenu, press, reveal, row, tabIds, type MenuItem } from '../harness';
 import { query, openPalette, runFromPalette, waitOption } from '../m2/helpers';
 import { load } from '../m4r/helpers';
+import { faceLabel, listLabels, listRows } from '../../../src/test/picker';
 import {
   P,
   arg,
@@ -216,15 +217,14 @@ describe('AC-20 creating and changing kinds', () => {
     await bootProto();
     await openRequest(P.getJson, true);
     const method = await find('method-select');
-    const select = method instanceof HTMLSelectElement ? method : method.querySelector('select')!;
-    const enabled = Array.from(select.options).filter((o) => !o.disabled).map((o) => text(o));
-    expect(enabled.slice(-KINDS.length)).toEqual(KINDS.map(kindLabel));
-    expect(enabled).toContain('GET');
-    await pick(method, kindLabel('http'));
-    await settle(60);
-    expect(kindEdits()).toHaveLength(0);
-    // The editor rebuilds on a pick, so the pop-up is looked up again.
-    await pick(await find('method-select'), kindLabel('graphql'));
+    // The methods, then every kind under "Change request type", HTTP (the current kind) marked.
+    const rows = await listRows(method);
+    expect(rows.slice(-KINDS.length - 1)).toEqual([
+      `# ${tr('en', 'request-kind-picker-change')}`,
+      ...KINDS.map((k) => `${k === 'http' ? '✓ ' : ''}${kindLabel(k)}`),
+    ]);
+    expect(rows).toContain('✓ GET');
+    await pick(method, kindLabel('graphql'));
     await waitFor(() => expect(kindEdits()).toHaveLength(1));
     expect(kindEdits()[0]).toEqual({ id: P.getJson, edit: { Kind: 'graphql' } });
 
@@ -239,15 +239,14 @@ describe('AC-20 creating and changing kinds', () => {
   it('ac20_g_graphql_kind_pop_up_changes_the_kind_except_to_itself', async () => {
     await bootProto();
     await openRequest(P.countries, true);
-    // The pop-up reads `GQL ▾` (AC-20.g): it lists the kinds by their short labels.
-    const short = ['HTTP', 'GQL', 'WS', 'SSE'];
+    // The face reads `GQL ▾` (AC-20.g); the list names every kind in full.
     const kind = await find('graphql-kind');
-    expect(optionTexts(kind).filter((t) => short.includes(t))).toEqual(short);
-    await pick(kind, 'GQL');
+    expect(faceLabel(kind)).toBe('GQL');
+    expect(await listLabels(kind)).toEqual(KINDS.map(kindLabel));
+    await pick(kind, kindLabel('graphql'));
     await settle(60);
     expect(kindEdits()).toHaveLength(0);
-    // The editor rebuilds on a pick, so the pop-up is looked up again.
-    await pick(await find('graphql-kind'), 'WS');
+    await pick(await find('graphql-kind'), kindLabel('websocket'));
     await waitFor(() => expect(kindEdits()).toHaveLength(1));
     expect(kindEdits()[0]).toEqual({ id: P.countries, edit: { Kind: 'websocket' } });
   });

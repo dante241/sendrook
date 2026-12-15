@@ -104,7 +104,7 @@ describe('cheat sheet', () => {
     expect(split).toEqual(['tab-1', 'tab-2', 'tab-3', 'tab-4', 'tab-5', 'tab-6', 'tab-7', 'tab-8', 'tab-9']);
   });
 
-  it('ac23_f the groups sit in two columns, and "env" leaves only Switch Environment on ⌃E', async () => {
+  it('ac23_f the groups sit in two columns, and "env" leaves only Switch Environment on Mod+E', async () => {
     render(CheatSheet, { props: { onclose: () => {} } });
     await waitFor(() => expect(filterInput()).not.toBeNull());
     const cols = Array.from(cheatsheet()!.querySelectorAll('.cols > .col'));

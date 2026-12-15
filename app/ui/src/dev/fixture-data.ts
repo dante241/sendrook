@@ -1531,7 +1531,14 @@ export function fixtureIpc(data: FixtureData): FixtureHandlers {
     settings_explain: () => explain,
     settings_set_level: () => explain,
     request_get: (a) => draft(a.id),
-    request_edit: (a) => draft(a.id),
+    // Kind and method edits apply (a kind switch keeps the other fields, as the engine does), so the
+    // pickers show what was picked.
+    request_edit: (a) => {
+      const edit = a.edit as { Kind?: string; Method?: string } | undefined;
+      const patch = { ...(edit?.Kind ? { kind: edit.Kind } : {}), ...(edit?.Method ? { method: edit.Method } : {}) };
+      if (data.requests[a.id] && Object.keys(patch).length) data.requests[a.id] = { ...data.requests[a.id], ...patch } as (typeof data.requests)[string];
+      return draft(a.id);
+    },
     request_save: (a) => draft(a.id),
     request_discard: (a) => draft(a.id),
     request_resolve_conflict: (a) => draft(a.id),

@@ -1,6 +1,6 @@
 <script lang="ts">
-  // The request pane of an MCP request. The bar: the transport (stdio or Streamable HTTP) with its command
-  // or URL (cut with `…`, the full text as its title), Connect or Restart and Disconnect, the status pill
+  // The request pane of an MCP request. The bar: the kind pop-up, the transport (stdio or Streamable HTTP)
+  // with its command or URL (cut with `…`, the full text as its title), Connect or Restart and Disconnect, the status pill
   // and the Tools / Resources / Prompts switch with each count. Under it three columns: the entries of the
   // picked kind with a filter (folds into a button below 1285 px), the picked entry's form, its Call and
   // the Result, and the JSON-RPC log with its message count. A tool the server marks destructive asks
@@ -16,6 +16,7 @@
     McpTransport_Serialize,
     RequestDraft_Serialize,
     RequestEdit_Deserialize,
+    RequestKind,
     Request_Serialize,
   } from '../../bindings';
   import { t } from '../../i18n';
@@ -23,6 +24,7 @@
   import { call, connect, disconnect, mcpSessions } from '../../stores/mcp';
   import { notify } from '../../stores/notify';
   import { tabs } from '../../stores/tabs';
+  import { workspace } from '../../stores/workspace';
   import { sendWithTrust } from '../../trust';
   import Alert from '../../ui/Alert.svelte';
   import Button from '../../ui/Button.svelte';
@@ -32,6 +34,7 @@
   import StatusPill from '../../ui/StatusPill.svelte';
   import { jsonParts } from '../docs/docs-view';
   import { holdEdits } from '../editor/pending';
+  import KindPicker from './KindPicker.svelte';
   import MessageLog from './MessageLog.svelte';
   import SchemaForm from './SchemaForm.svelte';
   import type { ProtocolEditorProps } from './index';
@@ -168,6 +171,12 @@
     const url = urlEl?.value.trim();
     if (request && url !== undefined && url !== request.url) void edit({ Url: url });
   }
+  async function pickRequestKind(next: RequestKind) {
+    commitCommand();
+    commitUrl();
+    await queue;
+    await workspace.setRequestKind(id, next);
+  }
   $effect(() =>
     holdEdits(() => {
       commitCommand();
@@ -243,6 +252,7 @@
 
 <section class="mcp" data-testid="mcp-editor" data-request-id={id} aria-label={t('request-kind-mcp')}>
   <div class="bar-row">
+    <KindPicker testid="mcp-kind" kind="mcp" disabled={!request} onkind={pickRequestKind} />
     <Segmented options={TRANSPORTS} value={transport.type} size="lg" label={t('mcp-transport')} testid="mcp-transport" onchange={pickTransport} />
     <span class="fld lg target">
       {#if transport.type === 'stdio'}
@@ -387,7 +397,7 @@
     flex: 1;
     min-block-size: 0;
   }
-  /* Transport, command or URL, the session buttons, the status and the kinds on one line that wraps. */
+  /* Request kind, transport, command or URL, the session buttons, the status and the kinds on one line that wraps. */
   .bar-row {
     display: flex;
     flex-wrap: wrap;

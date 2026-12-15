@@ -139,7 +139,7 @@
   .rows {
     flex: 1;
     min-block-size: 0;
-    /* The end padding is inside the list's scroller (`VirtualList` `edge`), so its bar sits on the sidebar's edge. */
+    /* The end inset is the list scroller's reserved bar column (`VirtualList` `edge`), on the sidebar's edge. */
     padding-inline-start: calc(var(--s1) * 2.5);
     outline-offset: calc(var(--hairline) * -2);
   }

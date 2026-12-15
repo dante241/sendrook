@@ -38,6 +38,7 @@ import {
   tr,
 } from "../m7a/helpers";
 import { M, P, bootMqttSoap, choices, editsOf, type Json } from "./helpers";
+import { listLabels } from "../../../src/test/picker";
 
 afterEach(async () => {
   cleanup();
@@ -230,7 +231,7 @@ describe("AC-03.f palette, shortcut sheet and kind lists", () => {
   it("ac03_f_method_pop_up_lists_mqtt_and_soap_after_socketio", async () => {
     await bootMqttSoap();
     await openRequest(P.getJson, true);
-    const labels = choices(await find("method-select"));
+    const labels = await listLabels(await find("method-select"));
     const keyOf = new Map(
       ["socketio", "mqtt", "soap"].map((k) => [
         tr("en", `request-kind-${k}`),
@@ -243,7 +244,7 @@ describe("AC-03.f palette, shortcut sheet and kind lists", () => {
   it("ac03_f_soap_kind_pop_up_lists_mqtt_and_soap_after_socketio", async () => {
     await bootMqttSoap();
     await openRequest(M.currency, true);
-    const labels = choices(await find("soap-kind"));
+    const labels = await listLabels(await find("soap-kind"));
     const keyOf = new Map(
       ["socketio", "mqtt", "soap"].flatMap((k) => [
         [tr("en", `request-kind-${k}`), k],

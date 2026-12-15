@@ -369,6 +369,10 @@ describe('contrast matrix', () => {
     expect(failures(pairs(['--sel-mark'], grounds), s, 3)).toEqual([]);
   });
 
+  it.each(byState(ALL_STATES))('selected section-tab text (no tint) reaches 4.5:1 on every selection ground in %s', (_, s) => {
+    expect(failures(pairs(['--sel-fg'], SEL_GROUNDS), s, 4.5)).toEqual([]);
+  });
+
   it('selected text as the normal text colour fails in light and dark', () => {
     const sheet = `${TOKENS_CSS}\n:root, :root[data-theme='dark'] { --sel-fg: var(--fg); }`;
     for (const s of [LIGHT, DARK]) expect(selectionFailures(s, sheet), label(s)).toContain(`${label(s)}: --sel-fg is --fg`);

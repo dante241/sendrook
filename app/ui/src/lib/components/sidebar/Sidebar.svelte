@@ -35,6 +35,7 @@
   import ToolbarButton from '../../ui/ToolbarButton.svelte';
   import VirtualList from '../../ui/VirtualList.svelte';
   import ItemConfigDialog from '../config/ItemConfigDialog.svelte';
+  import { requestLabel } from '../../request-label';
   import { matchFilter, splitByRanges, type FilterMatch } from './filter';
 
   const REQUEST_KINDS: readonly RequestKind[] = ['http', 'graphql', 'websocket', 'sse', 'grpc', 'mcp', 'socketio', 'mqtt', 'soap'];
@@ -214,7 +215,10 @@
     const kept = new Set<string>();
     let requests = 0;
     const walk = (node: TreeNode_Serialize): boolean => {
-      const m = matchFilter(node, query);
+      // Highlights land on what the row shows; a request shown by its URL path still matches its real name.
+      const label = requestLabel(node);
+      const m = matchFilter(label === node.name ? node : { ...node, name: label }, query);
+      if (!m.match && label !== node.name) m.match = matchFilter(node, query).match;
       matches.set(node.id, m);
       if (m.match && node.kind === 'Request') requests++;
       let keep = m.match;
@@ -780,6 +784,7 @@
   {@const ranges = query ? (filtered.matches.get(n.id)?.ranges ?? []) : []}
   {@const method = draftMethods.get(n.id) ?? n.method ?? ''}
   {@const mark = $gitMarks.get(n.id)}
+  {@const label = requestLabel(n)}
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <div
     class="row"
@@ -806,7 +811,7 @@
     data-block={block}
     draggable={renaming !== n.id}
     style:padding-inline-start="calc(var(--s1) * 2.5 + {row.depth} * var(--indent-tree))"
-    title={n.url ?? undefined}
+    title={label === n.name ? (n.url ?? undefined) : `${n.name}\n${n.url}`}
     onclick={(e) => onRowClick(e, row)}
     ondblclick={() => n.kind === 'Request' && tabs.openPinned(n.id)}
     oncontextmenu={(e) => openMenu(e, row)}
@@ -816,11 +821,15 @@
     ondrop={(e) => onDrop(e, row)}
     ondragend={onDragEnd}
   >
+    <!-- One lead grid for every kind: a chevron column (empty on a request) and an icon column holding the
+         method badge or the folder glyph, so names at one depth start at one x. -->
+    <span class="chevron" class:open={n.kind !== 'Request' && (query !== '' || !collapsed.has(n.id))} data-testid="tree-row-chevron">
+      {#if n.kind !== 'Request'}<Icon name="chevron-right" size={9} />{/if}
+    </span>
     {#if n.kind === 'Request'}
       <MethodBadge {method} kind={n.request_kind ?? 'http'} />
     {:else}
-      <span class="chevron" class:open={query !== '' || !collapsed.has(n.id)}><Icon name="chevron-right" size={9} /></span>
-      <FolderGlyph class="fold" size={16} strokeWidth={1.75} aria-hidden="true" />
+      <span class="lead" data-testid="tree-row-lead"><FolderGlyph class="fold" size={16} strokeWidth={1.75} aria-hidden="true" /></span>
     {/if}
     {#if renaming === n.id}
       <input
@@ -835,12 +844,12 @@
       />
     {:else}
       <span class="name" class:collection={n.kind === 'Collection'}>
-        {#each splitByRanges(n.name, ranges) as part, k (k)}{#if part.hit}<mark class="hl">{part.text}</mark>{:else}{part.text}{/if}{/each}
+        {#each splitByRanges(label, ranges) as part, k (k)}{#if part.hit}<mark class="hl">{part.text}</mark>{:else}{part.text}{/if}{/each}
       </span>
-      {#if n.kind !== 'Request'}<span class="dim" data-testid="tree-row-count">{row.count}</span>{/if}
+      {#if n.kind !== 'Request'}<span class="dim count" data-testid="tree-row-count">{row.count}</span>{/if}
       {#if mark}
         <span
-          class={['dim', 'git', n.kind !== 'Request' && 'counted']}
+          class="dim git"
           data-testid="tree-row-git"
           data-git={mark}
           title={t(`git-mark-${mark}`)}
@@ -853,7 +862,7 @@
   {#if ghost?.id === n.id}
     <div class="ghost" class:taken={!ghost.shown} bind:this={ghostEl} aria-hidden="true">
       {#if n.kind === 'Request'}<MethodBadge {method} kind={n.request_kind ?? 'http'} />{/if}
-      {n.name}
+      {label}
     </div>
   {/if}
 {/snippet}
@@ -876,7 +885,7 @@
   .list {
     flex: 1;
     min-block-size: 0;
-    /* The end padding is inside the tree's scroller (`VirtualList` `edge`), so its bar sits on the sidebar's edge. */
+    /* The end inset is the tree scroller's reserved bar column (`VirtualList` `edge`), on the sidebar's edge. */
     padding-inline-start: calc(var(--s1) * 2.5);
     outline-offset: calc(var(--hairline) * -2);
   }
@@ -885,6 +894,7 @@
   }
   .chevron {
     display: inline-flex;
+    justify-content: center;
     flex-shrink: 0;
     opacity: 0.6;
     transition: transform var(--fast) var(--ease);
@@ -892,20 +902,35 @@
   .chevron.open {
     transform: rotate(90deg);
   }
+  /* The folder glyph starts where a badge's text starts. */
+  .lead {
+    display: inline-flex;
+    flex-shrink: 0;
+  }
   .name {
     min-inline-size: 0;
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  /* The Git status letter: after the count on a folder row, at the row's end on a request row. */
+  /* A folder's request count follows its name, apart from the Git letter at the row's end. */
+  .dim.count {
+    flex-shrink: 0;
+    margin-inline-start: 0;
+  }
+  /* The Git status letter: a quiet fixed column at the row's end, so letters line up down the tree. */
   .git {
     flex-shrink: 0;
+    margin-inline-start: auto;
+    inline-size: var(--s3);
+    text-align: center;
+    color: var(--fg-3);
     font-family: var(--mono);
-    font-weight: var(--fw-semibold);
+    font-weight: var(--fw-regular);
   }
-  /* A folder row's count already takes the free space; the letter follows it. */
-  .git.counted {
-    margin-inline-start: 0;
+  /* A conflict needs the user: it keeps the warning colour and weight. */
+  .git[data-git='conflicted'] {
+    color: var(--warn);
+    font-weight: var(--fw-semibold);
   }
   /* The browser has its snapshot of the ghost; the element only waits for the drag to end. */
   .taken {

@@ -39,6 +39,7 @@ import {
   tr,
   type Json,
 } from "../../../../tests/acceptance/harness";
+import { choose, faceLabel } from "../../../test/picker";
 import { executeCommand } from "../../commands";
 import { setLang } from "../../i18n";
 import { tabs } from "../../stores/tabs";
@@ -426,17 +427,12 @@ afterEach(() => {
 });
 
 describe("request line", () => {
-  it("ac22_d_the_line_shows_the_grpc_badge_with_its_tooltip_the_url_title_the_method_and_invoke", async () => {
+  it("ac22_d_the_line_shows_the_grpc_kind_pop_up_the_url_title_the_method_and_invoke", async () => {
     await boot();
     const el = await editorOf(GREETER);
-    // `kindLook` grpc → short `GRPC`; tooltip (`title`) `request-kind-grpc` (AC-22.d).
-    const kindTitle = tr("en", "request-kind-grpc");
-    const badge = Array.from(el.querySelectorAll<HTMLElement>("[title]")).find(
-      (e) =>
-        e.getAttribute("title") === kindTitle &&
-        (e.textContent ?? "").includes("GRPC"),
-    );
-    expect(badge).toBeDefined();
+    // The line starts with the kind pop-up on gRPC (`request-kind-grpc`), as in the mockup.
+    const kind = await find("grpc-kind", el);
+    expect(faceLabel(kind)).toBe(tr("en", "request-kind-grpc"));
     expect((await find("grpc-url", el)).getAttribute("title")).toBe(
       GREETER_URL,
     );
@@ -444,6 +440,17 @@ describe("request line", () => {
     expect(showsMethod(el, "SayHelloStream")).toBe(true);
     expect(textOf(await find("grpc-invoke", el))).toContain(
       tr("en", "grpc-invoke"),
+    );
+  });
+
+  it("the kind pop-up switches the request back to HTTP", async () => {
+    await boot();
+    const el = await editorOf(GREETER);
+    await choose(await find("grpc-kind", el), tr("en", "request-kind-http"));
+    await waitFor(() =>
+      expect(calls("request_edit")).toContainEqual(
+        expect.objectContaining({ id: GREETER, edit: { Kind: "http" } }),
+      ),
     );
   });
 

@@ -2,7 +2,8 @@
 // translated status as title and accessible name, none on a clean row, and live updates from
 // `git://changed` without reading the tree again.
 
-import { cleanup, render, waitFor } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
+import { compile } from 'svelte/compiler';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { calls, emitEvent, mockCommands } from '../../../test/ipc-mock';
 import type { GitStatus, TreeNode_Serialize, WorkspaceTree_Serialize } from '../../bindings';
@@ -12,18 +13,35 @@ import { followGit, loadGit, resetGit } from '../../stores/git';
 import { notify } from '../../stores/notify';
 import Sidebar from './Sidebar.svelte';
 
+const sidebarSource = Object.values(
+  import.meta.glob('./Sidebar.svelte', { query: '?raw', import: 'default', eager: true }) as Record<string, string>,
+)[0];
+
+/** Sidebar's own stylesheet with the scope class of the mounted rows (Vitest drops component CSS otherwise). */
+function injectSidebarCss(scope: string): HTMLStyleElement {
+  const { css } = compile(sidebarSource, { filename: 'Sidebar.svelte', css: 'external', cssHash: () => scope });
+  const style = document.createElement('style');
+  // The kit's `.row .dim` pushes a dim span to the row's end; the count must win over it.
+  style.textContent = `:root { --fg-3: rgb(1, 1, 1); --warn: rgb(2, 2, 2); --fw-regular: 400; --fw-semibold: 600; }
+.row .dim { margin-left: auto; }\n${css?.code ?? ''}`;
+  document.head.append(style);
+  return style;
+}
+
 const USERS = '01HXGITSBC00000000000000C1';
 const ADMIN = '01HXGITSBF00000000000000F1';
 const LIST = '01HXGITSBR00000000000000R1';
 const CREATE = '01HXGITSBR00000000000000R2';
 const STATS = '01HXGITSBR00000000000000R3';
+const NEW_A = '01HXGITSBR00000000000000R4';
+const NEW_B = '01HXGITSBR00000000000000R5';
 
-const request = (id: string, name: string): TreeNode_Serialize => ({
+const request = (id: string, name: string, url = 'https://api.x/'): TreeNode_Serialize => ({
   id,
   kind: 'Request',
   name,
   method: 'GET',
-  url: 'https://api.x/',
+  url,
   request_kind: 'http',
   children: [],
 });
@@ -44,6 +62,8 @@ const TREE: WorkspaceTree_Serialize = {
         request(LIST, 'List users'),
         request(CREATE, 'Create user'),
         { id: ADMIN, kind: 'Folder', name: 'Admin', method: null, url: null, request_kind: null, children: [request(STATS, 'Stats')] },
+        request(NEW_A, 'New request', '{{base}}/a'),
+        request(NEW_B, 'New request', 'https://x.io/b?q=1'),
       ],
     },
   ],
@@ -108,12 +128,39 @@ describe('sidebar git letters', () => {
     expect(mark(USERS)).toBeNull();
   });
 
-  it('puts a folder letter after its count and keeps the name in its own element', async () => {
+  it('keeps a folder count beside its name and the letter apart at the row end', async () => {
     await mount([{ id: ADMIN, mark: 'modified' }]);
     await waitFor(() => expect(mark(ADMIN)).not.toBeNull());
-    const count = row(ADMIN).querySelector('[data-testid="tree-row-count"]')!;
-    expect(count.compareDocumentPosition(mark(ADMIN)!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const count = row(ADMIN).querySelector<HTMLElement>('[data-testid="tree-row-count"]')!;
+    expect(count.textContent).toBe('1');
+    expect(count.previousElementSibling?.classList.contains('name')).toBe(true);
+    expect(count.nextElementSibling).toBe(mark(ADMIN));
     expect(row(ADMIN).querySelector('.name')?.textContent?.trim()).toBe('Admin');
+    const scope = [...count.classList].find((c) => c.startsWith('svelte-'))!;
+    const style = injectSidebarCss(scope);
+    try {
+      expect(getComputedStyle(count).marginLeft).not.toBe('auto');
+      expect(getComputedStyle(mark(ADMIN)!).marginInlineStart).toBe('auto');
+    } finally {
+      style.remove();
+    }
+  });
+
+  it('draws the letters muted and a conflict in the warning colour', async () => {
+    await mount([
+      { id: ADMIN, mark: 'conflicted' },
+      { id: LIST, mark: 'modified' },
+    ]);
+    await waitFor(() => expect(mark(ADMIN)).not.toBeNull());
+    const scope = [...mark(LIST)!.classList].find((c) => c.startsWith('svelte-'))!;
+    const style = injectSidebarCss(scope);
+    try {
+      expect(getComputedStyle(mark(LIST)!).color).toBe('rgb(1, 1, 1)');
+      expect(getComputedStyle(mark(LIST)!).fontWeight).toBe('400');
+      expect(getComputedStyle(mark(ADMIN)!).color).toBe('rgb(2, 2, 2)');
+    } finally {
+      style.remove();
+    }
   });
 
   it('translates the status name and keeps the letter in vi', async () => {
@@ -122,6 +169,31 @@ describe('sidebar git letters', () => {
     await waitFor(() => expect(mark(LIST)).not.toBeNull());
     expect(mark(LIST)!.textContent?.trim()).toBe('M');
     expect(mark(LIST)!.title).toBe('Đã sửa');
+  });
+
+  it('names default-named requests by URL path, finds them by real name or path, and renames the real name', async () => {
+    await mount([]);
+    const name = (id: string) => row(id).querySelector('.name')?.textContent?.trim();
+    await waitFor(() => expect(name(NEW_A)).toBe('/a'));
+    expect(name(NEW_B)).toBe('/b?q=1');
+    expect(name(LIST)).toBe('List users');
+    expect(row(NEW_A).title).toContain('New request');
+
+    const search = document.querySelector<HTMLInputElement>('[data-testid="sidebar-filter"]')!;
+    await fireEvent.input(search, { target: { value: 'new request' } });
+    await waitFor(() => expect(document.querySelector(`[data-id="${LIST}"]`)).toBeNull());
+    expect(name(NEW_A)).toBe('/a');
+    await fireEvent.input(search, { target: { value: 'b?q' } });
+    await waitFor(() => expect(document.querySelector(`[data-id="${NEW_A}"]`)).toBeNull());
+    expect(row(NEW_B).querySelector('mark')?.textContent).toBe('b?q');
+    await fireEvent.input(search, { target: { value: '' } });
+
+    await waitFor(() => row(NEW_A));
+    await fireEvent.click(row(NEW_A));
+    await fireEvent.keyDown(row(NEW_A), { key: 'F2' });
+    await waitFor(() =>
+      expect(document.querySelector<HTMLInputElement>('[data-testid="tree-rename-input"]')?.value).toBe('New request'),
+    );
   });
 
   it('follows git://changed without reading the tree again', async () => {

@@ -28,6 +28,7 @@ import {
   type World,
 } from '../harness';
 import { cascade, parseCss, resolveToken, splitTop, type Ctx, type Rule } from '../design-css';
+import { choose as chooseInList } from '../../../src/test/picker';
 import { inherited, origin } from '../m3/helpers';
 import { secretVar } from '../m3b/helpers';
 
@@ -144,8 +145,13 @@ export async function click(testid: string, root: ParentNode = document): Promis
   return el;
 }
 
-/** Selects `value` on a native `<select>` (the element itself or the one inside a `.pop`). */
-export async function choose(el: HTMLElement, value: string): Promise<HTMLSelectElement> {
+/** Selects `value` on a native `<select>` (the element itself or the one inside a `.pop`); in an app-list
+ *  pop-up (the kind picker) clicks the option reading `value`. */
+export async function choose(el: HTMLElement, value: string): Promise<HTMLSelectElement | null> {
+  if (el.getAttribute('aria-haspopup') === 'listbox') {
+    await chooseInList(el, value);
+    return null;
+  }
   const select = (el instanceof HTMLSelectElement ? el : el.querySelector('select')) as HTMLSelectElement;
   expect(select, 'a native <select>').not.toBeNull();
   select.value = value;

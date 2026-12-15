@@ -94,8 +94,8 @@
   .lists {
     flex: 1;
     min-block-size: 0;
-    overflow-y: auto;
-    padding: 0 calc(var(--s1) * 2.5) var(--s2);
+    overflow-y: scroll;
+    padding: 0 0 var(--s2) calc(var(--s1) * 2.5);
   }
   .grow {
     flex: 1;
