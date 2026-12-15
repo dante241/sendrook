@@ -1,21 +1,190 @@
-//! What New Workspace asks of Git, through the `git` command line: whether it is
-//! installed, and a repository with a first commit of the workspace files.
+//! Source control of the open workspace: status and its subscribers, local
+//! changes, branches, sync with the upstream and merge conflicts, read with
+//! `sendrook-git` and changed through the `git` command line. Also what New
+//! Workspace asks of Git: whether it is installed, and a repository with a first
+//! commit of the workspace files.
 
+mod conflict;
+mod init;
+mod ops;
+mod status;
+mod sync;
+
+use std::collections::HashMap;
 use std::ffi::OsStr;
-use std::path::Path;
+use std::path::{Component, Path, PathBuf};
 use std::process::{Command, Output};
+use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, Mutex, OnceLock, PoisonError, Weak};
 
-use sendrook_model::Diagnostic;
+use sendrook_git::{Cli, FIXED_ENV, Repo};
+use sendrook_model::{Diagnostic, GitStatus, Id};
+use tokio::sync::broadcast;
 
-/// The Git program run for [`available`] and [`init_repo`].
+use crate::{Engine, EngineError, EngineShared, Paths};
+
+/// The Git program looked up when `SharedOptions.git_program` is `None`.
 pub(crate) const GIT: &str = "git";
 
 /// `.gitignore` entries a new workspace gets when asked for one, on top of the
 /// `.sendrook/` and `.env` lines every save keeps there.
 pub(crate) const GITIGNORE_GENERAL: [&str; 4] = [".env.local", ".DS_Store", "Thumbs.db", "*.log"];
 
+/// Source control state of an engine, shared with its watcher: the status sent to
+/// [`Engine::subscribe_git`] subscribers, one Git operation at a time, the cancel
+/// flags of running syncs and the refresh loop.
+pub(crate) struct GitState {
+    pub(crate) events: broadcast::Sender<GitStatus>,
+    /// Held while a Git operation changes the repository.
+    #[expect(dead_code)]
+    pub(crate) ops: tokio::sync::Mutex<()>,
+    /// Cancel flag of each running sync, by operation id.
+    #[expect(dead_code)]
+    pub(crate) cancels: Mutex<HashMap<Id, Arc<AtomicBool>>>,
+    #[expect(dead_code)]
+    pub(crate) refresh: Mutex<RefreshState>,
+    /// The status last sent to subscribers.
+    #[expect(dead_code)]
+    pub(crate) last: Mutex<Option<GitStatus>>,
+    /// Whether the Git program runs, asked once.
+    pub(crate) available: OnceLock<bool>,
+    /// Root and file index of the open session (the engine's own `Arc`).
+    #[expect(dead_code)]
+    pub(crate) paths: Arc<Paths>,
+    /// Options of the program, its environment and `PATH`.
+    #[expect(dead_code)]
+    pub(crate) shared: Weak<EngineShared>,
+}
+
+/// The refresh loop: one status read running, at most one more asked for.
+#[derive(Debug, Default)]
+pub(crate) struct RefreshState {
+    #[expect(dead_code)]
+    pub(crate) running: bool,
+    #[expect(dead_code)]
+    pub(crate) pending: bool,
+}
+
+impl GitState {
+    pub(crate) fn new(paths: Arc<Paths>, shared: Weak<EngineShared>) -> GitState {
+        GitState {
+            events: broadcast::channel(16).0,
+            ops: tokio::sync::Mutex::new(()),
+            cancels: Mutex::default(),
+            refresh: Mutex::default(),
+            last: Mutex::default(),
+            available: OnceLock::new(),
+            paths,
+            shared,
+        }
+    }
+}
+
+impl Engine {
+    /// The Git command line of this engine; `git.not_installed` when it does not run.
+    /// Blocking: resolving the `PATH` and the first availability check run processes.
+    #[expect(dead_code)]
+    pub(crate) fn git_cli(&self) -> Result<Cli, EngineError> {
+        let cli = cli(&self.shared);
+        if *self.git.available.get_or_init(|| cli.available()) {
+            Ok(cli)
+        } else {
+            Err(EngineError::GitNotInstalled)
+        }
+    }
+
+    /// The workspace root and the repository holding it; `git.not_a_repo` outside one.
+    #[expect(dead_code)]
+    pub(crate) async fn git_repo(&self) -> Result<(PathBuf, Repo), EngineError> {
+        let root = self
+            .paths
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_ref()
+            .map(|(root, _)| root.clone())
+            .ok_or(EngineError::NoWorkspace)?;
+        self.blocking(move || match Repo::discover(&root)? {
+            Some(repo) => Ok((root, repo)),
+            None => Err(EngineError::GitNotARepo),
+        })
+        .await?
+    }
+
+    /// Every later source control status of the open workspace that differs from the
+    /// one sent before.
+    pub fn subscribe_git(&self) -> broadcast::Receiver<GitStatus> {
+        self.git.events.subscribe()
+    }
+}
+
+/// `path` (relative to `root`, `/` separated) normalized: `.` and empty parts
+/// dropped. `workspace.path_outside` for an empty, absolute or `..` path, or one
+/// whose existing target resolves outside `root` through a link.
+#[cfg_attr(not(test), expect(dead_code))]
+pub(crate) fn rel_path(root: &Path, path: &str) -> Result<String, EngineError> {
+    let outside = || EngineError::PathOutside {
+        path: PathBuf::from(path),
+    };
+    let mut parts = vec![];
+    for c in Path::new(path).components() {
+        match c {
+            Component::Normal(part) => parts.push(part.to_str().ok_or_else(outside)?),
+            Component::CurDir => {}
+            Component::ParentDir | Component::RootDir | Component::Prefix(_) => {
+                return Err(outside());
+            }
+        }
+    }
+    if parts.is_empty() {
+        return Err(outside());
+    }
+    let rel = parts.join("/");
+    if let (Ok(target), Ok(root)) = (root.join(&rel).canonicalize(), root.canonicalize())
+        && !target.starts_with(&root)
+    {
+        return Err(outside());
+    }
+    Ok(rel)
+}
+
+/// The Git program: `git_program`, else `git` found in the `PATH` of child
+/// processes, else plain `git`. Blocking (see [`EngineShared::command_path`]).
+pub(crate) fn program(shared: &EngineShared) -> PathBuf {
+    program_in(shared, shared.command_path().as_deref())
+}
+
+/// The Git command line of `shared`'s options. Blocking (see [`program`]).
+#[expect(dead_code)]
+pub(crate) fn cli(shared: &EngineShared) -> Cli {
+    let path = shared.command_path();
+    let program = program_in(shared, path.as_deref());
+    Cli::new(program, path, shared.options.git_env.clone())
+}
+
+/// [`program`] looked up in `path`.
+fn program_in(shared: &EngineShared, path: Option<&str>) -> PathBuf {
+    match &shared.options.git_program {
+        Some(program) => program.clone(),
+        None => path
+            .and_then(|path| find(GIT, path))
+            .unwrap_or_else(|| PathBuf::from(GIT)),
+    }
+}
+
+/// The first file named `name` (`name.exe` on Windows) in the directories of `path`.
+fn find(name: &str, path: &str) -> Option<PathBuf> {
+    let file = if cfg!(windows) {
+        format!("{name}.exe")
+    } else {
+        name.to_owned()
+    };
+    std::env::split_paths(path)
+        .map(|dir| dir.join(&file))
+        .find(|candidate| candidate.is_file())
+}
+
 /// Whether `program --version` runs and succeeds.
-pub(crate) fn available(program: &str) -> bool {
+pub(crate) fn available(program: impl AsRef<OsStr>) -> bool {
     Command::new(program)
         .arg("--version")
         .output()
@@ -23,14 +192,16 @@ pub(crate) fn available(program: &str) -> bool {
 }
 
 /// `git init` in `dir`, then a first commit named after the workspace of `files`
-/// (relative to `dir`): the files the workspace was created with. Only a folder
-/// the workspace was created in from scratch (`fresh`: missing or empty before)
-/// that is not inside a Git work tree already gets a repository; otherwise the
-/// `workspace.git_not_empty` or `workspace.git_inside_repo` warning says why
-/// none was made. A step that fails becomes the `workspace.git_failed` warning.
-/// The workspace stays as created either way.
+/// (relative to `dir`): the files the workspace was created with. Every step runs
+/// `program` with [`FIXED_ENV`] and then `env`. Only a folder the workspace was
+/// created in from scratch (`fresh`: missing or empty before) that is not inside a
+/// Git work tree already gets a repository; otherwise the `workspace.git_not_empty`
+/// or `workspace.git_inside_repo` warning says why none was made. A step that fails
+/// becomes the `workspace.git_failed` warning. The workspace stays as created
+/// either way.
 pub(crate) fn init_repo(
-    program: &str,
+    program: &Path,
+    env: &[(String, String)],
     dir: &Path,
     name: &str,
     fresh: bool,
@@ -46,10 +217,15 @@ pub(crate) fn init_repo(
             .arg("path", path),
         );
     }
-    let inside = Command::new(program)
-        .args(["rev-parse", "--is-inside-work-tree"])
-        .current_dir(dir)
-        .output()
+    let git = |args: &[&OsStr]| {
+        Command::new(program)
+            .args(args)
+            .current_dir(dir)
+            .envs(FIXED_ENV.iter().copied())
+            .envs(env.iter().map(|(k, v)| (k, v)))
+            .output()
+    };
+    let inside = git(&["rev-parse".as_ref(), "--is-inside-work-tree".as_ref()])
         .is_ok_and(|o| o.status.success() && o.stdout.trim_ascii() == b"true");
     if inside {
         return Some(
@@ -74,7 +250,7 @@ pub(crate) fn init_repo(
         ],
     ];
     for args in steps {
-        let reason = match Command::new(program).args(&args).current_dir(dir).output() {
+        let reason = match git(&args) {
             Ok(Output { status, .. }) if status.success() => continue,
             Ok(Output { stderr, .. }) => String::from_utf8_lossy(&stderr).trim().to_owned(),
             Err(e) => e.to_string(),
@@ -99,7 +275,8 @@ mod tests {
     fn a_missing_program_is_not_available_and_init_reports_it() {
         assert!(!available(MISSING));
         let dir = tempfile::tempdir().unwrap();
-        let warning = init_repo(MISSING, dir.path(), "W", true, &[]).expect("a warning");
+        let warning =
+            init_repo(Path::new(MISSING), &[], dir.path(), "W", true, &[]).expect("a warning");
         assert_eq!(warning.code, "workspace.git_failed");
         assert_eq!(warning.args.get("step").map(String::as_str), Some("init"));
         assert!(!dir.path().join(".git").exists());
@@ -125,7 +302,8 @@ mod tests {
     fn a_folder_that_held_files_gets_no_repository() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("notes.txt"), "mine").unwrap();
-        let warning = init_repo(GIT, dir.path(), "W", false, &[]).expect("a warning");
+        let warning =
+            init_repo(Path::new(GIT), &[], dir.path(), "W", false, &[]).expect("a warning");
         assert_eq!(warning.code, "workspace.git_not_empty");
         assert!(!dir.path().join(".git").exists());
     }
@@ -138,8 +316,8 @@ mod tests {
         let dir = outer.path().join("api");
         std::fs::create_dir(&dir).unwrap();
         std::fs::write(dir.join("sendrook.yaml"), "name: W\n").unwrap();
-        let warning =
-            init_repo(GIT, &dir, "W", true, &[Path::new("sendrook.yaml")]).expect("a warning");
+        let files = [Path::new("sendrook.yaml")];
+        let warning = init_repo(Path::new(GIT), &[], &dir, "W", true, &files).expect("a warning");
         assert_eq!(warning.code, "workspace.git_inside_repo");
         assert!(!dir.join(".git").exists());
         assert_eq!(git(outer.path(), &["ls-files"]).as_deref(), Some(""));
@@ -152,10 +330,52 @@ mod tests {
         std::fs::write(dir.path().join("sendrook.yaml"), "name: W\n").unwrap();
         std::fs::write(dir.path().join("stray.txt"), "not ours").unwrap();
         // The commit needs a Git identity; what was added is the point here.
-        let _ = init_repo(GIT, dir.path(), "W", true, &[Path::new("sendrook.yaml")]);
+        let files = [Path::new("sendrook.yaml")];
+        let _ = init_repo(Path::new(GIT), &[], dir.path(), "W", true, &files);
         assert_eq!(
             git(dir.path(), &["ls-files"]).as_deref(),
             Some("sendrook.yaml")
         );
+    }
+
+    #[test]
+    fn the_env_given_reaches_every_step() {
+        needs_git();
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("sendrook.yaml"), "name: W\n").unwrap();
+        let env: Vec<(String, String)> = [
+            ("GIT_CONFIG_GLOBAL", "/dev/null"),
+            ("GIT_CONFIG_NOSYSTEM", "1"),
+            ("GIT_AUTHOR_NAME", "Ada"),
+            ("GIT_AUTHOR_EMAIL", "ada@example.test"),
+            ("GIT_COMMITTER_NAME", "Ada"),
+            ("GIT_COMMITTER_EMAIL", "ada@example.test"),
+        ]
+        .map(|(k, v)| (k.to_owned(), v.to_owned()))
+        .into();
+        let files = [Path::new("sendrook.yaml")];
+        let warning = init_repo(Path::new(GIT), &env, dir.path(), "W", true, &files);
+        assert_eq!(warning, None);
+        assert_eq!(
+            git(dir.path(), &["log", "-1", "--format=%an %s"]).as_deref(),
+            Some("Ada Create workspace W")
+        );
+    }
+
+    #[test]
+    fn rel_path_keeps_paths_inside_the_root() {
+        let root = tempfile::tempdir().unwrap();
+        let rel = |p: &str| rel_path(root.path(), p).map_err(|e| e.code());
+        assert_eq!(rel("a/./b.req.yaml").as_deref(), Ok("a/b.req.yaml"));
+        assert_eq!(rel("gone.req.yaml").as_deref(), Ok("gone.req.yaml"));
+        for bad in ["../x", "a/../../x", "/etc/passwd", "", "."] {
+            assert_eq!(rel(bad), Err("workspace.path_outside"), "{bad}");
+        }
+        #[cfg(unix)]
+        {
+            let away = tempfile::tempdir().unwrap();
+            std::os::unix::fs::symlink(away.path(), root.path().join("link")).unwrap();
+            assert_eq!(rel("link"), Err("workspace.path_outside"));
+        }
     }
 }

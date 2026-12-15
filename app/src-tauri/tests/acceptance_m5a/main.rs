@@ -17,6 +17,7 @@
 //! | AC-16.f | `ac16_f_bindings_carry_script_and_trust_types` |
 //! | AC-16.g | `ac16_g_no_fs_or_shell_permission` |
 
+mod m10;
 mod m5c;
 mod m6a;
 mod m6b;

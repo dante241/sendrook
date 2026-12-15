@@ -1,0 +1,20 @@
+[package]
+name = "sendrook-git"
+description = "Sendrook Git access: reads the repository with gix, changes it through the git command line"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+sendrook-model.workspace = true
+gix.workspace = true
+similar.workspace = true
+thiserror.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

@@ -386,6 +386,32 @@ pub enum EngineError {
     /// `field` is `latency_ms` or `error_rate`.
     #[error("invalid {field}: latency is 0 to 60000 ms, error rate 0 to 100 %")]
     MockInvalidKnobs { field: &'static str },
+    #[error("Git is not installed. Install Git to use source control.")]
+    GitNotInstalled,
+    #[error("This workspace is not in a Git repository.")]
+    GitNotARepo,
+    /// `step` is the Git command that failed (`switch`, `pull`, …); `message` its output.
+    #[error("Git {step} failed: {message}")]
+    GitCommandFailed { step: String, message: String },
+    #[error("Git could not sign in to the remote: {message}")]
+    GitAuthFailed { message: String },
+    #[error("Branch {branch} has no upstream branch.")]
+    GitNoUpstream { branch: String },
+    #[error("Nothing is staged to commit.")]
+    GitNothingToCommit,
+    #[error("Write a commit message first.")]
+    GitEmptyMessage,
+    #[error("Git does not know who you are. Set user.name and user.email in Git first.")]
+    GitIdentityMissing,
+    #[error("The Git operation was cancelled.")]
+    GitCancelled,
+    #[error("Could not read the Git repository: {message}")]
+    GitReadFailed { message: String },
+    #[error("{path} has no merge conflict.")]
+    GitNotConflicted { path: String },
+    /// `missing` fields still have no side chosen.
+    #[error("Choose a side for every field first ({missing} left).")]
+    GitResolveIncomplete { missing: usize },
 }
 
 /// The `kind` arg of a refused or skipped GraphQL subscription (not a `RequestKind`).
@@ -667,6 +693,18 @@ pub const ERROR_CODES: &[&str] = &[
     "mock.not_found",
     "mock.already_running",
     "mock.invalid_knobs",
+    "git.not_installed",
+    "git.not_a_repo",
+    "git.command_failed",
+    "git.auth_failed",
+    "git.no_upstream",
+    "git.nothing_to_commit",
+    "git.empty_message",
+    "git.identity_missing",
+    "git.cancelled",
+    "git.read_failed",
+    "git.not_conflicted",
+    "git.resolve_incomplete",
 ];
 
 /// Every `Diagnostic` code (warnings) produced by the model, workspace, import and engine.
@@ -792,6 +830,7 @@ pub const WARNING_CODES: &[&str] = &[
     "spec.sync_duplicate_link",
     "spec.sync_undo_stale",
     "mock.example_skipped",
+    "workspace.git_conflict",
 ];
 
 impl EngineError {
@@ -966,6 +1005,18 @@ impl EngineError {
             Self::MockNotFound { .. } => "mock.not_found",
             Self::MockAlreadyRunning { .. } => "mock.already_running",
             Self::MockInvalidKnobs { .. } => "mock.invalid_knobs",
+            Self::GitNotInstalled => "git.not_installed",
+            Self::GitNotARepo => "git.not_a_repo",
+            Self::GitCommandFailed { .. } => "git.command_failed",
+            Self::GitAuthFailed { .. } => "git.auth_failed",
+            Self::GitNoUpstream { .. } => "git.no_upstream",
+            Self::GitNothingToCommit => "git.nothing_to_commit",
+            Self::GitEmptyMessage => "git.empty_message",
+            Self::GitIdentityMissing => "git.identity_missing",
+            Self::GitCancelled => "git.cancelled",
+            Self::GitReadFailed { .. } => "git.read_failed",
+            Self::GitNotConflicted { .. } => "git.not_conflicted",
+            Self::GitResolveIncomplete { .. } => "git.resolve_incomplete",
         }
     }
 
@@ -988,6 +1039,15 @@ impl EngineError {
                 vec![("port", port.to_string()), ("message", message.clone())]
             }
             Self::MockInvalidKnobs { field } => vec![("field", (*field).to_owned())],
+            Self::GitCommandFailed { step, message } => {
+                vec![("step", step.clone()), ("message", message.clone())]
+            }
+            Self::GitAuthFailed { message } | Self::GitReadFailed { message } => {
+                vec![("message", message.clone())]
+            }
+            Self::GitNoUpstream { branch } => vec![("branch", branch.clone())],
+            Self::GitNotConflicted { path } => vec![("path", path.clone())],
+            Self::GitResolveIncomplete { missing } => vec![("missing", missing.to_string())],
             Self::Runtime(e) => vec![("message", e.to_string())],
             Self::Internal(message) => vec![("message", message.clone())],
             Self::PathOutside { path } => vec![("path", path.display().to_string())],
@@ -1263,9 +1323,35 @@ impl EngineError {
             | Self::SoapWsdlMissing
             | Self::SpecSyncExpired
             | Self::SpecSyncStale
+            | Self::GitNotInstalled
+            | Self::GitNotARepo
+            | Self::GitNothingToCommit
+            | Self::GitEmptyMessage
+            | Self::GitIdentityMissing
+            | Self::GitCancelled
             | Self::HistoryIo(_) => vec![],
         };
         pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()
+    }
+}
+
+impl From<sendrook_git::GitError> for EngineError {
+    fn from(e: sendrook_git::GitError) -> Self {
+        use sendrook_git::GitError as G;
+        match e {
+            G::NotInstalled => Self::GitNotInstalled,
+            G::NotARepo => Self::GitNotARepo,
+            G::CommandFailed { step, message } => Self::GitCommandFailed {
+                step: step.to_owned(),
+                message,
+            },
+            G::AuthFailed { message } => Self::GitAuthFailed { message },
+            G::NoUpstream { branch } => Self::GitNoUpstream { branch },
+            G::NothingToCommit => Self::GitNothingToCommit,
+            G::IdentityMissing => Self::GitIdentityMissing,
+            G::Cancelled => Self::GitCancelled,
+            G::Read { message } => Self::GitReadFailed { message },
+        }
     }
 }
 

@@ -475,6 +475,9 @@ const MQTT_SOAP_RUST_DEPS: [&str; 3] = ["rumqttc", "quick-xml", "sendrook-soap"]
 /// Added by OpenAPI spec design: the YAML event parser (positions) and the spec crate.
 const SPEC_RUST_DEPS: [&str; 2] = ["granit-parser", "sendrook-spec"];
 
+/// Added by source control: the Git reader and the Git crate.
+const GIT_RUST_DEPS: [&str; 2] = ["gix", "sendrook-git"];
+
 #[test]
 fn ac30_d_dep_parser_handles_toml_forms() {
     let text = r#"
@@ -579,6 +582,7 @@ fn ac30_d_new_rust_deps_are_exactly_the_m2_set_in_workspace_dependencies() {
         .chain(RPC_RUST_DEPS)
         .chain(MQTT_SOAP_RUST_DEPS)
         .chain(SPEC_RUST_DEPS)
+        .chain(GIT_RUST_DEPS)
         .collect();
     assert_eq!(added, expected);
 }

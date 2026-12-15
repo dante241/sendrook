@@ -460,6 +460,8 @@ const LATER_RUST_DEPS: &[&str] = &[
     "sendrook-soap",
     "granit-parser",
     "sendrook-spec",
+    "gix",
+    "sendrook-git",
 ];
 
 /// `(key, line)` of every entry of the root `[workspace.dependencies]` table.

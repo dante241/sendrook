@@ -564,17 +564,10 @@ impl Engine {
                 dir
             }
         };
-        let options = &self.shared.options;
-        let path = match (&options.command_path, &options.command_path_fn) {
-            (Some(path), _) => Some(path.clone()),
-            (None, Some(resolve)) => {
-                let resolve = Arc::clone(resolve);
-                tokio::task::spawn_blocking(move || resolve())
-                    .await
-                    .unwrap_or(None)
-            }
-            (None, None) => None,
-        };
+        let shared = Arc::clone(&self.shared);
+        let path = tokio::task::spawn_blocking(move || shared.command_path())
+            .await
+            .unwrap_or(None);
         let server = process::spawn(&argv, &dir, &env, path.as_deref()).map_err(|e| match e {
             McpError::SpawnFailed { reason, .. } => McpError::SpawnFailed { program, reason },
             e => e,

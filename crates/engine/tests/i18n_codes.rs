@@ -679,3 +679,158 @@ fn ac24_a_script_error_keeps_the_script_code() {
         }
     }
 }
+
+// ---- AC-01.e: source control codes ----
+
+/// Source control error codes, their arguments and the exact English sentence.
+const GIT_ERROR_CODES: &[(&str, &[&str], &str)] = &[
+    (
+        "git.not_installed",
+        &[],
+        "Git is not installed. Install Git to use source control.",
+    ),
+    (
+        "git.not_a_repo",
+        &[],
+        "This workspace is not in a Git repository.",
+    ),
+    (
+        "git.command_failed",
+        &["step", "message"],
+        "Git { $step } failed: { $message }",
+    ),
+    (
+        "git.auth_failed",
+        &["message"],
+        "Git could not sign in to the remote: { $message }",
+    ),
+    (
+        "git.no_upstream",
+        &["branch"],
+        "Branch { $branch } has no upstream branch.",
+    ),
+    ("git.nothing_to_commit", &[], "Nothing is staged to commit."),
+    ("git.empty_message", &[], "Write a commit message first."),
+    (
+        "git.identity_missing",
+        &[],
+        "Git does not know who you are. Set user.name and user.email in Git first.",
+    ),
+    ("git.cancelled", &[], "The Git operation was cancelled."),
+    (
+        "git.read_failed",
+        &["message"],
+        "Could not read the Git repository: { $message }",
+    ),
+    (
+        "git.not_conflicted",
+        &["path"],
+        "{ $path } has no merge conflict.",
+    ),
+    (
+        "git.resolve_incomplete",
+        &["missing"],
+        "Choose a side for every field first ({ $missing } left).",
+    ),
+];
+
+const GIT_WARNING: (&str, &[&str], &str) = (
+    "workspace.git_conflict",
+    &["path"],
+    "{ $path } has Git conflict markers. Showing your side until the conflict is resolved.",
+);
+
+/// The value of the `code` message in `source`, trimmed.
+fn sentence<'s>(source: &'s str, code: &str) -> &'s str {
+    message(source, code)
+        .split_once('=')
+        .map(|(_, value)| value.trim())
+        .unwrap_or_default()
+}
+
+#[test]
+fn ac01_e_m10_codes_args_and_sentences() {
+    use sendrook_engine::EngineError as E;
+    let errors = [
+        (E::GitNotInstalled, vec![]),
+        (E::GitNotARepo, vec![]),
+        (
+            E::GitCommandFailed {
+                step: "init".into(),
+                message: "already a repository".into(),
+            },
+            vec![("step", "init"), ("message", "already a repository")],
+        ),
+        (
+            E::GitAuthFailed {
+                message: "Authentication failed".into(),
+            },
+            vec![("message", "Authentication failed")],
+        ),
+        (
+            E::GitNoUpstream {
+                branch: "feature".into(),
+            },
+            vec![("branch", "feature")],
+        ),
+        (E::GitNothingToCommit, vec![]),
+        (E::GitEmptyMessage, vec![]),
+        (E::GitIdentityMissing, vec![]),
+        (E::GitCancelled, vec![]),
+        (
+            E::GitReadFailed {
+                message: "bad object".into(),
+            },
+            vec![("message", "bad object")],
+        ),
+        (
+            E::GitNotConflicted {
+                path: "orders/create.req.yaml".into(),
+            },
+            vec![("path", "orders/create.req.yaml")],
+        ),
+        (
+            E::GitResolveIncomplete { missing: 2 },
+            vec![("missing", "2")],
+        ),
+    ];
+    assert_eq!(errors.len(), GIT_ERROR_CODES.len());
+    for ((error, expected), (code, names, _)) in errors.iter().zip(GIT_ERROR_CODES) {
+        assert_eq!(error.code(), *code);
+        assert!(ERROR_CODES.contains(code), "ERROR_CODES lacks {code}");
+        let args = error.args();
+        assert_eq!(args.len(), names.len(), "{code}: {args:?}");
+        for (name, (key, value)) in names.iter().zip(expected) {
+            assert_eq!(name, key, "{code}");
+            assert_eq!(
+                args.get(*key).map(String::as_str),
+                Some(*value),
+                "{code} {key}: {args:?}"
+            );
+        }
+    }
+    assert!(
+        WARNING_CODES.contains(&GIT_WARNING.0),
+        "WARNING_CODES lacks {}",
+        GIT_WARNING.0
+    );
+    assert!(!ERROR_CODES.contains(&GIT_WARNING.0));
+
+    let en = errors_ftl("en");
+    let vi = errors_ftl("vi");
+    for (code, names, english) in GIT_ERROR_CODES.iter().chain([&GIT_WARNING]) {
+        assert_eq!(sentence(&en, code), *english, "en {code}");
+        let local = sentence(&vi, code);
+        assert!(!local.is_empty(), "vi {code} is empty");
+        assert_ne!(local, *english, "vi {code} is the English sentence");
+        for (lang, line) in [("en", sentence(&en, code)), ("vi", local)] {
+            assert!(!line.contains('—'), "{lang} {code} has em dash: {line}");
+            for name in *names {
+                assert!(
+                    line.contains(&format!("${name}")),
+                    "{lang} {code} does not use ${name}: {line}"
+                );
+            }
+        }
+    }
+}

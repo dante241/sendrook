@@ -38,6 +38,18 @@ mod errors;
 mod events;
 mod export_kinds;
 mod flow;
+#[cfg(feature = "fixture")]
+mod git_conflict;
+#[cfg(feature = "fixture")]
+mod git_init;
+#[cfg(feature = "fixture")]
+mod git_ops;
+#[cfg(feature = "fixture")]
+mod git_status;
+#[cfg(feature = "fixture")]
+mod git_support;
+#[cfg(feature = "fixture")]
+mod git_sync;
 mod gql_operation;
 #[cfg(feature = "fixture")]
 mod gql_subscription;

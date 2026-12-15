@@ -16,6 +16,7 @@ mod cancel;
 mod dialect_ipc;
 mod export;
 mod gate;
+mod git_ipc;
 mod load;
 mod loadtest_window;
 mod mock_ipc;

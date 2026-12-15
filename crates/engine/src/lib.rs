@@ -142,6 +142,11 @@ pub struct SharedOptions {
     /// front (the app's login shell must not delay its start); used when
     /// `command_path` is `None`.
     pub command_path_fn: Option<CommandPathFn>,
+    /// Git program of source control and New Workspace; `None` = `git` looked up in
+    /// the `PATH` of child processes ([`SharedOptions::command_path`]).
+    pub git_program: Option<PathBuf>,
+    /// Environment added to every Git process (tests isolate config and identity).
+    pub git_env: Vec<(String, String)>,
 }
 
 impl Default for SharedOptions {
@@ -162,6 +167,8 @@ impl Default for SharedOptions {
             script_writes_in_memory: false,
             command_path: None,
             command_path_fn: None,
+            git_program: None,
+            git_env: vec![],
         }
     }
 }
@@ -277,6 +284,17 @@ impl EngineShared {
     pub fn settings_error(&self) -> Option<EngineError> {
         self.settings.error()
     }
+
+    /// `PATH` of child processes (MCP stdio servers, Git): `command_path`, else what
+    /// `command_path_fn` gives, else `None` for the process `PATH`. Blocking: the
+    /// app's `command_path_fn` may wait for its login shell.
+    pub(crate) fn command_path(&self) -> Option<String> {
+        match (&self.options.command_path, &self.options.command_path_fn) {
+            (Some(path), _) => Some(path.clone()),
+            (None, Some(resolve)) => resolve(),
+            (None, None) => None,
+        }
+    }
 }
 
 /// Owns its tokio runtime (in [`EngineShared`]) so sync callers (CLI) and async callers
@@ -318,6 +336,8 @@ pub struct Engine {
     spec_seen: Arc<std::sync::Mutex<std::collections::BTreeMap<String, String>>>,
     /// Running mock servers and their events.
     mocks: Arc<mock::MockState>,
+    /// Source control status, its subscribers and the Git operations running.
+    git: Arc<git::GitState>,
 }
 
 /// The open workspace (or a synthetic one wrapping a standalone request file).
@@ -432,9 +452,14 @@ impl Engine {
     /// An engine (no session yet) over `shared`.
     pub fn with_shared(shared: Arc<EngineShared>) -> Engine {
         let (events, _) = broadcast::channel(16);
+        let paths: Arc<Paths> = Arc::new(RwLock::new(None));
         Engine {
+            git: Arc::new(git::GitState::new(
+                Arc::clone(&paths),
+                Arc::downgrade(&shared),
+            )),
             session: Arc::new(Mutex::new(None)),
-            paths: Arc::new(RwLock::new(None)),
+            paths,
             responses: Arc::default(),
             events,
             handle: shared.runtime.handle.clone(),
@@ -479,6 +504,7 @@ impl Engine {
             spec_events: self.spec_events.clone(),
             spec_seen: Arc::clone(&self.spec_seen),
             mocks: Arc::clone(&self.mocks),
+            git: Arc::clone(&self.git),
         }
     }
 
@@ -541,6 +567,7 @@ impl Engine {
         options: CreateOptions,
     ) -> Result<WorkspaceSnapshot, EngineError> {
         let (dir, name) = (dir.to_path_buf(), name.to_owned());
+        let shared = Arc::clone(&self.shared);
         let (root, opened, watching) = self
             .blocking(move || {
                 // Read before `create` makes the folder: only a new one becomes a repository.
@@ -553,7 +580,9 @@ impl Engine {
                 if options.git {
                     let mut files: Vec<&Path> = opened.file_index.files().collect();
                     files.push(Path::new(".gitignore"));
-                    let warning = git::init_repo(git::GIT, &dir, &name, fresh, &files);
+                    let program = git::program(&shared);
+                    let env = &shared.options.git_env;
+                    let warning = git::init_repo(&program, env, &dir, &name, fresh, &files);
                     opened.warnings.extend(warning);
                 }
                 let root = root_of(&dir);

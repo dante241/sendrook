@@ -23,12 +23,13 @@ graph TD
     HTTP[sendrook-http<br/>hyper + rustls, cookie jar, proxy/PAC]
     SCR[sendrook-script<br/>rquickjs sandbox]
     STORE[sendrook-store<br/>SQLite]
+    GIT[sendrook-git<br/>gix đọc + git CLI ghi, sync]
   end
   UI[app/ui Svelte 5] -- IPC typed --> APP
   APP --> ENG
   CLI --> ENG
-  ENG --> WS & HTTP & AUTH & SCR & STORE & TPL & IMP
-  WS & HTTP & AUTH & SCR & STORE & TPL & IMP --> MODEL
+  ENG --> WS & HTTP & AUTH & SCR & STORE & TPL & IMP & GIT
+  WS & HTTP & AUTH & SCR & STORE & TPL & IMP & GIT --> MODEL
   HTTP --> AUTH
 ```
 
@@ -44,7 +45,7 @@ graph TD
 | AR-04 | Frontend (Svelte) **không chứa nghiệp vụ**: không nội suy biến, không dựng request, không chạy script, không parse import. Chỉ sửa model và hiển thị. Cùng một collection gửi qua GUI và qua CLI phải ra cùng một wire request. |
 | AR-05 | Một Cargo workspace, một `Cargo.lock`, `edition = "2024"`, MSRV = Rust stable mới nhất − 2 bản, khai `rust-version`. Dependency chung khai ở `[workspace.dependencies]`. |
 
-Luật AR-01/03 được kiểm bằng test `cargo metadata` trong CI (fail nếu crate dưới phụ thuộc crate trên): `crates/engine/tests/layering.rs` (`allowed`; từ M3B `sendrook-auth: {model}`, `sendrook-http: {model, auth}`, chỉ engine và http được dùng `sendrook-auth`).
+Luật AR-01/03 được kiểm bằng test `cargo metadata` trong CI (fail nếu crate dưới phụ thuộc crate trên): `crates/engine/tests/layering.rs` (`allowed`; từ M3B `sendrook-auth: {model}`, `sendrook-http: {model, auth}`, chỉ engine và http được dùng `sendrook-auth`; từ M10 `sendrook-git: {model}` — infra đồng bộ, không tokio, chỉ engine được dùng, và là crate duy nhất phụ thuộc trực tiếp `gix`).
 
 ## 3. Mô hình dữ liệu (model)
 

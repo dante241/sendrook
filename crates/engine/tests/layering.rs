@@ -139,6 +139,7 @@ fn allowed() -> BTreeMap<&'static str, BTreeSet<&'static str>> {
         ("sendrook-store", BTreeSet::from(["sendrook-model"])),
         ("sendrook-script", BTreeSet::from(["sendrook-model"])),
         ("sendrook-soap", BTreeSet::from(["sendrook-model"])),
+        ("sendrook-git", BTreeSet::from(["sendrook-model"])),
         (
             "sendrook-spec",
             BTreeSet::from(["sendrook-model", "sendrook-import"]),
@@ -167,6 +168,7 @@ fn allowed() -> BTreeMap<&'static str, BTreeSet<&'static str>> {
                 "sendrook-mcp",
                 "sendrook-soap",
                 "sendrook-spec",
+                "sendrook-git",
             ]),
         ),
         (
@@ -193,6 +195,7 @@ const FORBIDDEN_IN_PURE: &[(&str, &str)] = &[
     ("sendrook-script", "tokio"),
     ("sendrook-soap", "tokio"),
     ("sendrook-spec", "tokio"),
+    ("sendrook-git", "tokio"),
 ];
 
 /// Crates `sendrook-template` must not reach, directly or transitively (AC-08.b).
@@ -818,6 +821,70 @@ fn ac04_c_soap_reaches_only_the_model_and_no_tokio() {
         .collect();
     assert!(reached.is_empty(), "sendrook-soap reaches {reached:?}");
     assert!(!closure.contains("tokio"), "sendrook-soap reaches tokio");
+}
+
+// ---- AC-02: sendrook-git sits right above the model, used by the engine only ----
+
+#[test]
+fn ac02_a_git_in_the_layering_matrix_used_by_the_engine_only() {
+    let allowed = allowed();
+    assert_eq!(allowed["sendrook-git"], BTreeSet::from(["sendrook-model"]));
+    assert!(FORBIDDEN_IN_PURE.contains(&("sendrook-git", "tokio")));
+    let users: Vec<_> = allowed
+        .iter()
+        .filter(|(_, deps)| deps.contains("sendrook-git"))
+        .map(|(name, _)| *name)
+        .collect();
+    assert_eq!(users, ["sendrook-engine"]);
+
+    let meta = cargo_metadata(true);
+    assert!(
+        normal_deps(&meta, "sendrook-engine").contains("sendrook-git"),
+        "sendrook-engine must depend on sendrook-git"
+    );
+    for adapter in ["sendrook-cli", "sendrook-app"] {
+        let direct = normal_deps(&meta, adapter);
+        for dep in ["sendrook-git", "gix"] {
+            assert!(!direct.contains(dep), "{adapter} depends on {dep}");
+        }
+    }
+}
+
+#[test]
+fn ac02_b_only_sendrook_git_depends_on_gix() {
+    let meta = cargo_metadata(true);
+    let users: BTreeSet<&str> = meta["packages"]
+        .as_array()
+        .expect("packages array")
+        .iter()
+        .filter(|p| {
+            p["dependencies"]
+                .as_array()
+                .expect("dependencies array")
+                .iter()
+                .any(|d| d["name"] == "gix" && d["kind"].is_null())
+        })
+        .map(|p| p["name"].as_str().expect("package name"))
+        .collect();
+    assert_eq!(users, BTreeSet::from(["sendrook-git"]));
+}
+
+#[test]
+fn ac02_b_git_reaches_only_its_listed_deps_and_no_tokio() {
+    let meta = cargo_metadata(false);
+    let direct = normal_deps(&meta, "sendrook-git");
+    let listed = BTreeSet::from(["gix", "libc", "sendrook-model", "similar", "thiserror"]);
+    assert!(
+        direct.is_subset(&listed),
+        "sendrook-git depends on {direct:?}"
+    );
+    let closure = normal_closure(&meta, "sendrook-git", &[]);
+    let reached: Vec<_> = closure
+        .iter()
+        .filter(|n| n.starts_with("sendrook-") && *n != "sendrook-model")
+        .collect();
+    assert!(reached.is_empty(), "sendrook-git reaches {reached:?}");
+    assert!(!closure.contains("tokio"), "sendrook-git reaches tokio");
 }
 
 #[test]

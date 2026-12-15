@@ -478,3 +478,16 @@ mock-example_skipped = Example { $name } was skipped: { $reason ->
        *[unreadable] its body file cannot be read
     }
 mock-no_response = No response of the operation matches the request
+git-not_installed = Git is not installed. Install Git to use source control.
+git-not_a_repo = This workspace is not in a Git repository.
+git-command_failed = Git { $step } failed: { $message }
+git-auth_failed = Git could not sign in to the remote: { $message }
+git-no_upstream = Branch { $branch } has no upstream branch.
+git-nothing_to_commit = Nothing is staged to commit.
+git-empty_message = Write a commit message first.
+git-identity_missing = Git does not know who you are. Set user.name and user.email in Git first.
+git-cancelled = The Git operation was cancelled.
+git-read_failed = Could not read the Git repository: { $message }
+git-not_conflicted = { $path } has no merge conflict.
+git-resolve_incomplete = Choose a side for every field first ({ $missing } left).
+workspace-git_conflict = { $path } has Git conflict markers. Showing your side until the conflict is resolved.

@@ -10,6 +10,7 @@ mod docs;
 mod edit;
 mod example;
 mod explain;
+mod git;
 mod history;
 mod interop;
 mod load;
@@ -54,6 +55,11 @@ pub use docs::{DescriptionView, DocsEntry, DocsExample, DocsPage};
 pub use edit::RequestEdit;
 pub use example::{Example, ExampleBody, ExampleResponse, ExampleSaved, ExampleSummary};
 pub use explain::{SettingsExplain, SettingsLevel, SettingsSources, explain};
+pub use git::{
+    GIT_LOG_LIMIT, GitBranch, GitCommit, GitConflict, GitConflictField, GitDiff, GitFile,
+    GitFileState, GitItemMark, GitMark, GitMerge, GitRepo, GitResolution, GitSide, GitStatus,
+    GitSyncKind,
+};
 pub use history::{
     DataDirMoved, DataDirNotice, HistoryBody, HistoryChanged, HistoryClearScope, HistoryCursor,
     HistoryEntry, HistoryLimitError, HistoryOpened, HistoryOutcome, HistoryPage, HistoryPart,

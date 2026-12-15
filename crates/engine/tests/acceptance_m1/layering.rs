@@ -121,6 +121,8 @@ fn ac23_a_layering_matrix() {
         ("sendrook-soap", set(&["sendrook-model"])),
         // Pure OpenAPI spec crate above the importer, used by the engine only.
         ("sendrook-spec", set(&["sendrook-model", "sendrook-import"])),
+        // Git reader and command line right above the model, used by the engine only.
+        ("sendrook-git", set(&["sendrook-model"])),
         (
             "sendrook-engine",
             set(&[
@@ -137,6 +139,7 @@ fn ac23_a_layering_matrix() {
                 "sendrook-mcp",
                 "sendrook-soap",
                 "sendrook-spec",
+                "sendrook-git",
             ]),
         ),
         ("sendrook-cli", set(&["sendrook-engine", "sendrook-model"])),
@@ -166,6 +169,7 @@ fn ac23_a_pure_crates_have_no_tokio() {
         "sendrook-i18n",
         "sendrook-script",
         "sendrook-spec",
+        "sendrook-git",
     ] {
         let deps = transitive(&graph, &names, pkg);
         assert!(

@@ -454,3 +454,16 @@ mock-example_skipped = Đã bỏ qua example { $name }: { $reason ->
        *[unreadable] không đọc được file body
     }
 mock-no_response = Không có response nào của operation khớp với request
+git-not_installed = Chưa cài Git. Hãy cài Git để dùng quản lý mã nguồn.
+git-not_a_repo = Workspace này không nằm trong kho Git.
+git-command_failed = Git { $step } bị lỗi: { $message }
+git-auth_failed = Git không đăng nhập được vào remote: { $message }
+git-no_upstream = Nhánh { $branch } chưa có nhánh upstream.
+git-nothing_to_commit = Chưa có gì được stage để commit.
+git-empty_message = Hãy viết thông điệp commit trước.
+git-identity_missing = Git chưa biết bạn là ai. Hãy đặt user.name và user.email trong Git trước.
+git-cancelled = Đã huỷ thao tác Git.
+git-read_failed = Không đọc được kho Git: { $message }
+git-not_conflicted = { $path } không có xung đột merge.
+git-resolve_incomplete = Hãy chọn một bên cho mọi trường trước (còn { $missing }).
+workspace-git_conflict = { $path } có dấu xung đột Git. Đang hiện phần của bạn cho đến khi giải xong xung đột.
