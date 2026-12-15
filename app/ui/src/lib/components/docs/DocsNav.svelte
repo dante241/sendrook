@@ -12,7 +12,7 @@
   const current = $derived($docsPage);
 </script>
 
-<nav class="docs-nav" data-testid="docs-nav" aria-label={t('docs-nav-label')}>
+<nav class="docs-nav edge-scroll" data-testid="docs-nav" aria-label={t('docs-nav-label')}>
   <div class="sec" title={title}><span class="label">{title}</span></div>
   <button type="button" class={['row', current === null && 'on']} aria-current={current === null} onclick={() => docsPage.set(null)}>
     <Icon name="file-text" />

@@ -759,7 +759,7 @@
     <!-- Focus lives on the rows (roving tabindex): the tree itself is not a tab stop. -->
     <!-- svelte-ignore a11y_interactive_supports_focus -->
     <div class="list side-tree" role="tree" aria-label={t('sidebar-tree-label')} aria-multiselectable="true" onkeydown={onTreeKey}>
-      <VirtualList items={rows} rowHeight={ROW_PX} row={treeRow} keep={stop} bind:this={list} />
+      <VirtualList items={rows} rowHeight={ROW_PX} row={treeRow} keep={stop} edge bind:this={list} />
     </div>
   {/if}
   {/if}
@@ -876,7 +876,8 @@
   .list {
     flex: 1;
     min-block-size: 0;
-    padding-inline: calc(var(--s1) * 2.5);
+    /* The end padding is inside the tree's scroller (`VirtualList` `edge`), so its bar sits on the sidebar's edge. */
+    padding-inline-start: calc(var(--s1) * 2.5);
     outline-offset: calc(var(--hairline) * -2);
   }
   .row.drop-into {

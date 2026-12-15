@@ -99,7 +99,7 @@
   <div class="branch">
     <PopUp plain testid="git-branch" icon="git-branch" {caption} {options} bind:value={choice} disabled={off} onchange={pickBranch} />
   </div>
-  <nav class="lists">
+  <nav class="lists edge-scroll">
     {#if conflicts.length}
       <h2 class="sec">{t('git-section-conflicts')}</h2>
       {#each conflicts as f (f.path)}

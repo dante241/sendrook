@@ -11,12 +11,16 @@
     row,
     keep = -1,
     onscroll,
+    edge = false,
   }: {
     items: T[];
     rowHeight: number | ((item: T, index: number) => number);
     row: Snippet<[T, number]>;
     keep?: number;
     onscroll?: (atEnd: boolean) => void;
+    /** A side list: the list's end padding (the standard side-list inset) lives inside the scroller,
+     *  so its scroll bar sits on the panel's edge outside it; the owner pads only the start. */
+    edge?: boolean;
   } = $props();
 
   const OVERSCAN = 8;
@@ -97,7 +101,7 @@
 </script>
 
 <div
-  class="viewport"
+  class={['viewport', edge && 'edge edge-scroll']}
   bind:this={viewport}
   bind:clientHeight={height}
   onscroll={scrolled}
@@ -119,6 +123,9 @@
   }
   .track {
     position: relative;
+  }
+  .edge {
+    padding-inline-end: calc(var(--s1) * 2.5);
   }
   .slot {
     position: absolute;

@@ -206,3 +206,30 @@ button.subtle:hover:not(:disabled) {
     scroll-behavior: auto !important;
   }
 }
+
+/* Scroll bars: a thin pill on a clear track, light and dark alike (WebKit's own bar is a wide grey slab
+   whenever the system shows scroll bars). Transparent borders inset the pill; its colour stops at them. */
+::-webkit-scrollbar {
+  width: calc(var(--s1) * 2.5);
+  height: calc(var(--s1) * 2.5);
+  background: transparent;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  border: calc(var(--s1) * 0.75) solid transparent;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklch, var(--fg-3), transparent 55%);
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover,
+::-webkit-scrollbar-thumb:active {
+  background-color: color-mix(in oklch, var(--fg-3), transparent 25%);
+}
+/* A side list (sidebar tree, history, settings sections…) scrolls on an element that reaches the panel's
+   edge and holds the list's end padding, so the bar sits on the edge; the pill hugs that edge. */
+.edge-scroll::-webkit-scrollbar-thumb {
+  border-width: var(--s1) var(--s05) var(--s1) calc(var(--s1) + var(--hairline));
+}

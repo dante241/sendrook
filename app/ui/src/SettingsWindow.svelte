@@ -82,7 +82,7 @@
     <div class="find">
       <SearchField bind:value={query} placeholderKey="settings-search" testid="settings-search" />
     </div>
-    <nav class="sections" aria-label={t('settings-sections')}>
+    <nav class="sections edge-scroll" aria-label={t('settings-sections')}>
       {#each matching as s (s.id)}
         <button
           type="button"

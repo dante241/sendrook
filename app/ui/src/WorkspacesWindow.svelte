@@ -86,7 +86,7 @@
     <div class="find">
       <SearchField bind:value={query} placeholderKey="workspaces-filter" testid="wss-filter" />
     </div>
-    <nav class="list" aria-label={t('workspaces-recent')}>
+    <nav class="list edge-scroll" aria-label={t('workspaces-recent')}>
       <div class="sec">{t('workspaces-recent')}</div>
       {#each shown as e (e.path)}
         {@const on = e.path === $workspaces.selected}

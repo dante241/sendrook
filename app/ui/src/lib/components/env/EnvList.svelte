@@ -95,7 +95,7 @@
   }
 </script>
 
-<nav class="scopes" aria-label={t('env-scopes-label')} data-testid="env-list">
+<nav class="scopes edge-scroll" aria-label={t('env-scopes-label')} data-testid="env-list">
   <div class="sec">
     <span class="sec-title">{t('env-sec-environments')}</span>
     <ToolbarButton icon="plus" label={t('env-add')} testid="env-add" onclick={startAdd} />

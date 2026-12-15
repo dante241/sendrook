@@ -5,6 +5,9 @@ Mọi thay đổi đáng kể ghi vào đây — format [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Changed
+- Thanh cuộn gọn hơn trong toàn app: viên thuốc mảnh trên nền trong suốt (sáng và tối) thay cho thanh xám to của hệ thống. Ở các danh sách bên trái (cây collection, Lịch sử, Environments, Docs, cửa sổ Git, Load test, Settings, Workspaces) thanh cuộn nằm sát mép, ngay đường giao với vùng nội dung, không đè lên chữ trạng thái `A`/`M`.
+
 ### Added
 - Gõ `{{` trên ô **URL** hiện danh sách gợi ý giống ô body: biến của request (kèm giá trị; biến secret chỉ hiện nhãn), `$uuid` / `$timestamp` / `$randomInt`, `process.env.`, `response("`. Gõ thêm để lọc, ↑/↓ chọn, Enter hoặc Tab chèn (tự đóng `}}`), Esc đóng.
 - **Git ngay trong app**: cửa sổ **Git** (palette "Mở Git", menu Window › Git, Ctrl+Shift+G, hoặc "Tạo commit…" ở thanh Git) cho thư mục workspace, dùng chương trình `git` của máy (tìm theo PATH đăng nhập). Phần Quản lý mã nguồn: chọn nhánh local kèm số commit ↑ trước / ↓ sau upstream, "Nhánh mới…"; mục Xung đột và Thay đổi, mỗi file một ô stage (gạch ngang khi file vừa có phần đã stage vừa có phần chưa) cùng chữ trạng thái, menu chuột phải "Stage tất cả" / "Bỏ stage tất cả". Bấm một file để xem diff (đã stage hoặc chưa); danh sách 20 commit gần đây ("bạn" cho commit của chính bạn). Ô commit nhiều dòng với nút "Commit N file"; Đẩy lên / Kéo về / Lấy về chạy nền và Hủy được, không bao giờ treo chờ nhập mật khẩu (thiếu quyền báo lỗi đăng nhập). Kéo về luôn merge (không rebase); kéo về đè request đang có bản nháp chưa lưu thì hiện hộp thoại xung đột quen thuộc. Lỗi Git (chưa cài Git, nhánh chưa có upstream, chưa có gì để commit, chưa đặt tên / email Git, cây làm việc bẩn khi đổi nhánh hoặc kéo về) hiện ngay trong cửa sổ Git bằng ngôn ngữ của app.

@@ -39,7 +39,7 @@
   }
 </script>
 
-<nav class="lists" aria-label={t('loadtest-sidebar')}>
+<nav class="lists edge-scroll" aria-label={t('loadtest-sidebar')}>
   <section data-testid="loadtest-sidebar-tests">
     <div class="sec">
       <span class="grow">{t('loadtest-sidebar-tests')}</span>

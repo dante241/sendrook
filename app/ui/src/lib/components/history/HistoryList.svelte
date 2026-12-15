@@ -108,6 +108,7 @@
         rowHeight={(item: Item) => (item.kind === 'sec' ? HISTORY_SEC_PX : HISTORY_ROW_PX)}
         row={historyItem}
         keep={selectedItem}
+        edge
         bind:this={list}
       />
     </div>
@@ -138,7 +139,8 @@
   .rows {
     flex: 1;
     min-block-size: 0;
-    padding-inline: calc(var(--s1) * 2.5);
+    /* The end padding is inside the list's scroller (`VirtualList` `edge`), so its bar sits on the sidebar's edge. */
+    padding-inline-start: calc(var(--s1) * 2.5);
     outline-offset: calc(var(--hairline) * -2);
   }
   .sec {
