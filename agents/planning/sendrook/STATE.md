@@ -82,6 +82,8 @@ Last activity: 2026-12-15 — M9A ship: 3 reviewer + tester → converge 1 (T28�
 - NEEDS-CONFIRM M4 AC-07 (07.j) import collection + env Postman thật của team · AC-09 (09.f) chạy snippet Python với server thật · AC-14 (14.g) phần nhìn dialog Import/Snippet light/dark — user, bản release (user chấp nhận đóng có điều kiện 2026-12-09)
 
 ## Log
+- 2026-12-15 M10 plan --auto: 3 scout → writer → plan-review 4 lens (NEEDS-FIX) → vòng 2 (NEEDS-FIX nhỏ) → sửa → READY auto; 21 task/30 AC; go bắt đầu. T0b ✓ (ab3a4836 UI acceptance), T1 ✓ (d8e83bbe contract base + sendrook-git skeleton, gix 0.91), T5 ✓ (5bb8fdfb loader ours-side). Bẫy: module test mới chưa có `mod` → verify lọc 0 test xanh, engine_red từ chối; đừng đưa lib.rs vào [red:] (guard chặn khi impl sửa nó).
+- 2026-12-15 M10 go: T2 T3 T4 (gix status/read, git CLI) ✓, T6 (status/marks/refresh/watcher; watcher phát event khi file đã đọc đổi trên đĩa dù model bằng) ✓, T6b git_init ✓, T10 IPC/window/menu/capabilities ✓, T0a acceptance engine+app ✓. AC-11.c chuyển sang T7 (cần thân git_stage/commit).
 
 - 2026-11-15..16 M0 (digest): T1–T9 + converge T10–T19 (6108073..ce5f984 + converge); SHIPPED 14/14 AC, phase_gate DONE, bản đồ `docs/knowledge/` tạo mới; chi tiết ở M0-VERIFICATION.md
 - 2026-11-16..12-09 (digest): rà soát thêm UC39–UC50; M3B/M4/M4R plan (M4 tách M4/M4B/M4C, M4R 32 AC/38 task) — chi tiết ở CONTEXT/VERIFICATION từng phase
@@ -109,7 +111,7 @@ Last activity: 2026-12-15 — M9A ship: 3 reviewer + tester → converge 1 (T28�
 Stopped at: M8B shipped có điều kiện (ROADMAP [x]); tiếp M9 plan --auto. Bẫy mới (M8B): cổng chạy cả workspace có thể chập chờn — `listen` Tauri treo (harness phải xác nhận listener sống), frame fixture phải `eventually`; verify lib test của `sendrook-soap` cần `--all-features` (không thì lọc 0 test vẫn xanh). Bẫy cũ: `engine_ready limit` tính cả task đang chạy; agent sửa test có thể ghi đè evidence phase cũ (`responsive.js` mặc định ghi M4R) — luôn truyền `--evidence`; `prettier --write` không có config đổi nháy đơn → kép, chỉ format dòng mình sửa.
 Chế độ (user, 2026-12-14): chạy `--all --auto` tới hết ROADMAP; điểm không tự quyết → subagent model/thinking cao hơn; vẫn không được → ghi `USER-REVIEW.md`. Chạy song song tối đa (review ship cùng lúc với gate, research phase sau sớm) để user không phải chờ.
 Chế độ (user, 2026-12-14 trong M8B plan): xong M8B thì chạy tiếp mọi phase còn lại (`--all --auto`), không dừng hỏi.
-Next: M10 plan --auto (scout -> CONTEXT+PLAN -> plan-review 4 lens -> phase_gate plan) -> go -> ship -> M11...
+Next: M10 go đang chạy (wave 2: T0a T2 T3 T4 T6b T10) -> T6 T11 -> T7 T9 T12 T13 -> T8 T14 -> T15 T17 -> T16 -> TZ -> ship
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
      trước khi code tiếp: `codegraph query "<symbol>"` / `xd://mcp__codebase_memory_mcp_search_graph`

@@ -128,7 +128,7 @@ Trong workspace là (thư mục con của) một repo git, sidebar main hiện c
 - AC-10.g: `Renamed` → mark `modified` cho item (vd `git mv` request `Delete order` thành `remove-order.req.yaml` rồi stage → `Delete order` `M`); `Deleted` → không mark cho item (item không còn trong tree, `files[].item null`) nhưng folder/collection cha gộp thành `modified` (vd xoá `Delete order` → `Admin` `M`, `Shop` `M`)
 - AC-11.a: ghi file ngoài app → `subscribe_git` nhận status có file đó ≤ 2 s
 - AC-11.b: `save_request` của engine → status mới ≤ 2 s
-- AC-11.c: `git_stage`/`git_commit` của engine → status mới ≤ 2 s
+- AC-11.c: `git_stage`/`git_commit` của engine → status mới ≤ 2 s (test ở T7: cần thân `git_stage`/`git_commit`)
 - AC-11.d: `git commit -am` chạy ngoài app trong `W` → status `files []` ≤ 2 s
 - AC-11.e: status không đổi (`git status` ngoài app) → không sự kiện trong 2,5 s
 - AC-12.a: `git_stage([path])` → `staged true`; `git_unstage([path])` → `staged false`
