@@ -36,7 +36,6 @@ pub(crate) const GITIGNORE_GENERAL: [&str; 4] = [".env.local", ".DS_Store", "Thu
 pub(crate) struct GitState {
     pub(crate) events: broadcast::Sender<GitStatus>,
     /// Held while a Git operation changes the repository.
-    #[expect(dead_code)]
     pub(crate) ops: tokio::sync::Mutex<()>,
     /// Cancel flag of each running sync, by operation id.
     #[expect(dead_code)]
@@ -87,7 +86,6 @@ impl Engine {
     }
 
     /// The workspace root and the repository holding it; `git.not_a_repo` outside one.
-    #[expect(dead_code)]
     pub(crate) async fn git_repo(&self) -> Result<(PathBuf, Repo), EngineError> {
         let root = self
             .paths
@@ -113,7 +111,6 @@ impl Engine {
 /// `path` (relative to `root`, `/` separated) normalized: `.` and empty parts
 /// dropped. `workspace.path_outside` for an empty, absolute or `..` path, or one
 /// whose existing target resolves outside `root` through a link.
-#[cfg_attr(not(test), expect(dead_code))]
 pub(crate) fn rel_path(root: &Path, path: &str) -> Result<String, EngineError> {
     let outside = || EngineError::PathOutside {
         path: PathBuf::from(path),
