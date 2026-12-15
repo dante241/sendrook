@@ -27,12 +27,17 @@ const METAS: [&str; 2] = ["_folder.yaml", "_collection.yaml"];
 impl Engine {
     /// Source control status of the open workspace: `repo` is `None` outside a
     /// repository, files and sidebar marks are relative to the workspace root.
+    /// Subscribers get it too when it differs from the status sent before, so a
+    /// later refresh compares against what was last read.
     pub async fn git_status(&self) -> Result<GitStatus, EngineError> {
         let git = Arc::clone(&self.git);
         let shared = Arc::clone(&self.shared);
-        self.blocking(move || git.read(&shared))
+        let status = self
+            .blocking(move || git.read(&shared))
             .await?
-            .ok_or(EngineError::NoWorkspace)?
+            .ok_or(EngineError::NoWorkspace)??;
+        self.git.send_if_changed(status.clone());
+        Ok(status)
     }
 }
 
