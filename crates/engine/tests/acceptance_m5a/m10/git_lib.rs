@@ -439,6 +439,7 @@ fn ac07_a_every_command_gets_the_fixed_environment_and_null_stdin() {
         "GIT_OPTIONAL_LOCKS=0",
         "LC_ALL=C",
         "GIT_ASKPASS=",
+        "GIT_LITERAL_PATHSPECS=1",
         "EXTRA_VAR=1",
         "STDIN=<>",
     ] {

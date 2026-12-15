@@ -12,13 +12,28 @@ use sendrook_model::GitSide;
 use crate::GitError;
 
 /// Environment every `git` process gets: no prompts, no optional locks, English
-/// messages (errors are classified by their text) and no askpass helper (an empty
-/// `GIT_ASKPASS` also turns off `core.askPass` and `SSH_ASKPASS`).
+/// messages (errors are classified by their text), no askpass helper (an empty
+/// `GIT_ASKPASS` also turns off `core.askPass` and `SSH_ASKPASS`) and paths taken
+/// literally (no globs or `:` magic in a pathspec).
 pub const FIXED_ENV: &[(&str, &str)] = &[
     ("GIT_TERMINAL_PROMPT", "0"),
     ("GIT_OPTIONAL_LOCKS", "0"),
     ("LC_ALL", "C"),
     ("GIT_ASKPASS", ""),
+    ("GIT_LITERAL_PATHSPECS", "1"),
+];
+
+/// Inherited variables removed from every `git` process: the askpass helper, and
+/// those that would point it at another repository or index than the one read.
+const REMOVED_ENV: &[&str] = &[
+    "SSH_ASKPASS",
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_COMMON_DIR",
+    "GIT_NAMESPACE",
 ];
 
 /// How often a running command is checked for exit and cancellation.
@@ -42,10 +57,14 @@ const IDENTITY: &[&str] = &[
     "Please tell me who you are",
     "unable to auto-detect email address",
 ];
-const NOTHING: &[&str] = &["nothing to commit", "no changes added to commit"];
+const NOTHING: &[&str] = &[
+    "nothing to commit",
+    "no changes added to commit",
+    "nothing added to commit",
+];
 
 /// The `git` command line: `program` run with `PATH` = `path` (the process `PATH`
-/// when `None`), [`FIXED_ENV`] and then `env`.
+/// when `None`), [`FIXED_ENV`] without the inherited [`REMOVED_ENV`], and then `env`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Cli {
     program: PathBuf,
@@ -81,8 +100,10 @@ impl Cli {
         if let Some(path) = &self.path {
             cmd.env("PATH", path);
         }
+        for var in REMOVED_ENV {
+            cmd.env_remove(var);
+        }
         cmd.envs(FIXED_ENV.iter().copied())
-            .env_remove("SSH_ASKPASS")
             .envs(self.env.iter().map(|(k, v)| (k, v)))
             .stdin(Stdio::null());
         cmd
@@ -232,12 +253,20 @@ impl Cli {
         self.head(dir, "commit")
     }
 
-    /// Switches to `branch`, creating it when `create`.
+    /// Switches to `branch`, creating it when `create`. A name starting with `-` is
+    /// refused: no branch can have one, and git would read it as an option (or `-`
+    /// as the previous branch).
     pub fn switch(&self, dir: &Path, branch: &str, create: bool) -> Result<(), GitError> {
+        if branch.starts_with('-') {
+            return Err(GitError::CommandFailed {
+                step: "switch",
+                message: format!("'{branch}' is not a valid branch name"),
+            });
+        }
         let args: &[&str] = if create {
             &["switch", "-q", "-c", branch]
         } else {
-            &["switch", "-q", branch]
+            &["switch", "-q", "--", branch]
         };
         self.run_now(dir, "switch", args).map(drop)
     }

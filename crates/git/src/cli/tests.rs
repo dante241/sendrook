@@ -131,6 +131,7 @@ fn ac07_a_every_command_gets_the_fixed_env_without_ssh_askpass_and_null_stdin() 
         "GIT_OPTIONAL_LOCKS=0",
         "LC_ALL=C",
         "GIT_ASKPASS=",
+        "GIT_LITERAL_PATHSPECS=1",
         "SENDROOK_INJECTED=yes",
         "PATH=/opt/sendrook-test/bin:/usr/bin:/bin",
         "STDIN=eof",
@@ -142,6 +143,104 @@ fn ac07_a_every_command_gets_the_fixed_env_without_ssh_askpass_and_null_stdin() 
         !got.iter().any(|l| l.starts_with("SSH_ASKPASS=")),
         "SSH_ASKPASS must be removed: {got:?}"
     );
+}
+
+/// Inherited variables that point `git` at another repository or index.
+const REPOSITORY_VARS: [&str; 7] = [
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_COMMON_DIR",
+    "GIT_NAMESPACE",
+];
+
+/// Set in the re-run test process that carries [`REPOSITORY_VARS`].
+const CHILD_MARK: &str = "SENDROOK_CLI_REPOSITORY_VARS_CHILD";
+
+#[cfg(unix)]
+#[test]
+fn ac07_a_inherited_repository_variables_do_not_reach_git() {
+    if std::env::var_os(CHILD_MARK).is_none() {
+        // The variables would redirect every other test's `git`, so they are only
+        // set in a re-run of this one test.
+        let status = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "cli::tests::ac07_a_inherited_repository_variables_do_not_reach_git",
+                "--exact",
+                "--nocapture",
+                "--test-threads=1",
+            ])
+            .envs(REPOSITORY_VARS.map(|k| (k, "/nonexistent/elsewhere")))
+            .env(CHILD_MARK, "1")
+            .status()
+            .unwrap();
+        assert!(status.success(), "child test failed: {status}");
+        return;
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    let program = script(tmp.path(), "fake-git", "env\n");
+    let cli = Cli::new(
+        program,
+        None,
+        vec![("GIT_NAMESPACE".to_owned(), "injected".to_owned())],
+    );
+    let out = cli
+        .run(tmp.path(), "fetch", &["fetch"], &no_cancel())
+        .unwrap();
+    let got = lines(&out);
+    for var in REPOSITORY_VARS {
+        let prefix = format!("{var}=");
+        let leaked: Vec<_> = got.iter().filter(|l| l.starts_with(&prefix)).collect();
+        if var == "GIT_NAMESPACE" {
+            assert_eq!(leaked, [&"GIT_NAMESPACE=injected"], "{got:?}");
+        } else {
+            assert!(leaked.is_empty(), "{var} leaked: {got:?}");
+        }
+    }
+}
+
+// --- pathspecs are literal ------------------------------------------------------
+
+#[test]
+fn stage_takes_a_glob_character_in_a_path_literally() {
+    let (_tmp, dir) = repo();
+    std::fs::write(dir.join("a[1].txt"), "x\n").unwrap();
+    std::fs::write(dir.join("a1.txt"), "y\n").unwrap();
+    cli().stage(&dir, &["a[1].txt".to_owned()]).unwrap();
+    let staged = git(&dir, &["diff", "--cached", "--name-only"]);
+    assert_eq!(lines(&staged), vec!["a[1].txt"]);
+}
+
+#[test]
+fn take_and_remove_leave_a_file_matching_the_path_as_a_glob_alone() {
+    let (_tmp, dir) = repo();
+    std::fs::write(dir.join("c1.txt"), "keep\n").unwrap();
+    std::fs::write(dir.join("c[1].txt"), "base\n").unwrap();
+    git(&dir, &["add", "-A"]);
+    git(&dir, &["commit", "-q", "-m", "files"]);
+    std::fs::write(dir.join("c1.txt"), "unsaved work\n").unwrap();
+    cli().take(&dir, "c[1].txt", GitSide::Ours).unwrap();
+    assert_eq!(
+        std::fs::read_to_string(dir.join("c1.txt")).unwrap(),
+        "unsaved work\n"
+    );
+    cli().remove(&dir, "c[1].txt").unwrap();
+    assert!(dir.join("c1.txt").exists());
+    assert!(!dir.join("c[1].txt").exists());
+}
+
+#[test]
+fn stage_does_not_read_pathspec_magic_in_a_path() {
+    let (_tmp, dir) = repo();
+    std::fs::create_dir(dir.join("api")).unwrap();
+    std::fs::write(dir.join("outside.txt"), "x\n").unwrap();
+    let err = cli()
+        .stage(&dir.join("api"), &[":/outside.txt".to_owned()])
+        .unwrap_err();
+    assert_eq!(err.code(), "git.command_failed", "{err:?}");
+    assert_eq!(git(&dir, &["diff", "--cached", "--name-only"]).trim(), "");
 }
 
 #[cfg(unix)]
@@ -280,6 +379,14 @@ fn ac07_d_commit_with_nothing_staged_is_nothing_to_commit() {
 }
 
 #[test]
+fn ac07_d_commit_with_only_untracked_files_is_nothing_to_commit() {
+    let (_tmp, dir) = repo();
+    std::fs::write(dir.join("new.req.yaml"), "untracked\n").unwrap();
+    let err = cli().commit(&dir, "m").unwrap_err();
+    assert_eq!(err, GitError::NothingToCommit);
+}
+
+#[test]
 fn ac07_d_commit_without_identity_is_identity_missing() {
     let (_tmp, dir) = repo();
     git(&dir, &["config", "user.useConfigOnly", "true"]);
@@ -311,6 +418,26 @@ fn ac07_e_switch_to_a_missing_branch_is_command_failed_with_trimmed_stderr() {
     assert_eq!(message, message.trim());
     assert!(!message.is_empty() && message.chars().count() <= 400);
     assert_eq!(git(&dir, &["branch", "--show-current"]).trim(), "main");
+}
+
+#[test]
+fn ac07_e_a_branch_name_is_never_read_as_an_option() {
+    let (_tmp, dir) = repo();
+    git(&dir, &["switch", "-q", "-c", "feat"]);
+    git(&dir, &["switch", "-q", "main"]);
+    for name in ["--orphan=x", "--detach", "-"] {
+        let err = cli().switch(&dir, name, false).unwrap_err();
+        let GitError::CommandFailed { step, .. } = err else {
+            panic!("{name:?}: expected CommandFailed, got {err:?}")
+        };
+        assert_eq!(step, "switch", "{name:?}");
+        assert_eq!(
+            git(&dir, &["branch", "--show-current"]).trim(),
+            "main",
+            "{name:?}"
+        );
+        assert!(dir.join("README").exists(), "{name:?} emptied the tree");
+    }
 }
 
 #[cfg(unix)]
@@ -365,7 +492,7 @@ fn ac07_e_message_falls_back_to_trimmed_stdout_when_stderr_is_empty() {
 #[test]
 fn ac07_e_stderr_texts_are_classified_case_by_case() {
     let tmp = tempfile::tempdir().unwrap();
-    let cases: [(&str, &str); 11] = [
+    let cases: [(&str, &str); 12] = [
         ("remote: Authentication failed for 'x'", "git.auth_failed"),
         (
             "fatal: could not read Username for 'http://h': No such device",
@@ -396,6 +523,10 @@ fn ac07_e_stderr_texts_are_classified_case_by_case() {
         ),
         (
             "no changes added to commit (use \"git add\")",
+            "git.nothing_to_commit",
+        ),
+        (
+            "nothing added to commit but untracked files present (use \"git add\" to track)",
             "git.nothing_to_commit",
         ),
     ];
