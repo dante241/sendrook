@@ -22,8 +22,8 @@ use sendrook_engine::{
     Engine, EngineError, EngineShared, MemoryStore, SecretStore, SharedOptions, TrashBin,
 };
 use sendrook_model::{
-    Collection, Folder, Id, Item, KeyValue, Request, RequestEdit, Scripts, SyncPlan, SyncReport,
-    TreeNode, Variable, Workspace, WorkspaceEvent, WorkspaceTemplate,
+    Collection, Folder, Id, Item, KeyValue, ParentRef, Request, RequestEdit, Scripts, SyncPlan,
+    SyncReport, TreeNode, Variable, Workspace, WorkspaceEvent, WorkspaceTemplate,
 };
 use sendrook_spec::fixture::{PETS_SWAGGER2, PETS_V1, PETS_V2};
 use serde_json::{Value, json};
@@ -985,4 +985,76 @@ async fn ac21_d_preview_of_a_deleted_spec_is_not_found() {
         .spec_sync_preview(PETS, Some(report.collection))
         .await;
     assert_eq!(code(e.unwrap_err()), "spec.not_found");
+}
+
+// ---------------------------------------------------------------- sync races and leaks
+
+#[tokio::test(flavor = "multi_thread")]
+async fn commit_refuses_a_request_edited_after_the_preview() {
+    let s = scenario_s().await;
+    let plan = s.fx.preview(Some(s.collection)).await;
+    let e = &s.fx.engine;
+    e.edit_request(s.list, RequestEdit::Params(vec![kv("mine", "1")]))
+        .await
+        .unwrap();
+    e.save_request(s.list).await.unwrap();
+    let before = s.fx.files();
+    let err = s.fx.commit(&plan, default_include(&plan), vec![]).await;
+    assert_eq!(code(err.unwrap_err()), "spec.sync_stale");
+    assert_eq!(s.fx.files(), before);
+    assert_eq!(rows(&s.fx.request(s.list).params), [("mine", "1", true)]);
+    // A fresh preview sees the edit and commits.
+    s.commit_default().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn commit_refuses_a_request_moved_after_the_preview() {
+    let s = scenario_s().await;
+    let plan = s.fx.preview(Some(s.collection)).await;
+    s.fx.engine
+        .move_items(&[s.list], ParentRef::Collection(s.collection), 0)
+        .await
+        .unwrap();
+    let before = s.fx.files();
+    let err = s.fx.commit(&plan, default_include(&plan), vec![]).await;
+    assert_eq!(code(err.unwrap_err()), "spec.sync_stale");
+    assert_eq!(s.fx.files(), before);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn sync_warns_of_plaintext_secrets_in_written_requests() {
+    let token = format!("ghp_{}", "a1B2".repeat(9));
+    let leaky = PETS_V1.replacen(
+        "example: {name: Rex}",
+        &format!("example: {{name: Rex, token: {token}}}"),
+        1,
+    );
+    let secrets = |r: &SyncReport| -> Vec<Option<String>> {
+        r.warnings
+            .iter()
+            .filter(|w| w.code == "secret.plaintext")
+            .map(|w| w.args.get("location").cloned())
+            .collect()
+    };
+    // Created by a generate.
+    let generated = fx(&leaky).await;
+    let report = generated.sync(None).await;
+    assert_eq!(
+        secrets(&report),
+        [Some("Pets API / pets / Create pet".to_string())],
+        "{:?}",
+        report.warnings
+    );
+    // Updated by a sync into an existing collection.
+    let fx = fx(PETS_V1).await;
+    let report = fx.sync(None).await;
+    assert_eq!(secrets(&report), Vec::<Option<String>>::new());
+    fx.put(PETS, &leaky);
+    let report = fx.sync(Some(report.collection)).await;
+    assert_eq!(
+        secrets(&report),
+        [Some("Pets API / pets / Create pet".to_string())],
+        "{:?}",
+        report.warnings
+    );
 }

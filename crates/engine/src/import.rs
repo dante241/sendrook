@@ -473,7 +473,7 @@ fn mask_examples(imported: &mut Imported) {
 }
 
 /// `<collection> / <folder>… / <request>` of every request under `items`.
-fn request_paths(items: &[Item], prefix: &str, out: &mut BTreeMap<Id, String>) {
+pub(crate) fn request_paths(items: &[Item], prefix: &str, out: &mut BTreeMap<Id, String>) {
     for item in items {
         match item {
             Item::Folder(f) => request_paths(&f.items, &format!("{prefix} / {}", f.name), out),

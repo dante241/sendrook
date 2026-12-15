@@ -373,6 +373,8 @@ pub enum EngineError {
     SoapWsdlMissing,
     #[error("the spec changed since the preview")]
     SpecSyncExpired,
+    #[error("a request the sync touches changed or moved since the preview")]
+    SpecSyncStale,
 }
 
 /// The `kind` arg of a refused or skipped GraphQL subscription (not a `RequestKind`).
@@ -646,6 +648,7 @@ pub const ERROR_CODES: &[&str] = &[
     "spec.not_openapi",
     "spec.version_unsupported",
     "spec.sync_expired",
+    "spec.sync_stale",
     "spec.sync_unknown_item",
     "spec.nothing_selected",
 ];
@@ -940,6 +943,7 @@ impl EngineError {
             Self::SoapWsdlFetchFailed { .. } => "soap.wsdl_fetch_failed",
             Self::SoapWsdlMissing => "soap.wsdl_missing",
             Self::SpecSyncExpired => "spec.sync_expired",
+            Self::SpecSyncStale => "spec.sync_stale",
         }
     }
 
@@ -1229,6 +1233,7 @@ impl EngineError {
             | Self::MqttClientIdRequired
             | Self::SoapWsdlMissing
             | Self::SpecSyncExpired
+            | Self::SpecSyncStale
             | Self::HistoryIo(_) => vec![],
         };
         pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()

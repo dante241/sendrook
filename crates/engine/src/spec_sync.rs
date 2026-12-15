@@ -1,6 +1,6 @@
 //! Generating and syncing a collection from a spec: preview, commit, undo.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use sendrook_model::{
     Collection, ConflictKind, Diagnostic, Id, Item, Request, SyncPlan, SyncReport, SyncUndone,
@@ -10,6 +10,8 @@ use sendrook_spec::hash::fnv1a64;
 use sendrook_spec::sync::{self, Applied, SpecSource};
 
 use crate::config::vars_event;
+use crate::import::request_paths;
+use crate::leaks;
 use crate::ops::{remove, request_mut};
 use crate::send::find;
 use crate::undo::{Entry, SyncUndo};
@@ -22,6 +24,9 @@ pub(crate) struct Pending {
     revision: String,
     collection: Option<Id>,
     planned: sync::Planned,
+    /// Every request of the collection the plan touches, with the ids of the folders
+    /// it sits in, as it was at the preview.
+    touched: HashMap<Id, (Vec<Id>, Request)>,
 }
 
 impl Engine {
@@ -50,6 +55,24 @@ impl Engine {
                 Ok::<_, EngineError>((planned, revision, ours))
             })
             .await??;
+        let touched = match &ours {
+            Some(c) => {
+                let ids: HashSet<Id> = planned
+                    .updated
+                    .iter()
+                    .filter_map(|u| u.request)
+                    .chain(planned.conflicts.iter().filter_map(|c| c.request))
+                    .chain(planned.moved.iter().map(|m| m.request))
+                    .chain(planned.orphaned.iter().map(|o| o.request))
+                    .collect();
+                located(c)
+                    .into_iter()
+                    .filter(|(id, _)| ids.contains(id))
+                    .map(|(id, (path, r))| (id, (path, r.clone())))
+                    .collect()
+            }
+            None => HashMap::new(),
+        };
         let collection_name = match ours {
             Some(c) => c.name,
             None => planned
@@ -82,6 +105,7 @@ impl Engine {
             revision,
             collection,
             planned,
+            touched,
         });
         Ok(plan)
     }
@@ -119,6 +143,15 @@ impl Engine {
             None => None,
         };
         let pending = s.spec_sync.as_ref().ok_or(EngineError::SpecSyncExpired)?;
+        // A request edited, moved or removed since the preview would be overwritten.
+        let now = ours.map(located).unwrap_or_default();
+        if pending
+            .touched
+            .iter()
+            .any(|(id, (path, r))| now.get(id).is_none_or(|(p, n)| p != path || *n != r))
+        {
+            return Err(EngineError::SpecSyncStale);
+        }
         let Applied {
             collection,
             created,
@@ -136,6 +169,19 @@ impl Engine {
             .filter_map(|r| old.get(&r.id).filter(|o| **o != r).map(|o| (*o).clone()))
             .collect();
         let collection_before = ours.map(fields);
+        // Plaintext secrets the spec's examples put into the written requests, as import warns.
+        let mut paths = BTreeMap::new();
+        request_paths(&collection.items, &collection.name, &mut paths);
+        let leaks: Vec<Diagnostic> = requests(&collection.items)
+            .into_iter()
+            .filter(|r| created.contains(&r.id) || updated.contains(&r.id))
+            .flat_map(|r| {
+                let location = paths.get(&r.id).cloned().unwrap_or_default();
+                leaks::scan(r, &r.auth)
+                    .into_iter()
+                    .map(move |i| i.diagnostic.arg("location", &location))
+            })
+            .collect();
 
         self.write_vars(&mut s, expected_vars_revision, |ws| {
             match ws.collections.iter_mut().find(|c| c.id == cid) {
@@ -166,6 +212,7 @@ impl Engine {
             .filter_map(|b| find(&s.workspace, b.id).map(|(r, _)| r.clone()))
             .collect();
         let collection_after = fields(collection_of(&s, cid)?);
+        warnings.extend(leaks);
         let mut changed: Vec<Id> = created.clone();
         changed.extend(before.iter().map(|r| r.id));
         changed.push(cid);
@@ -329,6 +376,31 @@ fn fields(c: &Collection) -> Collection {
         scripts: c.scripts.clone(),
         extra: c.extra.clone(),
     }
+}
+
+/// Every request of `c` by id, with the ids of the folders it sits in.
+fn located(c: &Collection) -> HashMap<Id, (Vec<Id>, &Request)> {
+    fn walk<'a>(
+        items: &'a [Item],
+        path: &mut Vec<Id>,
+        out: &mut HashMap<Id, (Vec<Id>, &'a Request)>,
+    ) {
+        for item in items {
+            match item {
+                Item::Folder(f) => {
+                    path.push(f.id);
+                    walk(&f.items, path, out);
+                    path.pop();
+                }
+                Item::Request(r) => {
+                    out.insert(r.id, (path.clone(), r));
+                }
+            }
+        }
+    }
+    let mut out = HashMap::new();
+    walk(&c.items, &mut vec![], &mut out);
+    out
 }
 
 fn requests(items: &[Item]) -> Vec<&Request> {

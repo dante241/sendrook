@@ -412,6 +412,7 @@ spec-syntax = Lỗi cú pháp ở dòng { $line }, cột { $column }
 spec-not_openapi = Không phải tài liệu OpenAPI
 spec-version_unsupported = Chưa hỗ trợ OpenAPI phiên bản { $version }
 spec-sync_expired = Spec đã đổi từ lúc xem trước. Hãy xem trước lại.
+spec-sync_stale = Một request trong lần đồng bộ đã đổi hoặc bị chuyển chỗ từ lúc xem trước. Hãy xem trước lại.
 spec-sync_unknown_item = Mục đồng bộ không xác định { $key }
 spec-nothing_selected = Chưa chọn mục nào để đồng bộ
 spec-schema_required = Thiếu trường bắt buộc { $property }

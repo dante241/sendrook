@@ -436,6 +436,7 @@ spec-syntax = Syntax error at line { $line }, column { $column }
 spec-not_openapi = Not an OpenAPI document
 spec-version_unsupported = OpenAPI version { $version } is not supported
 spec-sync_expired = The spec changed since the preview. Preview again.
+spec-sync_stale = A request in the sync changed or moved since the preview. Preview again.
 spec-sync_unknown_item = Unknown sync item { $key }
 spec-nothing_selected = Nothing is selected to sync
 spec-schema_required = Missing required field { $property }
