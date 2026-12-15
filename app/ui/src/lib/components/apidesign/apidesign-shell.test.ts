@@ -7,11 +7,12 @@
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import ApiDesignWindow from '../../../ApiDesignWindow.svelte';
-import type { SpecEntry_Serialize, SpecLint_Serialize, SpecText } from '../../bindings';
+import type { SavedMock, SpecEntry_Serialize, SpecLint_Serialize, SpecText } from '../../bindings';
 import { setLang } from '../../i18n';
 import { setMenuBackend, type MenuEntry } from '../../native-menu';
 import { current, lint, selectedProblem, specs, view } from '../../stores/apidesign';
 import { notify } from '../../stores/notify';
+import { resetMocks } from '../../stores/mock';
 import { userSettings } from '../../../test/app-backend';
 import { calls, mockCommands } from '../../../test/ipc-mock';
 
@@ -49,6 +50,8 @@ async function openWindow(list: () => SpecEntry_Serialize[], extra: Record<strin
     'plugin:window|show': () => null,
     spec_list: () => list(),
     spec_read: ({ path }: { path: string }) => text(path),
+    mock_server_list: () => [],
+    mock_list: () => [],
     ...extra,
   } as never);
   window.history.replaceState(null, '', `/?view=apidesign${search}`);
@@ -64,6 +67,7 @@ const textOf = (el: Element | null | undefined) => (el?.textContent ?? '').repla
 
 beforeEach(() => {
   setLang('en');
+  resetMocks();
   notify.clear();
   specs.set([]);
   current.set(null);
@@ -234,5 +238,86 @@ describe('ac27 toolbar title and summary', () => {
     }
     lint.set(summary({ version: '3.0.3' }));
     await waitFor(() => expect(textOf(byTestId('apidesign-subtitle'))).toContain('OpenAPI 3.0 ·'));
+  });
+});
+
+/** A stopped saved mock of spec `path`. */
+function saved(path: string): SavedMock {
+  return { id: 'm-users', workspace_id: 'w1', root: '/w', name: 'Users mock', source: { type: 'spec', path }, port: 4010, knobs: { latency_ms: 0, error_rate: 0 }, seed: null };
+}
+
+const sources = import.meta.glob(['../../../ApiDesignWindow.svelte', './*.svelte'], {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+}) as Record<string, string>;
+
+/** Waits for the element of `testid`. */
+const shown = (testid: string) =>
+  waitFor(() => {
+    const el = byTestId(testid);
+    if (!el) throw new Error(`no ${testid}`);
+    return el;
+  });
+
+/** The declarations of the rule `selector` in the `<style>` of the source file ending in `file`. */
+function rule(file: string, selector: string): string {
+  const src = Object.entries(sources).find(([p]) => p.endsWith(`/${file}`))![1];
+  const css = src.slice(src.indexOf('<style>'));
+  const at = css.search(new RegExp(`(^|\\n)\\s*${selector.replace(/\./g, '\\.')}\\s*\\{`));
+  if (at < 0) return '';
+  return css.slice(css.indexOf('{', at) + 1, css.indexOf('}', at));
+}
+
+describe('mock ui in the window', () => {
+  it('ac27_e_specs_and_mock_servers_scroll_together_in_the_side', async () => {
+    await openWindow(() => [entry(USERS, 'users.openapi.yaml')], { mock_server_list: () => [saved(USERS)] });
+    const servers = await shown('mock-servers');
+    const side = servers.closest('.side')!;
+    expect(side.contains(byTestId('apidesign-sidebar'))).toBe(true);
+    expect(rule('ApiDesignWindow.svelte', '.side')).toMatch(/overflow-y:\s*auto/);
+    expect(rule('SpecSidebar.svelte', '.lists')).not.toMatch(/(^|[\s;])flex:/);
+    expect(rule('SpecSidebar.svelte', '.lists')).not.toMatch(/overflow/);
+  });
+
+  it('ac28_a_the_mock_bar_shows_on_an_open_spec_in_both_views_and_not_without_one', async () => {
+    await openWindow(() => [entry(USERS, 'users.openapi.yaml')]);
+    await waitFor(() => expect(byTestId('mock-bar')).not.toBeNull());
+    expect(byTestId('apidesign-window')!.querySelector('main')!.contains(byTestId('mock-bar'))).toBe(true);
+    view.set('docs');
+    await waitFor(() => expect(byTestId('spec-problems')).toBeNull());
+    expect(byTestId('mock-bar')).not.toBeNull();
+    cleanup();
+
+    current.set(null);
+    await openWindow(() => []);
+    await waitFor(() => expect(byTestId('spec-empty')).not.toBeNull());
+    expect(byTestId('mock-bar')).toBeNull();
+  });
+
+  it('ac30_e_traffic_shows_under_problems_only_when_the_open_spec_has_a_mock', async () => {
+    await openWindow(() => [entry(USERS, 'users.openapi.yaml')]);
+    await waitFor(() => expect(calls('mock_list').length).toBe(1));
+    await waitFor(() => expect(byTestId('spec-problems')).not.toBeNull());
+    expect(byTestId('mock-traffic')).toBeNull();
+    expect(byTestId('spec-problems')!.classList.contains('fit')).toBe(false);
+    cleanup();
+
+    current.set(null);
+    await openWindow(() => [entry(USERS, 'users.openapi.yaml')], { mock_server_list: () => [saved(USERS)] });
+    const traffic = await shown('mock-traffic');
+    expect(byTestId('mock-traffic-empty')).not.toBeNull();
+    const problems = byTestId('spec-problems')!;
+    expect(problems.parentElement).toBe(traffic.parentElement);
+    expect(problems.compareDocumentPosition(traffic) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('ac30_f_with_traffic_problems_sizes_to_its_rows_and_traffic_takes_the_rest', async () => {
+    await openWindow(() => [entry(USERS, 'users.openapi.yaml')], { mock_server_list: () => [saved(USERS)] });
+    await waitFor(() => expect(byTestId('mock-traffic')).not.toBeNull());
+    expect(byTestId('spec-problems')!.classList.contains('fit')).toBe(true);
+    expect(rule('SpecProblems.svelte', '.spec-problems.fit')).toMatch(/flex:\s*0 1 auto/);
+    expect(rule('SpecProblems.svelte', '.spec-problems')).toMatch(/flex:\s*1;/);
+    expect(rule('MockTraffic.svelte', '.mock-traffic')).toMatch(/flex:\s*1;/);
   });
 });

@@ -182,4 +182,16 @@ describe('Problems panel', () => {
     expect(textOf(rows()[0].querySelector('[data-testid="spec-problem-path"]'))).toBe('paths./users/{id}.delete · dòng 14');
     expect(textOf(rows()[0].querySelector('.visually-hidden'))).toBe('Lỗi');
   });
+
+  it('fills its column unless it shares it with the mock traffic, keeping the same rows either way', () => {
+    render(SpecProblems);
+    expect(byTestId('spec-problems')!.classList.contains('fit')).toBe(false);
+    const grown = rows().map((r) => r.dataset.line);
+    cleanup();
+
+    render(SpecProblems, { props: { fit: true } });
+    expect(byTestId('spec-problems')!.classList.contains('fit')).toBe(true);
+    expect(rows().map((r) => r.dataset.line)).toEqual(grown);
+    expect(byTestId('spec-problems')!.querySelector('.list table[data-table]')).not.toBeNull();
+  });
 });

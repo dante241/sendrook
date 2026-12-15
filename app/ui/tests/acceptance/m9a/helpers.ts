@@ -203,6 +203,8 @@ export function fixtureHandlers(): Record<string, Handler> {
     settings_get: () => ({ settings: userSettings({ onboarding_seen: true }), revision: 0 }),
     'plugin:window|show': () => null,
     spec_list: () => specList(),
+    mock_server_list: () => [],
+    mock_list: () => [],
     spec_read: ({ path }) => ({ path, text: USERS_TEXT, revision: 'r1' }),
     spec_save: () => `r${++saves + 1}`,
     spec_lint: () => specLint(),

@@ -2,7 +2,8 @@
   // The Problems panel: the open spec's live lint (`lint` of the shared store), errors first, then
   // warnings, then hints, each kind by line. All / Errors filters it. The row of `selectedProblem`
   // (set here or by a gutter marker) is selected, else the first row; a click or Enter puts the
-  // editor's cursor on the problem, the arrows move the selection.
+  // editor's cursor on the problem, the arrows move the selection. With `fit` (the mock traffic under
+  // it) the panel is as tall as its rows, up to half the column, then its list scrolls.
   import { tick } from 'svelte';
   import type { SpecProblem, SpecSeverity } from '../../bindings';
   import { t, tCode } from '../../i18n';
@@ -15,6 +16,8 @@
 
   const RANK: Record<SpecSeverity, number> = { error: 0, warning: 1, hint: 2 };
   const GLYPH: Record<SpecSeverity, string> = { error: '●', warning: '▲', hint: '○' };
+
+  let { fit = false }: { fit?: boolean } = $props();
 
   let filter = $state<Filter>('all');
   let list = $state<HTMLDivElement>();
@@ -56,7 +59,7 @@
   }
 </script>
 
-<section class="spec-problems" data-testid="spec-problems" aria-label={t('apidesign-problems')}>
+<section class={['spec-problems', fit && 'fit']} data-testid="spec-problems" aria-label={t('apidesign-problems')}>
   <div class="bar">
     <b class="title">{t('apidesign-problems')}</b>
     <span class="sp"></span>
@@ -104,6 +107,10 @@
     min-block-size: 0;
     display: flex;
     flex-direction: column;
+  }
+  .spec-problems.fit {
+    flex: 0 1 auto;
+    max-block-size: 50%;
   }
   .title {
     font-size: var(--fs-note);

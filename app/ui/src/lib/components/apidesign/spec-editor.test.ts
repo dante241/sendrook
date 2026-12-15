@@ -90,6 +90,8 @@ async function openWindow(extra: Record<string, Handler> = {}): Promise<EditorVi
     settings_get: () => ({ settings: userSettings('en'), revision: 0 }),
     'plugin:window|show': () => null,
     spec_list: () => list.map((s) => ({ ...s })),
+    mock_server_list: () => [],
+    mock_list: () => [],
     spec_read: ({ path }: { path: string }) => {
       order.push(`read ${path}`);
       return { path, ...disk.get(path)! };

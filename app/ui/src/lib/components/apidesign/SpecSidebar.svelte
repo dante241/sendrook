@@ -86,10 +86,8 @@
 </nav>
 
 <style>
+  /* The window's sidebar scrolls the specs together with the mock servers under them. */
   .lists {
-    flex: 1;
-    min-block-size: 0;
-    overflow-y: auto;
     padding: 0 calc(var(--s1) * 2.5) var(--s2);
   }
   .grow {
