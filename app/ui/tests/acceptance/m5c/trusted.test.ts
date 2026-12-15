@@ -13,7 +13,7 @@
 import { fireEvent, waitFor } from '@testing-library/svelte';
 import { mockWindows } from '@tauri-apps/api/mocks';
 import { describe, expect, it } from 'vitest';
-import { appInfo, errorInfo, tr, userSettings, type Json } from '../harness';
+import { appInfo, errorInfo, themeCatalog, tr, userSettings, type Json } from '../harness';
 import { bootEntry, find, load, text } from '../m4r/helpers';
 import { keys, source } from './helpers';
 
@@ -41,6 +41,7 @@ async function privacy(trusted: Json[], stale = false): Promise<World> {
     ipc.mockCommands({
       app_info: () => appInfo(),
       window_has_main: () => true,
+      theme_list: () => themeCatalog(),
       settings_get: () => ({ settings: settings(), revision: w.revision }),
       settings_set: (a: Json) => {
         if (w.stale && a.settings.trusted_workspaces.length < w.trusted.length) {

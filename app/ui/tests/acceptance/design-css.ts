@@ -697,7 +697,8 @@ export function violations(file: string, src: string): Violation[] {
 
 // ---------------------------------------------------------------- var() references
 
-export const RUNTIME_VARS = new Set(['--editor-font', '--editor-font-size', '--ui-zoom']);
+// M11A (AC-30.d): the theme swatch and the sidebar theme dot set their colours inline.
+export const RUNTIME_VARS = new Set(['--editor-font', '--editor-font-size', '--ui-zoom', '--swatch-side', '--swatch-main', '--theme-dot']);
 
 export interface Reference {
   file: string;

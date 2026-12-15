@@ -129,6 +129,12 @@ export function appInfo(patch: Json = {}): Json {
   };
 }
 
+/** `theme_list` with only the built-in Sendrook Default installed and in use. */
+export function themeCatalog(): Json {
+  const info = { id: 'builtin:sendrook-default', name: 'Sendrook Default', author: null, source: { type: 'builtin' }, light: true, dark: true, swatch: { side: '#e6e6ea', main: '#ffffff' } };
+  return { themes: [info], active: { info, def: { schema: 'sendrook.theme/1', name: info.name, light: { colors: {} }, dark: { colors: {} } }, forced: null }, warnings: [] };
+}
+
 export function errorInfo(code: string, detail: Record<string, string> = {}, message = `${code} message`): Json {
   return { code, message, detail };
 }
@@ -446,6 +452,7 @@ function handlers(w: World): Record<string, (args: Json) => unknown> {
     },
     workspace_dirty: () => [...new Set([...w.dirty, ...Object.keys(drafts)])],
     template_list: () => ({ workspace: null, items: [], warnings: [] }),
+    theme_list: () => themeCatalog(),
     workspace_relative_path: (a) => String(a.path).replace(/^\/w\//, ''),
     workspace_file_size: () => 1229,
     item_create: () => [ID.list, tree()],

@@ -37,7 +37,7 @@ const COMMANDS: [(&str, &str); 14] = [
     ),
     (
         "template_save_snippet",
-        "templateSaveSnippet: (name: string, snippet: SnippetDef, replace: boolean",
+        "templateSaveSnippet: (name: string, snippet: SnippetDef_Deserialize, replace: boolean",
     ),
     (
         "template_rename",
@@ -355,11 +355,16 @@ fn ac18_h_installing_reapplies_the_native_theme() {
     assert_eq!(info["color_theme"]["info"]["id"], "file:frost", "{info}");
     assert_eq!(info["color_theme"]["forced"], "Dark", "{info}");
     // MockRuntime reports `Theme::Light` for every window whatever was set, so the
-    // native side is checked on the commands: both reapply the shell after writing.
+    // native side is checked on the commands: both reapply the shell after writing,
+    // through `themes_changed`.
     let src = read("src/commands/themes.rs");
+    assert!(
+        command_body(&src, "themes_changed").contains("apply_shell"),
+        "themes_changed does not reapply the native theme"
+    );
     for name in ["theme_install", "theme_remove"] {
         assert!(
-            command_body(&src, name).contains("apply_shell"),
+            command_body(&src, name).contains("themes_changed("),
             "{name} does not reapply the native theme"
         );
     }

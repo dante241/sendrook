@@ -3,6 +3,7 @@ use sendrook_model::{
 };
 use tauri::{AppHandle, Runtime, State, WebviewWindow};
 
+use crate::monitors::now_ms;
 use crate::windows::{emit, engine};
 use crate::{AppState, apply_shell, error_info, internal};
 
@@ -57,14 +58,11 @@ pub async fn settings_set<R: Runtime>(
         .idle
         .set_user_settings_checked(settings, expected_revision)
         .map_err(error_info)?;
-    state.monitors.reload(
-        snapshot.settings.monitors.clone(),
-        crate::monitors::now_ms(),
-    );
-    let relabel = snapshot.settings.language != before.language;
-    apply_shell(&app, &snapshot.settings, relabel).map_err(internal)?;
+    let saved = &snapshot.settings;
+    state.monitors.reload(saved.monitors.clone(), now_ms());
+    apply_shell(&app, &snapshot.settings, saved.language != before.language).map_err(internal)?;
     emit(&app, "settings://changed", &snapshot).map_err(internal)?;
-    if snapshot.settings.color_theme != before.color_theme {
+    if saved.color_theme != before.color_theme {
         super::themes::themes_changed(&app, &state.idle).await?;
     }
     Ok(snapshot)

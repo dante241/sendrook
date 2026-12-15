@@ -599,8 +599,11 @@ fn ac_07_g_native_theme_is_applied_at_setup_and_after_settings_set() {
 
     let lib = source("src/lib.rs");
     let shell = block_after(&lib, "pub(crate) fn apply_shell");
+    // M11A D34 / AC-09.c: the native theme follows the effective mode of the theme in use.
     assert!(
-        shell.starts_with("{appearance::apply_native_theme(app,&settings.theme);"),
+        shell.starts_with(
+            "{appearance::apply_native_theme(app,&app.state::<AppState>().idle.effective_mode());"
+        ),
         "apply_shell must apply the native theme unconditionally: {shell}"
     );
     let setup = block_after(&lib, ".setup(|app|");

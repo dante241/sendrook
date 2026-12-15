@@ -131,6 +131,7 @@ function world(opts: { settings?: any; info?: any; dirty?: boolean; handlers?: H
     workspace_local_get: () => ({ tabs: [], active_tab: null, secondary_tab: null, focused_pane: 'primary' }),
     workspace_local_set: () => null,
     workspace_dirty: () => (opts.dirty ? [REQ] : []),
+    template_list: () => ({ workspace: null, items: [], warnings: [] }),
     env_list: () => ({ environments: [], globals: [], active: null, revision: 0 }),
     workspace_relative_path: (a) => a.path,
     item_create: () => [REQ, tree],

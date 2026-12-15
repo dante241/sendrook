@@ -28,7 +28,7 @@
 // | AC-03.g | ac03_g_lengths_in_rem_and_zoom |
 
 import { describe, expect, it } from 'vitest';
-import { parseCss, selectors, varReferences, type Ctx, type Rule } from '../design-css';
+import { RUNTIME_VARS, parseCss, selectors, varReferences, type Ctx, type Rule } from '../design-css';
 import { Tokens, color, componentsSheet, hex, load, mustRead, over, ratio, repoFile, repoFiles, tokenSheet, uiSources, type Rgba } from './helpers';
 
 const PACK = parseCss(mustRead('docs/design/sendrook-ui/tokens/mac.css'));
@@ -88,7 +88,7 @@ describe('token names', () => {
 
   it('ac01_c_every_var_reference_is_declared', () => {
     const defined = allDecls();
-    for (const v of ['--editor-font', '--editor-font-size', '--ui-zoom']) defined.add(v);
+    for (const v of RUNTIME_VARS) defined.add(v);
     const files = [
       ...uiSources('src', /\.svelte$/),
       ...uiSources('src/lib/cm', /\.ts$/),

@@ -13,6 +13,12 @@ vi.mock('@tauri-apps/plugin-dialog', () => dialog);
 const { LOGIN, ORDERS, byId, all, text, check } = fx;
 type Handler = (a: any) => unknown;
 const runBtn = () => byId('runner-run')!;
+/** The element `id`, throwing while it is not rendered yet so `waitFor` keeps waiting for it. */
+const shown = (id: string): HTMLElement => {
+  const el = byId(id);
+  if (!el) throw new Error(`${id} not rendered`);
+  return el;
+};
 const isDisabled = (el: HTMLElement | null) =>
   !!el && ((el as HTMLButtonElement).disabled || el.getAttribute('aria-disabled') === 'true');
 const alertText = () => text(document.querySelector('[role="alert"]'));
@@ -218,12 +224,12 @@ describe('runner runs', () => {
     const id = await start();
     await waitFor(() => expect(runBtn().dataset.state).toBe('running'));
     await emitEvent('runner://target', { kind: 'item', id: ORDERS });
-    await fireEvent.click(await waitFor(() => byId('runner-retarget-cancel')!));
+    await fireEvent.click(await waitFor(() => shown('runner-retarget-cancel')));
     await settle();
     expect(calls('run_cancel')).toHaveLength(0);
     expect(runBtn().dataset.state).toBe('running');
     await emitEvent('runner://target', { kind: 'item', id: ORDERS });
-    await fireEvent.click(await waitFor(() => byId('runner-retarget-ok')!));
+    await fireEvent.click(await waitFor(() => shown('runner-retarget-ok')));
     await waitFor(() => expect(calls('run_cancel')).toHaveLength(1));
     await finish(id, fx.runReport([fx.runIteration(0, [fx.runItem(LOGIN, 100)])], { cancelled: true }));
     await waitFor(() =>
@@ -247,7 +253,7 @@ describe('runner runs', () => {
     await waitFor(() => expect(runBtn().dataset.state).toBe('running'));
     const plans = calls('run_plan').length;
     await emitEvent('runner://target', { kind: 'item', id: ORDERS });
-    await fireEvent.click(await waitFor(() => byId('runner-retarget-ok')!));
+    await fireEvent.click(await waitFor(() => shown('runner-retarget-ok')));
     await waitFor(() => expect(calls('run_cancel')).toHaveLength(1));
     await settle();
     expect(runBtn().dataset.state).toBe('running');
@@ -280,7 +286,7 @@ describe('runner gate', () => {
     ]) {
       await open({ run_start: refuse(trustRequired) });
       const first = await start();
-      await fireEvent.click(await waitFor(() => byId(button)!));
+      await fireEvent.click(await waitFor(() => shown(button)));
       await waitFor(() => expect(calls('run_start')).toHaveLength(2));
       expect(calls('workspace_trust_set')).toEqual([{ decision, path: null }]);
       expect(fx.lastRunId(calls)).not.toBe(first);
@@ -300,7 +306,7 @@ describe('runner gate', () => {
     };
     await open({ run_start: refuse(prompt) });
     const first = await start();
-    const sheet = await waitFor(() => byId('prompt-dialog')!);
+    const sheet = await waitFor(() => shown('prompt-dialog'));
     const inputs = Array.from(
       sheet.querySelectorAll<HTMLInputElement>('[data-testid="prompt-input"] input, input[data-testid="prompt-input"]'),
     );
@@ -326,7 +332,7 @@ describe('runner gate', () => {
     };
     await open({ run_start: refuse(prompt, 9) });
     await start();
-    await fireEvent.click(await waitFor(() => byId('prompt-cancel')!));
+    await fireEvent.click(await waitFor(() => shown('prompt-cancel')));
     await settle();
     expect(calls('run_start')).toHaveLength(1);
     expect(document.querySelector('[role="alert"]')).toBeNull();

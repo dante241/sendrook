@@ -63,7 +63,6 @@ pub const BUILTIN_NORD: &str = "builtin:nord";
 /// Id prefix of themes registered from outside the store (plugins).
 pub const EXTERNAL_PREFIX: &str = "plugin:";
 
-
 /// Theme state shared by every engine of the process: the theme in use with the
 /// `color_theme` value it was resolved from (`None` once the themes changed), and the
 /// themes registered from outside, in registration order.
@@ -273,7 +272,8 @@ fn plan(all: &[Entry], dir: Option<&Path>, name: &str, replace: bool) -> Plan {
         unique = format!("{name} ({n})");
     }
     let used = |slug: &str| {
-        all.iter().any(|e| same(&e.info.id, &format!("file:{slug}")))
+        all.iter()
+            .any(|e| same(&e.info.id, &format!("file:{slug}")))
             || dir.is_some_and(|d| {
                 d.join(format!("{slug}{THEME_FILE_EXT}"))
                     .symlink_metadata()
@@ -371,7 +371,11 @@ impl Engine {
             let plan = plan(&all, dir.as_deref(), &def.name, false);
             def.name = plan.name;
             let file = format!("{}{THEME_FILE_EXT}", plan.slug);
-            let entry = Entry::new(format!("file:{}", plan.slug), ThemeSource::File { file }, def);
+            let entry = Entry::new(
+                format!("file:{}", plan.slug),
+                ThemeSource::File { file },
+                def,
+            );
             Ok(ThemePreview {
                 info: entry.info,
                 def: entry.def,
@@ -418,7 +422,11 @@ impl Engine {
         let file = {
             let dir = dir.clone();
             let (all, _) = self.blocking(move || scan_store(&dir)).await??;
-            match all.into_iter().find(|e| e.info.id == id).map(|e| e.info.source) {
+            match all
+                .into_iter()
+                .find(|e| e.info.id == id)
+                .map(|e| e.info.source)
+            {
                 Some(ThemeSource::File { file }) => file,
                 _ => return Err(not_found()),
             }
@@ -508,7 +516,10 @@ impl Engine {
 
     /// The theme store folder; `None` when the settings stay in memory.
     fn theme_store(&self) -> Option<PathBuf> {
-        self.shared.options.settings_dir().map(|d| d.join(THEMES_DIR))
+        self.shared
+            .options
+            .settings_dir()
+            .map(|d| d.join(THEMES_DIR))
     }
 
     fn external_themes(&self) -> Vec<Entry> {

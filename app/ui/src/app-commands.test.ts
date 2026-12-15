@@ -188,6 +188,7 @@ function backend(w: World, extra: Handlers = {}): Handlers {
     workspace_local_get: () => ({ tabs: [], active_tab: null, secondary_tab: null, focused_pane: 'primary' }),
     workspace_local_set: () => null,
     workspace_dirty: () => [],
+    template_list: () => ({ workspace: null, items: [], warnings: [] }),
     env_list: () => ({ environments: [], globals: [], active: null, revision: 1 }),
     request_get: (a) => ({ request: request(a.id), dirty: false, conflict: null }),
     request_auto_headers: () => [],

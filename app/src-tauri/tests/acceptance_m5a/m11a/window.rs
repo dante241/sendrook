@@ -54,14 +54,11 @@ fn ac19_b_opening_from_another_workspace_rebinds_and_selects() {
     assert!(template_paths(&list).is_empty(), "still bound to W: {list}");
 }
 
-/// Closes `main` and waits until its commands no longer find a binding.
+/// Closes `main`: `window_close` returns once the window is released and its companions
+/// are rebound. (A command of the label `main` afterwards would bind it to the idle
+/// engine again, so the closed window is not probed.)
 fn close_main(fx: &Fx) {
     ok(fx.main(), "window_close", json!({}));
-    eventually("main to close", || {
-        invoke(fx.main(), "template_list", json!({}))
-            .is_err()
-            .then_some(())
-    });
 }
 
 #[test]

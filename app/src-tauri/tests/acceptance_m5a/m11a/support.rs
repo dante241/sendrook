@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 use tauri::Manager;
 
-pub use crate::support::{AppFx, Window, app, err, invoke, ok};
+pub use crate::support::{AppFx, Window, app, err, ok};
 
 /// Upper bound of every wait.
 pub const WAIT: Duration = Duration::from_secs(5);
