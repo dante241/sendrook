@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::PoisonError;
 
 use sendrook_model::{
-    Body, Diagnostic, Id, Item, KeyValue, ParentRef, Request, RequestDraft, RequestEdit,
+    Auth, Body, Diagnostic, Id, Item, KeyValue, ParentRef, Request, RequestDraft, RequestEdit,
     SnippetDef, TemplateContent, TemplateInfo, TemplateKind, TemplateList, TemplateSaved,
     TemplatesChanged, WorkspaceTree, url,
 };
@@ -76,8 +76,9 @@ fn drop_headers(rows: &mut [KeyValue], warnings: &mut Vec<Diagnostic>) {
 }
 
 /// Empties the credentials of `r`: sensitive headers and query parameters and the
-/// secret fields of its auth.
-fn drop_credentials(r: &mut Request) -> Vec<Diagnostic> {
+/// secret fields of its auth. For a plugin auth `plugin_secrets` holds the keys of the
+/// `secret` fields of its installed type; `None` (not installed) empties every field.
+fn drop_credentials(r: &mut Request, plugin_secrets: Option<Vec<String>>) -> Vec<Diagnostic> {
     let mut warnings = vec![];
     drop_headers(&mut r.headers, &mut warnings);
     for p in r
@@ -90,6 +91,13 @@ fn drop_credentials(r: &mut Request) -> Vec<Diagnostic> {
     for key in AUTH_KEYS {
         if let Some(value) = auth_secret_mut(&mut r.auth, key) {
             drop_value(value, format!("auth {key}"), &mut warnings);
+        }
+    }
+    if let Auth::Plugin(a) = &mut r.auth {
+        for (key, value) in &mut a.fields {
+            if plugin_secrets.as_ref().is_none_or(|s| s.contains(key)) {
+                drop_value(value, format!("auth {key}"), &mut warnings);
+            }
         }
     }
     warnings
@@ -165,7 +173,21 @@ impl Engine {
         let root = self.template_root().await?;
         let mut request = self.request(request_id).await?.request;
         request.id = Id::new();
-        let warnings = drop_credentials(&mut request);
+        let plugin_secrets = match &request.auth {
+            Auth::Plugin(a) => self.shared.plugins.installed(&a.plugin).and_then(|e| {
+                let kind =
+                    (e.manifest.provides.auth.into_iter()).find(|t| t.auth_type == a.auth_type)?;
+                Some(
+                    kind.fields
+                        .into_iter()
+                        .filter(|f| f.secret)
+                        .map(|f| f.key)
+                        .collect(),
+                )
+            }),
+            _ => None,
+        };
+        let warnings = drop_credentials(&mut request, plugin_secrets);
         let info = self
             .save_template(root, name, TemplateContent::Request { request }, replace)
             .await?;

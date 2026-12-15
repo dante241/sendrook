@@ -303,8 +303,18 @@ impl Writer<'_> {
         };
         let kind = match auth {
             Auth::Inherit => return None,
-            // Left out with `export.auth_unsupported` (M11B T6).
-            Auth::Plugin(_) => return None,
+            Auth::Plugin(_) => {
+                p.warnings.push(
+                    Diagnostic::new(
+                        "export.auth_unsupported",
+                        format!("{location}: auth not supported by Postman v2.1, left out"),
+                    )
+                    .arg("location", location)
+                    .arg("lang", "postman")
+                    .arg("auth", "plugin"),
+                );
+                return None;
+            }
             Auth::None => return Some(json!({"type": "noauth"})),
             Auth::Basic(a) => {
                 p.text("username", &a.username);

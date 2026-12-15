@@ -2,12 +2,14 @@
 
 use sendrook_import::export::snippet;
 use sendrook_model::{
-    Diagnostic, EnvironmentSelection, HeaderOrigin, HeaderOriginKind, Id, RequestKind,
+    Auth, Diagnostic, EnvironmentSelection, HeaderOrigin, HeaderOriginKind, Id, RequestKind,
     ResolvedHeader, ResolvedRequest, SendContext, Snippet, SnippetLang,
 };
 
+use crate::auth::effective_auth;
 use crate::config::container_vars;
 use crate::drafts::current;
+use crate::vars::ancestry_of;
 use crate::{Engine, EngineError, sensitive};
 
 const MASK: &str = "***";
@@ -22,13 +24,13 @@ impl Engine {
         lang: SnippetLang,
         env: EnvironmentSelection,
     ) -> Result<Snippet, EngineError> {
-        self.check_exportable(id).await?;
+        let left_out = self.check_exportable(id, lang).await?;
         let ctx = SendContext {
             environment: env,
             ..Default::default()
         };
         let request = self.preview(id, &ctx).await?.request;
-        Ok(render(lang, request))
+        Ok(render(lang, request, left_out))
     }
 
     /// Request `id` as [`Engine::export_snippet`] renders it, but with every `{{…}}`
@@ -38,19 +40,25 @@ impl Engine {
         id: Id,
         lang: SnippetLang,
     ) -> Result<Snippet, EngineError> {
-        self.check_exportable(id).await?;
+        let left_out = self.check_exportable(id, lang).await?;
         let request = self.preview_unresolved(id).await?.request;
-        Ok(render(lang, request))
+        Ok(render(lang, request, left_out))
     }
 
     /// Containers are not requests; a WebSocket or Socket.IO session, a gRPC call and an
-    /// MCP call have no one-shot snippet (SSE is exported as its plain `GET`).
-    async fn check_exportable(&self, id: Id) -> Result<(), EngineError> {
+    /// MCP call have no one-shot snippet (SSE is exported as its plain `GET`). Returns
+    /// the warning of an auth the snippet leaves out: a plugin auth runs only on send.
+    async fn check_exportable(
+        &self,
+        id: Id,
+        lang: SnippetLang,
+    ) -> Result<Vec<Diagnostic>, EngineError> {
         let s = self.session().await?;
         if container_vars(&s.workspace, id).is_some() {
             return Err(EngineError::ExportNotARequest);
         }
-        let kind = current(&s, id)?.request.kind;
+        let request = current(&s, id)?.request;
+        let kind = request.kind;
         if matches!(
             kind,
             RequestKind::Websocket
@@ -61,14 +69,35 @@ impl Engine {
         ) {
             return Err(EngineError::ExportKindUnsupported { kind });
         }
-        Ok(())
+        let auth = match ancestry_of(&s, id) {
+            Some(anc) => effective_auth(&anc, &request).0,
+            None => request.auth,
+        };
+        if !matches!(auth, Auth::Plugin(_)) {
+            return Ok(vec![]);
+        }
+        let location = request.name;
+        Ok(vec![
+            Diagnostic::new(
+                "export.auth_unsupported",
+                format!("{location}: plugin auth runs only on send, left out"),
+            )
+            .arg("location", location)
+            .arg("lang", lang.id())
+            .arg("auth", "plugin"),
+        ])
     }
 }
 
-/// `request` with the automatic Content-Type added and credentials masked, as code in `lang`.
-fn render(lang: SnippetLang, mut request: ResolvedRequest) -> Snippet {
+/// `request` with the automatic Content-Type added and credentials masked, as code in
+/// `lang`, after `warnings`.
+fn render(
+    lang: SnippetLang,
+    mut request: ResolvedRequest,
+    mut warnings: Vec<Diagnostic>,
+) -> Snippet {
     add_content_type(&mut request);
-    let mut warnings = export_mask(&mut request);
+    warnings.append(&mut export_mask(&mut request));
     let mut snippet = snippet::render(lang, &request);
     warnings.append(&mut snippet.warnings);
     snippet.warnings = warnings;
