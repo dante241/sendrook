@@ -9,12 +9,12 @@ use crate::{Engine, EngineError};
 impl Engine {
     /// Installed plugins and what the enabled ones provide.
     pub async fn plugins(&self) -> Result<PluginCatalog, EngineError> {
-        todo!("plugin catalog (M11B T7)")
+        self.plugin_catalog().await
     }
 
     /// Checks the plugin file or folder at `path` without installing it.
     pub async fn plugin_preview(&self, path: PathBuf) -> Result<PluginPreview, EngineError> {
-        todo!("plugin preview of {} (M11B T7)", path.display())
+        self.preview_plugin(path).await
     }
 
     /// Installs the plugin at `path` as `new`; `replace` overwrites the same id.
@@ -23,7 +23,7 @@ impl Engine {
         path: PathBuf,
         replace: bool,
     ) -> Result<PluginInfo, EngineError> {
-        todo!("plugin install of {} ({replace}) (M11B T7)", path.display())
+        self.install_plugin(path, replace).await
     }
 
     /// Enables plugin `id` with `grants` (each limited to what it asks for).

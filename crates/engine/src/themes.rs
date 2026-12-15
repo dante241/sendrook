@@ -74,10 +74,6 @@ pub(crate) struct ThemeRegistry {
 impl ThemeRegistry {
     /// Registers theme `id` (`plugin:…`) from `bytes`, replacing one of the same id;
     /// for callers without an engine (plugin load at start).
-    #[expect(
-        dead_code,
-        reason = "plugin load registers themes of enabled plugins (M11B T8)"
-    )]
     pub(crate) fn register_external_sync(
         &self,
         id: &str,
