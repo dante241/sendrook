@@ -73,10 +73,6 @@ impl PluginRegistry {
     }
 
     /// Entries of the enabled plugins.
-    #[expect(
-        dead_code,
-        reason = "functions, importers and the catalog read it (M11B T8+)"
-    )]
     pub(crate) fn enabled(&self) -> Vec<InstalledEntry> {
         self.read()
             .iter()

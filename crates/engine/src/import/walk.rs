@@ -18,9 +18,14 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use sendrook_import::{ImportError, Imported};
-use sendrook_model::{Diagnostic, ErrorInfo, ImportFormat};
+use sendrook_model::{Diagnostic, ErrorInfo, ImportFormat, PluginRef};
 
 use crate::EngineError;
+use crate::plugins::import::PluginRead;
+
+/// Reads bytes (with their file name) no built-in format detects through the enabled
+/// importer plugins; `None` when none claims them.
+pub(super) type Ask<'a> = &'a dyn Fn(&[u8], &str) -> Option<Result<PluginRead, EngineError>>;
 
 /// Largest file read (50 MiB).
 pub(super) const FILE_LIMIT: u64 = 52_428_800;
@@ -67,11 +72,17 @@ pub(super) struct Loaded {
     pub name: String,
     pub files: u32,
     pub result: Result<(ImportFormat, Imported), ErrorInfo>,
+    /// The importer plugin that read it (`ImportFormat::Plugin`).
+    pub plugin: Option<PluginRef>,
 }
 
-/// Every source of `paths` in order, plus the batch warnings of skipped entries.
-/// Fails before reading anything when the batch holds too many files or bytes.
-pub(super) fn load(paths: &[PathBuf]) -> Result<(Vec<Loaded>, Vec<Diagnostic>), EngineError> {
+/// Every source of `paths` in order, plus the batch warnings of skipped entries; a
+/// file no built-in format detects is offered to `ask`. Fails before reading anything
+/// when the batch holds too many files or bytes.
+pub(super) fn load(
+    paths: &[PathBuf],
+    ask: Ask<'_>,
+) -> Result<(Vec<Loaded>, Vec<Diagnostic>), EngineError> {
     let mut walk = Walk::default();
     let mut planned = vec![];
     for input in paths {
@@ -123,7 +134,7 @@ pub(super) fn load(paths: &[PathBuf]) -> Result<(Vec<Loaded>, Vec<Diagnostic>), 
     let mut warnings = walk.warnings;
     let mut loaded = vec![];
     for p in planned {
-        if let Some(source) = read(p, &mut warnings, &mut budget) {
+        if let Some(source) = read(p, &mut warnings, &mut budget, ask) {
             loaded.push(source);
         }
     }
@@ -346,12 +357,18 @@ pub(super) fn file_skipped(file: String, reason: &str) -> Diagnostic {
 
 /// Reads and parses `planned` within `budget`; `None` when a scanned file is skipped
 /// (with a warning).
-fn read(planned: Planned, warnings: &mut Vec<Diagnostic>, budget: &mut u64) -> Option<Loaded> {
+fn read(
+    planned: Planned,
+    warnings: &mut Vec<Diagnostic>,
+    budget: &mut u64,
+    ask: Ask<'_>,
+) -> Option<Loaded> {
     let source = |path: &Path, name: String, files, result| Loaded {
         path: path.display().to_string(),
         name,
         files,
         result,
+        plugin: None,
     };
     match planned {
         Planned::Unreadable { path, name } => {
@@ -378,7 +395,19 @@ fn read(planned: Planned, warnings: &mut Vec<Diagnostic>, budget: &mut u64) -> O
                 Ok(bytes) => bytes,
                 Err(e) => return Some(source(&path, name, 1, Err(info(&e)))),
             };
-            let result = sendrook_import::detect(&bytes, &file_name).and_then(|format| {
+            let detected = sendrook_import::detect(&bytes, &file_name);
+            if detected.is_err()
+                && let Some(read) = ask(&bytes, &file_name)
+            {
+                return Some(match read {
+                    Ok((plugin, imported)) => Loaded {
+                        plugin: Some(plugin),
+                        ..source(&path, name, 1, Ok((ImportFormat::Plugin, imported)))
+                    },
+                    Err(e) => source(&path, name, 1, Err(info(&e))),
+                });
+            }
+            let result = detected.and_then(|format| {
                 let imported = sendrook_import::parse_file(format, &bytes, &file_name)?;
                 Ok((format, imported))
             });

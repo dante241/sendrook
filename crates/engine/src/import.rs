@@ -18,7 +18,7 @@ use crate::console_redact::MASK;
 use crate::ops::{items_mut, remove, remove_files};
 use crate::secrets::secret_key;
 use crate::trust::census_of;
-use crate::{Engine, EngineError, Session, examples, leaks, sensitive, tree_of};
+use crate::{Engine, EngineError, Session, examples, leaks, plugins, sensitive, tree_of};
 
 use walk::Loaded;
 
@@ -55,31 +55,58 @@ impl Engine {
             return Err(EngineError::ImportNoSources);
         }
         let inputs = count(paths.len());
-        let (loaded, warnings) = self.blocking(move || walk::load(&paths)).await??;
+        let importers = plugins::import::importers(self);
+        let engine = self.share();
+        let (loaded, warnings) = self
+            .blocking(move || {
+                let ask = |bytes: &[u8], name: &str| {
+                    let read = plugins::import::read(&engine, &importers, bytes, name);
+                    engine.handle.block_on(read)
+                };
+                walk::load(&paths, &ask)
+            })
+            .await??;
         self.pend(inputs, loaded, warnings).await
     }
 
-    /// Parses `bytes` (format detected, `file_name` breaks ties) into a one-source
-    /// pending batch; a parse error fails the call.
+    /// Parses `bytes` (format detected, `file_name` breaks ties; bytes no built-in
+    /// format detects go to the enabled importer plugins) into a one-source pending
+    /// batch; a parse error fails the call.
     pub async fn import_preview(
         &self,
         bytes: Vec<u8>,
         file_name: String,
     ) -> Result<ImportBatch, EngineError> {
         let name = file_name.clone();
-        let parsed = self
+        let (bytes, detected) = self
             .blocking(move || {
-                let format = sendrook_import::detect(&bytes, &file_name)?;
-                let imported = sendrook_import::parse_file(format, &bytes, &file_name)?;
-                Ok::<_, EngineError>((format, imported))
+                let detected = sendrook_import::detect(&bytes, &file_name).map(|format| {
+                    let imported = sendrook_import::parse_file(format, &bytes, &file_name);
+                    imported.map(|imported| (format, imported))
+                });
+                (bytes, detected)
             })
-            .await??;
+            .await?;
+        let (parsed, plugin) = match detected {
+            Ok(parsed) => (parsed?, None),
+            Err(e) => {
+                let importers = plugins::import::importers(self);
+                match plugins::import::read(self, &importers, &bytes, &name).await {
+                    Some(read) => {
+                        let (plugin, imported) = read?;
+                        ((ImportFormat::Plugin, imported), Some(plugin))
+                    }
+                    None => return Err(e.into()),
+                }
+            }
+        };
         let files = u32::from(!name.is_empty());
         let loaded = Loaded {
             path: String::new(),
             name,
             files,
             result: Ok(parsed),
+            plugin,
         };
         self.pend(1, vec![loaded], vec![]).await
     }
@@ -145,6 +172,7 @@ impl Engine {
                 path: l.path,
                 name: l.name,
                 files: l.files,
+                plugin: l.plugin,
                 ..source
             });
             pending.sources.push(kept);
