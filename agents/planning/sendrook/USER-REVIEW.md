@@ -36,3 +36,9 @@ Things the run could not decide on its own, even after asking a stronger agent. 
 ## M8B-mqtt-soap (2026-12-15, đang làm)
 - Fidelity `workspace-trust-light` 97,99 % (< ngưỡng 98 % anh chốt, M8A 98,02 %): artboard WorkspaceTrust.png dùng sidebar cũ, không có hàng nào để so với 4 hàng Protocols mới (Live prices, Sensors, Notifications, CurrencyConverter) nên vùng loại trừ phải tăng 56 px; mọi vùng sidebar 100 %, thanh URL 82,59 % và overlay 96,48 % không đổi từ M8A. Đã đưa `workspace-trust` ra khỏi `--screens` của cổng (như cặp runner ở M7A), vẫn chụp và ghi điểm vào evidence. Anh chọn: (a) giữ như vậy, (b) cập nhật artboard WorkspaceTrust có sidebar mới, (c) hạ ngưỡng riêng cho màn này.
 - Editor SOAP không có artboard: bố cục theo mặc định (dòng request + Envelope/Headers/Auth/Scripts/Settings + aside Operations kiểu gRPC + card Fault) — cần anh xem bằng mắt.
+
+## M9A-spec-design (2026-12-15) — cần anh kiểm tay
+- AC-23.h: mở API Design, sửa spec, bấm ⌘S rồi ⌘Z/⇧⌘Z từ **menu native** (Edit/File) → lưu ngay, undo/redo trong editor (bridge đã test bằng sự kiện menu giả).
+- AC-32.e: chrome cửa sổ API Design native (traffic lights, vibrancy sidebar) giống cửa sổ chính.
+- Lệch artboard đã quyết (D36): segment được chọn theo kiểu D65 (không phải pill trắng), nút "+" New Spec và icon file của kit không có trên artboard — sidebar dark là WARN 97,5 %.
+- P3 chấp nhận (chưa sửa): undo Generate bỏ cả collection vào Trash (kể cả sửa sau đó), undo có thể để lại folder rỗng, tra operationId bỏ qua path item `$ref`, đổi tên spec nhận bằng so text.
