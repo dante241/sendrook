@@ -3,9 +3,9 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: planning
+status: executing
 active_phase: "M10"
-next_action: plan-phase
+next_action: execute-phase
 next_phases: ["M10","M11"]
 progress:
   total_phases: 25
@@ -27,7 +27,7 @@ See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/RO
 ## Current Position
 
 Phase: M10-git-collab — M0…M9B shipped (M7A, M7B, M8A, M8B, M9A, M9B có điều kiện)
-Plan: chưa có — M10 plan --auto (UC53 git trong app, UC59 trạng thái git sidebar; cần M1B)
+Plan: M10-01-PLAN.md (21 task, 30 AC, plan-review 2 vòng → READY auto) — go đang chạy
 Status: planning — M10 plan --auto (M9B shipped có điều kiện 2026-12-15, 33 PASS + 1 NEEDS-CONFIRM [manual])
 Prev: M7A plan --auto (user chạy `/feature --auto` 2026-12-13 → bỏ lệnh dừng sau M6B; M7 tách M7A-graphql-realtime → M7B-grpc-mcp, auto-decided via discuss, `phases/M7-protocols/research/discuss.md`)
 Last activity: 2026-12-15 — M9A ship: 3 reviewer + tester → converge 1 (T28–T34, TZ2 33/33) → 32 PASS + 2 NEEDS-CONFIRM [manual], phase_gate CONDITIONAL

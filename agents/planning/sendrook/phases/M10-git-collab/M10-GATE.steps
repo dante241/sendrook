@@ -1,0 +1,129 @@
+M10 acceptance + quality gate, run with:
+  python3 ~/.omp/skills/feature/scripts/gate_run.py agents/planning/sendrook/phases/M10-git-collab/M10-GATE.steps
+One check per step; every step runs whatever the others did. M10_BASE = HEAD when the plan was written
+(6e1c6183641b6198c2131337f8015bef326f1560; update it in every step below if the branch is rebased before T1).
+Every Rust test step needs `git` on PATH; tests isolate git config themselves (GIT_CONFIG_GLOBAL, GIT_CONFIG_NOSYSTEM).
+
+=== accept-engine
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m10::
+
+=== accept-app
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-app --features acceptance --test acceptance_m5a --no-fail-fast m10::
+
+=== accept-git-lib
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-git --lib --no-fail-fast
+
+=== accept-model-git
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-model --all-features --lib --no-fail-fast git::
+
+=== accept-workspace-lib
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-workspace --lib --no-fail-fast conflict::
+
+=== accept-engine-runner-git
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-engine --features fixture --test runner --no-fail-fast git_
+
+=== accept-layering
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-engine --test layering --no-fail-fast
+
+=== accept-ui
+pnpm -C app/ui test:acceptance tests/acceptance/m10
+
+=== fmt
+cargo fmt --all --check
+
+=== clippy
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo clippy --workspace --all-targets --all-features -- -D warnings
+
+=== test-workspace
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+rm -rf target/debug/build/sendrook-* target/build-dir/debug/build/sendrook-*
+cargo test --workspace --all-features --no-fail-fast --exclude sendrook-i18n
+
+=== test-i18n
+unset CARGO_BUILD_BUILD_DIR
+export CARGO_TARGET_DIR="$PWD/target"
+touch crates/i18n/build.rs
+cargo test -p sendrook-i18n
+
+=== ftl-no-em-dash
+! rg -n '—' locales/en locales/vi
+
+=== deny
+cargo deny check
+
+=== ui-check
+pnpm -C app/ui check
+
+=== ui-test
+pnpm -C app/ui test
+
+=== ui-acceptance
+pnpm -C app/ui test:acceptance
+
+=== fidelity
+python3 tools/fidelity/compare.py --evidence agents/planning/sendrook/phases/M10-git-collab/evidence/fidelity --screens git,main,main-dark,auth-types,code-snippet,cookies,drag-drop,editor-details,empty-state,error-toast,file-conflict,graphql,grpc,import,mcp,new-workspace,onboarding,palette,prompt-vars,realtime,scripts-tests,shortcut-sheet,sidebar-filter,sidebar-ops,welcome,workspace-settings,workspace-switch,workspace-trust
+
+=== responsive
+node tools/fidelity/responsive.js --check --evidence agents/planning/sendrook/phases/M10-git-collab/evidence/responsive
+
+=== responsive-git-screens
+n=$(rg -c '^\| git(-vi|-diff)? \| [0-9]+×[0-9]+ \| 0 \|' agents/planning/sendrook/phases/M10-git-collab/evidence/responsive/REPORT.md)
+echo "rows with 0 findings: $n (want 9: 3 screens x 3 sizes)"
+test "$n" -eq 9
+
+=== no-m10-phase-masks
+! rg -q '"phase": "M10' tools/fidelity/screens.json
+
+=== no-m10-fixture-pin
+! rg -q "'M10'" app/ui/src/dev/fixture.test.ts
+
+=== git-pairs-no-exempt
+python3 -c 'import json; p = {x["id"]: x for x in json.load(open("tools/fidelity/screens.json"))}; e = [x for i in ("git-light", "git-dark") for x in p[i].get("exempt", [])]; r = [sorted(g["name"] for g in p[i]["regions"]) for i in ("git-light", "git-dark")]; print(len(e), r); assert not e, "no exempt area"; assert all(len(x) == 7 for x in r), "seven regions per pair"'
+
+=== gix-only-in-sendrook-git
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+users=$(cargo tree --workspace -e normal -i gix --depth 1 --prefix none | tail -n +2 | rg -o '^[a-z0-9_-]+' | sort -u | tr '\n' ' ')
+echo "direct users of gix: $users"
+test "$users" = 'sendrook-git '
+
+=== git-crate-users
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+users=$(cargo tree --workspace -e normal -i sendrook-git --depth 1 --prefix none | tail -n +2 | rg -o '^[a-z0-9_-]+' | sort -u | tr '\n' ' ')
+echo "direct users of sendrook-git: $users"
+test "$users" = 'sendrook-engine '
+
+=== git-crate-deps
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+deps=$(cargo tree -p sendrook-git -e normal --depth 1 --prefix none | tail -n +2 | rg -o '^[a-z0-9_-]+' | sort -u | tr '\n' ' ')
+echo "deps: $deps"
+for d in $deps; do case "$d" in gix|libc|sendrook-model|similar|thiserror) ;; *) echo "unexpected direct dependency: $d"; exit 1 ;; esac; done
+
+=== git-no-tokio
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+out=$(cargo tree -p sendrook-git -e normal --prefix none) && ! printf '%s' "$out" | rg -q '^(tokio|hyper|reqwest|openssl|curl) '
+
+=== git-crate-no-fs-writes
+rc=0
+rg -n 'fs::(write|remove_file|remove_dir|remove_dir_all|rename|create_dir|create_dir_all|copy)\b|File::create|OpenOptions' crates/git/src --glob '!**/tests.rs' --glob '!**/testkit.rs' || rc=$?
+echo "rg exit $rc (1 = sendrook-git writes nothing by hand; 2 = crates/git/src is missing)"
+test "$rc" -eq 1
+
+=== format-version-10
+rg -q 'CURRENT_FORMAT_VERSION: u32 = 10\b' crates/model/src
+
+=== npm-unchanged
+git diff --quiet 6e1c6183641b6198c2131337f8015bef326f1560 -- app/ui/package.json app/ui/pnpm-lock.yaml
+
+=== no-new-test-binaries
+test -z "$(git diff --name-only --diff-filter=A 6e1c6183641b6198c2131337f8015bef326f1560 -- ':(glob)crates/*/tests/*.rs' ':(glob)crates/*/tests/*/main.rs' ':(glob)app/src-tauri/tests/*.rs' ':(glob)app/src-tauri/tests/*/main.rs')"
+
+=== no-test-targets
+! git diff -U0 6e1c6183641b6198c2131337f8015bef326f1560 -- ':(glob)**/Cargo.toml' | rg -q '^\+\[\[test\]'
