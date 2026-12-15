@@ -1,9 +1,9 @@
 # Responsive gate
 
-`node tools/fidelity/responsive.js`, headless Chrome at device scale factor 1, 2026-12-14.
+`node tools/fidelity/responsive.js`, headless Chrome at device scale factor 1, 2026-12-15.
 Checks (rules in `tools/fidelity/responsive.js`, `pageChecks`): text cut without an ellipsis (`clip`),
 overlapping controls (`overlap`), unintended horizontal scroll (`hscroll`).
-Source hash (`compare.py --hash`, app/ui/src + locales): src_hash `e2ad465ac0e8ea0dc77f613a9329cd8d817d96dc19e86ce12cb84707c7d677f8`
+Source hash (`compare.py --hash`, app/ui/src + locales): src_hash `eb96cf1c0eb5546b0fc1111ea7f0f49e22ff038b3a3d888ea3de0538044ba47b`
 
 **PASS**
 
@@ -165,3 +165,15 @@ Source hash (`compare.py --hash`, app/ui/src + locales): src_hash `e2ad465ac0e8e
 | apidesign-sync-vi | 1024×700 | 0 | [apidesign-sync-vi-1024x700.png](apidesign-sync-vi-1024x700.png) |
 | apidesign-sync-vi | 1285×810 | 0 | [apidesign-sync-vi-1285x810.png](apidesign-sync-vi-1285x810.png) |
 | apidesign-sync-vi | 1600×1000 | 0 | [apidesign-sync-vi-1600x1000.png](apidesign-sync-vi-1600x1000.png) |
+| apidesign-name | 1024×700 | 0 | [apidesign-name-1024x700.png](apidesign-name-1024x700.png) |
+| apidesign-name | 1285×810 | 0 | [apidesign-name-1285x810.png](apidesign-name-1285x810.png) |
+| apidesign-name | 1600×1000 | 0 | [apidesign-name-1600x1000.png](apidesign-name-1600x1000.png) |
+| apidesign-name-vi | 1024×700 | 0 | [apidesign-name-vi-1024x700.png](apidesign-name-vi-1024x700.png) |
+| apidesign-name-vi | 1285×810 | 0 | [apidesign-name-vi-1285x810.png](apidesign-name-vi-1285x810.png) |
+| apidesign-name-vi | 1600×1000 | 0 | [apidesign-name-vi-1600x1000.png](apidesign-name-vi-1600x1000.png) |
+| apidesign-delete | 1024×700 | 0 | [apidesign-delete-1024x700.png](apidesign-delete-1024x700.png) |
+| apidesign-delete | 1285×810 | 0 | [apidesign-delete-1285x810.png](apidesign-delete-1285x810.png) |
+| apidesign-delete | 1600×1000 | 0 | [apidesign-delete-1600x1000.png](apidesign-delete-1600x1000.png) |
+| apidesign-delete-vi | 1024×700 | 0 | [apidesign-delete-vi-1024x700.png](apidesign-delete-vi-1024x700.png) |
+| apidesign-delete-vi | 1285×810 | 0 | [apidesign-delete-vi-1285x810.png](apidesign-delete-vi-1285x810.png) |
+| apidesign-delete-vi | 1600×1000 | 0 | [apidesign-delete-vi-1600x1000.png](apidesign-delete-vi-1600x1000.png) |
