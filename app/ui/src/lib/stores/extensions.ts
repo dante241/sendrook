@@ -132,10 +132,33 @@ export async function followExtensions(): Promise<() => void> {
     }),
     listenWindow<TemplatesChanged>(TEMPLATES_CHANGED, () => void loadTemplates()),
     listenWindow<ExtensionsSelect>(EXTENSIONS_SELECT, (e) => {
-      if (e.item) selectExtension(e.item);
+      const reading = followWorkspace(e.workspace ?? null);
+      if (!e.item) return;
+      // A template of the new workspace is found once its list arrives.
+      if (reading) wanted = e.item;
+      else selectExtension(e.item);
     }),
   ]);
   return () => stops.forEach((stop) => stop());
+}
+
+/**
+ * The window was bound to workspace `name` (`null` = none left): another workspace's templates are read
+ * again; without one the list is emptied at once, so Templates says how to get one. `true` while that
+ * read is on its way.
+ */
+function followWorkspace(name: string | null): boolean {
+  const list = get(templates);
+  if (!list || (list.workspace ?? null) === name) return false;
+  if (name !== null) {
+    void loadTemplates();
+    return true;
+  }
+  // Newer than any template read still on its way.
+  templateReads++;
+  templates.set({ workspace: null, items: [], warnings: [] });
+  reconcile();
+  return false;
 }
 
 /** Forgets every list, the selection and the preview; late answers are dropped. */

@@ -1,3 +1,4 @@
+import { waitFor } from '@testing-library/svelte';
 import { get } from 'svelte/store';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { calls, emitEvent, mockCommands, setWindowLabel } from '../../test/ipc-mock';
@@ -13,6 +14,7 @@ import {
   resetExtensions,
   selectExtension,
   selected,
+  templateList,
   themeCatalog,
 } from './extensions';
 
@@ -130,6 +132,41 @@ describe('selecting', () => {
     await loading;
     expect(get(themeCatalog)).toBeNull();
     expect(get(selected)).toBeNull();
+  });
+});
+
+describe('following the bound workspace', () => {
+  it('another workspace reads its templates and selects the asked template of that list', async () => {
+    await loadExtensions('template:templates/a.req.yaml');
+    const stop = await followExtensions();
+    const reads = calls('template_list').length;
+    list = { workspace: 'Billing', items: [tpl('templates/c.req.yaml', 'C')], warnings: [] };
+    await emitEvent('extensions://select', { item: 'template:templates/c.req.yaml', workspace: 'Billing' }, LABEL);
+    await waitFor(() => expect(get(selected)).toBe('template:templates/c.req.yaml'));
+    expect(calls('template_list')).toHaveLength(reads + 1);
+    expect(get(templateList)?.workspace).toBe('Billing');
+    stop();
+  });
+
+  it('no workspace left empties the templates at once and leaves a template selection', async () => {
+    await loadExtensions('template:templates/a.req.yaml');
+    const stop = await followExtensions();
+    const reads = calls('template_list').length;
+    await emitEvent('extensions://select', { item: null, workspace: null }, LABEL);
+    expect(get(templateList)).toEqual({ workspace: null, items: [], warnings: [] });
+    expect(get(selected)).toBe('theme:builtin:sendrook-default');
+    expect(calls('template_list')).toHaveLength(reads);
+    stop();
+  });
+
+  it('the same workspace keeps its list', async () => {
+    await loadExtensions(null);
+    const stop = await followExtensions();
+    const reads = calls('template_list').length;
+    await emitEvent('extensions://select', { item: 'theme:builtin:nord', workspace: 'Shop' }, LABEL);
+    expect(get(selected)).toBe('theme:builtin:nord');
+    expect(calls('template_list')).toHaveLength(reads);
+    stop();
   });
 });
 
