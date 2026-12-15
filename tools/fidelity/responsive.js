@@ -87,6 +87,9 @@ export const SCREENS = [
   { id: 'apidesign-delete-vi', screen: 'apidesign-delete', theme: 'light', lang: 'vi' },
   { id: 'apidesign-mock', screen: 'apidesign-mock', theme: 'light', lang: 'en' },
   { id: 'apidesign-mock-vi', screen: 'apidesign-mock', theme: 'light', lang: 'vi' },
+  { id: 'git', screen: 'git', theme: 'light', lang: 'en' },
+  { id: 'git-vi', screen: 'git', theme: 'light', lang: 'vi' },
+  { id: 'git-diff', screen: 'git-diff', theme: 'light', lang: 'en' },
 ];
 export const SIZES = [
   [1024, 700],

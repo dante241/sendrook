@@ -48,7 +48,8 @@ Checks that the main screens hold up at window sizes 1024×700, 1285×810 and 16
 Vietnamese), editor-details, auth-types, environments, settings, docs, console, the Import and Cookies
 sheets, the workspace popover, history, settings-data (Settings on its Data section), the Save to Collection sheet (English and Vietnamese), drag-drop (the drop-to-import overlay with a sidebar row mid-drag), scripts-tests (the Scripts tab, the Tests response tab and the console), scripts-tests-fail (the same with a failing test and its long reason), workspace-trust (the trust alert over the dimmed window), runner (the
 Runner window, English and Vietnamese), settings-privacy (Settings on its Privacy section with the trusted workspaces), loadtest (the
-LoadTest window with a finished run, English and Vietnamese) and monitor-sheet (the New Monitor sheet over it). Plain Node (22 or
+LoadTest window with a finished run, English and Vietnamese), monitor-sheet (the New Monitor sheet over it), git (the Git
+window on its merge conflict, English and Vietnamese) and git-diff (the Git window on a file's diff). Plain Node (22 or
 later), no dependency; headless Chrome as in `capture.js`.
 
 ```sh
@@ -148,6 +149,18 @@ decided mockup deviation like the `D70`/`D73` masks). The target `.` (the whole 
 artboard and is scored. Until the `runner` fixture is captured both pairs are `missing capture`. The
 responsive gate also has `runner-vi` (the same screen in Vietnamese) and `settings-privacy`.
 
+The `git-light` and `git-dark` pairs (refs `Git`, `GitDark`, from `Git.dc.html` and `GitDark.dc.html` at 1440×900,
+`render-refs.sh Git GitDark`) score the `git` fixture screen: the artboard's merge conflict with the fields kept
+Mine, Mine, (none), Theirs, the four changes and the commit message. The window sits on the desk like the runner's
+(1416×854 at 12, 34). Its seven regions (sidebar branch, sidebar changes, commit box, toolbar, hint bar, conflict
+table, recent commits) are measured on the mockup DOM and have the same app and ref boxes, tiling the window with
+no exempt area. Masks: the native chrome and the D65 selected conflict row and Keep segments. With the Git bar and
+the sidebar status letters drawn, the main window pairs carry no `phase: "M10"` mask; the main screens whose
+artboard draws the bar get the `Main.dc.html` status (`main` ↑1, `Post JSON` modified, `Create user` new; the
+protocol windows without the letters). "Clone Git Repository…" and the Workspace settings Repository row are not
+built (clone is out of scope), masked `phase: "D48"`. The shortcut sheet's Open Git row (D41), with the rows it
+pushes down, is masked `phase: "D41"`, and the sheet's footer region moves down with it.
+
 Sanity, original export vs ref over the whole artboard (text rendering differs, layout does not):
 
 | artboard | pixel · SSIM |
@@ -196,3 +209,5 @@ Sanity, original export vs ref over the whole artboard (text rendering differs, 
 | Runner | 98.33 % · 0.970 |
 | RunnerDark | 98.35 % · 0.970 |
 | LoadTest | 98.60 % · 0.975 |
+| Git | 98.30 % · 0.966 |
+| GitDark | 98.30 % · 0.966 |

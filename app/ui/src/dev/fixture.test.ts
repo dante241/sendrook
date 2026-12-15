@@ -5,7 +5,8 @@
 // fidelity pairs, responsive entries and fake IPC (AC-23.b–d, AC-24); the MQTT and SOAP screens with their
 // responsive entries, sample data and fake IPC, and no `phase: "M8B"` mask left (AC-26.b–d); the API Design
 // screens with their fidelity pairs, the exempt mock areas, no M9 phase mask and their responsive entries
-// (AC-32.c, AC-33.a).
+// (AC-32.c, AC-33.a); the Git screens with their fidelity pairs, the Git window state of the artboard, the
+// main window's Git status, no M10 phase mask and their responsive entries (AC-28).
 
 import { cleanup, waitFor } from '@testing-library/svelte';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -105,6 +106,8 @@ const TABLE: [string, string][] = [
   ['apidesign-name', 'spec-name-sheet'],
   ['apidesign-delete', 'spec-delete-sheet'],
   ['apidesign-mock', 'mock-bar'],
+  ['git', 'git-window'],
+  ['git-diff', 'git-window'],
 ];
 const TABLE_ROOT = new Map(TABLE);
 /** Screens of the table whose module exists. */
@@ -372,7 +375,7 @@ describe('GraphQL and Realtime screens', () => {
     // This phase's own reasons, or the user decisions shipped before M7A that main-light masks with.
     const allowed = [
       ...['native', 'M7A-D18', 'M7A-D20', 'M7A-D21', 'M7A-D23', 'M7B'],
-      ...['D57', 'D59', 'D62', 'D64', 'D63', 'D65', 'D70', 'D73', 'D39', 'M10', 'M12'],
+      ...['D57', 'D59', 'D62', 'D64', 'D63', 'D65', 'D70', 'D73', 'D39', 'M12'],
     ];
     const ids = NEW_PAIRS.map(([id]) => id);
     const masks = pairs()
@@ -483,7 +486,7 @@ describe('gRPC and MCP screens', () => {
     // Native chrome, the editor-bar move, or the user decisions main-light masks with.
     const allowed = [
       ...['native', 'M7B-D42'],
-      ...['D57', 'D59', 'D62', 'D64', 'D63', 'D65', 'D70', 'D73', 'D39', 'M7A-D65', 'M10', 'M12'],
+      ...['D57', 'D59', 'D62', 'D64', 'D63', 'D65', 'D70', 'D73', 'D39', 'M7A-D65', 'M12'],
     ];
     const ids = NEW_PAIRS.map(([id]) => id);
     const masks = pairs()
@@ -805,6 +808,94 @@ describe('ApiDesign', () => {
     expect((await outcomeOf('?fixture=apidesign-delete&theme=light&lang=en')).ready, 'apidesign-delete').toBe(true);
     expect(document.querySelector('[data-testid="spec-delete-sheet"]')?.textContent).toContain(
       t('apidesign-spec-delete-confirm', { name }),
+    );
+  }, 60_000);
+});
+
+describe('Git screens', () => {
+  type Pair = { id: string; screen: string; theme: string; artboard: string; exempt?: unknown; masks: { phase?: string }[] };
+  const pairs = (): Pair[] => JSON.parse(fs.readFileSync(`${repo}/tools/fidelity/screens.json`, 'utf8'));
+  const all = (id: string) => [...document.querySelectorAll<HTMLElement>(`[data-testid="${id}"]`)];
+  const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+  it('AC-28.a: git-light and git-dark score the git screen against the Git refs, with no exempt area', () => {
+    const got = pairs()
+      .filter((p) => p.screen === 'git')
+      .map(({ id, theme, artboard, exempt }) => ({ id, theme, artboard, exempt }));
+    expect(got).toEqual([
+      { id: 'git-light', theme: 'light', artboard: 'tools/fidelity/refs/Git.png', exempt: undefined },
+      { id: 'git-dark', theme: 'dark', artboard: 'tools/fidelity/refs/GitDark.png', exempt: undefined },
+    ]);
+    const masks = pairs()
+      .filter((p) => p.screen === 'git')
+      .flatMap((p) => p.masks.map((m) => m.phase));
+    expect(masks.filter((phase) => phase !== 'native' && phase !== 'D65')).toEqual([]);
+  });
+
+  it('AC-28.b: no `phase: "M10"` mask is left', () => {
+    expect(pairs().flatMap((p) => p.masks.filter((m) => m.phase === 'M10').map(() => p.id))).toEqual([]);
+  });
+
+  it('AC-28.c: the responsive gate renders git (English and Vietnamese) and git-diff', () => {
+    const ids = ['git', 'git-vi', 'git-diff'];
+    const got = responsiveScreens()
+      .filter((s) => ids.includes(s.id))
+      .map(({ id, screen, lang }) => ({ id, screen, lang }));
+    expect(got).toEqual([
+      { id: 'git', screen: 'git', lang: 'en' },
+      { id: 'git-vi', screen: 'git', lang: 'vi' },
+      { id: 'git-diff', screen: 'git-diff', lang: 'en' },
+    ]);
+  });
+
+  it('git shows the conflict with the artboard choices, the staged changes, the message and the recent commits', async () => {
+    resetPage();
+    setLang('en');
+    expect((await outcomeOf('?fixture=git&theme=light&lang=en')).ready, 'git').toBe(true);
+    const pressed = (field: string) =>
+      [...document.querySelectorAll<HTMLElement>(`[data-testid="git-conflict-field"][data-field="${field}"] [aria-pressed="true"]`)].map((b) => b.dataset.testid);
+    expect(['url', 'headers.Idempotency-Key', 'body.currency', 'settings.timeout'].map(pressed)).toEqual([
+      ['git-keep-mine'],
+      ['git-keep-mine'],
+      [],
+      ['git-keep-theirs'],
+    ]);
+    expect(all('git-conflict-row').map((r) => text(r))).toEqual([expect.stringContaining('orders/create-order.req.yaml')]);
+    expect(all('git-change-row').map((r) => r.dataset.path)).toEqual([
+      'demo/post-json.req.yaml',
+      'users-api/create-user.req.yaml',
+      'environments/dev.env.yaml',
+      'legacy/old-login.req.yaml',
+    ]);
+    expect(all('git-change-status').map((s) => text(s))).toEqual(['M', 'A', 'M', 'D']);
+    expect(document.querySelector<HTMLTextAreaElement>('[data-testid="git-commit-message"]')?.value).toBe('feat: add create-user request');
+    expect(all('git-log-row').map((r) => text(r))).toEqual([
+      expect.stringMatching(/^9de62d2 chore: rename staging host an · 2h$/),
+      expect.stringMatching(/^f690551 feat: orders v2 requests you · 5h$/),
+      expect.stringMatching(/^5c70b64 docs: Users API overview minh · 1d$/),
+    ]);
+  }, 60_000);
+
+  it('git-diff shows the staged diff of post-json in two hunks', async () => {
+    resetPage();
+    expect((await outcomeOf('?fixture=git-diff&theme=light&lang=en')).ready, 'git-diff').toBe(true);
+    expect(document.querySelector('[data-testid="git-conflict-row"]')).toBeNull();
+    expect(calls('git_diff')).toContainEqual({ path: 'demo/post-json.req.yaml', staged: true });
+    expect(text(document.querySelector('[data-testid="git-diff"]')).match(/@@ -/g)).toHaveLength(2);
+  }, 60_000);
+
+  it('main shows `main ↑1 · 2 changed` and the M / A letters of Post JSON and Create user', async () => {
+    resetPage();
+    expect((await outcomeOf('?fixture=main&theme=light&lang=en')).ready, 'main').toBe(true);
+    await waitFor(() => expect(text(document.querySelector('[data-testid="sidebar-git-branch"]'))).toBe('main'));
+    expect(text(document.querySelector('[data-testid="sidebar-git-summary"]'))).toBe(t('git-bar-summary', { ahead: 1, behind: 0, count: 2 }));
+    const { ID } = await import('./fixture-data');
+    const marks = all('tree-row-git').map((m) => [m.closest<HTMLElement>('[data-testid="tree-row"]')?.dataset.id, m.dataset.git]);
+    expect(marks.sort()).toEqual(
+      [
+        [ID.postJson, 'modified'],
+        [ID.create, 'new'],
+      ].sort(),
     );
   }, 60_000);
 });

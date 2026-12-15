@@ -13,6 +13,12 @@ import type {
   DiffRow_Serialize,
   EnvironmentSnapshot_Serialize,
   ErrorInfo,
+  GitBranch_Serialize,
+  GitCommit,
+  GitConflict_Serialize,
+  GitDiff,
+  GitFile_Serialize,
+  GitStatus_Serialize,
   GraphqlSchemaInfo,
   GrpcServices,
   GrpcStatus_Serialize,
@@ -71,6 +77,8 @@ export interface FixtureData {
   history: { now: number; entries: HistoryEntry_Serialize[]; diff: DiffRow_Serialize[] };
   /** The cloned workspace whose scripts are not trusted (WorkspaceTrust artboard): its folder, name and scripts. */
   untrusted: { path: string; name: string; trust: WorkspaceTrust };
+  /** What `git_status` answers: no repository unless the screen's artboard draws the Git bar (`mainGitStatus`). */
+  git: GitStatus_Serialize;
   /** The GraphQL and Realtime artboards: the clock the session duration counts to, the `Countries` schema and
    *  sent response, and the `Chat stream` session's subprotocol and log, oldest first. */
   protocols: {
@@ -976,6 +984,156 @@ export function protocolWindow(data: FixtureData, active: string): void {
   data.tabs = [{ id: active, pinned: false }];
   data.activeTab = active;
   data.dirty = [];
+  // The protocol artboards draw the Git bar but no status letter on `Post JSON`.
+  data.git = { ...data.git, items: [] };
+}
+
+/** Screens whose artboard draws the main window's Git bar (`main ↑1 · 2 changed`) and its status letters. */
+export const MAIN_GIT_SCREENS: readonly string[] = [
+  'main',
+  'main-dark',
+  'auth-types',
+  'editor-details',
+  'sidebar-ops',
+  'sidebar-filter',
+  'workspace-switch',
+  'new-workspace',
+  'onboarding',
+  'error-toast',
+  'empty-state',
+  'shortcut-sheet',
+  'palette',
+  'cookies',
+  'file-conflict',
+  'import',
+  'drag-drop',
+  'code-snippet',
+  'prompt-vars',
+  'scripts-tests',
+  'workspace-trust',
+  'graphql',
+  'realtime',
+  'grpc',
+  'mcp',
+];
+
+const gitFile = (path: string, state: GitFile_Serialize['state'], staged: boolean, item: string | null = null): GitFile_Serialize => ({
+  path,
+  from: null,
+  state,
+  staged,
+  unstaged: !staged,
+  item,
+});
+
+const POST_JSON_FILE = 'demo/post-json.req.yaml';
+const CREATE_USER_FILE = 'users-api/create-user.req.yaml';
+/** The conflicted request of the Git artboard. */
+export const GIT_CONFLICT_FILE = 'orders/create-order.req.yaml';
+
+/** The `Main.dc.html` status: `main` one commit ahead, `Post JSON` modified and `Create user` new, both staged. */
+export function mainGitStatus(): GitStatus_Serialize {
+  return {
+    available: true,
+    repo: { branch: 'main', head: '9de62d2', upstream: 'origin/main', ahead: 1, behind: 0, merging: null },
+    files: [gitFile(POST_JSON_FILE, 'modified', true, ID.postJson), gitFile(CREATE_USER_FILE, 'new', true, ID.create)],
+    items: [
+      { id: ID.postJson, mark: 'modified' },
+      { id: ID.create, mark: 'new' },
+    ],
+  };
+}
+
+/** The Git artboard's status on `feature/orders-v2` (↑1 ↓2): with `merging`, the pull of two commits from origin
+ *  stopped on the `create-order` conflict; without it, only the four changes. */
+export function gitWindowStatus(merging: boolean): GitStatus_Serialize {
+  const files = [
+    gitFile(POST_JSON_FILE, 'modified', true),
+    gitFile('environments/dev.env.yaml', 'modified', false),
+    gitFile('legacy/old-login.req.yaml', 'deleted', false),
+    ...(merging ? [gitFile(GIT_CONFLICT_FILE, 'conflicted', false)] : []),
+    gitFile(CREATE_USER_FILE, 'new', true),
+  ];
+  return {
+    available: true,
+    repo: {
+      branch: 'feature/orders-v2',
+      head: '9de62d2',
+      upstream: 'origin/main',
+      ahead: 1,
+      behind: 2,
+      merging: merging ? { theirs: 'origin/main', remote: 'origin', commits: 2 } : null,
+    },
+    files,
+    items: [],
+  };
+}
+
+const HOUR_MS = 3_600_000;
+
+/**
+ * The Git window's commands for the Git artboard: its status, the branches `feature/orders-v2` (current),
+ * `main` and `release/1.4`, the four fields of the `create-order` conflict, a two-hunk diff of `Post JSON`
+ * and the three recent commits, aged 2 h, 5 h and 1 d whenever they are read.
+ */
+export function gitWindowHandlers(merging: boolean): FixtureHandlers {
+  const conflict: GitConflict_Serialize = {
+    path: GIT_CONFLICT_FILE,
+    item: null,
+    base: null,
+    ours: null,
+    theirs: null,
+    fields: [
+      { key: 'url', ours: '{{baseUrl}}/v2/orders', theirs: '{{baseUrl}}/orders' },
+      { key: 'headers.Idempotency-Key', ours: '{{$uuid}}', theirs: null },
+      { key: 'body.currency', ours: '"VND"', theirs: '"USD"' },
+      { key: 'settings.timeout', ours: null, theirs: '5000' },
+    ],
+    ours_text: null,
+    theirs_text: null,
+  };
+  const branches: GitBranch_Serialize[] = [
+    { name: 'feature/orders-v2', current: true, upstream: 'origin/main', ahead: 1, behind: 2 },
+    { name: 'main', current: false, upstream: 'origin/main', ahead: 0, behind: 0 },
+    { name: 'release/1.4', current: false, upstream: null, ahead: 0, behind: 0 },
+  ];
+  const diff = (path: string, staged: boolean): GitDiff => ({
+    path,
+    staged,
+    binary: false,
+    text: [
+      '@@ -1,5 +1,5 @@',
+      ' name: Post JSON',
+      ' method: POST',
+      '-url: "{{baseUrl}}/anything"',
+      '+url: "{{baseUrl}}/post"',
+      ' headers:',
+      '   - key: Content-Type',
+      '@@ -12,6 +12,7 @@ body:',
+      '   text: |',
+      '     {',
+      '       "name": "Sendrook",',
+      '-      "kind": "demo"',
+      '+      "kind": "demo",',
+      '+      "token": "{{token}}"',
+      '     }',
+      ' settings:',
+      '',
+    ].join('\n'),
+  });
+  // Half an hour or half a day past the shown age, so the age stays put however late the list renders.
+  const log = (now: number): GitCommit[] => [
+    { id: '9de62d2'.padEnd(40, '0'), short: '9de62d2', summary: 'chore: rename staging host', author: 'an', mine: false, time_ms: now - 2.5 * HOUR_MS },
+    { id: 'f690551'.padEnd(40, '0'), short: 'f690551', summary: 'feat: orders v2 requests', author: 'Ada', mine: true, time_ms: now - 5.5 * HOUR_MS },
+    { id: '5c70b64'.padEnd(40, '0'), short: '5c70b64', summary: 'docs: Users API overview', author: 'minh', mine: false, time_ms: now - 36 * HOUR_MS },
+  ];
+  return {
+    git_status: () => gitWindowStatus(merging),
+    git_branches: () => branches,
+    git_conflict: () => conflict,
+    git_diff: ({ path, staged }: { path: string; staged: boolean }) => diff(path, staged),
+    git_log: () => log(Date.now()),
+  };
 }
 
 /** Unix ms of `hh:mm` on the sample day, in the local time zone so the console shows that time. */
@@ -1196,6 +1354,7 @@ export function fixtureData(theme: FixtureTheme, lang: FixtureLang): FixtureData
       name: 'payments-api',
       trust: { state: 'unknown', origin: 'git', census: { total: 14, collection: true, folders: 1, requests: 11, commands: 0 } },
     },
+    git: { available: true, repo: null, files: [], items: [] },
     protocols: {
       now: protoAt(23, 15, 2),
       schema: graphqlSchema(),
@@ -1530,8 +1689,8 @@ export function fixtureIpc(data: FixtureData): FixtureHandlers {
     mock_server_list: () => [],
     mock_list: () => [],
     mock_traffic: () => [],
-    // The workspace is no Git repository; the Git screens bring their own status.
-    git_status: () => ({ available: true, repo: null, files: [], items: [] }),
+    // No Git repository unless the screen's artboard draws the Git bar; the Git window screens bring their own status.
+    git_status: () => data.git,
     git_branches: () => [],
     git_log: () => [],
   };

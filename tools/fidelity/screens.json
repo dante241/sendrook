@@ -80,30 +80,6 @@
     "phase": "native"
    },
    {
-    "x": 0,
-    "y": 821,
-    "w": 241,
-    "h": 33,
-    "reason": "Git bar at the foot of the sidebar",
-    "phase": "M10"
-   },
-   {
-    "x": 207,
-    "y": 261,
-    "w": 24,
-    "h": 22,
-    "reason": "git status letter on a sidebar row",
-    "phase": "M10"
-   },
-   {
-    "x": 207,
-    "y": 381,
-    "w": 24,
-    "h": 22,
-    "reason": "git status letter on a sidebar row",
-    "phase": "M10"
-   },
-   {
     "x": 1342,
     "y": 6,
     "w": 30,
@@ -1908,30 +1884,6 @@
     "phase": "native"
    },
    {
-    "x": 0,
-    "y": 821,
-    "w": 241,
-    "h": 33,
-    "reason": "Git bar at the foot of the sidebar",
-    "phase": "M10"
-   },
-   {
-    "x": 207,
-    "y": 261,
-    "w": 24,
-    "h": 22,
-    "reason": "git status letter on a sidebar row",
-    "phase": "M10"
-   },
-   {
-    "x": 207,
-    "y": 381,
-    "w": 24,
-    "h": 22,
-    "reason": "git status letter on a sidebar row",
-    "phase": "M10"
-   },
-   {
     "x": 1342,
     "y": 6,
     "w": 30,
@@ -3734,30 +3686,6 @@
     "h": 1,
     "reason": "window border",
     "phase": "native"
-   },
-   {
-    "x": 0,
-    "y": 821,
-    "w": 241,
-    "h": 33,
-    "reason": "Git bar at the foot of the sidebar",
-    "phase": "M10"
-   },
-   {
-    "x": 207,
-    "y": 261,
-    "w": 24,
-    "h": 22,
-    "reason": "git status letter on a sidebar row",
-    "phase": "M10"
-   },
-   {
-    "x": 207,
-    "y": 381,
-    "w": 24,
-    "h": 22,
-    "reason": "git status letter on a sidebar row",
-    "phase": "M10"
    },
    {
     "x": 1342,
@@ -5591,30 +5519,6 @@
     "phase": "native"
    },
    {
-    "x": 0,
-    "y": 821,
-    "w": 241,
-    "h": 33,
-    "reason": "Git bar at the foot of the sidebar",
-    "phase": "M10"
-   },
-   {
-    "x": 207,
-    "y": 261,
-    "w": 24,
-    "h": 22,
-    "reason": "git status letter on a sidebar row",
-    "phase": "M10"
-   },
-   {
-    "x": 207,
-    "y": 381,
-    "w": 24,
-    "h": 22,
-    "reason": "git status letter on a sidebar row",
-    "phase": "M10"
-   },
-   {
     "x": 1342,
     "y": 6,
     "w": 30,
@@ -7415,30 +7319,6 @@
     "phase": "native"
    },
    {
-    "x": 0,
-    "y": 821,
-    "w": 241,
-    "h": 33,
-    "reason": "Git bar at the foot of the sidebar",
-    "phase": "M10"
-   },
-   {
-    "x": 207,
-    "y": 261,
-    "w": 24,
-    "h": 22,
-    "reason": "git status letter on a sidebar row",
-    "phase": "M10"
-   },
-   {
-    "x": 207,
-    "y": 381,
-    "w": 24,
-    "h": 22,
-    "reason": "git status letter on a sidebar row",
-    "phase": "M10"
-   },
-   {
     "x": 1342,
     "y": 6,
     "w": 30,
@@ -9218,30 +9098,6 @@
     "phase": "native"
    },
    {
-    "x": 0,
-    "y": 821,
-    "w": 241,
-    "h": 33,
-    "reason": "Git bar at the foot of the sidebar",
-    "phase": "M10"
-   },
-   {
-    "x": 207,
-    "y": 261,
-    "w": 24,
-    "h": 22,
-    "reason": "git status letter on a sidebar row",
-    "phase": "M10"
-   },
-   {
-    "x": 207,
-    "y": 381,
-    "w": 24,
-    "h": 22,
-    "reason": "git status letter on a sidebar row",
-    "phase": "M10"
-   },
-   {
     "x": 1342,
     "y": 6,
     "w": 30,
@@ -10992,22 +10848,6 @@
     "phase": "native"
    },
    {
-    "x": 0,
-    "y": 821,
-    "w": 241,
-    "h": 33,
-    "reason": "Git bar at the foot of the sidebar",
-    "phase": "M10"
-   },
-   {
-    "x": 207,
-    "y": 261,
-    "w": 24,
-    "h": 22,
-    "reason": "git status letter on a sidebar row",
-    "phase": "M10"
-   },
-   {
     "x": 1342,
     "y": 6,
     "w": 30,
@@ -11881,22 +11721,6 @@
     "phase": "native"
    },
    {
-    "x": 0,
-    "y": 821,
-    "w": 241,
-    "h": 33,
-    "reason": "Git bar at the foot of the sidebar",
-    "phase": "M10"
-   },
-   {
-    "x": 207,
-    "y": 381,
-    "w": 24,
-    "h": 22,
-    "reason": "git status letter on a sidebar row",
-    "phase": "M10"
-   },
-   {
     "x": 1342,
     "y": 6,
     "w": 30,
@@ -11909,8 +11733,8 @@
     "y": 291,
     "w": 230,
     "h": 26,
-    "reason": "Clone Git Repository… menu item",
-    "phase": "M10"
+    "reason": "Clone Git Repository… / Repository row (Open Git…) not built: clone is out of scope for the git phase (Chuyển phase)",
+    "phase": "D48"
    },
    {
     "x": 253,
@@ -13882,8 +13706,8 @@
     "y": 378,
     "w": 240,
     "h": 36,
-    "reason": "Clone Git Repository…",
-    "phase": "M10"
+    "reason": "Clone Git Repository… / Repository row (Open Git…) not built: clone is out of scope for the git phase (Chuyển phase)",
+    "phase": "D48"
    },
    {
     "x": 202,
@@ -13988,8 +13812,8 @@
     "y": 378,
     "w": 240,
     "h": 36,
-    "reason": "Clone Git Repository…",
-    "phase": "M10"
+    "reason": "Clone Git Repository… / Repository row (Open Git…) not built: clone is out of scope for the git phase (Chuyển phase)",
+    "phase": "D48"
    },
    {
     "x": 202,
@@ -14088,30 +13912,6 @@
     "h": 1,
     "reason": "window border",
     "phase": "native"
-   },
-   {
-    "x": 0,
-    "y": 821,
-    "w": 241,
-    "h": 33,
-    "reason": "Git bar at the foot of the sidebar",
-    "phase": "M10"
-   },
-   {
-    "x": 207,
-    "y": 261,
-    "w": 24,
-    "h": 22,
-    "reason": "git status letter on a sidebar row",
-    "phase": "M10"
-   },
-   {
-    "x": 207,
-    "y": 381,
-    "w": 24,
-    "h": 22,
-    "reason": "git status letter on a sidebar row",
-    "phase": "M10"
    },
    {
     "x": 1342,
@@ -15924,8 +15724,8 @@
     "y": 594,
     "w": 740,
     "h": 40,
-    "reason": "Repository row (Open Git…)",
-    "phase": "M10"
+    "reason": "Clone Git Repository… / Repository row (Open Git…) not built: clone is out of scope for the git phase (Chuyển phase)",
+    "phase": "D48"
    },
    {
     "x": 448,
@@ -16165,30 +15965,6 @@
     "h": 1,
     "reason": "window border",
     "phase": "native"
-   },
-   {
-    "x": 0,
-    "y": 821,
-    "w": 241,
-    "h": 33,
-    "reason": "Git bar at the foot of the sidebar",
-    "phase": "M10"
-   },
-   {
-    "x": 207,
-    "y": 261,
-    "w": 24,
-    "h": 22,
-    "reason": "git status letter on a sidebar row",
-    "phase": "M10"
-   },
-   {
-    "x": 207,
-    "y": 381,
-    "w": 24,
-    "h": 22,
-    "reason": "git status letter on a sidebar row",
-    "phase": "M10"
    },
    {
     "x": 1342,
@@ -18043,30 +17819,6 @@
     "phase": "native"
    },
    {
-    "x": 0,
-    "y": 821,
-    "w": 241,
-    "h": 33,
-    "reason": "Git bar at the foot of the sidebar",
-    "phase": "M10"
-   },
-   {
-    "x": 207,
-    "y": 261,
-    "w": 24,
-    "h": 22,
-    "reason": "git status letter on a sidebar row",
-    "phase": "M10"
-   },
-   {
-    "x": 207,
-    "y": 381,
-    "w": 24,
-    "h": 22,
-    "reason": "git status letter on a sidebar row",
-    "phase": "M10"
-   },
-   {
     "x": 1342,
     "y": 6,
     "w": 30,
@@ -19910,30 +19662,6 @@
     "phase": "native"
    },
    {
-    "x": 0,
-    "y": 821,
-    "w": 241,
-    "h": 33,
-    "reason": "Git bar at the foot of the sidebar",
-    "phase": "M10"
-   },
-   {
-    "x": 207,
-    "y": 261,
-    "w": 24,
-    "h": 22,
-    "reason": "git status letter on a sidebar row",
-    "phase": "M10"
-   },
-   {
-    "x": 207,
-    "y": 381,
-    "w": 24,
-    "h": 22,
-    "reason": "git status letter on a sidebar row",
-    "phase": "M10"
-   },
-   {
     "x": 1342,
     "y": 6,
     "w": 30,
@@ -21703,6 +21431,14 @@
     "phase": "D59"
    },
    {
+    "x": 338,
+    "y": 433,
+    "w": 354,
+    "h": 98,
+    "reason": "git-open command (Open Git, Ctrl Shift G) joins the Requests group of the shortcut sheet after the Run Collection row, a row the mockup predates (D41), pushing the Editing heading, Focus URL and Undo down (app row boxes from the fixture DOM, down to the foot of the sheet region)",
+    "phase": "D41"
+   },
+   {
     "x": 255,
     "y": 14,
     "w": 156,
@@ -21813,30 +21549,6 @@
     "h": 1,
     "reason": "window border",
     "phase": "native"
-   },
-   {
-    "x": 0,
-    "y": 821,
-    "w": 241,
-    "h": 33,
-    "reason": "Git bar at the foot of the sidebar",
-    "phase": "M10"
-   },
-   {
-    "x": 207,
-    "y": 261,
-    "w": 24,
-    "h": 22,
-    "reason": "git status letter on a sidebar row",
-    "phase": "M10"
-   },
-   {
-    "x": 207,
-    "y": 381,
-    "w": 24,
-    "h": 22,
-    "reason": "git status letter on a sidebar row",
-    "phase": "M10"
    },
    {
     "x": 1342,
@@ -23530,7 +23242,7 @@
     "name": "overlay cheatsheet footer",
     "app": [
      321,
-     561,
+     591,
      760,
      30
     ],
@@ -23540,7 +23252,7 @@
      760,
      30
     ],
-    "reason": "the sheet's footer, 30 px lower in the app: the View group has one more row (D37 Show history or requests)"
+    "reason": "the sheet's footer, 60 px lower in the app: the View group has one more row (D37 Show history or requests) and the Requests group the Run Collection and Open Git rows (D59, D41), so the left column, now the taller one, ends 30 px below the View group (footer box from the fixture DOM)"
    }
   ],
   "exempt": [
@@ -23689,30 +23401,6 @@
     "h": 1,
     "reason": "window border",
     "phase": "native"
-   },
-   {
-    "x": 0,
-    "y": 821,
-    "w": 241,
-    "h": 33,
-    "reason": "Git bar at the foot of the sidebar",
-    "phase": "M10"
-   },
-   {
-    "x": 207,
-    "y": 261,
-    "w": 24,
-    "h": 22,
-    "reason": "git status letter on a sidebar row",
-    "phase": "M10"
-   },
-   {
-    "x": 207,
-    "y": 381,
-    "w": 24,
-    "h": 22,
-    "reason": "git status letter on a sidebar row",
-    "phase": "M10"
    },
    {
     "x": 1342,
@@ -25537,30 +25225,6 @@
     "h": 1,
     "reason": "window border",
     "phase": "native"
-   },
-   {
-    "x": 0,
-    "y": 821,
-    "w": 241,
-    "h": 33,
-    "reason": "Git bar at the foot of the sidebar",
-    "phase": "M10"
-   },
-   {
-    "x": 207,
-    "y": 261,
-    "w": 24,
-    "h": 22,
-    "reason": "git status letter on a sidebar row",
-    "phase": "M10"
-   },
-   {
-    "x": 207,
-    "y": 381,
-    "w": 24,
-    "h": 22,
-    "reason": "git status letter on a sidebar row",
-    "phase": "M10"
    },
    {
     "x": 1342,
@@ -29073,30 +28737,6 @@
     "phase": "native"
    },
    {
-    "x": 0,
-    "y": 821,
-    "w": 241,
-    "h": 33,
-    "reason": "Git bar at the foot of the sidebar",
-    "phase": "M10"
-   },
-   {
-    "x": 207,
-    "y": 261,
-    "w": 24,
-    "h": 22,
-    "reason": "git status letter on a sidebar row",
-    "phase": "M10"
-   },
-   {
-    "x": 207,
-    "y": 381,
-    "w": 24,
-    "h": 22,
-    "reason": "git status letter on a sidebar row",
-    "phase": "M10"
-   },
-   {
     "x": 1342,
     "y": 6,
     "w": 30,
@@ -30909,30 +30549,6 @@
     "h": 1,
     "reason": "window border",
     "phase": "native"
-   },
-   {
-    "x": 0,
-    "y": 821,
-    "w": 241,
-    "h": 33,
-    "reason": "Git bar at the foot of the sidebar",
-    "phase": "M10"
-   },
-   {
-    "x": 207,
-    "y": 261,
-    "w": 24,
-    "h": 22,
-    "reason": "git status letter on a sidebar row",
-    "phase": "M10"
-   },
-   {
-    "x": 207,
-    "y": 381,
-    "w": 24,
-    "h": 22,
-    "reason": "git status letter on a sidebar row",
-    "phase": "M10"
    },
    {
     "x": 1342,
@@ -32821,30 +32437,6 @@
     "phase": "native"
    },
    {
-    "x": 0,
-    "y": 821,
-    "w": 241,
-    "h": 33,
-    "reason": "Git bar at the foot of the sidebar",
-    "phase": "M10"
-   },
-   {
-    "x": 207,
-    "y": 261,
-    "w": 24,
-    "h": 22,
-    "reason": "git status letter on a sidebar row",
-    "phase": "M10"
-   },
-   {
-    "x": 207,
-    "y": 381,
-    "w": 24,
-    "h": 22,
-    "reason": "git status letter on a sidebar row",
-    "phase": "M10"
-   },
-   {
     "x": 1342,
     "y": 6,
     "w": 30,
@@ -34665,30 +34257,6 @@
     "h": 1,
     "reason": "window border",
     "phase": "native"
-   },
-   {
-    "x": 0,
-    "y": 821,
-    "w": 241,
-    "h": 33,
-    "reason": "Git bar at the foot of the sidebar",
-    "phase": "M10"
-   },
-   {
-    "x": 207,
-    "y": 261,
-    "w": 24,
-    "h": 22,
-    "reason": "git status letter on a sidebar row",
-    "phase": "M10"
-   },
-   {
-    "x": 207,
-    "y": 381,
-    "w": 24,
-    "h": 22,
-    "reason": "git status letter on a sidebar row",
-    "phase": "M10"
    },
    {
     "x": 1342,
@@ -36512,30 +36080,6 @@
     "h": 1,
     "reason": "window border",
     "phase": "native"
-   },
-   {
-    "x": 0,
-    "y": 821,
-    "w": 241,
-    "h": 33,
-    "reason": "Git bar at the foot of the sidebar",
-    "phase": "M10"
-   },
-   {
-    "x": 207,
-    "y": 261,
-    "w": 24,
-    "h": 22,
-    "reason": "git status letter on a sidebar row",
-    "phase": "M10"
-   },
-   {
-    "x": 207,
-    "y": 381,
-    "w": 24,
-    "h": 22,
-    "reason": "git status letter on a sidebar row",
-    "phase": "M10"
    },
    {
     "x": 1342,
@@ -38407,30 +37951,6 @@
     "h": 1,
     "reason": "window border",
     "phase": "native"
-   },
-   {
-    "x": 0,
-    "y": 821,
-    "w": 241,
-    "h": 33,
-    "reason": "Git bar at the foot of the sidebar",
-    "phase": "M10"
-   },
-   {
-    "x": 207,
-    "y": 261,
-    "w": 24,
-    "h": 22,
-    "reason": "git status letter on a sidebar row",
-    "phase": "M10"
-   },
-   {
-    "x": 207,
-    "y": 381,
-    "w": 24,
-    "h": 22,
-    "reason": "git status letter on a sidebar row",
-    "phase": "M10"
    },
    {
     "x": 1342,
@@ -40356,30 +39876,6 @@
     "h": 1,
     "reason": "window border",
     "phase": "native"
-   },
-   {
-    "x": 0,
-    "y": 821,
-    "w": 241,
-    "h": 33,
-    "reason": "Git bar at the foot of the sidebar",
-    "phase": "M10"
-   },
-   {
-    "x": 207,
-    "y": 261,
-    "w": 24,
-    "h": 22,
-    "reason": "git status letter on a sidebar row",
-    "phase": "M10"
-   },
-   {
-    "x": 207,
-    "y": 381,
-    "w": 24,
-    "h": 22,
-    "reason": "git status letter on a sidebar row",
-    "phase": "M10"
    },
    {
     "x": 1342,
@@ -42355,30 +41851,6 @@
     "h": 1,
     "reason": "window border",
     "phase": "native"
-   },
-   {
-    "x": 0,
-    "y": 821,
-    "w": 241,
-    "h": 33,
-    "reason": "Git bar at the foot of the sidebar",
-    "phase": "M10"
-   },
-   {
-    "x": 207,
-    "y": 261,
-    "w": 24,
-    "h": 22,
-    "reason": "git status letter on a sidebar row",
-    "phase": "M10"
-   },
-   {
-    "x": 207,
-    "y": 381,
-    "w": 24,
-    "h": 22,
-    "reason": "git status letter on a sidebar row",
-    "phase": "M10"
    },
    {
     "x": 1342,
@@ -46555,30 +46027,6 @@
     "phase": "native"
    },
    {
-    "x": 0,
-    "y": 821,
-    "w": 241,
-    "h": 33,
-    "reason": "Git bar at the foot of the sidebar",
-    "phase": "M10"
-   },
-   {
-    "x": 207,
-    "y": 261,
-    "w": 24,
-    "h": 22,
-    "reason": "git status letter on a sidebar row",
-    "phase": "M10"
-   },
-   {
-    "x": 207,
-    "y": 381,
-    "w": 24,
-    "h": 22,
-    "reason": "git status letter on a sidebar row",
-    "phase": "M10"
-   },
-   {
     "x": 1342,
     "y": 6,
     "w": 30,
@@ -48390,30 +47838,6 @@
     "h": 1,
     "reason": "window border",
     "phase": "native"
-   },
-   {
-    "x": 0,
-    "y": 821,
-    "w": 241,
-    "h": 33,
-    "reason": "Git bar at the foot of the sidebar",
-    "phase": "M10"
-   },
-   {
-    "x": 207,
-    "y": 261,
-    "w": 24,
-    "h": 22,
-    "reason": "git status letter on a sidebar row",
-    "phase": "M10"
-   },
-   {
-    "x": 207,
-    "y": 381,
-    "w": 24,
-    "h": 22,
-    "reason": "git status letter on a sidebar row",
-    "phase": "M10"
    },
    {
     "x": 1342,
@@ -50978,14 +50402,6 @@
     "phase": "M7A-D21"
    },
    {
-    "x": 0,
-    "y": 821,
-    "w": 241,
-    "h": 33,
-    "reason": "Git bar at the foot of the sidebar",
-    "phase": "M10"
-   },
-   {
     "x": 483,
     "y": 93,
     "w": 234,
@@ -52222,14 +51638,6 @@
     "phase": "M7A-D21"
    },
    {
-    "x": 0,
-    "y": 821,
-    "w": 241,
-    "h": 33,
-    "reason": "Git bar at the foot of the sidebar",
-    "phase": "M10"
-   },
-   {
     "x": 483,
     "y": 93,
     "w": 234,
@@ -53464,14 +52872,6 @@
     "h": 44,
     "reason": "header strip: the mockup's 44 px toolbar holds the request title and its caption, Refetch Schema or the protocol switch; the app has no toolbar title over a request and draws its 40 px tab row there (M7A-D21, D64)",
     "phase": "M7A-D21"
-   },
-   {
-    "x": 0,
-    "y": 821,
-    "w": 241,
-    "h": 33,
-    "reason": "Git bar at the foot of the sidebar",
-    "phase": "M10"
    },
    {
     "x": 243,
@@ -54715,14 +54115,6 @@
     "h": 44,
     "reason": "header strip: the mockup's 44 px toolbar holds the request title and its caption, Refetch Schema or the protocol switch; the app has no toolbar title over a request and draws its 40 px tab row there (M7A-D21, D64)",
     "phase": "M7A-D21"
-   },
-   {
-    "x": 0,
-    "y": 821,
-    "w": 241,
-    "h": 33,
-    "reason": "Git bar at the foot of the sidebar",
-    "phase": "M10"
    },
    {
     "x": 243,
@@ -56392,14 +55784,6 @@
     "phase": "native"
    },
    {
-    "x": 0,
-    "y": 821,
-    "w": 241,
-    "h": 33,
-    "reason": "Git bar at the foot of the sidebar",
-    "phase": "M10"
-   },
-   {
     "x": 17,
     "y": 52,
     "w": 19,
@@ -57616,14 +57000,6 @@
     "phase": "native"
    },
    {
-    "x": 0,
-    "y": 821,
-    "w": 241,
-    "h": 33,
-    "reason": "Git bar at the foot of the sidebar",
-    "phase": "M10"
-   },
-   {
     "x": 17,
     "y": 52,
     "w": 19,
@@ -58710,6 +58086,462 @@
     "h": 1,
     "reason": "window border",
     "phase": "native"
+   }
+  ]
+ },
+ {
+  "id": "git-light",
+  "screen": "git",
+  "theme": "light",
+  "lang": "en",
+  "artboard": "tools/fidelity/refs/Git.png",
+  "note": "reference re-rendered from source (Git.dc.html, its data-props defaults, headless Chrome DSF 1, SF present); original PNG vs this render 98.30 % / SSIM 0.966; window box found by find_frame (the desk and the menu bar lie outside it); regions measured on the mockup DOM, the Git window follows the artboard, so app and ref boxes are the same",
+  "masks": [
+   {
+    "x": 14,
+    "y": 14,
+    "w": 66,
+    "h": 26,
+    "reason": "traffic lights (native window buttons)",
+    "phase": "native"
+   },
+   {
+    "x": 0,
+    "y": 0,
+    "w": 18,
+    "h": 18,
+    "reason": "rounded window corner",
+    "phase": "native"
+   },
+   {
+    "x": 1398,
+    "y": 0,
+    "w": 18,
+    "h": 18,
+    "reason": "rounded window corner",
+    "phase": "native"
+   },
+   {
+    "x": 0,
+    "y": 836,
+    "w": 18,
+    "h": 18,
+    "reason": "rounded window corner",
+    "phase": "native"
+   },
+   {
+    "x": 1398,
+    "y": 836,
+    "w": 18,
+    "h": 18,
+    "reason": "rounded window corner",
+    "phase": "native"
+   },
+   {
+    "x": 0,
+    "y": 0,
+    "w": 1416,
+    "h": 1,
+    "reason": "window border",
+    "phase": "native"
+   },
+   {
+    "x": 0,
+    "y": 0,
+    "w": 1,
+    "h": 854,
+    "reason": "window border",
+    "phase": "native"
+   },
+   {
+    "x": 1415,
+    "y": 0,
+    "w": 1,
+    "h": 854,
+    "reason": "window border",
+    "phase": "native"
+   },
+   {
+    "x": 0,
+    "y": 853,
+    "w": 1416,
+    "h": 1,
+    "reason": "window border",
+    "phase": "native"
+   },
+   {
+    "x": 10,
+    "y": 108,
+    "w": 220,
+    "h": 30,
+    "reason": "D65 one selected style (accent tint, accent text, semibold) on the selected conflict row, with the selection ring of the contrast rule (app and mockup box)",
+    "phase": "D65"
+   },
+   {
+    "x": 1262,
+    "y": 122,
+    "w": 52,
+    "h": 20,
+    "reason": "D65 one selected style (accent tint, accent text, semibold) on the selected Mine segment of the url field (app and mockup box)",
+    "phase": "D65"
+   },
+   {
+    "x": 1262,
+    "y": 147,
+    "w": 52,
+    "h": 20,
+    "reason": "D65 one selected style (accent tint, accent text, semibold) on the selected Mine segment of the headers.Idempotency-Key field (app and mockup box)",
+    "phase": "D65"
+   },
+   {
+    "x": 1314,
+    "y": 199,
+    "w": 60,
+    "h": 20,
+    "reason": "D65 one selected style (accent tint, accent text, semibold) on the selected Theirs segment of the settings.timeout field (app and mockup box)",
+    "phase": "D65"
+   }
+  ],
+  "regions": [
+   {
+    "name": "sidebar branch",
+    "app": [
+     0,
+     0,
+     241,
+     74
+    ],
+    "ref": [
+     0,
+     0,
+     241,
+     74
+    ],
+    "reason": "traffic-light row and the branch pop-up with ↑1 ↓2"
+   },
+   {
+    "name": "sidebar changes",
+    "app": [
+     0,
+     74,
+     241,
+     663
+    ],
+    "ref": [
+     0,
+     74,
+     241,
+     663
+    ],
+    "reason": "Conflicts and Changes lists: the selected conflict row, the stage checkboxes and status letters"
+   },
+   {
+    "name": "commit box",
+    "app": [
+     0,
+     737,
+     241,
+     117
+    ],
+    "ref": [
+     0,
+     737,
+     241,
+     117
+    ],
+    "reason": "commit message and Commit 2 Files with the Push pop-up at the foot of the side"
+   },
+   {
+    "name": "toolbar",
+    "app": [
+     241,
+     0,
+     1175,
+     44
+    ],
+    "ref": [
+     241,
+     0,
+     1175,
+     44
+    ],
+    "reason": "file name, merge subtitle and Use Mine / Use Theirs / Mark Resolved"
+   },
+   {
+    "name": "hint bar",
+    "app": [
+     241,
+     44,
+     1175,
+     36
+    ],
+    "ref": [
+     241,
+     44,
+     1175,
+     36
+    ],
+    "reason": "the field-by-field hint under the toolbar"
+   },
+   {
+    "name": "conflict table",
+    "app": [
+     241,
+     80,
+     1175,
+     154
+    ],
+    "ref": [
+     241,
+     80,
+     1175,
+     154
+    ],
+    "reason": "the four conflicting fields with their Keep segments"
+   },
+   {
+    "name": "recent commits",
+    "app": [
+     241,
+     234,
+     1175,
+     620
+    ],
+    "ref": [
+     241,
+     234,
+     1175,
+     620
+    ],
+    "reason": "Recent commits heading, the three commits and the empty pane below them"
+   }
+  ]
+ },
+ {
+  "id": "git-dark",
+  "screen": "git",
+  "theme": "dark",
+  "lang": "en",
+  "artboard": "tools/fidelity/refs/GitDark.png",
+  "note": "reference re-rendered from source (GitDark.dc.html, its data-props defaults, headless Chrome DSF 1, SF present); original PNG vs this render 98.30 % / SSIM 0.966; window box found by find_frame (the desk and the menu bar lie outside it); regions measured on the mockup DOM, the Git window follows the artboard, so app and ref boxes are the same",
+  "masks": [
+   {
+    "x": 14,
+    "y": 14,
+    "w": 66,
+    "h": 26,
+    "reason": "traffic lights (native window buttons)",
+    "phase": "native"
+   },
+   {
+    "x": 0,
+    "y": 0,
+    "w": 18,
+    "h": 18,
+    "reason": "rounded window corner",
+    "phase": "native"
+   },
+   {
+    "x": 1398,
+    "y": 0,
+    "w": 18,
+    "h": 18,
+    "reason": "rounded window corner",
+    "phase": "native"
+   },
+   {
+    "x": 0,
+    "y": 836,
+    "w": 18,
+    "h": 18,
+    "reason": "rounded window corner",
+    "phase": "native"
+   },
+   {
+    "x": 1398,
+    "y": 836,
+    "w": 18,
+    "h": 18,
+    "reason": "rounded window corner",
+    "phase": "native"
+   },
+   {
+    "x": 0,
+    "y": 0,
+    "w": 1416,
+    "h": 1,
+    "reason": "window border",
+    "phase": "native"
+   },
+   {
+    "x": 0,
+    "y": 0,
+    "w": 1,
+    "h": 854,
+    "reason": "window border",
+    "phase": "native"
+   },
+   {
+    "x": 1415,
+    "y": 0,
+    "w": 1,
+    "h": 854,
+    "reason": "window border",
+    "phase": "native"
+   },
+   {
+    "x": 0,
+    "y": 853,
+    "w": 1416,
+    "h": 1,
+    "reason": "window border",
+    "phase": "native"
+   },
+   {
+    "x": 10,
+    "y": 108,
+    "w": 220,
+    "h": 30,
+    "reason": "D65 one selected style (accent tint, accent text, semibold) on the selected conflict row, with the selection ring of the contrast rule (app and mockup box)",
+    "phase": "D65"
+   },
+   {
+    "x": 1262,
+    "y": 122,
+    "w": 52,
+    "h": 20,
+    "reason": "D65 one selected style (accent tint, accent text, semibold) on the selected Mine segment of the url field (app and mockup box)",
+    "phase": "D65"
+   },
+   {
+    "x": 1262,
+    "y": 147,
+    "w": 52,
+    "h": 20,
+    "reason": "D65 one selected style (accent tint, accent text, semibold) on the selected Mine segment of the headers.Idempotency-Key field (app and mockup box)",
+    "phase": "D65"
+   },
+   {
+    "x": 1314,
+    "y": 199,
+    "w": 60,
+    "h": 20,
+    "reason": "D65 one selected style (accent tint, accent text, semibold) on the selected Theirs segment of the settings.timeout field (app and mockup box)",
+    "phase": "D65"
+   }
+  ],
+  "regions": [
+   {
+    "name": "sidebar branch",
+    "app": [
+     0,
+     0,
+     241,
+     74
+    ],
+    "ref": [
+     0,
+     0,
+     241,
+     74
+    ],
+    "reason": "traffic-light row and the branch pop-up with ↑1 ↓2"
+   },
+   {
+    "name": "sidebar changes",
+    "app": [
+     0,
+     74,
+     241,
+     663
+    ],
+    "ref": [
+     0,
+     74,
+     241,
+     663
+    ],
+    "reason": "Conflicts and Changes lists: the selected conflict row, the stage checkboxes and status letters"
+   },
+   {
+    "name": "commit box",
+    "app": [
+     0,
+     737,
+     241,
+     117
+    ],
+    "ref": [
+     0,
+     737,
+     241,
+     117
+    ],
+    "reason": "commit message and Commit 2 Files with the Push pop-up at the foot of the side"
+   },
+   {
+    "name": "toolbar",
+    "app": [
+     241,
+     0,
+     1175,
+     44
+    ],
+    "ref": [
+     241,
+     0,
+     1175,
+     44
+    ],
+    "reason": "file name, merge subtitle and Use Mine / Use Theirs / Mark Resolved"
+   },
+   {
+    "name": "hint bar",
+    "app": [
+     241,
+     44,
+     1175,
+     36
+    ],
+    "ref": [
+     241,
+     44,
+     1175,
+     36
+    ],
+    "reason": "the field-by-field hint under the toolbar"
+   },
+   {
+    "name": "conflict table",
+    "app": [
+     241,
+     80,
+     1175,
+     154
+    ],
+    "ref": [
+     241,
+     80,
+     1175,
+     154
+    ],
+    "reason": "the four conflicting fields with their Keep segments"
+   },
+   {
+    "name": "recent commits",
+    "app": [
+     241,
+     234,
+     1175,
+     620
+    ],
+    "ref": [
+     241,
+     234,
+     1175,
+     620
+    ],
+    "reason": "Recent commits heading, the three commits and the empty pane below them"
    }
   ]
  }

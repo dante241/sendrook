@@ -9,9 +9,19 @@ import { mount, unmount, type Component } from 'svelte';
 import { setLang } from '../lib/i18n';
 import { setDropBackend } from '../lib/import/drop';
 import { setMenuBackend } from '../lib/native-menu';
+import { resetGit } from '../lib/stores/git';
 import { workspace } from '../lib/stores/workspace';
 import { mockCommands } from '../test/ipc-mock';
-import { fixtureData, fixtureIpc, type FixtureData, type FixtureHandlers, type FixtureLang, type FixtureTheme } from './fixture-data';
+import {
+  fixtureData,
+  fixtureIpc,
+  MAIN_GIT_SCREENS,
+  mainGitStatus,
+  type FixtureData,
+  type FixtureHandlers,
+  type FixtureLang,
+  type FixtureTheme,
+} from './fixture-data';
 
 /** Screens offered, one module each under `screens/`. */
 export const FIXTURE_SCREENS = [
@@ -71,6 +81,8 @@ export const FIXTURE_SCREENS = [
   'apidesign-name',
   'apidesign-delete',
   'apidesign-mock',
+  'git',
+  'git-diff',
 ] as const;
 
 export type FixtureScreen = (typeof FIXTURE_SCREENS)[number];
@@ -159,9 +171,11 @@ export async function installFixture(screen: string, theme: FixtureTheme): Promi
   html.style.setProperty('--bg-app', 'var(--bg)');
 
   const data = fixtureData(theme, lang);
+  if (MAIN_GIT_SCREENS.includes(screen)) data.git = mainGitStatus();
   const mockIpc = (handlers: FixtureHandlers) => mockCommands({ ...fixtureIpc(data), ...handlers } as never);
   // Every screen starts from a fresh page's state, whatever an earlier install left open.
   workspace.reset();
+  resetGit();
   mockIpc({});
   mockWindows('main');
   setMenuBackend(async () => {});
