@@ -3,6 +3,7 @@
 
 use boon::{Compiler, Draft, SchemaIndex, Schemas};
 use sendrook_model::Diagnostic;
+use sendrook_spec::mock::route::{self, literal_count, matches, segments, server_path};
 use serde_json::{Map, Value};
 
 use super::schema::Exchange;
@@ -10,9 +11,6 @@ use super::schema::Exchange;
 const METHODS: [&str; 8] = [
     "get", "put", "post", "delete", "options", "head", "patch", "trace",
 ];
-
-/// Media keys tried after the response's own `Content-Type`.
-const MEDIA_FALLBACKS: [&str; 3] = ["application/json", "application/*+json", "*/*"];
 
 /// The operations of a document.
 pub(super) struct Spec {
@@ -146,21 +144,6 @@ fn pointer<'a>(tokens: impl Iterator<Item = &'a str>) -> String {
     out
 }
 
-/// Path part of a server URL (absolute or relative).
-fn server_path(url: &str) -> &str {
-    let path = match url.split_once("://") {
-        Some((_, rest)) => rest.find('/').map_or("", |i| &rest[i..]),
-        None => url,
-    };
-    path.split(['?', '#']).next().unwrap_or("")
-}
-
-fn segments(path: &str) -> Vec<String> {
-    (path.split('/').filter(|s| !s.is_empty()))
-        .map(str::to_owned)
-        .collect()
-}
-
 /// Rewrites every `nullable: true` schema with a single `type` to `type: [T, "null"]`.
 fn nullable(v: &mut Value) {
     match v {
@@ -210,9 +193,8 @@ impl Spec {
                 o.method.eq_ignore_ascii_case(&ex.method) && matches(&o.segments, &path)
             })
             .max_by_key(|(i, o)| {
-                let literal = o.segments.iter().filter(|s| !is_param(s)).count();
                 // Ties go to the first declared operation.
-                (literal, std::cmp::Reverse(*i))
+                (literal_count(&o.segments), std::cmp::Reverse(*i))
             })
             .ok_or_else(no_operation)?;
         let status = ex.status.to_string();
@@ -228,17 +210,9 @@ impl Spec {
             .and_then(|c| c.split(';').next())
             .map(|c| c.trim().to_ascii_lowercase());
         let found = (own.iter().map(String::as_str))
-            .chain(MEDIA_FALLBACKS)
+            .chain(route::MEDIA_FALLBACKS)
             .find_map(|key| content.iter().find(|(m, _)| m == key))
             .ok_or_else(no_operation)?;
         Ok(Some(found.1))
     }
-}
-
-fn is_param(segment: &str) -> bool {
-    segment.starts_with('{') && segment.ends_with('}')
-}
-
-fn matches(template: &[String], path: &[String]) -> bool {
-    template.len() == path.len() && (template.iter().zip(path)).all(|(t, p)| is_param(t) || t == p)
 }
