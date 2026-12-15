@@ -47,3 +47,20 @@ Things the run could not decide on its own, even after asking a stronger agent. 
 - AC-32.f: trong app thật, cửa sổ API Design có thanh mock: chrome native (traffic lights, vibrancy sidebar) và hiệu ứng `Switch` native giống cửa sổ chính.
 - Quyết định tự chọn: D36 `Prefer` cũng áp cho example đã lưu gắn operation; D37 example do spec sync sinh mang `extra.openapi.generated` và mock bỏ qua; bảng traffic ẩn khi mock dừng; AC-25.d đọc là mở lại cửa sổ (mỗi engine một cửa sổ API Design).
 - P3 chấp nhận (chưa sửa): `pub mod mock` rỗng trong engine, helper `args` của CLI chép từ `load.rs`, `spec_ipc.rs` lấy helper lỗi từ `mock_ipc.rs`.
+
+## M10-git-collab (2026-12-15) — cần anh xem / kiểm tay
+App dev: `pnpm -C app/ui tauri dev`. Workspace demo có sẵn remote: mở thư mục `/tmp/sendrook-git-demo/work` (remote bare `/tmp/sendrook-git-demo/remote.git`; teammate đã push 1 commit đổi URL `Health` thành `…/health?from=teammate`).
+
+Điểm mới cần xem:
+- Sidebar: chữ `A`/`M`/`!` cuối hàng request/folder/collection chưa commit hoặc xung đột; thanh Git đáy sidebar (nhánh, ↑/↓, "N changed", link Commit…). Workspace chưa có git → nút Initialize; lỗi Initialize hiện thẻ lỗi.
+- Cửa sổ Git (menu / palette `git-open`, phím trong bảng phím tắt nhóm Requests): Source control (chọn nhánh, New Branch…, Changes có checkbox stage, menu chuột phải Stage All/Unstage All), diff theo file, ô commit nhiều dòng, Push/Pull/Fetch + Cancel, Recent commits.
+- Kịch bản xung đột: sửa URL `Health` trong app → lưu → Commit → Pull → hàng `Health` hiện `!`, cửa sổ Git mở bảng xung đột từng field (Mine/Theirs), Mark Resolved → Commit Merge → Push. Thử thêm: Abort Merge (nút ở thanh gợi ý, không có trong mockup, D44).
+- Đổi nhánh khi còn file chưa commit đè lên → báo lỗi, không mất gì.
+
+Cần anh kiểm tay (NEEDS-CONFIRM, không script được):
+- AC-14.e: Push/Pull với remote thật cần đăng nhập (GitHub/GitLab qua credential helper của máy) — không treo, không hỏi mật khẩu trong terminal; sai quyền → báo `git.auth_failed`.
+- AC-26.d: mục Git trên menu macOS native; kéo cửa sổ Git bằng thanh tiêu đề / đầu cột Source control.
+- AC-28.e: chrome cửa sổ Git native (đèn giao thông, bo góc 18 px, viền).
+
+Lệch mockup đã tự quyết (anh xem có chịu không): D44 nút Abort Merge; D46/D47 bảng xung đột bắt đầu chưa chọn bên; D49 hàng đang chọn có viền `--sel-mark` (luật tương phản); D50 icon nhánh dùng lucide thay glyph mockup; D48 mục "Clone Git Repository…" trên Welcome chưa làm (ngoài phạm vi).
+Bảo mật đã đổi hành vi: đọc git không chạy filter/diff/merge do `.git/config` của repo khai báo (D52) — file có filter có thể hiện "đã sửa"; path gửi git là literal (D51); Initialize tự thêm `.sendrook/` + `.env` vào `.gitignore`.
