@@ -3,14 +3,14 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: executed
-active_phase: "M9B"
-next_action: ship-phase
-next_phases: ["M9B","M10"]
+status: planning
+active_phase: "M10"
+next_action: plan-phase
+next_phases: ["M10","M11"]
 progress:
   total_phases: 25
-  completed_phases: 20
-  percent: 80
+  completed_phases: 21
+  percent: 84
 last_updated: "2026-12-15"
 ---
 
@@ -26,9 +26,9 @@ See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/RO
 
 ## Current Position
 
-Phase: M9B-mock-server — M0…M9A shipped (M7A, M7B, M8A, M8B, M9A có điều kiện)
-Plan: chưa có — M9B plan --auto; research sẵn `phases/M9-api-design/research/scout.md` (§ mock server) + bản đồ `docs/knowledge/modules/spec.md`
-Status: planning — M9B (UC51 mock server local; nối spec M9A, vùng Mock của artboard ApiDesign đang `exempt` M9B (UC51))
+Phase: M10-git-collab — M0…M9B shipped (M7A, M7B, M8A, M8B, M9A, M9B có điều kiện)
+Plan: chưa có — M10 plan --auto (UC53 git trong app, UC59 trạng thái git sidebar; cần M1B)
+Status: planning — M10 plan --auto (M9B shipped có điều kiện 2026-12-15, 33 PASS + 1 NEEDS-CONFIRM [manual])
 Prev: M7A plan --auto (user chạy `/feature --auto` 2026-12-13 → bỏ lệnh dừng sau M6B; M7 tách M7A-graphql-realtime → M7B-grpc-mcp, auto-decided via discuss, `phases/M7-protocols/research/discuss.md`)
 Last activity: 2026-12-15 — M9A ship: 3 reviewer + tester → converge 1 (T28–T34, TZ2 33/33) → 32 PASS + 2 NEEDS-CONFIRM [manual], phase_gate CONDITIONAL
 
@@ -62,6 +62,7 @@ Last activity: 2026-12-15 — M9A ship: 3 reviewer + tester → converge 1 (T28�
 - M4C: crates/{model,import,engine,cli}/**, app/src-tauri/{src,tests,capabilities}, app/ui/src/** + tests/acceptance/m4c, locales/**, tools/fidelity, docs/knowledge/**, CHANGELOG.md — commit 56dadc4..f327082
 
 ### Blockers/Concerns
+- M9B closed with conditions: NEEDS-CONFIRM [manual] - M9B AC-32 (32.f: native API Design window chrome and native Switch effect with the mock bar). Checklist in `phases/M9B-mock-server/M9B-VERIFICATION.md` and USER-REVIEW.md.
 - M9A closed with conditions: NEEDS-CONFIRM [manual]. M9A AC-23 (23.h: ⌘S/⌘Z from the native macOS menu reach the spec editor) and M9A AC-32 (32.e: native ApiDesign window chrome, i.e. traffic lights and vibrancy). Checklist in `phases/M9A-spec-design/M9A-VERIFICATION.md` and USER-REVIEW.md.
 - M8B đóng có điều kiện: NEEDS-CONFIRM — M8B AC-03 (03.h submenu native New Request ▸ MQTT/SOAP), M8B AC-09 (09.j broker MQTT thật qua `mqtts://`/`wss://` sau proxy công ty), M8B AC-12 (12.e correctness F11: Topic Alias Maximum 0 theo hợp đồng — giữ hay báo max thật), M8B AC-20 (20.j WSDL công cộng thật), M8B AC-23 (23.j dáng editor SOAP chưa có artboard), M8B AC-26 (26.a `workspace-trust-light` 97.99 % < 98 %: a/b/c) — user, lần review app kế; checklist ở `phases/M8B-mqtt-soap/M8B-VERIFICATION.md`, USER-REVIEW.md. Còn: 7 file test app (`cookies_ipc`, `detach_draft`, `history_ipc`, `ipc`, `windows`, `workspaces`) vẫn `listen` thô — có thể chập chờn khi chạy cả workspace.
 - M8A đóng có điều kiện: NEEDS-CONFIRM [manual] — M8A AC-03 (03.h submenu native New Request ▸ Socket.IO), M8A AC-05 (05.j Hasura/Apollo thật qua `wss://`), M8A AC-09 (09.i Socket.IO v4 thật sau proxy công ty), M8A AC-22 (22.f soát vi bằng mắt). Chi tiết USER-REVIEW.md.
@@ -95,7 +96,9 @@ Last activity: 2026-12-15 — M9A ship: 3 reviewer + tester → converge 1 (T28�
 
 
 - 2026-12-15 M9A (digest): go 24 task (T8/T10 red tắt sau 5×/3× "incomplete") → TZ 33/33 (lần 3: D36 mask D65, ac15_g flake M1) → ship 3 reviewer + tester → converge 1 T28–T34 + TZ2 → CONDITIONAL 32 PASS + 2 NEEDS-CONFIRM.
+- 2026-12-15 M9B (digest): plan 34 AC/21 task (2 scout, plan-review 4 lens 13 P1 sửa hết) → go 21 task + TZ (lần 2: ac25_c test gọi mock_list từ main; evidence stale vì cli.ftl) → ship → converge 1 (6 task) → TZ2 34/34 → CONDITIONAL.
 ## Session Continuity
+- 2026-12-15 M9B SHIPPED có điều kiện `74b1cc08..HEAD`: 33 PASS + 1 NEEDS-CONFIRM [manual] (AC-32.f chrome native); ship 3 reviewer + tester → converge 1 T22–T27 + TZ2 (P1: example body ngoài workspace); D36/D37; chi tiết M9B-VERIFICATION.md, USER-REVIEW.md.
 - 2026-12-15 M9A SHIPPED có điều kiện `2c1d90ec..HEAD`: 32 PASS + 2 NEEDS-CONFIRM [manual] (AC-23.h menu native ⌘S/⌘Z, AC-32.e chrome cửa sổ); chi tiết M9A-VERIFICATION.md, USER-REVIEW.md. Tiếp: M9B plan --auto.
 - 2026-12-15 M8B SHIPPED có điều kiện `39983354..HEAD`: 22 PASS + 6 NEEDS-CONFIRM (03.h, 09.j, 20.j, 23.j [manual]; 12.e F11; 26.a workspace-trust 97.99 %); ship 3 reviewer → converge 1 T23–T26 (1 P1 bảo mật: header khác origin khi nạp WSDL) → TZ đỏ chập chờn 2 lần do harness (listen Tauri treo, frame M8A) → sửa harness → TZ 27/27 → mutation 10/11 → converge 2 T27 → phase_gate CONDITIONAL.
 - 2026-12-14 M8A SHIPPED có điều kiện `a8af5f95..26ee50ef`: 21 PASS + 4 NEEDS-CONFIRM [manual] (AC-03.h submenu native, AC-05.j Hasura/Apollo wss thật, AC-09.i Socket.IO sau proxy công ty, AC-22.f soát vi bằng mắt). Dev tự chạy engine loop (brief mục 2/6/10/11), song song 6, sweep workspace nền bắt lỗi chéo sớm (ftl, stack overflow Box::pin prepare). Converge T18 + sửa trong gate (race subscription, ToggleChip, pin allow-session-emit). Hợp đồng sửa: AC-15.c authorization `***`; graphql_ws.url giữ params + auth query.
@@ -106,7 +109,7 @@ Last activity: 2026-12-15 — M9A ship: 3 reviewer + tester → converge 1 (T28�
 Stopped at: M8B shipped có điều kiện (ROADMAP [x]); tiếp M9 plan --auto. Bẫy mới (M8B): cổng chạy cả workspace có thể chập chờn — `listen` Tauri treo (harness phải xác nhận listener sống), frame fixture phải `eventually`; verify lib test của `sendrook-soap` cần `--all-features` (không thì lọc 0 test vẫn xanh). Bẫy cũ: `engine_ready limit` tính cả task đang chạy; agent sửa test có thể ghi đè evidence phase cũ (`responsive.js` mặc định ghi M4R) — luôn truyền `--evidence`; `prettier --write` không có config đổi nháy đơn → kép, chỉ format dòng mình sửa.
 Chế độ (user, 2026-12-14): chạy `--all --auto` tới hết ROADMAP; điểm không tự quyết → subagent model/thinking cao hơn; vẫn không được → ghi `USER-REVIEW.md`. Chạy song song tối đa (review ship cùng lúc với gate, research phase sau sớm) để user không phải chờ.
 Chế độ (user, 2026-12-14 trong M8B plan): xong M8B thì chạy tiếp mọi phase còn lại (`--all --auto`), không dừng hỏi.
-Next: M9B ship --auto (go DONE 2026-12-15: 21/21 + TZ 34/34 green on 2nd run, 34 AC evidence; base for review = 61b63245..HEAD) -> converge -> phase_gate -> M10...
+Next: M10 plan --auto (scout -> CONTEXT+PLAN -> plan-review 4 lens -> phase_gate plan) -> go -> ship -> M11...
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
      trước khi code tiếp: `codegraph query "<symbol>"` / `xd://mcp__codebase_memory_mcp_search_graph`

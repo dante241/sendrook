@@ -42,3 +42,8 @@ Things the run could not decide on its own, even after asking a stronger agent. 
 - AC-32.e: chrome cửa sổ API Design native (traffic lights, vibrancy sidebar) giống cửa sổ chính.
 - Lệch artboard đã quyết (D36): segment được chọn theo kiểu D65 (không phải pill trắng), nút "+" New Spec và icon file của kit không có trên artboard — sidebar dark là WARN 97,5 %.
 - P3 chấp nhận (chưa sửa): undo Generate bỏ cả collection vào Trash (kể cả sửa sau đó), undo có thể để lại folder rỗng, tra operationId bỏ qua path item `$ref`, đổi tên spec nhận bằng so text.
+
+## M9B-mock-server (2026-12-15) — cần anh kiểm tay
+- AC-32.f: trong app thật, cửa sổ API Design có thanh mock: chrome native (traffic lights, vibrancy sidebar) và hiệu ứng `Switch` native giống cửa sổ chính.
+- Quyết định tự chọn: D36 `Prefer` cũng áp cho example đã lưu gắn operation; D37 example do spec sync sinh mang `extra.openapi.generated` và mock bỏ qua; bảng traffic ẩn khi mock dừng; AC-25.d đọc là mở lại cửa sổ (mỗi engine một cửa sổ API Design).
+- P3 chấp nhận (chưa sửa): `pub mod mock` rỗng trong engine, helper `args` của CLI chép từ `load.rs`, `spec_ipc.rs` lấy helper lỗi từ `mock_ipc.rs`.
