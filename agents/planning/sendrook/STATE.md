@@ -3,15 +3,15 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: verifying
-active_phase: "M11A"
-next_action: ship-phase
-next_phases: ["M11A","M11B","M12"]
+status: planning
+active_phase: "M11B"
+next_action: plan-phase
+next_phases: ["M11B","M12","M13"]
 progress:
   total_phases: 26
-  completed_phases: 22
-  percent: 85
-last_updated: "2026-12-15"
+  completed_phases: 23
+  percent: 88
+last_updated: "2026-12-16"
 ---
 
 # State — Sendrook
@@ -22,15 +22,15 @@ last_updated: "2026-12-15"
 
 See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/ROADMAP.md
 **Core value:** API client local-first, mở < 1s, collection git-friendly, cùng engine Rust cho GUI và CLI/CI.
-**Current focus:** M11-extensibility — plugin WASM (UC56), theme tuỳ biến (UC60), template request/snippet (UC64); artboard `Extensions.dc.html`. Đang plan --auto (`--all --auto`, 2026-12-15): 3 scout ở `phases/M11-extensibility/research/`.
+**Current focus:** M11B-wasm-plugins — plugin WASM (UC56) + theme qua plugin; M11A shipped CONDITIONAL 2026-12-16. Chế độ `--all --auto` (user): chạy hết ROADMAP, không dừng hỏi; quyết không tự được → ba/reviewer → NEEDS-CONFIRM ở USER-REVIEW.md
 
 ## Current Position
 
-Phase: M11A-themes-templates — M0…M10 shipped; M11 tách M11A (UC60 file theme, UC64, khung Extensions) → M11B (UC56 plugin WASM) 2026-12-15 (auto via scout)
-Plan: `phases/M11A-themes-templates/M11A-01-PLAN.md` (17 task, 31 AC, D1–D34; plan-review 4 lens → fix vòng 1, auto-approved) — engine plan nạp 2026-12-16
-Status: executing — go --auto: T1 ✓; T0a T0b T2 T3 T7 đang chạy (worktree)
+Phase: M11B-wasm-plugins — M0…M11A shipped (M11A CONDITIONAL 2026-12-16: AC-09.d/19.f/31.c [manual]); next: plan --auto M11B (research `phases/M11-extensibility/research/scout-wasm.md`)
+Plan: M11B chưa plan — wasmtime 51, core module + JSON ABI, crate `sendrook-plugin`, `Auth::Plugin`, `format_version` 11, theme qua plugin dùng `register_external_theme` của M11A
+Status: M11A shipped CONDITIONAL; plan --auto M11B tiếp theo (`--all --auto`)
 Prev: M7A plan --auto (user chạy `/feature --auto` 2026-12-13 → bỏ lệnh dừng sau M6B; M7 tách M7A-graphql-realtime → M7B-grpc-mcp, auto-decided via discuss, `phases/M7-protocols/research/discuss.md`)
-Last activity: 2026-12-16 — M11A plan --auto xong (commit plan docs), engine_plan + vòng đầu go
+Last activity: 2026-12-16 — ship M11A (VERIFICATION, gate 37/37, mutation 29/29, 2 vòng converge)
 
 ## Accumulated Context
 
@@ -42,6 +42,7 @@ Last activity: 2026-12-16 — M11A plan --auto xong (commit plan docs), engine_p
 - M4: `sendrook-import` thuần, không phụ thuộc template; `$ref` OpenAPI tự viết; auth không map → `Auth::None` + warning; export che header nhạy cảm gõ tay `***` (đổi hành vi copy cURL M3B) — auto, M4-CONTEXT D1–D24
 
 ### Contract — phase sau CẦN BIẾT (append mỗi khi phase xong)
+- M11A: `sendrook_model::{ColorTheme*, ThemeDef, ActiveTheme, ThemeCatalog, TemplateKind, SnippetDef, TemplateInfo, TemplateList}`, `UserSettings.color_theme`, `effective_mode()`; engine `themes()/theme_install/preview/remove/export/active_theme`, `register_external_theme(id, ThemeSource::Plugin{plugin_id}, bytes)`/`unregister_external_theme`, `templates()/template_*`, `snippet_save`, `create_request_from_template`, `insert_snippet`, `subscribe_templates()`; app window `extensions` (singleton, `extensions://select`), events `themes://changed`/`templates://changed`; UI `windowLook(root).theme(active)`, `DEFAULT_COLOR_THEME`
 <!-- Những gì phase này để lại mà phase sau sẽ gọi/dùng. Symbol thật, không mô tả chung. -->
 - M0: `sendrook_engine::Engine::{new, create_workspace, open_workspace, open_request_file, execute, execute_blocking}`, `ExecutionResult::{Completed{response,sent,warnings: Vec<Diagnostic>}, Cancelled}`, `EngineError::code()`; `sendrook_http::send(&ResolvedRequest,&SendOptions,CancellationToken)`; `sendrook_workspace::{create,open,save,read_request_file,Opened,FileIndex,MANIFEST}`; model types + `Diagnostic` (i18n)
 - M2 (khi đóng): palette `palette-search.ts::searchPalette` + catalog lệnh `commands.ts`; phím tắt `shortcuts.ts::effectiveBindings` (settings có revision CAS); engine `response_filter`/`response_diff` (jq worker process), `example_save`, console `ConsoleStore` (redact khi ghi); app `window_open`/`window_detach`, `windows::navigation_allowed`, `LocalState.windows` (field lạ được giữ)
@@ -53,15 +54,11 @@ Last activity: 2026-12-16 — M11A plan --auto xong (commit plan docs), engine_p
 - M5B: `Engine::{run_collection, run_collection_blocking, open_run_path, send_json, send_error_json_blocking}`, `report::{run_junit, run_json, send_error_json, set_send_error, diagnostic}`, `load_run_data`, model `Run*`/`RunEvent` (specta) + `SendContext.{data, iteration}`, `pm.iterationData`; CLI `sendrook run`, `send --format json`, `--trust`. M5C cần: `RunOptions.requests`, `RunEvent` qua mpsc; tự quyết `IterationDone` khi dừng giữa iteration + bản nháp trong runner (D40)
 
 ### Files touched (per phase, để resume verify bằng code-intel)
+- M11A: crates/{model,workspace,engine}/** (themes, templates, watch), app/src-tauri/{src,tests,capabilities}, app/ui/src/** (window-look, extensions, settings, sidebar/kv/body) + tests/acceptance/m11a, locales/**, tools/fidelity, docs/knowledge/modules/{themes,engine,app,ui,workspace}.md — 924a8fb3..HEAD
 - M7A/M7B: crates/{model,http,engine,grpc,mcp,import,cli,store}/**, app/src-tauri/{src,tests}, app/ui/src/lib/{components/protocols,stores}, locales/*/{protocols,grpc,mcp,errors}.ftl, docs/knowledge/{modules/grpc,mcp}.md
-- M0: crates/{model,workspace,http,engine,cli}/**, Cargo.toml, deny.toml, .github/workflows/ci.yml, README.md — commit 6108073..ce5f984
-- M2: crates/{model,workspace,engine}/**, app/src-tauri/{src,tests}, app/ui/src/** + tests/acceptance/m2, docs/knowledge/{modules/{engine,app}.md,flows/detach-tab.md} — commit 4737ed1..0476fae (+ docs close)
-- M1B: app/ui/src/** (styles, components, cm theme), app/ui/tests/**, app/src-tauri/{src,tests,tauri.conf.json,capabilities}, docs/knowledge/modules/ui.md, scripts/shot-window.sh — commit 46baf2c..5c70b64
-- M3: crates/{model,template,engine,http,cli}/**, app/src-tauri/{src,tests,capabilities}, app/ui/src/** + tests/acceptance, docs/knowledge/modules/{engine,template,model}.md, AGENTS.md — commit b87c30f..ba473d2
-- M3B: crates/{model,auth,workspace,http,template,engine,cli,import}/**, app/src-tauri/{src,tests,capabilities}, app/ui/src/** + tests/acceptance/m3b, locales/**, docs/knowledge/**, ARCHITECTURE.md, CHANGELOG.md — commit 7073e49..5f779e9 (+ docs ed5b862)
-- M4C: crates/{model,import,engine,cli}/**, app/src-tauri/{src,tests,capabilities}, app/ui/src/** + tests/acceptance/m4c, locales/**, tools/fidelity, docs/knowledge/**, CHANGELOG.md — commit 56dadc4..f327082
 
 ### Blockers/Concerns
+- M11A closed with conditions: NEEDS-CONFIRM [manual] - M11A AC-09 (09.d: native title bar/vibrancy go dark with Nord in Light mode, no flash), M11A AC-19 (19.f: native Extensions window chrome), M11A AC-31 (31.c: ROADMAP demo in the real app). Checklist in `phases/M11A-themes-templates/M11A-VERIFICATION.md`; confirm: user.
 - M10 closed with conditions: NEEDS-CONFIRM [manual] - M10 AC-14 (14.e: push/pull against a real remote that needs credentials), M10 AC-26 (26.d: native menu entry and dragging the Git window), M10 AC-28 (28.e: native Git window chrome). Who: user, on a release build. Checklist in `phases/M10-git-collab/M10-VERIFICATION.md` § NEEDS-CONFIRM.
 - M9B closed with conditions: NEEDS-CONFIRM [manual] - M9B AC-32 (32.f: native API Design window chrome and native Switch effect with the mock bar). Checklist in `phases/M9B-mock-server/M9B-VERIFICATION.md` and USER-REVIEW.md.
 - M9A closed with conditions: NEEDS-CONFIRM [manual]. M9A AC-23 (23.h: ⌘S/⌘Z from the native macOS menu reach the spec editor) and M9A AC-32 (32.e: native ApiDesign window chrome, i.e. traffic lights and vibrancy). Checklist in `phases/M9A-spec-design/M9A-VERIFICATION.md` and USER-REVIEW.md.
@@ -83,36 +80,16 @@ Last activity: 2026-12-16 — M11A plan --auto xong (commit plan docs), engine_p
 - NEEDS-CONFIRM M4 AC-07 (07.j) import collection + env Postman thật của team · AC-09 (09.f) chạy snippet Python với server thật · AC-14 (14.g) phần nhìn dialog Import/Snippet light/dark — user, bản release (user chấp nhận đóng có điều kiện 2026-12-09)
 
 ## Log
-- 2026-12-16 M11A TZ ✓ GATE 37/37 xanh (sửa pin/mock e14c12d2, chụp lại b8574625); 31 AC gắn bằng chứng; go xong → ship --auto (3 reviewer đang chạy; cross-model review: không có model khác)
-- 2026-12-16 M11A T11b/T13 ✓ (c865c83a 762652ab ); fidelity 18/18 (D36: bỏ runner, chờ user M7A); TZ gate đang chạy
-- 2026-12-16 M11A T14/T12 ✓ (83c7867c feat: M11A - T12 extensions fixture screen and fidelity config;388cf787 docs: M11A - T14 themes and templates module docs and changelog;); thêm T11b (Extensions reload template khi rebind) trước T13
-- 2026-12-16 M11A T10/T9/T11 ✓ (08199e99 feat: M11A - T11 Extensions window with themes and templates;e5409bd0 feat: M11A - T9 request templates and snippets in the main window;900db96f feat: M11A - T10 Theme row in Settings Appearance;); arg IPC camelCase (sửa test m11a), guard .pop T10 sửa trong T11
-- 2026-12-16 M11A T8/T6 ✓ (f478ffd9 feat: M11A - T6 watch templates/ and report external changes;e3418032 feat: M11A - T8 apply the active color theme in every window;); T9 T10 T11 đang chạy (worktree)
-- 2026-12-16 M11A T0a/T5/T4 ✓ (5e426268 feat: M11A - T4 theme store, built-in themes, registry and selection;050c85c4 feat: M11A - T5 template and snippet engine API;964ea5e9 test: M11A - T0a engine and app acceptance suite for themes, templates and Extensions;53c7a193 feat: M11A - T7 Extensions window, theme and template IPC, native theme mode;); T4/T5 test sửa sau audit → block+unblock+re-red
-- 2026-12-16 M11A T7 ✓ cửa sổ Extensions + 14 IPC + native theme effective_mode (53c7a193); D35 Nord fg #f2f4f8, bg-2 #363d4c; AC-15.c = format_version không đổi
-- 2026-12-16 M11A T2 ✓ kho templates/ (list/read/write/rename/trash) (9f07dfbc); test sửa sau audit → phải block + unblock retry để audit lại (2 test bị thu hẹp cho fair)
-- 2026-12-16 M11A T3 ✓ parse_theme/normalized_json + kiểm màu/font/contrast (dfc45540)
-- 2026-12-16 M11A T0b ✓ bộ nghiệm thu UI m11a (110 test, đỏ tới khi T8–T11)
-- 2026-12-16 M11A T1 ✓ nền hợp đồng: model color_theme/templates, 16 mã lỗi + 8 cảnh báo, khung engine/workspace, fixture runner (f15af9f0); red audit 2 lần từ chối → thêm biến thể lỗi vào Hợp đồng chung › Mã
+- 2026-12-16 ship M11A CONDITIONAL: 28 PASS + 3 NEEDS-CONFIRM [manual]; phase_gate verification CONDITIONAL; ROADMAP [x]
+- 2026-12-16 M11A go (digest): T0a/T0b/T1–T14 + T11b + TZ; red-first T2–T7 (T2/T4/T5 test sửa sau audit → block+unblock+re-red); D35 Nord, D36 runner, AC-15.c format_version không đổi; IPC arg camelCase; gate 37/37
 - 2026-12-15 M10 SHIPPED có điều kiện `c1c5700a..HEAD`: 27 PASS + 3 NEEDS-CONFIRM [manual] (AC-14.e, AC-26.d, AC-28.e); D51 literal pathspecs, D52 đọc git bỏ filter/diff/merge của config repo; bản đồ: docs/knowledge/modules/git.md, ui.md; P3 còn lại ghi ở M10-VERIFICATION.
-- 2026-12-15 M10 go DONE: 25/25 task, gate 32/32, 30 AC gắn bằng chứng TZ; decisions D44–D50 (D48 mask clone ngoài phạm vi, D49 vòng --sel-mark, D50 icon kit lucide); ac15_g (acceptance_m1, 50 thay đổi = 1 event) chập chờn 1/3 lượt khi cả workspace test chạy tải nặng, chạy riêng 5/5 + cả binary 3/3 xanh.
-- 2026-12-15 M10 plan --auto: 3 scout → writer → plan-review 4 lens (NEEDS-FIX) → vòng 2 (NEEDS-FIX nhỏ) → sửa → READY auto; 21 task/30 AC; go bắt đầu. T0b ✓ (ab3a4836 UI acceptance), T1 ✓ (d8e83bbe contract base + sendrook-git skeleton, gix 0.91), T5 ✓ (5bb8fdfb loader ours-side). Bẫy: module test mới chưa có `mod` → verify lọc 0 test xanh, engine_red từ chối; đừng đưa lib.rs vào [red:] (guard chặn khi impl sửa nó).
-- 2026-12-15 M10 go: T2 T3 T4 (gix status/read, git CLI) ✓, T6 (status/marks/refresh/watcher; watcher phát event khi file đã đọc đổi trên đĩa dù model bằng) ✓, T6b git_init ✓, T10 IPC/window/menu/capabilities ✓, T0a acceptance engine+app ✓. AC-11.c chuyển sang T7 (cần thân git_stage/commit).
-
 - 2026-11-15..16 M0 (digest): T1–T9 + converge T10–T19 (6108073..ce5f984 + converge); SHIPPED 14/14 AC, phase_gate DONE, bản đồ `docs/knowledge/` tạo mới; chi tiết ở M0-VERIFICATION.md
 
-
 ## Session Continuity
-- 2026-12-15 M10 SHIPPED có điều kiện `c1c5700a..HEAD`: 27 PASS + 3 NEEDS-CONFIRM [manual]; ship 3 reviewer + tester → converge 1 T18–T23 + converge 2 T24 + TZ2; chi tiết M10-VERIFICATION.md. Tiếp: M11 plan --auto.
-- 2026-12-15 M9B SHIPPED có điều kiện `74b1cc08..HEAD`: 33 PASS + 1 NEEDS-CONFIRM [manual] (AC-32.f chrome native); ship 3 reviewer + tester → converge 1 T22–T27 + TZ2 (P1: example body ngoài workspace); D36/D37; chi tiết M9B-VERIFICATION.md, USER-REVIEW.md.
-- 2026-12-15 M9A SHIPPED có điều kiện `2c1d90ec..HEAD`: 32 PASS + 2 NEEDS-CONFIRM [manual] (AC-23.h menu native ⌘S/⌘Z, AC-32.e chrome cửa sổ); chi tiết M9A-VERIFICATION.md, USER-REVIEW.md. Tiếp: M9B plan --auto.
-- 2026-12-15 M8B SHIPPED có điều kiện `39983354..HEAD`: 22 PASS + 6 NEEDS-CONFIRM (03.h, 09.j, 20.j, 23.j [manual]; 12.e F11; 26.a workspace-trust 97.99 %); ship 3 reviewer → converge 1 T23–T26 (1 P1 bảo mật: header khác origin khi nạp WSDL) → TZ đỏ chập chờn 2 lần do harness (listen Tauri treo, frame M8A) → sửa harness → TZ 27/27 → mutation 10/11 → converge 2 T27 → phase_gate CONDITIONAL.
-- Chế độ (user, 2026-12-13 trong M7A go): xong M7 (M7A→M7B) thì chạy tiếp `--all --auto` tới hết ROADMAP. Điểm không tự quyết được → spawn agent model/thinking cao hơn (`ba`/`reviewer` @slow, effort high) quyết; vẫn không được → ghi NEEDS-CONFIRM vào `agents/planning/sendrook/USER-REVIEW.md` cho user xem sau, đi tiếp phần còn lại.
-
-Stopped at: M8B shipped có điều kiện (ROADMAP [x]); tiếp M9 plan --auto. Bẫy mới (M8B): cổng chạy cả workspace có thể chập chờn — `listen` Tauri treo (harness phải xác nhận listener sống), frame fixture phải `eventually`; verify lib test của `sendrook-soap` cần `--all-features` (không thì lọc 0 test vẫn xanh). Bẫy cũ: `engine_ready limit` tính cả task đang chạy; agent sửa test có thể ghi đè evidence phase cũ (`responsive.js` mặc định ghi M4R) — luôn truyền `--evidence`; `prettier --write` không có config đổi nháy đơn → kép, chỉ format dòng mình sửa.
-Chế độ (user, 2026-12-14): chạy `--all --auto` tới hết ROADMAP; điểm không tự quyết → subagent model/thinking cao hơn; vẫn không được → ghi `USER-REVIEW.md`. Chạy song song tối đa (review ship cùng lúc với gate, research phase sau sớm) để user không phải chờ.
-Chế độ (user, 2026-12-14 trong M8B plan): xong M8B thì chạy tiếp mọi phase còn lại (`--all --auto`), không dừng hỏi.
-Next: `/feature plan --auto` cho M11-extensibility (session mới). Bẫy M10: chỉnh UI/locales sau khi chụp fidelity làm cả gate "stale capture" — sửa xong rồi mới chụp; Fluent `}` phải thụt lề; `ac15_g` (acceptance_m1) chập chờn dưới tải nặng.
+- 2026-12-16 M11A SHIPPED có điều kiện `924a8fb3..HEAD`: 28 PASS + 3 NEEDS-CONFIRM [manual] (09.d, 19.f, 31.c); ship 3 reviewer + mutation → converge 1 T15–T21 + converge 2 T22–T23; chi tiết M11A-VERIFICATION.md.
+Chế độ (user, 2026-12-13/14): chạy `--all --auto` tới hết ROADMAP, không dừng hỏi; điểm không tự quyết → subagent ba/reviewer; vẫn không được → `USER-REVIEW.md` rồi chạy tiếp. Song song tối đa.
+Stopped at: M11A shipped (ROADMAP [x]). Next: `/feature plan --auto` M11B-wasm-plugins (research `phases/M11-extensibility/research/scout-wasm.md`, `discuss.md`), rồi M12-ai, M13-distribution.
+Bẫy M11A: sửa test đã audit → engine_advance chặn mãi, phải block (3 lần) + `engine_unblock retry` + red lại; `engine_red` chỉ coi file trong `tests` là test (thêm vào state.json); test file dưới `app/ui/src` cũng làm fidelity stale → chụp lại sau mọi sửa; arg IPC là camelCase của bindings.
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
      trước khi code tiếp: `codegraph query "<symbol>"` / `xd://mcp__codebase_memory_mcp_search_graph`

@@ -193,7 +193,7 @@ Người dùng mở cửa sổ **Extensions** (Window menu, palette, Settings �
 - AC-25.a: template request chọn → `ext-toolbar-subtitle` "Request template · templates/paginated-get.req.yaml · Shop"; `ext-template-preview` có method "GET", URL `{{baseUrl}}/items?page={{page}}&per_page=50`, header `Accept` (kiểu chữ đo bằng fidelity AC-29)
 - AC-25.b: snippet chọn → phụ đề "Snippet · templates/tenant-headers.snippet.yaml · Shop", mô tả, thẻ Headers 2 hàng; không thẻ Body khi `body` không có
 - AC-25.c: `ext-template-rename` → `PromptDialog` (giá trị = tên hiện tại) → `template_rename({path, name})`; `ext-template-delete` → `ext-template-delete-alert` → `template_delete({path})`
-- AC-25.d: `templates://changed` → gọi lại `template_list`; mục đang chọn không còn → chọn mục đầu
+- AC-25.d: `templates://changed` → gọi lại `template_list`; mục đang chọn không còn → chọn template đầu còn lại (hết template → mục đầu của danh sách, tức theme đầu)
 - AC-25.e: biên — `warnings` có `request_template.parse` → dòng chẩn đoán dịch (có path) trong mục Templates
 - AC-26.a: menu `+` có `new-menu-template` với một mục mỗi template request (theo tên), gạch ngăn, `new-menu-template-manage`; menu hàng folder/collection có `ctx-new-template` cùng nội dung
 - AC-26.b: chọn template → `template_instantiate({path, parent, name:null, index:null})` với parent = `workspace.parentFor` (menu `+`) hoặc node của hàng; id trả về mở thành tab ghim
@@ -387,6 +387,7 @@ Người dùng mở cửa sổ **Extensions** (Window menu, palette, Settings �
 | D32 | Áp theme ở UI: một hàm duy nhất, listener `prefers-color-scheme` luôn gắn và chỉ theo OS khi chế độ hiệu lực là `System`; accent theme → `Rgba` qua `parseColor`, `focus_ring` hệ thống hoặc chính accent theme. (auto-decided via plan-review) | auto |
 | D33 | Template request giữ query trong `params` (model tách query khỏi `url`); `TemplateInfo.url` = `compose_url(url, params)`; fixture W + AC-13 sửa draft bằng `RequestEdit::Params`. (auto-decided via plan-review) | auto |
 | D34 | `theme_install`/`theme_remove` chạy `apply_shell` sau khi ghi (theme đang dùng có thể đổi biến thể mà settings không đổi). (auto-decided via plan-review) | auto |
+| D37 | AC-25.d "mục đầu" = template đầu còn lại của mục Templates (hết template → theme đầu danh sách, như chữ "mục đầu" gốc), đúng code; test nghiệm thu chặt lại cho khớp | mutation: test cũ nhận cả theme đầu nên không đo luật (auto, ship converge 2) |
 | D36 | Bỏ `runner` khỏi D25/AC-29.c và `--screens` của fidelity M11A | `runner-light/dark` SSIM 0.946/0.942 < 0.95 do vùng `setup sidebar` (0.847) không đổi từ M7A, đang chờ user ở USER-REVIEW M7A; M8B đã loại `runner` cùng lý do; M11A không sửa runner (auto, T13) |
 | D35 | Nord built-in `fg #f2f4f8` (không phải `#eceff4` chính thức) và test contrast "dark + Nord" lấy mọi token inline suy từ accent bằng `applyAppearance` như lúc chạy; `bg-2`/`bg-sheet` Nord `#363d4c` (viền field/check trắng α.38 không theme được cần ≥ 3:1) | `#eceff4` trên `--find-current` dark (không theme được) = 4.38 < 4.5; `--fg-on-accent` không nằm trong `THEME_COLOR_KEYS`, lúc chạy luôn suy từ accent (D4) nên đè trắng tĩnh là sai mô hình (auto, DevT4 go) |
 
