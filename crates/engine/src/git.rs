@@ -38,7 +38,6 @@ pub(crate) struct GitState {
     /// Held while a Git operation changes the repository.
     pub(crate) ops: tokio::sync::Mutex<()>,
     /// Cancel flag of each running sync, by operation id.
-    #[expect(dead_code)]
     pub(crate) cancels: Mutex<HashMap<Id, Arc<AtomicBool>>>,
     pub(crate) refresh: Mutex<RefreshState>,
     /// The status last sent to subscribers.
