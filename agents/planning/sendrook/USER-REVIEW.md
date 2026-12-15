@@ -53,7 +53,7 @@ App dev: `pnpm -C app/ui tauri dev`. Workspace demo có sẵn remote: mở thư 
 
 Điểm mới cần xem:
 - Sidebar: chữ `A`/`M`/`!` cuối hàng request/folder/collection chưa commit hoặc xung đột; thanh Git đáy sidebar (nhánh, ↑/↓, "N changed", link Commit…). Workspace chưa có git → nút Initialize; lỗi Initialize hiện thẻ lỗi.
-- Cửa sổ Git (menu / palette `git-open`, phím trong bảng phím tắt nhóm Requests): Source control (chọn nhánh, New Branch…, Changes có checkbox stage, menu chuột phải Stage All/Unstage All), diff theo file, ô commit nhiều dòng, Push/Pull/Fetch + Cancel, Recent commits.
+- Cửa sổ Git (menu Window ▸ Git, palette, hoặc ⌃⇧G): Source control (chọn nhánh, New Branch…, Changes có checkbox stage, menu chuột phải Stage All/Unstage All), diff theo file, ô commit nhiều dòng, Push/Pull/Fetch + Cancel, Recent commits.
 - Kịch bản xung đột: sửa URL `Health` trong app → lưu → Commit → Pull → hàng `Health` hiện `!`, cửa sổ Git mở bảng xung đột từng field (Mine/Theirs), Mark Resolved → Commit Merge → Push. Thử thêm: Abort Merge (nút ở thanh gợi ý, không có trong mockup, D44).
 - Đổi nhánh khi còn file chưa commit đè lên → báo lỗi, không mất gì.
 
