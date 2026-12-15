@@ -17,6 +17,7 @@ import { mount, unmount } from 'svelte';
 import type { TemplateField, TemplateIssue, VariableContext } from '../bindings';
 import LeakFix from '../components/template/LeakFix.svelte';
 import { t, tCode } from '../i18n';
+import { templateSuggestions } from '../template-complete';
 import { tokenizeTemplate, type TemplateToken } from '../template-tokens';
 
 /** How a span shows: a token by its kind or problem, or `leak` for a plain-text secret (not a token). */
@@ -275,43 +276,14 @@ const fixOnClick = EditorView.domEventHandlers({
 
 // ---------------------------------------------------------------- completion
 
-const DYNAMIC = ['$uuid', '$timestamp', '$randomInt'];
-
 /** Completes the name after an open `{{`, replacing what was typed since it and closing the token. */
 export function templateCompletions(ctx: VariableContext | null): CompletionSource {
   return (c) => {
-    // Inside `response("…`: the request names the engine can resolve, closed with `")`.
-    const target = c.matchBefore(/\{\{\s*response\(\s*"[^"{}]*$/);
-    if (target) {
-      const typed = /[^"]*$/.exec(target.text)![0];
-      const close = c.state.sliceDoc(c.pos, c.pos + 2) === '")' ? '' : '")';
-      const options = (ctx?.requests ?? []).map(
-        (name): Completion => ({ label: name, apply: name + close, type: 'class' }),
-      );
-      return { from: c.pos - typed.length, to: c.pos, options, validFor: /^[^"{}]*$/ };
-    }
-    const open = c.matchBefore(/\{\{\s*[^{}\s]*$/);
-    if (!open) return null;
-    const from = c.pos - /[^{}\s]*$/.exec(open.text)![0].length;
-    const close = c.state.sliceDoc(c.pos, c.pos + 2) === '}}' ? '' : '}}';
-    const closed = (label: string, extra: Partial<Completion>): Completion => ({ label, apply: label + close, ...extra });
-    const options: Completion[] = [
-      ...(ctx?.variables ?? []).map((v) =>
-        closed(v.name, {
-          type: 'variable',
-          detail: v.secret
-            ? t('template-secret-hint', { name: v.name })
-            : v.prompt
-              ? t('template-prompt-hint')
-              : (v.value ?? undefined),
-        }),
-      ),
-      ...DYNAMIC.map((name) => closed(name, { type: 'function' })),
-      // These continue with a name or a path, so they stay open.
-      { label: 'process.env.', type: 'namespace' },
-      { label: 'response("', type: 'function' },
-    ];
-    return { from, to: c.pos, options, validFor: /^[^{}\s]*$/ };
+    const line = c.state.doc.lineAt(c.pos);
+    const s = templateSuggestions(c.state.sliceDoc(line.from, c.pos), c.state.sliceDoc(c.pos, c.pos + 2), ctx);
+    if (!s) return null;
+    const options: Completion[] = s.options.map((o) => ({ label: o.label, apply: o.apply, type: o.type, detail: o.detail }));
+    return { from: line.from + s.from, to: c.pos, options, validFor: s.validFor };
   };
 }
 

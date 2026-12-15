@@ -67,6 +67,8 @@ const RUNTIME_GEOMETRY: Record<string, string[]> = {
   'lib/components/sent/TimelinePanel.svelte': ['margin-inline-start', 'inline-size'],
   'lib/components/sidebar/Sidebar.svelte': ['padding-inline-start'],
   'lib/components/template/TemplateOverlay.svelte': ['translate'],
+  // The suggestion list opens under the input it completes.
+  'lib/components/template/TemplateSuggest.svelte': ['left', 'top'],
   'lib/components/viewer/BodyView.svelte': ['padding-inline-start'],
   'lib/components/viewer/VirtualLines.svelte': ['padding-block-start', 'padding-block-end', 'min-inline-size'],
 };

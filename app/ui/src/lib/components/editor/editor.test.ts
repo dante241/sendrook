@@ -432,6 +432,45 @@ describe('templates and inherited headers in the editor', () => {
     });
   });
 
+  it('typing `{{` in url-input lists the variables; Enter inserts the picked one and the URL edit carries it', async () => {
+    await mount(engine(request({ url: 'https://api.x/', path_params: [] })));
+    await waitFor(() => expect(calls('vars_context').some((a) => (a as { requestId: string }).requestId === REQ)).toBe(true));
+    const input = urlInput();
+    await waitFor(() => expect(input.value).toBe('https://api.x/'));
+    input.focus();
+    input.value = 'https://api.x/{{kn';
+    input.setSelectionRange(input.value.length, input.value.length);
+    await fireEvent.input(input);
+    const list = await waitFor(() => {
+      const el = one('template-suggest');
+      expect(el).not.toBeNull();
+      return el as HTMLElement;
+    });
+    const rows = [...list.querySelectorAll<HTMLElement>('[data-testid="template-suggest-item"]')];
+    expect(rows.map((r) => r.firstChild?.textContent)).toEqual(['known']);
+    expect(rows[0].textContent).toContain('K-value');
+    expect(input.getAttribute('aria-activedescendant')).toBe(rows[0].id);
+    await fireEvent.keyDown(input, { key: 'Enter' });
+    expect(input.value).toBe('https://api.x/{{known}}');
+    expect(input.selectionStart).toBe(input.value.length);
+    expect(one('template-suggest')).toBeNull();
+    await fireEvent.change(input);
+    await waitFor(() => expect(lastEdit('Url')).toBe('https://api.x/{{known}}'));
+  });
+
+  it('url-input suggestions close on Escape and leave the text as typed', async () => {
+    await mount(engine(request({ url: 'https://api.x/', path_params: [] })));
+    await waitFor(() => expect(calls('vars_context').some((a) => (a as { requestId: string }).requestId === REQ)).toBe(true));
+    const input = urlInput();
+    input.focus();
+    input.value = 'https://api.x/{{';
+    await fireEvent.input(input);
+    await waitFor(() => expect(one('template-suggest')).not.toBeNull());
+    await fireEvent.keyDown(input, { key: 'Escape' });
+    expect(one('template-suggest')).toBeNull();
+    expect(input.value).toBe('https://api.x/{{');
+  });
+
   it('AC-09.f: the value cells of the params and headers tables carry the same overlay', async () => {
     const initial = request({
       url: 'https://api.x/users',

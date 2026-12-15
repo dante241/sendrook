@@ -41,6 +41,7 @@
   import RequestSettings from '../request-settings/RequestSettings.svelte';
   import LeakFix from '../template/LeakFix.svelte';
   import TemplateOverlay from '../template/TemplateOverlay.svelte';
+  import TemplateSuggest from '../template/TemplateSuggest.svelte';
   import { LEAK_CODE } from '../../cm/variables';
   import { vars } from '../../stores/vars';
   import InheritedHeaders from './InheritedHeaders.svelte';
@@ -451,6 +452,7 @@
         placeholder={t('editor-url-placeholder')}
         spellcheck="false"
         autocomplete="off"
+        aria-autocomplete="list"
         value={shownUrl}
         readonly={!request}
         onpaste={onPaste}
@@ -458,6 +460,7 @@
         onchange={(e) => onUrlChange(e.currentTarget.value)}
       />
       {#if context}<TemplateOverlay value={typedUrl ?? shownUrl} {context} field={{ type: 'url' }} draw />{/if}
+      <TemplateSuggest input={urlEl} {context} />
     </span>
     <Button testid="save-button" size="lg" disabled={!request || !dirty} onclick={(e) => press(e, 'save')}>
       {t('editor-save')}{#if saveKeys}<Kbd>{saveKeys}</Kbd>{/if}
