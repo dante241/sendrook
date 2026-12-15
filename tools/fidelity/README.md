@@ -49,7 +49,8 @@ Vietnamese), editor-details, auth-types, environments, settings, docs, console, 
 sheets, the workspace popover, history, settings-data (Settings on its Data section), the Save to Collection sheet (English and Vietnamese), drag-drop (the drop-to-import overlay with a sidebar row mid-drag), scripts-tests (the Scripts tab, the Tests response tab and the console), scripts-tests-fail (the same with a failing test and its long reason), workspace-trust (the trust alert over the dimmed window), runner (the
 Runner window, English and Vietnamese), settings-privacy (Settings on its Privacy section with the trusted workspaces), loadtest (the
 LoadTest window with a finished run, English and Vietnamese), monitor-sheet (the New Monitor sheet over it), git (the Git
-window on its merge conflict, English and Vietnamese) and git-diff (the Git window on a file's diff). Plain Node (22 or
+window on its merge conflict, English and Vietnamese), git-diff (the Git window on a file's diff) and git-branch (the New
+Branch sheet over the Git window, English and Vietnamese). Plain Node (22 or
 later), no dependency; headless Chrome as in `capture.js`.
 
 ```sh
