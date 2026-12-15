@@ -3,9 +3,9 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: executing
+status: verifying
 active_phase: "M11A"
-next_action: execute-phase
+next_action: ship-phase
 next_phases: ["M11A","M11B","M12"]
 progress:
   total_phases: 26
@@ -83,6 +83,7 @@ Last activity: 2026-12-16 — M11A plan --auto xong (commit plan docs), engine_p
 - NEEDS-CONFIRM M4 AC-07 (07.j) import collection + env Postman thật của team · AC-09 (09.f) chạy snippet Python với server thật · AC-14 (14.g) phần nhìn dialog Import/Snippet light/dark — user, bản release (user chấp nhận đóng có điều kiện 2026-12-09)
 
 ## Log
+- 2026-12-16 M11A TZ ✓ GATE 37/37 xanh (sửa pin/mock e14c12d2, chụp lại b8574625); 31 AC gắn bằng chứng; go xong → ship --auto (3 reviewer đang chạy; cross-model review: không có model khác)
 - 2026-12-16 M11A T11b/T13 ✓ (c865c83a 762652ab ); fidelity 18/18 (D36: bỏ runner, chờ user M7A); TZ gate đang chạy
 - 2026-12-16 M11A T14/T12 ✓ (83c7867c feat: M11A - T12 extensions fixture screen and fidelity config;388cf787 docs: M11A - T14 themes and templates module docs and changelog;); thêm T11b (Extensions reload template khi rebind) trước T13
 - 2026-12-16 M11A T10/T9/T11 ✓ (08199e99 feat: M11A - T11 Extensions window with themes and templates;e5409bd0 feat: M11A - T9 request templates and snippets in the main window;900db96f feat: M11A - T10 Theme row in Settings Appearance;); arg IPC camelCase (sửa test m11a), guard .pop T10 sửa trong T11
