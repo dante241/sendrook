@@ -447,6 +447,22 @@ export const commands = {
 	specSyncCommit: (id: Id, include: string[], theirs: string[], expectedVarsRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<SyncReport_Serialize>("spec_sync_commit", { id, include, theirs, expectedVarsRevision }, options),
 	/**  Undoes the sync recorded as `undo`, with the deletions of the same commit. */
 	specSyncUndo: (undo: number, options?: InvokeOptions) => __TAURI_INVOKE<SyncUndone_Serialize>("spec_sync_undo", { undo }, options),
+	/**  Starts saved mock `id` on its saved port with its saved knobs. */
+	mockStart: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<MockInfo_Serialize>("mock_start", { id }, options),
+	/**  Stops mock `id`; `false` when it was not running. */
+	mockStop: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("mock_stop", { id }, options),
+	/**  Running mocks, in start order. */
+	mockList: (options?: InvokeOptions) => __TAURI_INVOKE<MockInfo_Serialize[]>("mock_list", undefined, options),
+	/**  Traffic log of running mock `id`, oldest first. */
+	mockTraffic: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<MockHit_Serialize[]>("mock_traffic", { id }, options),
+	/**  Sets the latency and error rate of running mock `id`, and saves them. */
+	mockUpdate: (id: string, knobs: MockKnobs, options?: InvokeOptions) => __TAURI_INVOKE<MockInfo_Serialize>("mock_update", { id, knobs }, options),
+	/**  Saved mocks of the workspace. */
+	mockServerList: (options?: InvokeOptions) => __TAURI_INVOKE<SavedMock_Serialize[]>("mock_server_list", undefined, options),
+	/**  Saves a mock of the spec at `path`. */
+	mockServerCreate: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<SavedMock_Serialize>("mock_server_create", { path }, options),
+	/**  Stops saved mock `id` if it runs, then deletes it. */
+	mockServerDelete: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("mock_server_delete", { id }, options),
 	/**
 	 *  Opens the API Design window of the caller's workspace on `open` (or shows `open` in
 	 *  the one already open) and returns its label.
@@ -2657,6 +2673,147 @@ export type MessageKind =
 /**  A Socket.IO ack. */
 "ack";
 
+/**  A mock to start. It always listens on `127.0.0.1`. */
+export type MockDef = MockDef_Serialize | MockDef_Deserialize;
+
+/**  A mock to start. It always listens on `127.0.0.1`. */
+export type MockDef_Deserialize = {
+	id: Id,
+	name: string,
+	source: MockSource,
+	/**  `0` = any free port. */
+	port: number,
+	knobs: MockKnobs,
+	seed?: number | null,
+	/**  Collection whose examples a spec source uses instead of its linked ones. */
+	collection?: Id | null,
+};
+
+/**  A mock to start. It always listens on `127.0.0.1`. */
+export type MockDef_Serialize = {
+	id: Id,
+	name: string,
+	source: MockSource,
+	/**  `0` = any free port. */
+	port: number,
+	knobs: MockKnobs,
+	seed: number | null,
+	/**  Collection whose examples a spec source uses instead of its linked ones. */
+	collection: Id | null,
+};
+
+/**  Live change of a mock. */
+export type MockEvent = MockEvent_Serialize | MockEvent_Deserialize;
+
+/**  Live change of a mock. */
+export type MockEvent_Deserialize = { event: "traffic"; hit: MockHit_Deserialize } | { event: "changed"; info: MockInfo_Deserialize };
+
+/**  Live change of a mock. */
+export type MockEvent_Serialize = { event: "traffic"; hit: MockHit_Serialize } | { event: "changed"; info: MockInfo_Serialize };
+
+/**  One request a mock answered. */
+export type MockHit = MockHit_Serialize | MockHit_Deserialize;
+
+/**  What answered a request. */
+export type MockHitSource = 
+/**  A saved example. */
+{ kind: "example"; name: string } | { kind: "spec_example" } | { kind: "generated" } | { kind: "injected" } | { kind: "no_route" } | { kind: "method_not_allowed" } | { kind: "no_response" } | { kind: "preflight" };
+
+/**  One request a mock answered. */
+export type MockHit_Deserialize = {
+	mock: Id,
+	seq: number,
+	/**  Unix time in milliseconds. */
+	at_ms: number,
+	method: string,
+	/**  Path and query as received, sensitive query values masked. */
+	path: string,
+	status: number,
+	ms: number,
+	source: MockHitSource,
+	/**  Operation key, e.g. `GET /users/{id}`. */
+	operation?: string | null,
+};
+
+/**  One request a mock answered. */
+export type MockHit_Serialize = {
+	mock: Id,
+	seq: number,
+	/**  Unix time in milliseconds. */
+	at_ms: number,
+	method: string,
+	/**  Path and query as received, sensitive query values masked. */
+	path: string,
+	status: number,
+	ms: number,
+	source: MockHitSource,
+	/**  Operation key, e.g. `GET /users/{id}`. */
+	operation: string | null,
+};
+
+/**
+ *  State of a mock; a saved mock not running has `running: false`, its saved port and
+ *  no operations or examples.
+ */
+export type MockInfo = MockInfo_Serialize | MockInfo_Deserialize;
+
+/**
+ *  State of a mock; a saved mock not running has `running: false`, its saved port and
+ *  no operations or examples.
+ */
+export type MockInfo_Deserialize = {
+	id: Id,
+	name: string,
+	source: MockSource,
+	port: number,
+	/**  `http://127.0.0.1:<port>`. */
+	url: string,
+	running: boolean,
+	knobs: MockKnobs,
+	operations: number,
+	examples: number,
+	/**  Why the last reload failed; the previous routes keep answering. */
+	error?: Diagnostic_Deserialize | null,
+	warnings: Diagnostic_Deserialize[],
+};
+
+/**
+ *  State of a mock; a saved mock not running has `running: false`, its saved port and
+ *  no operations or examples.
+ */
+export type MockInfo_Serialize = {
+	id: Id,
+	name: string,
+	source: MockSource,
+	port: number,
+	/**  `http://127.0.0.1:<port>`. */
+	url: string,
+	running: boolean,
+	knobs: MockKnobs,
+	operations: number,
+	examples: number,
+	/**  Why the last reload failed; the previous routes keep answering. */
+	error: Diagnostic_Serialize | null,
+	warnings: Diagnostic_Serialize[],
+};
+
+/**
+ *  Simulated latency and error injection. Valid: `latency_ms` up to
+ *  [`MOCK_LATENCY_MAX_MS`], `error_rate` finite in `[0, 100]`.
+ */
+export type MockKnobs = {
+	latency_ms: number,
+	/**  Percentage of requests answered with an injected 500. */
+	error_rate: number | null,
+};
+
+/**  Where a mock takes its routes and responses from. */
+export type MockSource = 
+/**  A spec file, relative to the workspace root, under `specs/`. */
+{ type: "spec"; path: string } | 
+/**  The saved examples of a collection. */
+{ type: "collection"; id: Id };
+
 /**  A collection run on a schedule while the app is open, saved in user settings. */
 export type Monitor = Monitor_Serialize | Monitor_Deserialize;
 
@@ -3762,6 +3919,33 @@ export type SavedMessage = {
 	text: string,
 };
 
+/**  A mock saved in user settings, scoped to a workspace. */
+export type SavedMock = SavedMock_Serialize | SavedMock_Deserialize;
+
+/**  A mock saved in user settings, scoped to a workspace. */
+export type SavedMock_Deserialize = {
+	id: Id,
+	workspace_id: Id,
+	root: string,
+	name: string,
+	source: MockSource,
+	port: number,
+	knobs: MockKnobs,
+	seed?: number | null,
+};
+
+/**  A mock saved in user settings, scoped to a workspace. */
+export type SavedMock_Serialize = {
+	id: Id,
+	workspace_id: Id,
+	root: string,
+	name: string,
+	source: MockSource,
+	port: number,
+	knobs: MockKnobs,
+	seed: number | null,
+};
+
 /**  A saved MQTT publish. */
 export type SavedPublish = SavedPublish_Serialize | SavedPublish_Deserialize;
 
@@ -4798,6 +4982,8 @@ export type UserSettings_Deserialize = {
 	load_tests?: SavedLoadTest_Deserialize[],
 	/**  Scheduled monitors of every workspace. */
 	monitors?: Monitor_Deserialize[],
+	/**  Saved mock servers of every workspace. */
+	mock_servers?: SavedMock_Deserialize[],
 } & { [key in string]: Value };
 
 /**  Per-machine preferences (never stored in a workspace). */
@@ -4844,6 +5030,8 @@ export type UserSettings_Serialize = {
 	load_tests?: SavedLoadTest_Serialize[],
 	/**  Scheduled monitors of every workspace. */
 	monitors?: Monitor_Serialize[],
+	/**  Saved mock servers of every workspace. */
+	mock_servers?: SavedMock_Serialize[],
 } & { [key in string]: Value };
 
 export type Value = null | boolean | number | string | Value[] | { [key in string]: Value };

@@ -16,8 +16,8 @@ use sendrook_engine::{
     Engine, EngineError, EngineShared, OsTrash, SharedOptions, TrashBin, WorkspaceRegistry,
 };
 use sendrook_model::{
-    ApiDesignOpen, ConsoleChanged, ErrorInfo, HistoryChanged, LoadProgress, LoadTestOpen,
-    MonitorFailed, MonitorRan, PromptField, ResponseEvent, RunProgress, SessionEvent,
+    ApiDesignOpen, ConsoleChanged, ErrorInfo, HistoryChanged, LoadProgress, LoadTestOpen, MockDef,
+    MockEvent, MonitorFailed, MonitorRan, PromptField, ResponseEvent, RunProgress, SessionEvent,
     SettingsSnapshot, SpecChanged, TabDetached, UntrustedScripts, UserSettings, WorkspaceEvent,
 };
 use tauri::{AppHandle, Manager, Runtime};
@@ -128,8 +128,8 @@ pub(crate) fn check_tab(tab: &str) -> Result<(), ErrorInfo> {
 pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
     use commands::{
         app, auth, collection, console, cookie, env, example, grpc, history, import, item, load,
-        mcp, menu, monitor, request, response, run, secret, session, settings, soap, spec, trust,
-        window, workspace, workspaces,
+        mcp, menu, mock, monitor, request, response, run, secret, session, settings, soap, spec,
+        trust, window, workspace, workspaces,
     };
     tauri_specta::Builder::new()
         .commands(tauri_specta::collect_commands![
@@ -326,6 +326,14 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
             spec::spec_sync_preview::<tauri::Wry>,
             spec::spec_sync_commit::<tauri::Wry>,
             spec::spec_sync_undo::<tauri::Wry>,
+            mock::mock_start::<tauri::Wry>,
+            mock::mock_stop::<tauri::Wry>,
+            mock::mock_list::<tauri::Wry>,
+            mock::mock_traffic::<tauri::Wry>,
+            mock::mock_update::<tauri::Wry>,
+            mock::mock_server_list::<tauri::Wry>,
+            mock::mock_server_create::<tauri::Wry>,
+            mock::mock_server_delete::<tauri::Wry>,
             window::window_open_api_design::<tauri::Wry>,
         ])
         .typ::<ErrorInfo>()
@@ -355,6 +363,9 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
         // Payloads of `spec://changed` and `apidesign://open`.
         .typ::<SpecChanged>()
         .typ::<ApiDesignOpen>()
+        // Mock types no command or event of the app carries.
+        .typ::<MockDef>()
+        .typ::<MockEvent>()
         .dangerously_cast_bigints_to_number()
 }
 

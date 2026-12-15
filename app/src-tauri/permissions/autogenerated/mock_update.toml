@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mock-update"
+description = "Enables the mock_update command without any pre-configured scope."
+commands.allow = ["mock_update"]
+
+[[permission]]
+identifier = "deny-mock-update"
+description = "Denies the mock_update command without any pre-configured scope."
+commands.deny = ["mock_update"]

@@ -10,9 +10,9 @@ use std::time::{Duration, Instant};
 
 use sendrook_engine::{CancellationToken, Engine, EngineError, EngineEvent, SessionHandle};
 use sendrook_model::{
-    ApiDesignOpen, ErrorInfo, Id, LoadReport, LoadTestOpen, LoadTestSection, ResponseView,
-    RunReport, RunTarget, SendContext, SessionEvent, TabDetached, TabTransfer, WindowBootstrap,
-    WindowLocalState, WindowReceipt, WindowTab, WindowTarget,
+    ApiDesignOpen, ErrorInfo, Id, LoadReport, LoadTestOpen, LoadTestSection, MockEvent,
+    ResponseView, RunReport, RunTarget, SendContext, SessionEvent, TabDetached, TabTransfer,
+    WindowBootstrap, WindowLocalState, WindowReceipt, WindowTab, WindowTarget,
 };
 use tauri::{AppHandle, Emitter, EventTarget, Manager, Runtime, WebviewWindow};
 use tokio::sync::broadcast::error::RecvError;
@@ -656,6 +656,7 @@ impl AppState {
         forwarded.push(Arc::downgrade(engine));
         self.forward_cookie_events(app, engine);
         self.forward_spec_events(app, engine);
+        self.forward_mock_events(app, engine);
         let (mut events, weak, app) = (engine.subscribe(), Arc::downgrade(engine), app.clone());
         tauri::async_runtime::spawn(async move {
             loop {
@@ -708,6 +709,35 @@ impl AppState {
                         let labels = app.state::<AppState>().labels_of(&engine);
                         for label in labels.iter().filter(|l| is_api_design(l)) {
                             let _ = emit_to(&app, label, "spec://changed", changed.clone());
+                        }
+                    }
+                    Err(RecvError::Lagged(_)) => {}
+                    Err(RecvError::Closed) => break,
+                }
+            }
+        });
+    }
+
+    /// Sends every mock hit of `engine` as `mock://traffic` (`MockHit`) and every mock
+    /// state change as `mock://changed` (`MockInfo`) to each API Design window bound to it.
+    fn forward_mock_events<R: Runtime>(&self, app: &AppHandle<R>, engine: &Arc<Engine>) {
+        let (mut events, weak) = (engine.subscribe_mocks(), Arc::downgrade(engine));
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            loop {
+                match events.recv().await {
+                    Ok(event) => {
+                        let Some(engine) = weak.upgrade() else { break };
+                        let labels = app.state::<AppState>().labels_of(&engine);
+                        for label in labels.iter().filter(|l| is_api_design(l)) {
+                            let _ = match &event {
+                                MockEvent::Traffic { hit } => {
+                                    emit_to(&app, label, "mock://traffic", hit.clone())
+                                }
+                                MockEvent::Changed { info } => {
+                                    emit_to(&app, label, "mock://changed", info.clone())
+                                }
+                            };
                         }
                     }
                     Err(RecvError::Lagged(_)) => {}
@@ -935,6 +965,15 @@ impl AppState {
             return Ok(());
         };
         self.forget_sessions(label, &binding.engine);
+        // No mock runs unseen: the last API Design window of an engine stops its mocks.
+        if is_api_design(label)
+            && !self
+                .labels_of(&binding.engine)
+                .iter()
+                .any(|l| is_api_design(l))
+        {
+            binding.engine.mock_stop_all();
+        }
         let owned: Vec<String> = {
             let mut tabs = lock(&self.windows.tabs);
             let owned: Vec<String> = tabs

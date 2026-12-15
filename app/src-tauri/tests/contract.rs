@@ -194,10 +194,56 @@ const APIDESIGN_COMMANDS: &[&str] = &[
     "spec_sync_preview",
     "spec_sync_commit",
     "spec_sync_undo",
+    "mock_start",
+    "mock_stop",
+    "mock_list",
+    "mock_traffic",
+    "mock_update",
+    "mock_server_list",
+    "mock_server_create",
+    "mock_server_delete",
     "window_open",
     "window_run_command",
     "window_close",
 ];
+
+/// Mock commands of the API Design window.
+const M9B_COMMANDS: &[&str] = &[
+    "mock_start",
+    "mock_stop",
+    "mock_list",
+    "mock_traffic",
+    "mock_update",
+    "mock_server_list",
+    "mock_server_create",
+    "mock_server_delete",
+];
+
+/// Same shape as `M2_SIGNATURES`, for every mock command (› IPC).
+#[rustfmt::skip]
+const M9B_SIGNATURES: &[(&str, &str, &str)] = &[
+    ("mock_start", "MockInfo", "{ id }"),
+    ("mock_stop", "boolean", "{ id }"),
+    ("mock_list", "MockInfo[]", "undefined"),
+    ("mock_traffic", "MockHit[]", "{ id }"),
+    ("mock_update", "MockInfo", "{ id, knobs }"),
+    ("mock_server_list", "SavedMock[]", "undefined"),
+    ("mock_server_create", "SavedMock", "{ path }"),
+    ("mock_server_delete", "null", "{ id }"),
+];
+
+#[test]
+fn ac24_a_mock_commands_have_the_contract_ts_signature_and_are_wired() {
+    assert_ts_signatures(M9B_SIGNATURES);
+    assert_wired_into_invoke_handler(M9B_SIGNATURES);
+    let ts = generated_bindings();
+    for ty in ["MockDef", "MockEvent"] {
+        assert!(
+            ts.contains(&format!("export type {ty} ")),
+            "{ty} not exported"
+        );
+    }
+}
 
 #[test]
 fn ac22_a_spec_commands_have_the_contract_ts_signature_and_are_wired() {
@@ -956,17 +1002,19 @@ fn all_commands() -> BTreeSet<&'static str> {
         .chain(M8A_COMMANDS)
         .chain(M8B_COMMANDS)
         .chain(M9A_COMMANDS)
+        .chain(M9B_COMMANDS)
         .copied()
         .collect()
 }
 
-/// Commands the main windows may call: all but the M6B and spec ones only the LoadTest
-/// and API Design windows use.
+/// Commands the main windows may call: all but the M6B, spec and mock ones only the
+/// LoadTest and API Design windows use.
 fn main_window_commands() -> Vec<&'static str> {
     all_commands()
         .into_iter()
         .filter(|c| !M6B_COMMANDS.contains(c) || M6B_MAIN_COMMANDS.contains(c))
         .filter(|c| !M9A_COMMANDS.contains(c) || M9A_MAIN_COMMANDS.contains(c))
+        .filter(|c| !M9B_COMMANDS.contains(c))
         .collect()
 }
 

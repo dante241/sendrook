@@ -194,6 +194,14 @@ const COMMANDS: &[&str] = &[
     "spec_sync_preview",
     "spec_sync_commit",
     "spec_sync_undo",
+    "mock_start",
+    "mock_stop",
+    "mock_list",
+    "mock_traffic",
+    "mock_update",
+    "mock_server_list",
+    "mock_server_create",
+    "mock_server_delete",
     "window_open_api_design",
 ];
 

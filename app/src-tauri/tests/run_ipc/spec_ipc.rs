@@ -13,6 +13,7 @@ use std::collections::BTreeSet;
 use serde_json::{Value, json};
 use tauri::Manager;
 
+use crate::mock_ipc::{assert_ipc_error, tauri_error};
 use crate::support::*;
 
 /// The 12 commands of the contract (› IPC).
@@ -83,36 +84,6 @@ fn api_design() -> (Harness, WsDir, Window) {
     wait_until(|| app.get_webview_window(&label).is_some());
     let window = app.get_webview_window(&label).unwrap();
     (h, ws, window)
-}
-
-/// A string error is Tauri's own (unknown command, denied, bad arguments), never the
-/// command's.
-fn tauri_error(e: &Value) -> Option<&str> {
-    e.as_str()
-}
-
-/// Asserts `e` is the IPC error object `{code, message, detail?}`.
-fn assert_ipc_error(cmd: &str, e: &Value) {
-    let obj = e
-        .as_object()
-        .unwrap_or_else(|| panic!("{cmd}: error is not an object: {e}"));
-    assert!(
-        e["code"].as_str().is_some_and(|c| !c.is_empty()),
-        "{cmd}: error lacks a code: {e}"
-    );
-    assert!(
-        e["message"].is_string(),
-        "{cmd}: error lacks a message: {e}"
-    );
-    assert!(
-        obj.get("detail").is_none_or(Value::is_object),
-        "{cmd}: detail is not an object: {e}"
-    );
-    let extra: Vec<&String> = obj
-        .keys()
-        .filter(|k| !["code", "message", "detail"].contains(&k.as_str()))
-        .collect();
-    assert!(extra.is_empty(), "{cmd}: unexpected keys {extra:?} in {e}");
 }
 
 /// The TS arguments of each command (› IPC, camelCase); `undefined` = none.
@@ -276,6 +247,7 @@ fn ac22_c_api_design_capability_is_only_apidesign_windows_with_exactly_the_contr
         want.insert(allow(cmd));
     }
     want.extend(COMMANDS[..11].iter().map(|c| allow(c)));
+    want.extend(crate::mock_ipc::COMMANDS.iter().map(|c| allow(c)));
     assert_eq!(perms, want, "apidesign.json permissions");
     for plugin in ["fs:", "shell:", "opener:", "notification:"] {
         assert!(perms.iter().all(|p| !p.starts_with(plugin)), "{perms:?}");
