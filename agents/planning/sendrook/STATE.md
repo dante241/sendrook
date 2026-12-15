@@ -5,7 +5,7 @@ ticket: ""
 branch: ""
 status: executing
 active_phase: "M10"
-next_action: execute-phase
+next_action: ship-phase
 next_phases: ["M10","M11"]
 progress:
   total_phases: 25
@@ -27,10 +27,10 @@ See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/RO
 ## Current Position
 
 Phase: M10-git-collab — M0…M9B shipped (M7A, M7B, M8A, M8B, M9A, M9B có điều kiện)
-Plan: M10-01-PLAN.md (21 task, 30 AC, plan-review 2 vòng → READY auto) — go đang chạy
-Status: planning — M10 plan --auto (M9B shipped có điều kiện 2026-12-15, 33 PASS + 1 NEEDS-CONFIRM [manual])
+Plan: M10-01-PLAN.md (21 task + converge C1–C4, 30 AC) — go DONE 2026-12-15: engine 25/25, mọi AC có bằng chứng TZ (gate 32/32 xanh)
+Status: executing → ship — M10 go xong; tiếp `/feature ship --auto` (session mới)
 Prev: M7A plan --auto (user chạy `/feature --auto` 2026-12-13 → bỏ lệnh dừng sau M6B; M7 tách M7A-graphql-realtime → M7B-grpc-mcp, auto-decided via discuss, `phases/M7-protocols/research/discuss.md`)
-Last activity: 2026-12-15 — M9A ship: 3 reviewer + tester → converge 1 (T28–T34, TZ2 33/33) → 32 PASS + 2 NEEDS-CONFIRM [manual], phase_gate CONDITIONAL
+Last activity: 2026-12-15 — M10 go: T0a…T17 + C1 (switch reload session), C2 (git_status ghi baseline), C3 (test repo.rs tách file), C4 (cửa sổ Git khớp artboard 98.99/0.985); TZ đỏ 3 lượt → sửa pin quyền rpc_ipc, kit Button `inline`, guard thư mục git, closer Fluent thụt lề, chụp lại evidence; D44–D50
 
 ## Accumulated Context
 
@@ -82,6 +82,7 @@ Last activity: 2026-12-15 — M9A ship: 3 reviewer + tester → converge 1 (T28�
 - NEEDS-CONFIRM M4 AC-07 (07.j) import collection + env Postman thật của team · AC-09 (09.f) chạy snippet Python với server thật · AC-14 (14.g) phần nhìn dialog Import/Snippet light/dark — user, bản release (user chấp nhận đóng có điều kiện 2026-12-09)
 
 ## Log
+- 2026-12-15 M10 go DONE: 25/25 task, gate 32/32, 30 AC gắn bằng chứng TZ; decisions D44–D50 (D48 mask clone ngoài phạm vi, D49 vòng --sel-mark, D50 icon kit lucide); ac15_g (acceptance_m1, 50 thay đổi = 1 event) chập chờn 1/3 lượt khi cả workspace test chạy tải nặng, chạy riêng 5/5 + cả binary 3/3 xanh.
 - 2026-12-15 M10 plan --auto: 3 scout → writer → plan-review 4 lens (NEEDS-FIX) → vòng 2 (NEEDS-FIX nhỏ) → sửa → READY auto; 21 task/30 AC; go bắt đầu. T0b ✓ (ab3a4836 UI acceptance), T1 ✓ (d8e83bbe contract base + sendrook-git skeleton, gix 0.91), T5 ✓ (5bb8fdfb loader ours-side). Bẫy: module test mới chưa có `mod` → verify lọc 0 test xanh, engine_red từ chối; đừng đưa lib.rs vào [red:] (guard chặn khi impl sửa nó).
 - 2026-12-15 M10 go: T2 T3 T4 (gix status/read, git CLI) ✓, T6 (status/marks/refresh/watcher; watcher phát event khi file đã đọc đổi trên đĩa dù model bằng) ✓, T6b git_init ✓, T10 IPC/window/menu/capabilities ✓, T0a acceptance engine+app ✓. AC-11.c chuyển sang T7 (cần thân git_stage/commit).
 
@@ -90,28 +91,18 @@ Last activity: 2026-12-15 — M9A ship: 3 reviewer + tester → converge 1 (T28�
 - 2026-11-16 M1 (digest): plan --auto 26 AC/23 task → go 6b89ebe..4dae625 → ship vòng 0 14/26 → converge 2 vòng → SHIPPED có điều kiện, user xác nhận [manual] trên bản release; chi tiết ở M1-VERIFICATION.md. · 2026-11-16 M1B (digest): plan --auto 19 AC/15 task → go T0–T20 + TZ → ship --auto converge 2 vòng (T21–T28) → user xác nhận 4 [manual] → SHIPPED 21/21, phase_gate DONE · 2026-11-16..17 M2 (digest): plan --auto 30 AC/21 task → go T0–T21+TZ → ship vòng 0 15/30 → converge 2 vòng (T22–T34) → CONDITIONAL (7 NEEDS-CONFIRM [manual] ở Blockers); chi tiết M2-VERIFICATION.md · 2026-11-17..18 M3 (digest): go T0–T18+TZ (1a0ecd9..e6cf32a) → ship vòng 0 8/18 → converge 3 vòng (T19–T31, 18e4574..ba473d2) → SHIPPED 18/18, phase_gate DONE; P3 mở ở M3-VERIFICATION.md "Còn mở"
 - 2026-12-11 M4B (digest): plan --auto 23 AC → go T0–T13 + TZ (d129afd..) → ship converge 1 T14–T21 → 21/23 PASS + 2 NEEDS-CONFIRM, đóng có điều kiện (cfac1df); chi tiết M4B-VERIFICATION.md
 - 2026-12-11..12 M4C (digest): plan --auto 21 AC/17 task → go T0–T15 + TZ (56dadc4..fabfde0) → ship --auto: 3 reviewer (2 P2 + 12 P3) + tester vòng 0 21/21 mutation → converge 1 T16–T20 + TZ2 (20ecd7f..f327082) → 18/21 PASS + 3 NEEDS-CONFIRM [manual]; ROADMAP [x] có điều kiện; chi tiết M4C-VERIFICATION.md
-- 2026-12-12 M5A digest: plan 4e56214 (29 AC, 19 task) → go T0–T21+TZ (TZ 15/15, sau khi dọn build cache trỏ worktree đã xoá) → ship: 3 reviewer + 3 tester, AC-23/AC-16 FAIL trên app thật → converge T22–T26 + TZ2 15/15, re-review 20/20 RESOLVED → đóng có điều kiện (AC-19/21/22/23/27 [manual], user review sau). Quyết định D90–D94, ngoặc kép cong tiêu đề trust, màn scripts-tests-fail.
-- 2026-12-12..13 M5B (digest): plan 22 AC/10 task → go --auto T0–T8+TZ (d7fda4a..404415e) → UI D39 49fe68e → ship: vòng 0 20/22 (AC-14 test không đo che header/arg, AC-20 send --format json lỗi setup không in JSON + lộ Set-Cookie) → converge 1 T12–T16 (d7611f7..b3984b3, T17 gộp vào T12) → 22/22 PASS; chi tiết M5B-VERIFICATION.md
-- 2026-12-14 M8A (digest): plan 25 AC/20 task → go --auto T0a–T17 (dc3b97d6..f6ace7ea, dev tự lái engine) → ship 3 review → converge T18 (8ac0263a) → TZ (26ee50ef) → 21 PASS + 4 NEEDS-CONFIRM; chi tiết M8A-VERIFICATION.md
-- 2026-12-14..15 M8B (digest): plan --auto 28 AC/26 task (3 scout, plan-review 4 lens) → go T0a–T22 + TZ (39983354..) → ship 3 reviewer → converge 1 T23–T26 + harness listener fixes → converge 2 T27 → CONDITIONAL 22 PASS + 6 NEEDS-CONFIRM; chi tiết M8B-VERIFICATION.md
-- 2026-12-15 M9 tách M9A/M9B · M9A plan --auto: 2 scout → writer 34 AC → plan-review 4 lens (16 P1 sửa hết; tách T6b/T8b, thêm T13a → 24 task) → phase_gate plan exit 0 (2c1d90ec) → engine_plan; brief `.cache/ckit/m9a-dev-brief.md`; go: T1 + T4 đang chạy
 
 
-- 2026-12-15 M9A (digest): go 24 task (T8/T10 red tắt sau 5×/3× "incomplete") → TZ 33/33 (lần 3: D36 mask D65, ac15_g flake M1) → ship 3 reviewer + tester → converge 1 T28–T34 + TZ2 → CONDITIONAL 32 PASS + 2 NEEDS-CONFIRM.
-- 2026-12-15 M9B (digest): plan 34 AC/21 task (2 scout, plan-review 4 lens 13 P1 sửa hết) → go 21 task + TZ (lần 2: ac25_c test gọi mock_list từ main; evidence stale vì cli.ftl) → ship → converge 1 (6 task) → TZ2 34/34 → CONDITIONAL.
 ## Session Continuity
 - 2026-12-15 M9B SHIPPED có điều kiện `74b1cc08..HEAD`: 33 PASS + 1 NEEDS-CONFIRM [manual] (AC-32.f chrome native); ship 3 reviewer + tester → converge 1 T22–T27 + TZ2 (P1: example body ngoài workspace); D36/D37; chi tiết M9B-VERIFICATION.md, USER-REVIEW.md.
 - 2026-12-15 M9A SHIPPED có điều kiện `2c1d90ec..HEAD`: 32 PASS + 2 NEEDS-CONFIRM [manual] (AC-23.h menu native ⌘S/⌘Z, AC-32.e chrome cửa sổ); chi tiết M9A-VERIFICATION.md, USER-REVIEW.md. Tiếp: M9B plan --auto.
 - 2026-12-15 M8B SHIPPED có điều kiện `39983354..HEAD`: 22 PASS + 6 NEEDS-CONFIRM (03.h, 09.j, 20.j, 23.j [manual]; 12.e F11; 26.a workspace-trust 97.99 %); ship 3 reviewer → converge 1 T23–T26 (1 P1 bảo mật: header khác origin khi nạp WSDL) → TZ đỏ chập chờn 2 lần do harness (listen Tauri treo, frame M8A) → sửa harness → TZ 27/27 → mutation 10/11 → converge 2 T27 → phase_gate CONDITIONAL.
-- 2026-12-14 M8A SHIPPED có điều kiện `a8af5f95..26ee50ef`: 21 PASS + 4 NEEDS-CONFIRM [manual] (AC-03.h submenu native, AC-05.j Hasura/Apollo wss thật, AC-09.i Socket.IO sau proxy công ty, AC-22.f soát vi bằng mắt). Dev tự chạy engine loop (brief mục 2/6/10/11), song song 6, sweep workspace nền bắt lỗi chéo sớm (ftl, stack overflow Box::pin prepare). Converge T18 + sửa trong gate (race subscription, ToggleChip, pin allow-session-emit). Hợp đồng sửa: AC-15.c authorization `***`; graphql_ws.url giữ params + auth query.
-- 2026-12-14 M7B SHIPPED có điều kiện `63715fb3..HEAD`: 20 PASS + 5 NEEDS-CONFIRM [manual]; ship 3 reviewer song song với gate → converge 1 T21–T23 (1 P1 bảo mật: secret của mcp_call sau Connect lộ vào history); TZ bắt lỗi khoá emit M7A (khoá theo app), PATH đăng nhập về lệnh hợp đồng (D77), AC-13.j lệch dấu log (D78), miette crate-local (D79). Chi tiết M7B-VERIFICATION.md.
-- 2026-12-14 M7A SHIPPED có điều kiện `b6eda271..f9385027`: 22 PASS + 6 NEEDS-CONFIRM [manual] (AC-07/11/20/21/23/26); ship: 3 reviewer + tester (mutation 14/15) → converge 1 T24–T30 (mask, SSE cap, session cleanup, op name Postman, UI draft kind, emit lock M7A-D68); docs/knowledge + CHANGELOG. Kế: M7B plan --auto (UC24 gRPC, UC50 MCP), chạy tiếp tới hết ROADMAP theo chỉ thị user.
 - Chế độ (user, 2026-12-13 trong M7A go): xong M7 (M7A→M7B) thì chạy tiếp `--all --auto` tới hết ROADMAP. Điểm không tự quyết được → spawn agent model/thinking cao hơn (`ba`/`reviewer` @slow, effort high) quyết; vẫn không được → ghi NEEDS-CONFIRM vào `agents/planning/sendrook/USER-REVIEW.md` cho user xem sau, đi tiếp phần còn lại.
 
 Stopped at: M8B shipped có điều kiện (ROADMAP [x]); tiếp M9 plan --auto. Bẫy mới (M8B): cổng chạy cả workspace có thể chập chờn — `listen` Tauri treo (harness phải xác nhận listener sống), frame fixture phải `eventually`; verify lib test của `sendrook-soap` cần `--all-features` (không thì lọc 0 test vẫn xanh). Bẫy cũ: `engine_ready limit` tính cả task đang chạy; agent sửa test có thể ghi đè evidence phase cũ (`responsive.js` mặc định ghi M4R) — luôn truyền `--evidence`; `prettier --write` không có config đổi nháy đơn → kép, chỉ format dòng mình sửa.
 Chế độ (user, 2026-12-14): chạy `--all --auto` tới hết ROADMAP; điểm không tự quyết → subagent model/thinking cao hơn; vẫn không được → ghi `USER-REVIEW.md`. Chạy song song tối đa (review ship cùng lúc với gate, research phase sau sớm) để user không phải chờ.
 Chế độ (user, 2026-12-14 trong M8B plan): xong M8B thì chạy tiếp mọi phase còn lại (`--all --auto`), không dừng hỏi.
-Next: M10 go đang chạy (wave 2: T0a T2 T3 T4 T6b T10) -> T6 T11 -> T7 T9 T12 T13 -> T8 T14 -> T15 T17 -> T16 -> TZ -> ship
+Next: `/feature ship --auto` cho M10 (session mới): review 3 lăng kính + tester theo AC → M10-VERIFICATION.md; NEEDS-CONFIRM dự kiến: AC-28.e [manual] chrome native cửa sổ Git. Lưu ý ship: ac15_g chập chờn dưới tải (không do M10 chứng minh được) — nếu đỏ lại thì điều tra watcher (T6 đổi `merge` phát event khi file đã đọc đổi trên đĩa).
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
      trước khi code tiếp: `codegraph query "<symbol>"` / `xd://mcp__codebase_memory_mcp_search_graph`
