@@ -1,0 +1,9 @@
+{
+  "id": "main-vi",
+  "url": "http://localhost:5191/?fixture=main&theme=light&lang=vi",
+  "viewport": {
+    "width": 1416,
+    "height": 854
+  },
+  "src_hash": "c9d5f84f5c6be2f3f915d901d118bf3dcfea1d147c68826274deea1b72581777"
+}
