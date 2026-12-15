@@ -123,8 +123,8 @@
       <div class="panes" class:under-bar={$current !== null}>
         <div class="editor"><SpecEditor /></div>
         <div class="problems">
-          <SpecProblems fit={$openMock !== null} />
-          {#if $openMock}<MockTraffic id={$openMock.saved.id} />{/if}
+          <SpecProblems fit={$openMock?.info != null} />
+          {#if $openMock?.info}<MockTraffic id={$openMock.saved.id} />{/if}
         </div>
       </div>
     {/if}

@@ -241,6 +241,13 @@ describe('ac27 toolbar title and summary', () => {
   });
 });
 
+/** IPC handlers for the saved mock of spec `path`, running on 4010 with no hits. */
+function running(path: string) {
+  const s = saved(path);
+  const info = { id: s.id, name: s.name, source: s.source, port: s.port, url: 'http://127.0.0.1:4010', running: true, knobs: s.knobs, operations: 5, examples: 0, error: null, warnings: [] };
+  return { mock_server_list: () => [s], mock_list: () => [info], mock_traffic: () => [] };
+}
+
 /** A stopped saved mock of spec `path`. */
 function saved(path: string): SavedMock {
   return { id: 'm-users', workspace_id: 'w1', root: '/w', name: 'Users mock', source: { type: 'spec', path }, port: 4010, knobs: { latency_ms: 0, error_rate: 0 }, seed: null };
@@ -295,7 +302,7 @@ describe('mock ui in the window', () => {
     expect(byTestId('mock-bar')).toBeNull();
   });
 
-  it('ac30_e_traffic_shows_under_problems_only_when_the_open_spec_has_a_mock', async () => {
+  it('ac30_e_traffic_shows_under_problems_only_when_the_open_spec_has_a_running_mock', async () => {
     await openWindow(() => [entry(USERS, 'users.openapi.yaml')]);
     await waitFor(() => expect(calls('mock_list').length).toBe(1));
     await waitFor(() => expect(byTestId('spec-problems')).not.toBeNull());
@@ -305,6 +312,14 @@ describe('mock ui in the window', () => {
 
     current.set(null);
     await openWindow(() => [entry(USERS, 'users.openapi.yaml')], { mock_server_list: () => [saved(USERS)] });
+    await waitFor(() => expect(byTestId('mock-bar')).not.toBeNull());
+    await waitFor(() => expect(calls('mock_list').length).toBe(1));
+    expect(byTestId('mock-traffic')).toBeNull();
+    expect(byTestId('spec-problems')!.classList.contains('fit')).toBe(false);
+    cleanup();
+
+    current.set(null);
+    await openWindow(() => [entry(USERS, 'users.openapi.yaml')], running(USERS));
     const traffic = await shown('mock-traffic');
     expect(byTestId('mock-traffic-empty')).not.toBeNull();
     const problems = byTestId('spec-problems')!;
@@ -313,7 +328,7 @@ describe('mock ui in the window', () => {
   });
 
   it('ac30_f_with_traffic_problems_sizes_to_its_rows_and_traffic_takes_the_rest', async () => {
-    await openWindow(() => [entry(USERS, 'users.openapi.yaml')], { mock_server_list: () => [saved(USERS)] });
+    await openWindow(() => [entry(USERS, 'users.openapi.yaml')], running(USERS));
     await waitFor(() => expect(byTestId('mock-traffic')).not.toBeNull());
     expect(byTestId('spec-problems')!.classList.contains('fit')).toBe(true);
     expect(rule('SpecProblems.svelte', '.spec-problems.fit')).toMatch(/flex:\s*0 1 auto/);
