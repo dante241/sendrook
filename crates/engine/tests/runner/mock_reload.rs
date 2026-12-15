@@ -13,6 +13,7 @@
 
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::task::Poll;
 use std::time::Duration;
 
 use sendrook_engine::{
@@ -499,4 +500,20 @@ async fn ac17_b_stop_all_stops_every_mock() {
     // "cả hai cổng bị từ chối ≤ 2 s"
     assert!(refused(a.port).await, "port a open");
     assert!(refused(b.port).await, "port b open");
+}
+
+// The last API Design window closes (`mock_stop_all`) while a start is
+// still building its table: that mock does not run unseen.
+#[tokio::test(flavor = "multi_thread")]
+async fn stop_all_during_a_start_leaves_no_mock_running() {
+    let fx = fx().await;
+    let mut start = Box::pin(fx.engine.mock_start(def()));
+    // One poll: the start is now waiting for its table.
+    let first = std::future::poll_fn(|cx| Poll::Ready(start.as_mut().poll(cx))).await;
+    assert!(first.is_pending(), "{first:?}");
+    fx.engine.mock_stop_all();
+    let info = start.await.unwrap();
+    assert!(!info.running, "{info:?}");
+    assert_eq!(fx.engine.mock_list(), vec![]);
+    assert!(refused(info.port).await, "port open");
 }

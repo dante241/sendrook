@@ -1,14 +1,14 @@
 //! Live state of a running mock: knobs, random draws and the traffic log.
 
 use std::collections::VecDeque;
-use std::sync::{Mutex, PoisonError, RwLock};
+use std::sync::{Arc, Mutex, PoisonError, RwLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use sendrook_model::{Id, MOCK_TRAFFIC_LIMIT, MockDef, MockEvent, MockHit, MockInfo, MockKnobs};
 use tokio::sync::broadcast;
 
-use super::{MockState, check_knobs, lock};
-use crate::sensitive::QUERY;
+use super::{MockState, Running, check_knobs, lock};
+use crate::console_redact::is_secret_param;
 use crate::{Engine, EngineError};
 
 /// Knobs, random source and traffic of one running mock.
@@ -16,8 +16,17 @@ pub(crate) struct Live {
     knobs: RwLock<MockKnobs>,
     /// Seeded once at start; knob changes and reloads keep its sequence.
     rng: Mutex<fastrand::Rng>,
-    /// The last `MOCK_TRAFFIC_LIMIT` hits, oldest first, and the last `seq` given.
-    traffic: Mutex<(VecDeque<MockHit>, u64)>,
+    traffic: Mutex<Traffic>,
+}
+
+#[derive(Default)]
+struct Traffic {
+    /// The last `MOCK_TRAFFIC_LIMIT` hits, oldest first.
+    ring: VecDeque<MockHit>,
+    /// The last `seq` given.
+    seq: u64,
+    /// Set by the stop before it sends `Changed {running: false}`.
+    closed: bool,
 }
 
 impl Live {
@@ -49,32 +58,46 @@ impl Live {
     }
 
     /// Logs `hit` of mock `mock` with its `seq`, time and masked query, and sends it on
-    /// `events`.
-    pub(crate) fn record(&self, mock: Id, events: &broadcast::Sender<MockEvent>, mut hit: MockHit) {
+    /// `events`; `false`, logging nothing, once the mock is stopped.
+    pub(crate) fn record(
+        &self,
+        mock: Id,
+        events: &broadcast::Sender<MockEvent>,
+        mut hit: MockHit,
+    ) -> bool {
         hit.mock = mock;
         hit.at_ms = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX));
         hit.path = mask_query(&hit.path);
-        // Sending under the lock keeps `Traffic` events in `seq` order.
+        // Sending under the lock keeps `Traffic` events in `seq` order, and before the
+        // stop's `Changed`.
         let mut traffic = lock(&self.traffic);
-        let (ring, seq) = &mut *traffic;
-        *seq += 1;
-        hit.seq = *seq;
-        if ring.len() == MOCK_TRAFFIC_LIMIT {
-            ring.pop_front();
+        if traffic.closed {
+            return false;
         }
-        ring.push_back(hit.clone());
+        traffic.seq += 1;
+        hit.seq = traffic.seq;
+        if traffic.ring.len() == MOCK_TRAFFIC_LIMIT {
+            traffic.ring.pop_front();
+        }
+        traffic.ring.push_back(hit.clone());
         let _ = events.send(MockEvent::Traffic { hit });
+        true
+    }
+
+    /// Ends the traffic: later hits are not logged or sent.
+    pub(crate) fn close(&self) {
+        lock(&self.traffic).closed = true;
     }
 
     pub(crate) fn traffic(&self) -> Vec<MockHit> {
-        lock(&self.traffic).0.iter().cloned().collect()
+        lock(&self.traffic).ring.iter().cloned().collect()
     }
 }
 
 /// `target` with the value of every query parameter named in `sensitive::QUERY` (any
-/// case) replaced by `***`.
+/// case, percent-decoded) replaced by `***`.
 fn mask_query(target: &str) -> String {
     let Some((path, query)) = target.split_once('?') else {
         return target.to_owned();
@@ -82,7 +105,7 @@ fn mask_query(target: &str) -> String {
     let pairs: Vec<String> = query
         .split('&')
         .map(|pair| match pair.split_once('=') {
-            Some((key, _)) if QUERY.iter().any(|q| key.eq_ignore_ascii_case(q)) => {
+            Some((key, _)) if is_secret_param(key) => {
                 format!("{key}=***")
             }
             _ => pair.to_owned(),
@@ -94,6 +117,15 @@ fn mask_query(target: &str) -> String {
 /// Sends `MockEvent::Changed` for `info`.
 pub(crate) fn changed(state: &MockState, info: MockInfo) {
     let _ = state.events.send(MockEvent::Changed { info });
+}
+
+/// Sends `Changed` for `running` if it still runs. Under the `running` lock: a stop
+/// removes the mock under it before sending `running: false`.
+pub(crate) fn changed_while_running(state: &MockState, running: &Arc<Running>) {
+    let all = lock(&state.running);
+    if all.iter().any(|r| Arc::ptr_eq(r, running)) {
+        changed(state, running.info());
+    }
 }
 
 impl Engine {
@@ -108,28 +140,41 @@ impl Engine {
         if let Some(running) = &running {
             running.live.set_knobs(knobs.clone());
         }
-        let saved = self.save_mock_knobs(id, knobs)?;
-        let info = match running {
-            Some(running) => running.info(),
-            None if saved => self
-                .mock_servers()
-                .into_iter()
-                .find(|m| m.id == id)
-                .map(|m| MockInfo {
-                    id: m.id,
-                    name: m.name,
-                    source: m.source,
-                    port: m.port,
-                    url: format!("http://127.0.0.1:{}", m.port),
-                    running: false,
-                    knobs: m.knobs,
-                    operations: 0,
-                    examples: 0,
-                    error: None,
-                    warnings: Vec::new(),
-                })
-                .ok_or(EngineError::MockNotFound { id })?,
-            None => return Err(EngineError::MockNotFound { id }),
+        let saved = if self.save_mock_knobs(id, knobs.clone())? {
+            Some(
+                self.mock_servers()
+                    .into_iter()
+                    .find(|m| m.id == id)
+                    .map(|m| MockInfo {
+                        id: m.id,
+                        name: m.name,
+                        source: m.source,
+                        port: m.port,
+                        url: format!("http://127.0.0.1:{}", m.port),
+                        running: false,
+                        knobs: m.knobs,
+                        operations: 0,
+                        examples: 0,
+                        error: None,
+                        warnings: Vec::new(),
+                    })
+                    .ok_or(EngineError::MockNotFound { id })?,
+            )
+        } else {
+            None
+        };
+        // Decided and sent under the lock: a mock stopped meanwhile never shows as
+        // running after its stop's `Changed`.
+        let all = lock(&self.mocks.running);
+        let info = match (all.iter().find(|r| r.def.id == id), saved, running) {
+            (Some(now), ..) => {
+                // A restart during the save started with the old knobs.
+                now.live.set_knobs(knobs);
+                now.info()
+            }
+            (None, Some(saved), _) => saved,
+            (None, None, Some(stopped)) => stopped.stopped(),
+            (None, None, None) => return Err(EngineError::MockNotFound { id }),
         };
         changed(&self.mocks, info.clone());
         Ok(info)
@@ -147,5 +192,19 @@ impl Engine {
     /// Traffic and changes of every mock of this engine.
     pub fn subscribe_mocks(&self) -> broadcast::Receiver<MockEvent> {
         self.mocks.events.subscribe()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::mask_query;
+
+    // The name is percent-decoded before the sensitive check.
+    #[test]
+    fn percent_encoded_sensitive_names_are_masked() {
+        assert_eq!(
+            mask_query("/leak?token=abc&api%5Fkey=S1&Access%5FToken=S2&page=2"),
+            "/leak?token=***&api%5Fkey=***&Access%5FToken=***&page=2"
+        );
     }
 }

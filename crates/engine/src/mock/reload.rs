@@ -178,9 +178,7 @@ async fn reload(
             }
             Err(e) => *lock(&running.error) = Some(report::diagnostic(&e)),
         }
-        if !running.stop.is_cancelled() {
-            live::changed(&state, running.info());
-        }
+        live::changed_while_running(&state, &running);
     }
     true
 }

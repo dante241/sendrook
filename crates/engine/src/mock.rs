@@ -8,6 +8,7 @@ mod saved;
 mod serve;
 mod source;
 
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
 
 use sendrook_model::{
@@ -24,6 +25,8 @@ use crate::{CancellationToken, Engine, EngineError};
 pub(crate) struct MockState {
     /// In start order.
     pub(crate) running: Mutex<Vec<Arc<Running>>>,
+    /// How many times `stop_all` ran; changed only under the `running` lock.
+    stop_alls: AtomicU64,
     pub(crate) events: broadcast::Sender<MockEvent>,
     pub(crate) reload: reload::Reload,
 }
@@ -32,6 +35,7 @@ impl Default for MockState {
     fn default() -> Self {
         MockState {
             running: Mutex::default(),
+            stop_alls: AtomicU64::new(0),
             events: broadcast::channel(1024).0,
             reload: reload::Reload::default(),
         }
@@ -39,11 +43,16 @@ impl Default for MockState {
 }
 
 impl MockState {
-    /// Cancels every mock; their tasks close the listeners as they exit.
+    /// Cancels every mock; their tasks close the listeners as they exit. A start still in
+    /// flight does not add its mock.
     fn stop_all(&self) {
-        let all = std::mem::take(&mut *lock(&self.running));
+        let all = {
+            let mut running = lock(&self.running);
+            self.stop_alls.fetch_add(1, Ordering::Relaxed);
+            std::mem::take(&mut *running)
+        };
         for running in all {
-            running.stop.cancel();
+            running.halt();
             live::changed(self, running.stopped());
         }
     }
@@ -127,13 +136,24 @@ impl Running {
             ..self.info()
         }
     }
+
+    /// Cancels the mock, then ends its traffic: a request answered after this sends no
+    /// hit, and its connection is dropped unanswered.
+    fn halt(&self) {
+        self.stop.cancel();
+        self.live.close();
+    }
 }
 
 impl Engine {
     /// Starts a mock of `def` on `127.0.0.1`.
     pub async fn mock_start(&self, def: MockDef) -> Result<MockInfo, EngineError> {
         check_knobs(&def.knobs)?;
-        not_running(&lock(&self.mocks.running), def.id)?;
+        let stop_alls = {
+            let all = lock(&self.mocks.running);
+            not_running(&all, def.id)?;
+            self.mocks.stop_alls.load(Ordering::Relaxed)
+        };
         let (workspace, root) = {
             let s = self.session().await?;
             (s.workspace.clone(), s.root.clone())
@@ -162,16 +182,23 @@ impl Engine {
             stop: CancellationToken::new(),
             task: Mutex::default(),
         });
-        {
+        let info = {
             let mut all = lock(&self.mocks.running);
             not_running(&all, running.def.id)?;
+            if self.mocks.stop_alls.load(Ordering::Relaxed) != stop_alls {
+                // `mock_stop_all` ran during the start (the last API Design window
+                // closed): no mock runs unseen.
+                return Ok(running.stopped());
+            }
             let task = serve::run(listener, Arc::clone(&running), self.mocks.events.clone());
             *lock(&running.task) = Some(self.handle.spawn(task));
             all.push(Arc::clone(&running));
-        }
+            // Sent under the lock, so a stop's `running: false` comes after it.
+            let info = running.info();
+            live::changed(&self.mocks, info.clone());
+            info
+        };
         reload::ensure(self);
-        let info = running.info();
-        live::changed(&self.mocks, info.clone());
         Ok(info)
     }
 
@@ -192,14 +219,15 @@ impl Engine {
                 None => return Ok(false),
             }
         };
-        running.stop.cancel();
+        running.halt();
         let task = lock(&running.task).take();
-        if let Some(task) = task {
-            task.await
-                .map_err(|e| EngineError::Internal(e.to_string()))?;
-        }
+        let joined = match task {
+            Some(task) => task.await.map_err(|e| EngineError::Internal(e.to_string())),
+            None => Ok(()),
+        };
+        // Sent whatever the join gave: `sendrook mock` exits on this event.
         live::changed(&self.mocks, running.stopped());
-        Ok(true)
+        joined.map(|()| true)
     }
 
     /// Stops every mock of this engine.
@@ -210,5 +238,60 @@ impl Engine {
     /// Running mocks, in start order.
     pub fn mock_list(&self) -> Vec<MockInfo> {
         lock(&self.mocks.running).iter().map(|r| r.info()).collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use sendrook_model::{Id, MockDef, MockEvent, MockKnobs, MockSource, WorkspaceTemplate};
+
+    use crate::{Engine, EngineError, EngineShared, MemoryStore, SecretStore, SharedOptions};
+
+    const SPEC: &str = "openapi: 3.0.3\ninfo: {title: T, version: '1'}\npaths: {}\n";
+
+    // `sendrook mock` waits for this event to exit on Ctrl-C.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_failed_stop_still_sends_changed_false() {
+        let (tmp, data) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let root = tmp.path().canonicalize().unwrap().join("ws");
+        let options = SharedOptions {
+            secret_store: Some(Arc::new(MemoryStore::default()) as Arc<dyn SecretStore>),
+            settings_path: Some(data.path().join("settings.json")),
+            data_dir: Some(data.path().to_path_buf()),
+            ..SharedOptions::default()
+        };
+        let engine = Engine::with_shared(EngineShared::new(options).unwrap());
+        (engine.create_workspace(&root, "ws", WorkspaceTemplate::Empty))
+            .await
+            .unwrap();
+        std::fs::create_dir_all(root.join("specs")).unwrap();
+        std::fs::write(root.join("specs/api.yaml"), SPEC).unwrap();
+        let def = MockDef {
+            id: Id::new(),
+            name: "m".into(),
+            source: MockSource::Spec {
+                path: "specs/api.yaml".into(),
+            },
+            port: 0,
+            knobs: MockKnobs::default(),
+            seed: None,
+            collection: None,
+        };
+        let id = Box::pin(engine.mock_start(def)).await.unwrap().id;
+        // The serve task ends in a `JoinError`; the replaced one ends on the cancel.
+        let failing = engine.handle.spawn(std::future::pending::<()>());
+        failing.abort();
+        let running = Arc::clone(&super::lock(&engine.mocks.running)[0]);
+        drop(super::lock(&running.task).replace(failing));
+        let mut events = engine.subscribe_mocks();
+        let err = Box::pin(engine.mock_stop(id)).await.unwrap_err();
+        assert!(matches!(err, EngineError::Internal(_)), "{err:?}");
+        let event = events.try_recv().unwrap();
+        assert!(
+            matches!(&event, MockEvent::Changed { info } if info.id == id && !info.running),
+            "{event:?}"
+        );
     }
 }

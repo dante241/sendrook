@@ -16,7 +16,7 @@ use hyper::header::{
 };
 use hyper::service::service_fn;
 use hyper::{Method, Request, Response, StatusCode};
-use hyper_util::rt::TokioIo;
+use hyper_util::rt::{TokioIo, TokioTimer};
 use sendrook_model::{MockEvent, MockHit, MockHitSource};
 use sendrook_spec::mock::{MockReply, MockRequest};
 use tokio::net::TcpListener;
@@ -26,6 +26,8 @@ use super::Running;
 use crate::EngineError;
 
 const ALLOW_METHODS: &str = "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS";
+/// A connection that sends no full request head within this time is closed.
+const HEADER_READ_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// Listens on `127.0.0.1:<port>` (`0` = any free port).
 pub(crate) fn bind(port: u16) -> Result<std::net::TcpListener, EngineError> {
@@ -49,6 +51,10 @@ pub(crate) async fn run(
     events: broadcast::Sender<MockEvent>,
 ) {
     let stop = running.stop.clone();
+    let mut http = hyper::server::conn::http1::Builder::new();
+    // Without a timer hyper keeps no header-read timeout.
+    http.timer(TokioTimer::new())
+        .header_read_timeout(HEADER_READ_TIMEOUT);
     loop {
         let stream = tokio::select! {
             () = stop.cancelled() => return,
@@ -60,14 +66,14 @@ pub(crate) async fn run(
         let running = Arc::clone(&running);
         let events = events.clone();
         let stop = stop.clone();
+        let http = http.clone();
         tokio::spawn(async move {
             let service = service_fn(|req| {
                 let running = Arc::clone(&running);
                 let events = events.clone();
                 async move { Ok::<_, Infallible>(answer(&running, &events, req).await) }
             });
-            let conn = hyper::server::conn::http1::Builder::new()
-                .serve_connection(TokioIo::new(stream), service);
+            let conn = http.serve_connection(TokioIo::new(stream), service);
             tokio::select! {
                 _ = conn => {}
                 () = stop.cancelled() => {}
@@ -169,6 +175,72 @@ async fn answer(
         source: reply.source,
         operation: reply.operation,
     };
-    running.live.record(running.def.id, events, hit);
+    if !running.live.record(running.def.id, events, hit) {
+        // Stopped, so the stop's cancel already ended this connection: the answer, whose
+        // hit can no longer be sent, never leaves.
+        std::future::pending::<()>().await;
+    }
     response
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::{Arc, Mutex, RwLock};
+    use std::time::Duration;
+
+    use sendrook_model::{Id, MockDef, MockKnobs, MockSource};
+    use sendrook_spec::mock::MockTable;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::{TcpListener, TcpStream};
+    use tokio::sync::broadcast;
+    use tokio::time::{Instant, timeout};
+
+    use super::super::{Running, live::Live};
+    use super::{HEADER_READ_TIMEOUT, run};
+    use crate::CancellationToken;
+
+    // A client that never ends its request head does not hold the connection.
+    // Paused time: the clock jumps to each timer once the runtime idles.
+    #[tokio::test(start_paused = true)]
+    async fn a_connection_without_a_full_head_closes_after_the_header_read_timeout() {
+        let def = MockDef {
+            id: Id::new(),
+            name: "m".into(),
+            source: MockSource::Spec {
+                path: "api.yaml".into(),
+            },
+            port: 0,
+            knobs: MockKnobs::default(),
+            seed: None,
+            collection: None,
+        };
+        let running = Arc::new(Running {
+            live: Arc::new(Live::new(&def)),
+            def,
+            port: 0,
+            table: RwLock::new(Arc::new(MockTable::build(None, Vec::new()))),
+            error: Mutex::default(),
+            warnings: Mutex::default(),
+            stop: CancellationToken::new(),
+            task: Mutex::default(),
+        });
+        let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(run(listener, Arc::clone(&running), broadcast::channel(8).0));
+        let mut stream = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+        stream.write_all(b"GET / HTTP/1.1\r\n").await.unwrap();
+        let started = Instant::now();
+        let mut rest = Vec::new();
+        timeout(HEADER_READ_TIMEOUT * 2, stream.read_to_end(&mut rest))
+            .await
+            .expect("closed by the header-read timeout")
+            .unwrap();
+        assert!(
+            started.elapsed() >= HEADER_READ_TIMEOUT,
+            "{:?}",
+            started.elapsed()
+        );
+        assert_eq!(HEADER_READ_TIMEOUT, Duration::from_secs(30));
+        running.stop.cancel();
+    }
 }

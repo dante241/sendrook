@@ -24,6 +24,7 @@ use tempfile::TempDir;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 use tokio::sync::broadcast;
+use tokio::sync::broadcast::error::TryRecvError;
 use tokio::time::{Instant, sleep, timeout};
 
 const USERS: &str = "specs/users.yaml";
@@ -598,4 +599,152 @@ async fn ac15_e_changed_on_start_and_stop_and_unknown_traffic_is_not_found() {
         matches!(err, EngineError::MockNotFound { id } if id == unknown),
         "{err:?}"
     );
+}
+
+// ---------------------------------------------------------------- stop ordering
+
+/// Races of each ordering test; one is enough to fail without the fix in most runs.
+const RACE_ROUNDS: u32 = 30;
+
+/// The `Changed` events of `id` left in `rx`, oldest first; a lag drops the oldest.
+fn changed_of(rx: &mut broadcast::Receiver<MockEvent>, id: Id) -> Vec<MockEvent> {
+    let mut out = Vec::new();
+    loop {
+        match rx.try_recv() {
+            Ok(event) => match &event {
+                MockEvent::Changed { info } if info.id == id => out.push(event),
+                MockEvent::Traffic { hit } if hit.mock == id => out.push(event),
+                _ => {}
+            },
+            Err(TryRecvError::Lagged(_)) => {}
+            Err(_) => return out,
+        }
+    }
+}
+
+// A knob update racing a stop (debounce firing as the switch goes off)
+// never reports the stopped mock running after the stop's `Changed`.
+#[test]
+fn an_update_racing_a_stop_never_shows_the_stopped_mock_running() {
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let fx = rt.block_on(fx());
+    let engine = &fx.engine;
+    let id = rt.block_on(engine.mock_server_create(USERS)).unwrap().id;
+    // Any free port, so parallel tests never share one.
+    let snap = engine.user_settings_snapshot();
+    let mut settings = snap.settings;
+    settings.mock_servers.iter_mut().for_each(|m| m.port = 0);
+    engine
+        .set_user_settings_checked(settings, snap.revision)
+        .unwrap();
+    for round in 0..RACE_ROUNDS {
+        rt.block_on(Box::pin(engine.mock_start_saved(id))).unwrap();
+        let (mut events, mut updated) = (engine.subscribe_mocks(), engine.subscribe_mocks());
+        std::thread::scope(|s| {
+            s.spawn(|| {
+                // Updates until one sees the mock stopped; most of each is the save.
+                while rt
+                    .block_on(Box::pin(engine.mock_update(id, knobs(round, 0.0))))
+                    .unwrap()
+                    .running
+                {}
+            });
+            rt.block_on(async {
+                next_changed(&mut updated, id).await;
+                assert!(Box::pin(engine.mock_stop(id)).await.unwrap());
+            });
+        });
+        let states: Vec<bool> = changed_of(&mut events, id)
+            .into_iter()
+            .filter_map(|e| match e {
+                MockEvent::Changed { info } => Some(info.running),
+                MockEvent::Traffic { .. } => None,
+            })
+            .collect();
+        let first_stopped = states.iter().position(|running| !running);
+        let first_stopped = first_stopped.unwrap_or_else(|| panic!("round {round}: {states:?}"));
+        assert!(
+            states[first_stopped..].iter().all(|running| !running),
+            "round {round}: running after the stop: {states:?}"
+        );
+        assert!(engine.mock_list().is_empty());
+    }
+}
+
+/// Keep-alive `GET /v1/users` on `port` until the connection ends; the replies read.
+async fn hammer(port: u16) -> u64 {
+    let Ok(mut stream) = TcpStream::connect(("127.0.0.1", port)).await else {
+        return 0;
+    };
+    let (mut answered, mut buf) = (0, Vec::new());
+    loop {
+        if stream.write_all(&get(port, "/v1/users")).await.is_err() {
+            return answered;
+        }
+        // One reply: the head, then `content-length` bytes of body.
+        let reply = loop {
+            let head = buf.windows(4).position(|w| w == b"\r\n\r\n").map(|i| i + 4);
+            if let Some(head) = head {
+                let text = String::from_utf8_lossy(&buf[..head]).to_ascii_lowercase();
+                let len: usize = (text.lines())
+                    .find_map(|l| l.strip_prefix("content-length:"))
+                    .map_or(0, |v| v.trim().parse().unwrap());
+                if buf.len() >= head + len {
+                    break head + len;
+                }
+            }
+            let mut chunk = [0u8; 4096];
+            match stream.read(&mut chunk).await {
+                Ok(n) if n > 0 => buf.extend_from_slice(&chunk[..n]),
+                _ => return answered,
+            }
+        };
+        buf.drain(..reply);
+        answered += 1;
+    }
+}
+
+// No `Traffic` follows the stop's `Changed`, and every answer a client
+// got had its hit sent before it (the CLI prints each served hit before `stopped`).
+#[tokio::test(flavor = "multi_thread")]
+async fn no_hit_follows_the_stop_and_every_answer_had_its_hit() {
+    let fx = fx().await;
+    for round in 0..RACE_ROUNDS * 10 {
+        let info = fx.start(def(knobs(0, 0.0), None)).await;
+        let (mut events, mut first) = (fx.engine.subscribe_mocks(), fx.engine.subscribe_mocks());
+        let clients: Vec<_> = (0..8).map(|_| tokio::spawn(hammer(info.port))).collect();
+        timeout(EVENT, async {
+            while !matches!(first.recv().await.unwrap(), MockEvent::Traffic { .. }) {}
+        })
+        .await
+        .expect("a hit in time");
+        assert!(Box::pin(fx.engine.mock_stop(info.id)).await.unwrap());
+        let mut answered = 0;
+        for client in clients {
+            answered += timeout(EXCHANGE, client).await.unwrap().unwrap();
+        }
+        let events = changed_of(&mut events, info.id);
+        let stop = events
+            .iter()
+            .position(|e| matches!(e, MockEvent::Changed { info } if !info.running))
+            .unwrap_or_else(|| panic!("round {round}: no stop"));
+        assert_eq!(
+            stop,
+            events.len() - 1,
+            "round {round}: event after the stop"
+        );
+        // `seq` counts from 1 without gaps, so the last one is the number of hits sent.
+        let hits = events[..stop]
+            .iter()
+            .filter_map(|e| match e {
+                MockEvent::Traffic { hit } => Some(hit.seq),
+                MockEvent::Changed { .. } => None,
+            })
+            .max()
+            .unwrap_or(0);
+        assert!(
+            answered <= hits,
+            "round {round}: {answered} answers, {hits} hits"
+        );
+    }
 }
