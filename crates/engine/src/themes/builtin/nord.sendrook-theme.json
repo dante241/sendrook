@@ -1,0 +1,37 @@
+{
+  "schema": "sendrook.theme/1",
+  "name": "Nord",
+  "author": "Arctic Ice Studio",
+  "dark": {
+    "colors": {
+      "accent": "#88c0d0",
+      "bg": "#2e3440",
+      "bg-2": "#363d4c",
+      "bg-3": "#3b4252",
+      "bg-elev": "#3b4252",
+      "bg-sheet": "#363d4c",
+      "bg-sidebar": "#3b4252",
+      "bg-toolbar": "#3b4252",
+      "c-dim": "#b4bccb",
+      "c-key": "#a3bde0",
+      "c-kw": "#cba8c4",
+      "c-num": "#e0a690",
+      "c-str": "#a3be8c",
+      "fg": "#f2f4f8",
+      "fg-2": "#d8dee9",
+      "fg-3": "#c0c8d6",
+      "fg-ph": "#c0c8d6",
+      "link": "#88c0d0",
+      "ok": "#a3be8c",
+      "warn": "#ebcb8b",
+      "err": "#f7d0d3",
+      "m-get": "#a3be8c",
+      "m-post": "#ebcb8b",
+      "m-put": "#a3bde0",
+      "m-patch": "#cba8c4",
+      "m-del": "#f0b8bc",
+      "m-other": "#8fbcbb",
+      "sep": "#4c566a"
+    }
+  }
+}

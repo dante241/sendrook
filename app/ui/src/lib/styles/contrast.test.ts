@@ -4,6 +4,7 @@
 
 import { parse } from 'svelte/compiler';
 import { describe, expect, it } from 'vitest';
+import { applyAppearance } from './appearance';
 import { parseColor } from './color';
 
 type Fs = { readFileSync(path: string, encoding: 'utf8'): string };
@@ -569,5 +570,45 @@ describe('runner results', () => {
   it.each(byState(ALL_STATES))('the selected row reaches 3:1 against the table and 4.5:1 for its text in %s', (_, s) => {
     expect(failures([['--accent', '--bg']], s, 3)).toEqual([]);
     expect(failures([['--fg-on-accent', '--accent']], s, 4.5)).toEqual([]);
+  });
+});
+
+describe('built-in Nord theme', () => {
+  // The engine's built-in theme file; its dark colours are applied over the dark token block.
+  const nordSheet = () => {
+    const path = here.replace(/app\/ui\/src\/lib\/styles\/[^/]+$/, 'crates/engine/src/themes/builtin/nord.sendrook-theme.json');
+    const nord = JSON.parse(fs.readFileSync(path, 'utf8')) as { dark: { colors: Record<string, string> } };
+    const decls = Object.entries(nord.dark.colors).map(([key, value]) => `--${key}: ${value};`);
+    const themed = `${TOKENS_CSS}\n:root[data-theme='dark'] { ${decls.join(' ')} }`;
+    // The app runs the theme accent through applyAppearance at runtime: the tokens it writes inline
+    // (text on the accent, tint, selected text, focus ring, …) are computed over the themed dark tokens.
+    const accent = parseColor(nord.dark.colors.accent);
+    if (!accent) throw new Error(`Nord accent is not a colour: ${nord.dark.colors.accent}`);
+    const el = document.createElement('div');
+    el.dataset.theme = 'dark';
+    const vars = tokenVars(DARK, themed);
+    for (const name of vars.keys()) el.style.setProperty(name, substituted(name, vars));
+    const before = new Map([...vars.keys()].map((name) => [name, el.style.getPropertyValue(name)]));
+    document.body.append(el);
+    const rgba = { r: accent.r * 255, g: accent.g * 255, b: accent.b * 255, a: 1 };
+    applyAppearance(el, { accent: rgba, focus_ring: rgba });
+    el.remove();
+    const written = Array.from({ length: el.style.length }, (_, i) => el.style.item(i))
+      .filter((name) => el.style.getPropertyValue(name) !== before.get(name))
+      .map((name) => `${name}: ${el.style.getPropertyValue(name)};`);
+    return `${themed}\n:root[data-theme='dark'] { ${written.join(' ')} }`;
+  };
+
+  it('dark + Nord: every dark pair still reaches its threshold', () => {
+    const sheet = nordSheet();
+    expect(tokenVars(DARK, sheet).get('--bg')?.toLowerCase()).toBe('#2e3440');
+    expect(failures(textPairs(DARK), DARK, 4.5, sheet)).toEqual([]);
+    expect(failures(nonTextPairs(), DARK, 3, sheet)).toEqual([]);
+    expect(selectionFailures(DARK, sheet)).toEqual([]);
+    const grounds = SEL_GROUNDS.flatMap((g) => [g, `--sel-bg over ${g}`]);
+    expect(failures(pairs(['--sel-mark'], grounds), DARK, 3, sheet)).toEqual([]);
+    expect(failures(pairs(['--sel-fg'], SEL_GROUNDS), DARK, 4.5, sheet)).toEqual([]);
+    expect(failures([['--accent', '--bg']], DARK, 3, sheet)).toEqual([]);
+    expect(failures([['--fg-on-accent', '--accent']], DARK, 4.5, sheet)).toEqual([]);
   });
 });

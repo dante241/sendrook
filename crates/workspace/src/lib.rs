@@ -16,6 +16,7 @@ pub use templates::{
     REQUEST_TEMPLATE_EXT, SNIPPET_EXT, TEMPLATES_DIR, is_template_file, list_templates,
     read_template, rename_template, template_revision, trash_template, write_template,
 };
+pub use slug::slugify;
 pub use trash::{OsTrash, TrashBin};
 pub use watch::{WatchHandle, watch};
 
