@@ -130,8 +130,17 @@ describe('AC-25 template detail', () => {
     backend.templates = templateList([PAGINATED_INFO]);
     await templatesChanged([TENANT], 'extensions');
     await waitFor(() => expect(extRows().map((r) => r.dataset.item)).not.toContain(item(TENANT)));
-    // "The first item": the first template, or the first row of the sidebar.
-    await waitFor(() => expect([[item(PAGINATED)], [`theme:${DEFAULT_ID}`]]).toContainEqual(selectedItems()));
+    // D37: "the first item" is the first template left, never a theme while a template remains.
+    await waitFor(() => expect(selectedItems()).toEqual([item(PAGINATED)]));
+  });
+
+  it('ac25_d_b_no_template_left_falls_back_to_the_theme_in_use', async () => {
+    await openExtensions({ item: item(TENANT) });
+    await selected(item(TENANT));
+    backend.templates = templateList([]);
+    await templatesChanged([TENANT], 'extensions');
+    await waitFor(() => expect(extRows().map((r) => r.dataset.item)).not.toContain(item(TENANT)));
+    await waitFor(() => expect(selectedItems()).toEqual([`theme:${DEFAULT_ID}`]));
   });
 
   it('ac25_e_parse_warning_shows_translated_with_its_path_under_templates', async () => {
