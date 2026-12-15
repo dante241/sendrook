@@ -401,3 +401,35 @@ fn ac08_d_route_errors_are_never_injected() {
     let put = req("PUT", "/v1/users/42", &[], &[]);
     assert_eq!(table.respond(&put, &all, 0.0).status, 405);
 }
+
+// AC-06.h: `matched` with a route that has no reply (unmatched, or an operation of a table
+// built without a spec) answers 404 `mock.no_response` and still applies the latency.
+#[test]
+fn ac06_h_unanswerable_route_is_no_response() {
+    use crate::mock::RouteMatch;
+    use crate::mock::respond::matched;
+
+    let table = MockTable::build(None, vec![]);
+    let op = json!({"responses": {"200": {"description": "OK"}}});
+    let path_item = json!({"get": op});
+    let routes = [
+        RouteMatch::NoRoute {
+            detail: "GET /x".into(),
+        },
+        RouteMatch::MethodNotAllowed {
+            allow: vec!["GET".into()],
+        },
+        RouteMatch::Operation {
+            key: "GET /x".into(),
+            op: &op,
+            path_item: &path_item,
+        },
+    ];
+    for route in &routes {
+        let reply = matched(&table, route, &get("/x"), &knobs(7, 0.0), 0.0);
+        assert_eq!(reply.status, 404, "{route:?}");
+        assert_eq!(body_json(&reply)["code"], NO_RESPONSE);
+        assert_eq!(reply.source, MockHitSource::NoResponse);
+        assert_eq!(reply.delay_ms, 7);
+    }
+}

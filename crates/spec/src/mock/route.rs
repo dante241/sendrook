@@ -1,5 +1,7 @@
 //! Path templates: split, compare and derive them from server and request URLs.
 
+use std::borrow::Cow;
+
 /// Media types tried, in order, when none of a response matches the request.
 pub const MEDIA_FALLBACKS: [&str; 3] = ["application/json", "application/*+json", "*/*"];
 
@@ -60,6 +62,31 @@ pub fn request_template(url: &str) -> String {
         out.push('/');
     }
     out
+}
+
+/// `value` percent-decoded; with `plus`, as in a query string, `+` is a space too. A `%`
+/// not followed by two hex digits stays as it is; bytes that are not UTF-8 are replaced.
+pub fn decoded(value: &str, plus: bool) -> Cow<'_, str> {
+    if !value.contains('%') && !(plus && value.contains('+')) {
+        return Cow::Borrowed(value);
+    }
+    let bytes = value.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while let Some(&b) = bytes.get(i) {
+        let hex = |at: usize| bytes.get(at).and_then(|&c| (c as char).to_digit(16));
+        match (b, hex(i + 1), hex(i + 2)) {
+            (b'%', Some(hi), Some(lo)) => {
+                out.push((hi * 16 + lo) as u8);
+                i += 3;
+                continue;
+            }
+            (b'+', ..) if plus => out.push(b' '),
+            _ => out.push(b),
+        }
+        i += 1;
+    }
+    Cow::Owned(String::from_utf8_lossy(&out).into_owned())
 }
 
 /// The name of a whole `{{name}}` segment.

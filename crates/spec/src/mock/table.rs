@@ -6,7 +6,7 @@ use sendrook_import::openapi::{Resolver, operation_key, operations, resolve};
 use sendrook_model::{MockHitSource, MockKnobs};
 use serde_json::{Value, json};
 
-use super::route::{literal_count, matches, segments, server_path};
+use super::route::{decoded, literal_count, matches, segments, server_path};
 use super::{METHOD_NOT_ALLOWED, MockExample, MockReply, MockRequest, NO_ROUTE, respond};
 
 /// What a request matched.
@@ -144,10 +144,19 @@ impl MockTable {
             if !e.method.eq_ignore_ascii_case(&method) {
                 continue;
             }
+            // Literal values compare percent-decoded; `+` is a space only in the
+            // request's query string, as a saved value is already a plain value.
             let absent = (e.query.iter())
-                .filter(|c| !req.query.contains(c))
+                .filter(|(k, v)| {
+                    !(req.query.iter()).any(|(n, w)| {
+                        decoded(n, true) == decoded(k, false)
+                            && decoded(w, true) == decoded(v, false)
+                    })
+                })
                 .chain(e.headers.iter().filter(|(k, v)| {
-                    !(req.headers.iter()).any(|(n, w)| n.eq_ignore_ascii_case(k) && w == v)
+                    !(req.headers.iter()).any(|(n, w)| {
+                        n.eq_ignore_ascii_case(k) && decoded(w, false) == decoded(v, false)
+                    })
                 }))
                 .map(|(k, _)| k.as_str());
             let before = missing.len();

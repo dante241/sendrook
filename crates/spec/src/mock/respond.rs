@@ -34,12 +34,10 @@ pub fn matched(
         .collect();
     let prefer = parse_prefer(&values);
     let mut reply = match route {
-        RouteMatch::Operation { key, op, .. } => {
-            let Some(doc) = table.doc() else {
-                unreachable!("an operation route comes from a spec")
-            };
-            preferred(table, doc, key, op, req, &prefer)
-        }
+        RouteMatch::Operation { key, op, .. } => match table.doc() {
+            Some(doc) => preferred(table, doc, key, op, req, &prefer),
+            None => no_response(Some(key.clone())),
+        },
         // A `Prefer` on a route example linked to an operation picks among that
         // operation's responses and examples instead.
         RouteMatch::Example { name, example } => {
@@ -58,9 +56,7 @@ pub fn matched(
                 None => replay(name, example),
             }
         }
-        RouteMatch::MethodNotAllowed { .. } | RouteMatch::NoRoute { .. } => {
-            unreachable!("MockTable::respond answers unmatched routes itself")
-        }
+        RouteMatch::MethodNotAllowed { .. } | RouteMatch::NoRoute { .. } => no_response(None),
     };
     if reply.source != MockHitSource::NoResponse && draw * 100.0 < knobs.error_rate {
         reply = problem(
@@ -101,15 +97,7 @@ fn preferred(
 /// example `prefer` names, else one generated when `prefer` is dynamic and the media has a
 /// schema, else the media's example.
 fn operation(doc: &Value, key: &str, op: &Value, req: &MockRequest, prefer: &Prefer) -> MockReply {
-    let no_response = || {
-        problem(
-            404,
-            "No response",
-            NO_RESPONSE,
-            MockHitSource::NoResponse,
-            Some(key.to_owned()),
-        )
-    };
+    let no_response = || no_response(Some(key.to_owned()));
     let Some((status, response)) = op
         .get("responses")
         .and_then(Value::as_object)
@@ -261,6 +249,17 @@ fn replay(name: &str, example: &MockExample) -> MockReply {
         operation: example.operation.clone(),
         delay_ms: 0,
     }
+}
+
+/// The 404 `mock.no_response` reply for `operation`.
+fn no_response(operation: Option<String>) -> MockReply {
+    problem(
+        404,
+        "No response",
+        NO_RESPONSE,
+        MockHitSource::NoResponse,
+        operation,
+    )
 }
 
 /// A problem reply (RFC 9457).

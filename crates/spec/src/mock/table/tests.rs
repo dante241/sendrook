@@ -128,6 +128,9 @@ fn ac03_a_operation_matches_with_and_without_base_and_any_method_case() {
 fn ac03_b_most_literal_template_wins() {
     let table = users(vec![]);
     assert_eq!(key(table.route(&get("/v1/users/me"))), "GET /users/me");
+    // With `x-tenant` both `/users/me` and `/users/{id}` match; only literal count decides.
+    let tenant = req("GET", "/v1/users/me", &[], &[("x-tenant", "a")]);
+    assert_eq!(key(table.route(&tenant)), "GET /users/me");
 }
 
 // AC-03.c: `GET /v1/users/42` + `x-tenant: a` → `"GET /users/{id}"`; without the header the
@@ -389,4 +392,36 @@ fn ac05_e_examples_alone_build_a_table() {
     let probe = req("GET", "/health", &[], &[("X-Probe", "on")]);
     assert_eq!(name(table.route(&probe)), "up");
     no_route(table.route(&get("/users/42")));
+}
+
+// AC-05 / D22: literal query and header values of an example compare percent-decoded;
+// `+` is a space only in the request's query string. The path stays literal.
+#[test]
+fn ac05_f_literal_values_compare_percent_decoded() {
+    let table = MockTable::build(
+        None,
+        vec![
+            example("ada", "GET", "/people", &[("name", "Ada Lovelace")], &[]),
+            example("plus", "GET", "/sums", &[("q", "1+1")], &[]),
+            example("hdr", "GET", "/hdr", &[], &[("x-who", "a b")]),
+            example("raw path", "GET", "/a b", &[], &[]),
+        ],
+    );
+    for sent in [
+        "Ada%20Lovelace",
+        "Ada+Lovelace",
+        "Ada Lovelace",
+        "Ada%20Lovelac%65",
+    ] {
+        let people = req("GET", "/people", &[("name", sent)], &[]);
+        assert_eq!(name(table.route(&people)), "ada", "{sent}");
+    }
+    no_route(table.route(&req("GET", "/people", &[("name", "Ada%2BLovelace")], &[])));
+    let sums = req("GET", "/sums", &[("q", "1%2B1")], &[]);
+    assert_eq!(name(table.route(&sums)), "plus");
+    no_route(table.route(&req("GET", "/sums", &[("q", "1+1")], &[])));
+    let hdr = req("GET", "/hdr", &[], &[("X-Who", "a%20b")]);
+    assert_eq!(name(table.route(&hdr)), "hdr");
+    no_route(table.route(&req("GET", "/hdr", &[], &[("x-who", "a+b")])));
+    no_route(table.route(&get("/a%20b")));
 }
