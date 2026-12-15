@@ -41,27 +41,21 @@ pub(crate) struct GitState {
     /// Cancel flag of each running sync, by operation id.
     #[expect(dead_code)]
     pub(crate) cancels: Mutex<HashMap<Id, Arc<AtomicBool>>>,
-    #[expect(dead_code)]
     pub(crate) refresh: Mutex<RefreshState>,
     /// The status last sent to subscribers.
-    #[expect(dead_code)]
     pub(crate) last: Mutex<Option<GitStatus>>,
     /// Whether the Git program runs, asked once.
     pub(crate) available: OnceLock<bool>,
     /// Root and file index of the open session (the engine's own `Arc`).
-    #[expect(dead_code)]
     pub(crate) paths: Arc<Paths>,
     /// Options of the program, its environment and `PATH`.
-    #[expect(dead_code)]
     pub(crate) shared: Weak<EngineShared>,
 }
 
 /// The refresh loop: one status read running, at most one more asked for.
 #[derive(Debug, Default)]
 pub(crate) struct RefreshState {
-    #[expect(dead_code)]
     pub(crate) running: bool,
-    #[expect(dead_code)]
     pub(crate) pending: bool,
 }
 

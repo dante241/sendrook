@@ -461,7 +461,8 @@ impl Engine {
         Ok(match opened {
             Some(opened) => {
                 let user = self.shared.file_change();
-                watch::merge(s, opened, &self.paths, &self.events, user)
+                // Read only because a file changed on disk.
+                watch::merge(s, opened, &self.paths, &self.events, user, true)
             }
             None => vec![],
         })
@@ -522,6 +523,7 @@ impl Engine {
         s.index = index;
         publish(&self.paths, s);
         self.mock_workspace_written();
+        self.git.request_refresh();
         Ok(out)
     }
 

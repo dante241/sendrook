@@ -11,7 +11,8 @@
 //! in-memory version and only new and removed files change the tree; a write
 //! leaves the file of such a request as it is unless it changed the request.
 //! Spec files under `specs/` are not part of the model: their changes are
-//! reported as `SpecChanged` and reload nothing.
+//! reported as `SpecChanged` and reload nothing. Every batch refreshes the source
+//! control status; changes under `.git/` only do that.
 
 use std::collections::BTreeMap;
 use std::fs::{File, OpenOptions};
@@ -86,6 +87,7 @@ pub(crate) fn start(engine: &Engine, root: &Path, watching: Watching) -> WatchHa
     let paths = Arc::clone(&engine.paths);
     let (root, events) = (root.to_path_buf(), engine.events.clone());
     let (spec_events, spec_seen) = (engine.spec_events.clone(), Arc::clone(&engine.spec_seen));
+    let git = Arc::clone(&engine.git);
     // Batches carry paths under the canonical root.
     let canon = crate::root_of(&root);
     let specs = canon.join(SPECS_DIR);
@@ -120,9 +122,16 @@ pub(crate) fn start(engine: &Engine, root: &Path, watching: Watching) -> WatchHa
                 // No subscriber is not an error.
                 let _ = spec_events.send(changed);
             }
-            if !rest.is_empty() {
+            let in_git = |p: &PathBuf| {
+                p.strip_prefix(&canon)
+                    .unwrap_or(p)
+                    .components()
+                    .any(|c| c.as_os_str() == ".git")
+            };
+            if rest.iter().any(|p| !in_git(p)) {
                 reload(&session, &paths, &root, &events, shared.file_change());
             }
+            git.request_refresh();
         }
     });
     WatchHandle { _watcher: watcher }
@@ -199,22 +208,27 @@ fn reload(
     let Some(s) = slot.as_mut().filter(|s| s.root == root) else {
         return;
     };
+    // The app's own writes leave the files as last read or written.
+    let disk_changed = sendrook_workspace::changed_on_disk(root, &s.index);
     // A file caught mid-write fails to parse; the write completing it is seen next.
     let Ok(opened) = sendrook_workspace::open(root) else {
         return;
     };
-    merge(s, opened, paths, events, user);
+    merge(s, opened, paths, events, user, disk_changed);
 }
 
 /// Makes `opened` (just read from the disk of `s`) the model of `s`, keeping
 /// drafts as the file change policy says (the workspace's own, else `user`), and
-/// broadcasts what differs. Returns the conflicts it raised.
+/// broadcasts what differs. A file changed outside the app (`disk_changed`) is
+/// broadcast even when the model it loads is equal (a pull that left conflict
+/// markers around the app's own version). Returns the conflicts it raised.
 pub(crate) fn merge(
     s: &mut Session,
     opened: Opened,
     paths: &Paths,
     events: &broadcast::Sender<WorkspaceEvent>,
     user: FileChangePolicy,
+    disk_changed: bool,
 ) -> Vec<(Id, ConflictKind)> {
     let mut ws = opened.workspace;
     let policy = s.file_change.unwrap_or(user);
@@ -258,7 +272,7 @@ pub(crate) fn merge(
     s.index = opened.file_index;
     s.read_only = opened.read_only;
     publish(paths, s);
-    if ws == s.workspace && deleted.is_empty() {
+    if ws == s.workspace && deleted.is_empty() && !disk_changed {
         return vec![];
     }
 
