@@ -11,8 +11,10 @@
 //! in-memory version and only new and removed files change the tree; a write
 //! leaves the file of such a request as it is unless it changed the request.
 //! Spec files under `specs/` are not part of the model: their changes are
-//! reported as `SpecChanged` and reload nothing. Every batch refreshes the source
-//! control status; changes under `.git/` only do that.
+//! reported as `SpecChanged` and reload nothing. Nothing under `templates/` reloads
+//! either: the template files of a batch that changed are reported together as one
+//! `TemplatesChanged`. Every batch refreshes the source control status; changes
+//! under `.git/` only do that.
 
 use std::collections::BTreeMap;
 use std::fs::{File, OpenOptions};
@@ -24,9 +26,12 @@ use std::thread;
 
 use sendrook_model::{
     Auth, ConflictKind, Extra, FileChangePolicy, Id, Item, Request, RequestSettings, SpecChanged,
-    Workspace, WorkspaceEvent,
+    TemplatesChanged, Workspace, WorkspaceEvent,
 };
-use sendrook_workspace::{Opened, SPEC_FILE_LIMIT, SPECS_DIR, is_spec_file, spec_revision};
+use sendrook_workspace::{
+    Opened, SPEC_FILE_LIMIT, SPECS_DIR, TEMPLATES_DIR, is_spec_file, is_template_file,
+    spec_revision, template_revision,
+};
 use tokio::sync::{Mutex, broadcast};
 
 use crate::config::{vars_changed, vars_event};
@@ -44,6 +49,8 @@ pub(crate) struct Watching {
     batches: Receiver<Vec<PathBuf>>,
     /// Path → revision of each readable spec file when watching started.
     specs: BTreeMap<String, Option<String>>,
+    /// Path → revision of each readable template file when watching started.
+    templates: BTreeMap<String, Option<String>>,
 }
 
 /// Watches `root`; `None` when watching is unavailable. Setting the watcher up
@@ -52,12 +59,57 @@ pub(crate) fn watch(root: &Path) -> Option<Watching> {
     // Read before the watcher starts: a change after this point has other bytes
     // and is still reported, while a late event for a file left as it was is not.
     let specs = spec_revisions(root);
+    let templates = template_revisions(root);
     let (watcher, batches) = sendrook_workspace::watch(root).ok()?;
     Some(Watching {
         watcher,
         batches,
         specs,
+        templates,
     })
+}
+
+/// The revision of every template file under `<root>/templates/` that can be read now.
+fn template_revisions(root: &Path) -> BTreeMap<String, Option<String>> {
+    let canon = crate::root_of(root);
+    let Ok(entries) = std::fs::read_dir(canon.join(TEMPLATES_DIR)) else {
+        return BTreeMap::new();
+    };
+    entries
+        .flatten()
+        .filter_map(|e| {
+            let path = format!("{TEMPLATES_DIR}/{}", e.file_name().to_str()?);
+            if !is_template_file(&path) {
+                return None;
+            }
+            let revision = file_revision(&e.path())?;
+            Some((path, Some(revision)))
+        })
+        .collect()
+}
+
+/// The workspace path (`templates/…`) of `p` under the canonical `root`, when it
+/// names a template file.
+fn template_path(root: &Path, p: &Path) -> Option<String> {
+    let rel = p.strip_prefix(root).ok()?;
+    let mut parts = vec![];
+    for c in rel.components() {
+        parts.push(c.as_os_str().to_str()?);
+    }
+    let path = parts.join("/");
+    is_template_file(&path).then_some(path)
+}
+
+/// Revision of the regular file at `p` now; `None` when it cannot be read.
+fn file_revision(p: &Path) -> Option<String> {
+    let file = open_nonblocking(&p.canonicalize().ok()?).ok()?;
+    // Checked on the open handle: a folder, FIFO or device is never read.
+    if !file.metadata().ok()?.is_file() {
+        return None;
+    }
+    let mut bytes = Vec::new();
+    (&file).read_to_end(&mut bytes).ok()?;
+    Some(template_revision(&bytes))
 }
 
 /// The revision of every spec file under `<root>/specs/` that can be read now.
@@ -74,35 +126,72 @@ fn spec_revisions(root: &Path) -> BTreeMap<String, Option<String>> {
 }
 
 /// On each batch of `watching`: reports the spec files under `<root>/specs/` that
-/// changed on `spec_events` (skipping, once, each revision the engine wrote
-/// itself), and reloads the session at `root` when any other file changed.
+/// changed on `spec_events` and the template files under `<root>/templates/` on
+/// `template_events` (skipping, once, each revision the engine wrote itself), and
+/// reloads the session at `root` when any other file changed.
 pub(crate) fn start(engine: &Engine, root: &Path, watching: Watching) -> WatchHandle {
     let Watching {
         watcher,
         batches,
         specs: started,
+        templates: templates_started,
     } = watching;
     let session = Arc::downgrade(&engine.session);
     let shared = Arc::downgrade(&engine.shared);
     let paths = Arc::clone(&engine.paths);
     let (root, events) = (root.to_path_buf(), engine.events.clone());
     let (spec_events, spec_seen) = (engine.spec_events.clone(), Arc::clone(&engine.spec_seen));
+    let template_events = engine.template_events.clone();
+    let template_seen = Arc::clone(&engine.template_seen);
     let git = Arc::clone(&engine.git);
     // Batches carry paths under the canonical root.
     let canon = crate::root_of(&root);
     let specs = canon.join(SPECS_DIR);
+    let templates = canon.join(TEMPLATES_DIR);
     // Ends once the handle is dropped with its session, or the engine is gone.
     thread::spawn(move || {
         // Path → revision last reported or skipped as the app's own (at first, the
         // one when watching started): one burst may come as several batches with
         // the same bytes.
         let mut reported = started;
+        let mut templates_reported = templates_started;
         while let Ok(batch) = batches.recv() {
             let (Some(session), Some(shared)) = (session.upgrade(), shared.upgrade()) else {
                 return;
             };
             let (spec_paths, rest): (Vec<_>, Vec<_>) =
                 batch.into_iter().partition(|p| p.starts_with(&specs));
+            // Every path under `templates/` (folders, temporary files of a write,
+            // `.DS_Store`) stays out of the reload; only template files are reported.
+            let (template_paths, rest): (Vec<_>, Vec<_>) =
+                rest.into_iter().partition(|p| p.starts_with(&templates));
+            let mut changed_templates = vec![];
+            for p in template_paths {
+                let Some(path) = template_path(&canon, &p) else {
+                    continue;
+                };
+                if changed_templates.contains(&path) {
+                    continue;
+                }
+                let revision = file_revision(&p);
+                // As for specs: the app's own write is skipped once.
+                let seen = template_seen
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .remove(&path);
+                let own = seen.as_ref() == Some(&revision);
+                let last = templates_reported.insert(path.clone(), revision.clone());
+                if own || last.unwrap_or(None) == revision {
+                    continue;
+                }
+                changed_templates.push(path);
+            }
+            if !changed_templates.is_empty() {
+                // No subscriber is not an error.
+                let _ = template_events.send(TemplatesChanged {
+                    paths: changed_templates,
+                });
+            }
             for p in spec_paths {
                 let Some(changed) = spec_changed(&canon, &specs, &p) else {
                     continue;
