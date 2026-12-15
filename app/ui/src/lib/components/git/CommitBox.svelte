@@ -76,6 +76,7 @@
     border-block-start: var(--hairline) solid var(--sep);
   }
   .commit-box > :global(textarea) {
+    block-size: calc(var(--s1) * 16);
     resize: none;
   }
   .actions {

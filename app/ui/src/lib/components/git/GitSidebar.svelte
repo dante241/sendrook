@@ -166,12 +166,16 @@
 
 <style>
   .side {
-    flex: 0 0 var(--w-sidebar);
+    flex: 0 0 calc(var(--w-sidebar) + var(--hairline));
     min-inline-size: 0;
   }
+  /* 34 px as on the artboard: its 26 px pop-up over an 8 px gap, the kit's 24 px one centred in that box. */
   .branch {
     display: flex;
-    padding: 0 calc(var(--s1) * 2.5) var(--s2);
+    padding: calc(var(--s05) / 2) calc(var(--s1) * 2.5) calc(var(--s2) + var(--s05) / 2);
+  }
+  .branch :global(.face) {
+    font-weight: var(--fw-semibold);
   }
   .branch > :global(*) {
     flex: 1;

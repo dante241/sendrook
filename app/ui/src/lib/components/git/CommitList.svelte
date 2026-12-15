@@ -36,7 +36,7 @@
                  at the end of a line is not drawn. -->
             <tr data-testid="git-log-row">
               <td class="mono sha">{c.short}{' '}</td>
-              <td class="summary" title={c.summary}>{c.summary}{' '}</td>
+              <td title={c.summary}>{c.summary}{' '}</td>
               <td class="dim who">{c.mine ? t('git-log-you') : c.author} · {age(c.time_ms, now)}</td>
             </tr>
           {/each}
@@ -50,19 +50,19 @@
   .log {
     display: flex;
     flex-direction: column;
-    gap: var(--s2);
+    gap: var(--s3);
   }
-  .sha,
+  .log h2 {
+    margin: 0;
+    font-size: var(--fs-note);
+    font-weight: var(--fw-bold);
+    line-height: var(--lh-normal);
+  }
+  /* The table lays out its columns from the first row: the sha and author columns get the artboard's widths. */
+  .sha {
+    inline-size: calc(var(--s5) * 4);
+  }
   .who {
-    inline-size: 1%;
-    white-space: nowrap;
-  }
-  /* Takes the rest of the row and ends in an ellipsis instead of widening the table. */
-  .summary {
-    inline-size: 100%;
-    max-inline-size: 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    inline-size: calc(var(--s5) * 6);
   }
 </style>

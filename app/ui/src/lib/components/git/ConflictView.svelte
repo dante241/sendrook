@@ -107,7 +107,6 @@
               {/each}
               <td class="keep">
                 <Segmented
-                  size="sm"
                   options={SIDES}
                   value={keep[f.key] ?? ''}
                   label={f.key}
@@ -140,6 +139,12 @@
 </div>
 
 <style>
+  /* A narrow window cuts the subtitle with its ellipsis rather than at the title's edge; the end padding
+     keeps the last glyph's ink inside the title, which clips. */
+  .title > span {
+    min-inline-size: 0;
+    padding-inline-end: var(--s05);
+  }
   .hint {
     min-inline-size: 0;
     white-space: nowrap;
@@ -150,7 +155,7 @@
     flex: 1;
     min-block-size: 0;
     overflow: auto;
-    padding: var(--s3);
+    padding: calc(var(--s1) * 3.5);
     display: flex;
     flex-direction: column;
     gap: var(--s3);
@@ -158,9 +163,9 @@
   .key {
     inline-size: 18%;
   }
-  /* The Keep column takes just the width of its switch. */
+  /* The Keep column holds its switch (150 px as on the artboard); the two sides share the rest. */
   .keep {
-    inline-size: 1%;
+    inline-size: calc(var(--s1) * 37.5);
     white-space: nowrap;
   }
   .value {
