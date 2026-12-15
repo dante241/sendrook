@@ -2,24 +2,19 @@
 //! hand-written snippet `templates/tenant-headers.snippet.yaml`) created through IPC and
 //! bound to `main`; on request a second main window bound to W2 (another `Shop` without
 //! templates); theme files written to a temp folder; the Extensions and Settings
-//! windows; live event sinks (`on_window`) and bounded waits (`eventually`) as in
-//! `m9b/support.rs`.
+//! windows; the suite-wide live event sinks (`on_window`) and bounded waits
+//! (`eventually`), re-exported.
 
 #![allow(dead_code)]
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
-use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use serde_json::{Value, json};
 use tauri::Manager;
 
-pub use crate::support::{AppFx, Window, app, err, ok};
-
-/// Upper bound of every wait.
-pub const WAIT: Duration = Duration::from_secs(5);
+pub use crate::support::{AppFx, Sink, Window, app, err, eventually, ok, on_window};
 
 /// How long a window is watched for an event it must not get.
 pub const QUIET: Duration = Duration::from_millis(2500);
@@ -168,47 +163,6 @@ pub fn template_paths(list: &Value) -> Vec<String> {
         .iter()
         .map(|i| i["path"].as_str().unwrap_or_default().to_owned())
         .collect()
-}
-
-// ---------------------------------------------------------------- waits and events
-// (as in `m9b/support.rs`, whose module is private to `m9b`)
-
-/// Polls `f` until it yields a value (≤ [`WAIT`]).
-pub fn eventually<T>(what: &str, mut f: impl FnMut() -> Option<T>) -> T {
-    let until = Instant::now() + WAIT;
-    loop {
-        if let Some(v) = f() {
-            return v;
-        }
-        assert!(Instant::now() < until, "timed out waiting for {what}");
-        thread::sleep(Duration::from_millis(10));
-    }
-}
-
-/// Payloads of an event delivered to the listeners of one window.
-#[derive(Clone)]
-pub struct Sink(Arc<Mutex<Vec<Value>>>);
-
-impl Sink {
-    pub fn all(&self) -> Vec<Value> {
-        self.0.lock().unwrap().clone()
-    }
-
-    /// Waits (≤ [`WAIT`]) for an event matching `pred`; returns it.
-    pub fn wait(&self, what: &str, pred: impl Fn(&Value) -> bool) -> Value {
-        eventually(&format!("{what} in {:?}", self.all()), || {
-            self.all().into_iter().find(|v| pred(v))
-        })
-    }
-}
-
-/// Events `event` delivered to `w`, from a listener confirmed live by a probe (probes
-/// are not recorded).
-pub fn on_window(w: &Window, event: &str) -> Sink {
-    let sink = Arc::new(Mutex::new(Vec::new()));
-    let store = sink.clone();
-    crate::support::listen_live(w, event, move |v| store.lock().unwrap().push(v));
-    Sink(sink)
 }
 
 // ---------------------------------------------------------------- payloads

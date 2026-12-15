@@ -1,5 +1,6 @@
 //! Harness of the script app suite: the interop suite's IPC helpers (re-exported), an
-//! app handle kept for `response://` listeners, the fixture server, and the parts of
+//! app handle kept for `response://` listeners, bounded waits (`eventually`) and live
+//! per-window event sinks (`on_window`), the fixture server, and the parts of
 //! `team-api` sent through IPC (collection `Team API` with its scripts, folder `Users` →
 //! `Echo user`, environment `Development` selected in `local.yaml`, a `.git/` folder)
 //! written in the on-disk layout of a temp folder.
@@ -16,7 +17,7 @@ use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use sendrook_model::{
     Auth, Body, Environment, Extra, Id, RawLang, Request, RequestSettings, Scripts, Variable,
@@ -82,6 +83,47 @@ pub fn wait_for(sink: &Arc<Mutex<Vec<Value>>>, pred: impl Fn(&[Value]) -> bool) 
         thread::sleep(Duration::from_millis(20));
     }
     sink.lock().unwrap().clone()
+}
+
+/// Upper bound of [`eventually`] and [`Sink::wait`].
+pub const WAIT: Duration = Duration::from_secs(5);
+
+/// Polls `f` until it yields a value (≤ [`WAIT`]).
+pub fn eventually<T>(what: &str, mut f: impl FnMut() -> Option<T>) -> T {
+    let until = Instant::now() + WAIT;
+    loop {
+        if let Some(v) = f() {
+            return v;
+        }
+        assert!(Instant::now() < until, "timed out waiting for {what}");
+        thread::sleep(Duration::from_millis(10));
+    }
+}
+
+/// Payloads of an event delivered to the listeners of one window.
+#[derive(Clone)]
+pub struct Sink(Arc<Mutex<Vec<Value>>>);
+
+impl Sink {
+    pub fn all(&self) -> Vec<Value> {
+        self.0.lock().unwrap().clone()
+    }
+
+    /// Waits (≤ [`WAIT`]) for an event matching `pred`; returns it.
+    pub fn wait(&self, what: &str, pred: impl Fn(&Value) -> bool) -> Value {
+        eventually(&format!("{what} in {:?}", self.all()), || {
+            self.all().into_iter().find(|v| pred(v))
+        })
+    }
+}
+
+/// Events `event` delivered to `w`, from a listener confirmed live by a probe (probes
+/// are not recorded).
+pub fn on_window(w: &Window, event: &str) -> Sink {
+    let sink = Arc::new(Mutex::new(Vec::new()));
+    let store = sink.clone();
+    listen_live(w, event, move |v| store.lock().unwrap().push(v));
+    Sink(sink)
 }
 
 // ---------------------------------------------------------------- server
