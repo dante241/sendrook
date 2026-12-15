@@ -67,7 +67,6 @@ impl Repo {
     }
 
     /// Commits reachable from `a` but not from `b`, and from `b` but not from `a`.
-    #[cfg_attr(not(test), expect(dead_code))]
     pub(crate) fn ahead_behind(
         &self,
         a: gix::ObjectId,
