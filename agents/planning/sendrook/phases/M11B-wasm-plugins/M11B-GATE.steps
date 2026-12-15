@@ -1,0 +1,160 @@
+M11B acceptance + quality gate, run with:
+  python3 ~/.omp/skills/feature/scripts/gate_run.py agents/planning/sendrook/phases/M11B-wasm-plugins/M11B-GATE.steps
+One check per step; every step runs whatever the others did. M11B_BASE = HEAD when the plan was written
+(f8f0374f597240aaa8e5c16ad170912930d84cf5; update it in every step below if the branch is rebased before T1).
+
+=== accept-engine
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m11b::
+
+=== accept-app
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-app --features acceptance --test acceptance_m5a --no-fail-fast m11b::
+
+=== accept-cli
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-cli --features acceptance --test acceptance_m5a --no-fail-fast m11b::
+
+=== accept-app-plugins-ipc
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-app --test run_ipc --no-fail-fast plugins_ipc::
+
+=== accept-app-extensions-ipc
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-app --test run_ipc --no-fail-fast extensions_ipc::
+
+=== accept-model-plugin
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-model --all-features --lib --no-fail-fast plugin::
+
+=== accept-plugin-crate
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-plugin --lib --no-fail-fast
+
+=== accept-workspace-plugin-auth
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-workspace --test secrets_auth --no-fail-fast plugin_auth::
+
+=== accept-template-functions
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-template --test template --no-fail-fast functions::
+
+=== accept-engine-runner-plugins
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-engine --features fixture --test runner --no-fail-fast plugins_
+
+=== accept-i18n-codes
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-engine --test i18n_codes --no-fail-fast
+
+=== accept-layering
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-engine --test layering --no-fail-fast
+
+=== accept-ui
+pnpm -C app/ui test:acceptance tests/acceptance/m11b
+
+=== ipc-commands-thin
+long=$(awk 'FNR == 1 { inside = 0 } /^pub (async )?fn / { inside = 1; start = FNR; name = $0 } inside && /^}/ { if (FNR - start + 1 > 20) print FILENAME ": " name " (" FNR - start + 1 " lines)"; inside = 0 }' app/src-tauri/src/commands/plugins.rs)
+win=$(awk '/^pub (async )?fn window_open_extensions/ { inside = 1; start = FNR } inside && /^}/ { print FNR - start + 1; exit }' app/src-tauri/src/commands/window.rs)
+echo "commands over 20 lines: ${long:-none}; window_open_extensions: ${win:-missing} lines"
+test -z "$long" -a "${win:-99}" -le 20
+
+=== plugin-commands-registered
+n=$(rg -c '"plugin_(list|preview|install|approve|set_enabled|set_grants|remove)"' app/src-tauri/build.rs)
+echo "plugin commands in build.rs: $n (want 7)"
+test "$n" -eq 7
+
+=== fmt
+cargo fmt --all --check
+
+=== clippy
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo clippy --workspace --all-targets --all-features -- -D warnings
+
+=== test-workspace
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+rm -rf target/debug/build/sendrook-* target/build-dir/debug/build/sendrook-*
+cargo test --workspace --all-features --no-fail-fast --exclude sendrook-i18n
+
+=== test-i18n
+unset CARGO_BUILD_BUILD_DIR
+export CARGO_TARGET_DIR="$PWD/target"
+touch crates/i18n/build.rs
+cargo test -p sendrook-i18n --no-fail-fast
+
+=== ftl-no-em-dash
+! rg -n '—' locales/en locales/vi
+
+=== deny
+cargo deny check
+
+=== ui-check
+pnpm -C app/ui check
+
+=== ui-test
+pnpm -C app/ui test
+
+=== ui-acceptance
+pnpm -C app/ui test:acceptance
+
+=== fidelity
+python3 tools/fidelity/compare.py --evidence agents/planning/sendrook/phases/M11B-wasm-plugins/evidence/fidelity --screens extensions,settings,auth-types,palette,main,main-dark,git,loadtest,apidesign,welcome
+
+=== responsive
+node tools/fidelity/responsive.js --check --evidence agents/planning/sendrook/phases/M11B-wasm-plugins/evidence/responsive
+
+=== responsive-plugin-screens
+n=$(rg -c '^\| (extensions|extensions-preview|extensions-template|extensions-no-plugins|auth-plugin-missing)(-vi)? \| [0-9]+×[0-9]+ \| 0 \|' agents/planning/sendrook/phases/M11B-wasm-plugins/evidence/responsive/REPORT.md)
+echo "rows with 0 findings: $n (want 30: 10 screens x 3 sizes)"
+test "$n" -eq 30
+
+=== extensions-pairs
+python3 -c 'import json; p = {x["id"]: x for x in json.load(open("tools/fidelity/screens.json"))}; want = ["plugin detail", "sidebar foot", "sidebar plugins + themes + templates", "themes gallery"]; ok = True
+for i in ("extensions-light", "extensions-dark"):
+    x = p[i]; r = sorted(g["name"] for g in x["regions"]); e = x.get("exempt", []); m = x.get("masks", [])
+    print(i, r, len(e), "exempt", sorted({k.get("phase") for k in m}))
+    ok &= r == want and not e and all(k.get("phase") in ("native", "D65") and k.get("reason") for k in m)
+assert ok, "four regions, no exempt, masks only native/D65 with a reason"'
+
+=== no-m11-phase-masks
+! rg -q '"phase": "M11' tools/fidelity/screens.json
+
+=== format-version-11
+rg -q 'CURRENT_FORMAT_VERSION: u32 = 11\b' crates/model/src/lib.rs
+
+=== plugin-format-version-11
+rg -q 'PLUGIN_FORMAT_VERSION: u32 = 11\b' crates/workspace/src/lib.rs
+
+=== wasmtime-only-in-plugin
+cargo metadata --format-version 1 --no-deps | python3 -c 'import json, sys; m = json.load(sys.stdin); bad = [(p["name"], d["name"]) for p in m["packages"] for d in p["dependencies"] if d["name"] in ("wasmtime", "wasmparser") and d.get("kind") is None and p["name"] != "sendrook-plugin"]; print("other crates on wasmtime/wasmparser:", bad or "none"); assert not bad'
+
+=== plugin-crate-users
+cargo metadata --format-version 1 --no-deps | python3 -c 'import json, sys; m = json.load(sys.stdin); users = sorted(p["name"] for p in m["packages"] if any(d["name"] == "sendrook-plugin" for d in p["dependencies"])); own = sorted(d["name"] for p in m["packages"] if p["name"] == "sendrook-plugin" for d in p["dependencies"] if d["name"].startswith("sendrook-")); print("users:", users, "plugin depends on:", own); assert users == ["sendrook-engine"] and own == ["sendrook-model"]'
+
+=== plugin-no-tokio
+! cargo tree -p sendrook-plugin -e normal --prefix none | rg -q '^tokio '
+
+=== plugin-no-wasi
+bad=$(cargo tree -p sendrook-plugin -e normal --prefix none | rg '^(wasmtime-wasi|wasi-common|wasmtime-wasi-http) ' || true)
+src=$(rg -n 'wasmtime_wasi|WasiCtx|wasi_snapshot' crates/plugin/src -g '!tests.rs' -g '!**/tests/**' -g '!examples_tests.rs' || true)
+echo "wasi crates: ${bad:-none}; wasi in source: ${src:-none}"
+test -z "$bad" -a -z "$src"
+
+=== examples-wasm-match
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-plugin --lib --no-fail-fast examples_tests::
+
+=== only-plugin-crate-new
+new=$(git diff --name-only --diff-filter=A f8f0374f597240aaa8e5c16ad170912930d84cf5 -- ':(glob)crates/*/Cargo.toml' ':(glob)app/*/Cargo.toml')
+echo "new crate manifests: ${new:-none}"
+test "$new" = "crates/plugin/Cargo.toml"
+
+=== npm-unchanged
+git diff --quiet f8f0374f597240aaa8e5c16ad170912930d84cf5 -- app/ui/package.json app/ui/pnpm-lock.yaml
+
+=== no-new-test-binaries
+test -z "$(git diff --name-only --diff-filter=A f8f0374f597240aaa8e5c16ad170912930d84cf5 -- ':(glob)crates/*/tests/*.rs' ':(glob)crates/*/tests/*/main.rs' ':(glob)app/src-tauri/tests/*.rs' ':(glob)app/src-tauri/tests/*/main.rs')"
+
+=== no-test-targets
+! git diff -U0 f8f0374f597240aaa8e5c16ad170912930d84cf5 -- ':(glob)**/Cargo.toml' | rg -q '^\+\[\[test\]'

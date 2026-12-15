@@ -74,3 +74,11 @@ Bảo mật đã đổi hành vi: đọc git không chạy filter/diff/merge do 
 ### Decided during M11A without you (check if you agree)
 - D35: the Nord built-in uses `fg #f2f4f8` instead of the official `#eceff4`, and `bg-2`/`bg-sheet #363d4c`. The official values fail the 4.5:1 / 3:1 contrast gate against Sendrook's non-themeable find highlight and field borders.
 - AC-11.f / AC-15.c: template operations never raise `format_version`. The test checks that the version stays unchanged, not that it equals 10.
+
+## M11B (plan) — 2026-12-16
+
+Each item below already has a default, and the run continues with it.
+1. **Cranelift JIT.** It adds about 8–12 MB and 60–120 s to the build (estimate). Signing in M13 will then need the `allow-jit` entitlement, or a switch to Pulley. Default: use Cranelift now and let M13 decide.
+2. **AR-130.** Tighten "minimal WASI" to "no WASI". Default: the code follows the stricter rule; the rule text changes only once you confirm.
+3. **Plugin updates.** An update that does not widen the permissions keeps its approval. Default: yes.
+4. **Untrusted workspaces.** Plugin auth runs there, the same as the built-in auth types. Default: yes.

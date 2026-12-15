@@ -3,9 +3,9 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: planning
+status: planned
 active_phase: "M11B"
-next_action: plan-phase
+next_action: execute-phase
 next_phases: ["M11B","M12","M13"]
 progress:
   total_phases: 26
@@ -27,8 +27,8 @@ See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/RO
 ## Current Position
 
 Phase: M11B-wasm-plugins — M0…M11A shipped (M11A CONDITIONAL 2026-12-16: AC-09.d/19.f/31.c [manual]); next: plan --auto M11B (research `phases/M11-extensibility/research/scout-wasm.md`)
-Plan: M11B chưa plan — wasmtime 51, core module + JSON ABI, crate `sendrook-plugin`, `Auth::Plugin`, `format_version` 11, theme qua plugin dùng `register_external_theme` của M11A
-Status: M11A shipped CONDITIONAL; plan --auto M11B tiếp theo (`--all --auto`)
+Plan: `phases/M11B-wasm-plugins/M11B-01-PLAN.md` (22 task, 38 AC, D1–D32; plan-review 4 lens → 2 vòng sửa, auto-approved); width 2·6·1·2·2·3·3·2·1·1
+Status: planned — go --auto M11B tiếp theo
 Prev: M7A plan --auto (user chạy `/feature --auto` 2026-12-13 → bỏ lệnh dừng sau M6B; M7 tách M7A-graphql-realtime → M7B-grpc-mcp, auto-decided via discuss, `phases/M7-protocols/research/discuss.md`)
 Last activity: 2026-12-16 — ship M11A (VERIFICATION, gate 37/37, mutation 29/29, 2 vòng converge)
 
@@ -80,6 +80,8 @@ Last activity: 2026-12-16 — ship M11A (VERIFICATION, gate 37/37, mutation 29/2
 - NEEDS-CONFIRM M4 AC-07 (07.j) import collection + env Postman thật của team · AC-09 (09.f) chạy snippet Python với server thật · AC-14 (14.g) phần nhìn dialog Import/Snippet light/dark — user, bản release (user chấp nhận đóng có điều kiện 2026-12-09)
 
 ## Log
+- 2026-12-16 M11B plan auto-approved: writer → plan-review 4 lens (NEEDS-FIX) → vòng 2 2 reviewer (NEEDS-FIX nhỏ) → sửa; phase_gate plan exit 0 (4 WARN UI không red, M10-D24)
+- 2026-12-16 M11B plan --auto: discuss (ba) → `phases/M11B-wasm-plugins/research/discuss.md` D-a…D-h, không tách (~37 AC); 4 NEEDS-CONFIRM có mặc định → USER-REVIEW
 - 2026-12-16 ship M11A CONDITIONAL: 28 PASS + 3 NEEDS-CONFIRM [manual]; phase_gate verification CONDITIONAL; ROADMAP [x]
 - 2026-12-16 M11A go (digest): T0a/T0b/T1–T14 + T11b + TZ; red-first T2–T7 (T2/T4/T5 test sửa sau audit → block+unblock+re-red); D35 Nord, D36 runner, AC-15.c format_version không đổi; IPC arg camelCase; gate 37/37
 - 2026-12-15 M10 SHIPPED có điều kiện `c1c5700a..HEAD`: 27 PASS + 3 NEEDS-CONFIRM [manual] (AC-14.e, AC-26.d, AC-28.e); D51 literal pathspecs, D52 đọc git bỏ filter/diff/merge của config repo; bản đồ: docs/knowledge/modules/git.md, ui.md; P3 còn lại ghi ở M10-VERIFICATION.
