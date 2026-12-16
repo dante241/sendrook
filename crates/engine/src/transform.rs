@@ -12,7 +12,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, ExitStatus, Stdio};
+use std::process::ExitStatus;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -21,6 +21,7 @@ use sendrook_model::{
     DiffKind, DiffPage, DiffPart, DiffRow, FilterLanguage, FilterSpec, HttpVersion, Id,
     ResponseRef, TextPage, TransformView,
 };
+use sendrook_process::{EnvOp, Io, Spec};
 use similar::{Algorithm, DiffOp};
 
 use crate::console_redact::{MASK, is_secret_header};
@@ -41,10 +42,6 @@ const PAGE_OVERHEAD: usize = 128;
 const ROW_OVERHEAD: usize = 112;
 const BODY_CHUNK: u64 = 4 * 1024 * 1024;
 const POLL: Duration = Duration::from_millis(5);
-/// Held while a worker is spawned. std creates pipes without atomic close-on-exec on
-/// some platforms (macOS), so a worker spawned while another job's pipes are being
-/// created could inherit them and hold that job's output open until it exits.
-pub(crate) static SPAWN: Mutex<()> = Mutex::new(());
 
 /// Running jobs and the result documents they produced.
 #[derive(Debug, Default)]
@@ -617,17 +614,16 @@ fn jq(
     cancel: &CancellationToken,
 ) -> Result<Option<Vec<u8>>, EngineError> {
     let internal = |e: io::Error| EngineError::Internal(format!("transform worker: {e}"));
-    let mut child = {
-        let _spawning = SPAWN.lock().unwrap_or_else(|e| e.into_inner());
-        Command::new(exe)
-            .arg(WORKER_FLAG)
-            .env_clear()
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .map_err(internal)?
-    };
+    // Serialized: a worker spawned while another job's pipes are being created could
+    // inherit them (no atomic close-on-exec on macOS) and hold that output open.
+    let mut spec = Spec::new(exe);
+    spec.args = vec![WORKER_FLAG.into()];
+    spec.env = vec![EnvOp::Clear];
+    spec.stdin = Io::Piped;
+    spec.stdout = Io::Piped;
+    spec.stderr = Io::Piped;
+    spec.serialized = true;
+    let mut child = sendrook_process::spawn(&spec).map_err(internal)?;
     let (Some(mut stdin), Some(mut stdout), Some(mut stderr)) =
         (child.stdin.take(), child.stdout.take(), child.stderr.take())
     else {

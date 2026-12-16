@@ -13,12 +13,13 @@ mod sync;
 use std::collections::HashMap;
 use std::ffi::OsStr;
 use std::path::{Component, Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::Output;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError, Weak};
 
 use sendrook_git::{Cli, FIXED_ENV, REMOVED_ENV, Repo};
 use sendrook_model::{Diagnostic, GitStatus, Id};
+use sendrook_process::{EnvOp, Io, Spec};
 use tokio::sync::broadcast;
 
 use crate::{Engine, EngineError, EngineShared, Paths};
@@ -173,10 +174,12 @@ fn find(name: &str, path: &str) -> Option<PathBuf> {
 
 /// Whether `program --version` runs and succeeds.
 pub(crate) fn available(program: impl AsRef<OsStr>) -> bool {
-    Command::new(program)
-        .arg("--version")
-        .output()
-        .is_ok_and(|o| o.status.success())
+    let mut spec = Spec::new(program.as_ref());
+    spec.args = vec!["--version".into()];
+    spec.stdin = Io::Null;
+    spec.stdout = Io::Piped;
+    spec.stderr = Io::Piped;
+    sendrook_process::output(&spec).is_ok_and(|o| o.status.success())
 }
 
 /// `git init` in `dir`, then a first commit named after the workspace of `files`
@@ -269,19 +272,29 @@ fn run_git(
     dir: &Path,
     args: &[&OsStr],
 ) -> std::io::Result<Output> {
-    let mut cmd = Command::new(program);
-    for var in REMOVED_ENV {
-        cmd.env_remove(var);
-    }
-    cmd.args(args)
-        .current_dir(dir)
-        .envs(FIXED_ENV.iter().copied())
-        .envs(env.iter().map(|(k, v)| (k, v)))
-        .output()
+    let mut spec = Spec::new(program);
+    spec.args = args.iter().map(|&a| a.to_owned()).collect();
+    spec.cwd = Some(dir.to_owned());
+    spec.env = REMOVED_ENV
+        .iter()
+        .map(|&var| EnvOp::Remove(var.into()))
+        .chain(
+            FIXED_ENV
+                .iter()
+                .map(|&(k, v)| EnvOp::Set(k.into(), v.into())),
+        )
+        .chain(env.iter().map(|(k, v)| EnvOp::Set(k.into(), v.into())))
+        .collect();
+    spec.stdin = Io::Null;
+    spec.stdout = Io::Piped;
+    spec.stderr = Io::Piped;
+    sendrook_process::output(&spec)
 }
 
 #[cfg(test)]
 mod tests {
+    use std::process::Command;
+
     use super::*;
 
     const MISSING: &str = "sendrook-test-no-such-git";

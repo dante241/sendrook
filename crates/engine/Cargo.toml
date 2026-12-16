@@ -23,6 +23,7 @@ sendrook-soap.workspace = true
 sendrook-spec.workspace = true
 sendrook-git.workspace = true
 sendrook-plugin.workspace = true
+sendrook-process.workspace = true
 age.workspace = true
 base64.workspace = true
 boon.workspace = true

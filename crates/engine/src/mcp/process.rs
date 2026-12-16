@@ -2,14 +2,12 @@
 //! process group; stopped by closing stdin, then SIGTERM to the group, then a kill.
 
 use std::path::Path;
-use std::process::Stdio;
 use std::time::Duration;
 
 use sendrook_mcp::error::McpError;
-use tokio::process::{Child, Command};
+use sendrook_process::{EnvOp, Group, Io, Signal, Spec};
+use tokio::process::Child;
 use tokio::time::Instant;
-
-use crate::transform::SPAWN;
 
 /// Each wait of the stop sequence: after stdin closes, after SIGTERM.
 pub(super) const STEP: Duration = Duration::from_millis(300);
@@ -54,36 +52,26 @@ pub(super) fn spawn(
             reason: "empty command".into(),
         });
     };
-    let mut command = Command::new(program);
-    command
-        .args(args)
-        .current_dir(cwd)
-        .env_clear()
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .kill_on_drop(true);
-    let parent_path = std::env::var_os("PATH");
-    match path {
-        Some(path) => {
-            command.env("PATH", path);
-        }
-        None => {
-            if let Some(path) = parent_path {
-                command.env("PATH", path);
-            }
-        }
+    let mut spec = Spec::new(program);
+    spec.args = args.iter().map(Into::into).collect();
+    spec.cwd = Some(cwd.to_owned());
+    spec.env.push(EnvOp::Clear);
+    if let Some(path) = path.map(Into::into).or_else(|| std::env::var_os("PATH")) {
+        spec.env.push(EnvOp::Set("PATH".into(), path));
     }
     for name in KEPT {
         if let Some(value) = std::env::var_os(name) {
-            command.env(name, value);
+            spec.env.push(EnvOp::Set(name.into(), value));
         }
     }
-    command.envs(env.iter().map(|(k, v)| (k, v)));
-    #[cfg(unix)]
-    command.process_group(0);
-    let _spawning = SPAWN.lock().unwrap_or_else(|e| e.into_inner());
-    let child = command.spawn().map_err(|e| McpError::SpawnFailed {
+    spec.env
+        .extend(env.iter().map(|(k, v)| EnvOp::Set(k.into(), v.into())));
+    spec.stdin = Io::Piped;
+    spec.stdout = Io::Piped;
+    spec.stderr = Io::Piped;
+    spec.group = Group::NewGroup;
+    spec.serialized = true;
+    let child = sendrook_process::spawn_async(&spec, true).map_err(|e| McpError::SpawnFailed {
         program: program.clone(),
         reason: e.to_string(),
     })?;
@@ -113,27 +101,14 @@ impl Server {
 
     /// Whether a process of the group is still running (Windows: never asked).
     fn group_alive(&self) -> bool {
-        #[cfg(unix)]
-        if let Some(pgid) = self.pgid.and_then(|p| i32::try_from(p).ok()) {
-            // SAFETY: plain syscall; signal 0 only checks that the group exists.
-            return unsafe { libc::killpg(pgid, 0) } == 0;
-        }
-        false
+        self.pgid.is_some_and(sendrook_process::group_alive)
     }
 
     /// Sends `signal` to the process group (Windows: kills the process).
     fn signal(&mut self, signal: Signal) {
         #[cfg(unix)]
-        if let Some(pgid) = self.pgid.and_then(|p| i32::try_from(p).ok()) {
-            let signal = match signal {
-                Signal::Term => libc::SIGTERM,
-                Signal::Kill => libc::SIGKILL,
-            };
-            // SAFETY: plain syscall; the group was created by `process_group(0)` at
-            // spawn and an empty group gives ESRCH, which is ignored.
-            unsafe {
-                libc::killpg(pgid, signal);
-            }
+        if let Some(pgid) = self.pgid {
+            sendrook_process::signal_group(pgid, signal);
         }
         #[cfg(not(unix))]
         {
@@ -156,9 +131,4 @@ pub(super) async fn stop(server: &mut Server) {
     }
     server.signal(Signal::Kill);
     let _ = server.child.kill().await;
-}
-
-enum Signal {
-    Term,
-    Kill,
 }

@@ -7180,6 +7180,7 @@ dependencies = [
  "sendrook-mcp",
  "sendrook-model",
  "sendrook-plugin",
+ "sendrook-process",
  "sendrook-script",
  "sendrook-soap",
  "sendrook-spec",
