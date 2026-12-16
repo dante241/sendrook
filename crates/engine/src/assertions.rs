@@ -18,7 +18,7 @@ use crate::console_redact::Secrets;
 use crate::vars::Ancestry;
 
 /// Compiled size cap of a `matches` pattern.
-const REGEX_SIZE_LIMIT: usize = 1 << 20;
+pub(crate) const REGEX_SIZE_LIMIT: usize = 1 << 20;
 
 /// Header names of [`probe`] rows: `<prefix><row index>`.
 const PROBE_PREFIX: &str = "x-sendrook-assertion-";
