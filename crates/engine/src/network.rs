@@ -54,6 +54,7 @@ pub(crate) async fn send_options(
             .auth_entropy
             .clone()
             .map(|e| HopEntropy(Arc::new(move || hex(&e(16))))),
+        tls: Arc::clone(&engine.shared.tls),
         ..SendOptions::default()
     })
 }

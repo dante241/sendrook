@@ -44,6 +44,7 @@ pub use proxy::{
 };
 pub use raw::{StreamConn, stream_connect};
 pub use stream::{Streamed, send_streaming};
+pub use tls::TlsConfigs;
 pub use ws::{Upgraded, connect_upgrade};
 
 /// ALPN protocols offered in a TLS handshake.
@@ -87,6 +88,8 @@ pub struct SendOptions {
     pub auth_cnonce: Option<HopEntropy>,
     /// Signing clock (SigV4); `None` = `SystemTime::now`.
     pub auth_clock: Option<HopClock>,
+    /// Cache of built TLS client configs, shared by every send of one owner.
+    pub tls: Arc<TlsConfigs>,
 }
 
 impl fmt::Debug for SendOptions {

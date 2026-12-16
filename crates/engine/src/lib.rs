@@ -210,6 +210,8 @@ pub struct EngineShared {
     pub(crate) settings: settings::SettingsState,
     pub(crate) console: Arc<console::ConsoleStore>,
     pub(crate) network: network::NetworkCache,
+    /// TLS client configs built by the sends of every engine over this state.
+    pub(crate) tls: Arc<sendrook_http::TlsConfigs>,
     /// Where saves of every engine of the app put the files they drop; `None`
     /// deletes them directly.
     pub(crate) trash: RwLock<Option<Arc<dyn TrashBin>>>,
@@ -287,6 +289,7 @@ impl EngineShared {
             settings,
             console,
             network: Default::default(),
+            tls: Default::default(),
             trash: RwLock::new(None),
             prompts: Default::default(),
             response_files: Default::default(),

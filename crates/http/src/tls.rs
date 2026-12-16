@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::ffi::OsStr;
 use std::net::IpAddr;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, LazyLock, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::SystemTime;
 
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
@@ -59,7 +59,7 @@ pub(crate) async fn handshake(
             })
             .or_else(|| opts.default_client_cert.as_ref().map(Identity::pem)),
     };
-    let config = config(verify, identity, &opts.extra_roots, alpn)?;
+    let config = config(&opts.tls, verify, identity, &opts.extra_roots, alpn)?;
     let stream = TlsConnector::from(config)
         .connect(server_name, tcp)
         .await
@@ -277,12 +277,15 @@ struct ConfigKey {
 /// Bound on cached configs; the cache is simply emptied when full.
 const MAX_CONFIGS: usize = 32;
 
-static CONFIGS: LazyLock<Mutex<HashMap<ConfigKey, Arc<ClientConfig>>>> =
-    LazyLock::new(Mutex::default);
+/// Built client configs by their inputs; owned by whoever sends (one per engine state)
+/// and handed to every hop through [`SendOptions::tls`].
+#[derive(Default)]
+pub struct TlsConfigs(Mutex<HashMap<ConfigKey, Arc<ClientConfig>>>);
 
 /// The client config for these inputs, built once per (verify, cert files, root files,
-/// ALPN).
+/// ALPN) in `configs`.
 fn config(
+    configs: &TlsConfigs,
     verify: bool,
     identity: Option<Identity<'_>>,
     extra_roots: &[PathBuf],
@@ -313,7 +316,8 @@ fn config(
             .map(str::to_owned),
         alpn,
     };
-    if let Some(config) = CONFIGS
+    if let Some(config) = configs
+        .0
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .get(&key)
@@ -321,7 +325,7 @@ fn config(
         return Ok(config.clone());
     }
     let config = Arc::new(build_config(verify, identity.as_ref(), extra_roots, alpn)?);
-    let mut cache = CONFIGS.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut cache = configs.0.lock().unwrap_or_else(PoisonError::into_inner);
     if cache.len() >= MAX_CONFIGS {
         cache.clear();
     }
@@ -419,3 +423,6 @@ impl ServerCertVerifier for AcceptAnyCert {
         self.0.signature_verification_algorithms.supported_schemes()
     }
 }
+
+#[cfg(test)]
+mod tests;
