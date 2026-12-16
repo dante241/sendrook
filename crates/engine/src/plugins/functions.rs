@@ -6,8 +6,8 @@ use std::time::Instant;
 use sendrook_model::{ConsoleLevel, ConsoleScriptLog, Diagnostic, Id, SendContext};
 use serde_json::Value;
 
-use super::Export;
 use super::call::{EngineHost, call};
+use super::{Export, cap_logs};
 use crate::{CancellationToken, Engine, EngineError};
 
 /// The template functions of the enabled plugins (no `$`), sorted.
@@ -84,7 +84,7 @@ pub(crate) async fn compute(
         let started = Instant::now();
         let (output, mut host) =
             call(engine, plugin, Export::Function, input, host, cancel).await?;
-        host.ctx.close(engine, &[], &[]).await;
+        host.ctx.close(engine, &[], &[]);
         let elapsed_us = u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX);
         let abi = |reason: String| EngineError::PluginAbi {
             plugin: plugin.clone(),
@@ -98,12 +98,15 @@ pub(crate) async fn compute(
         // The send knows its own secrets already.
         out.secrets
             .extend(host.ctx.secrets.split_off(secrets.len()));
-        out.logs
-            .extend(host.logs.into_iter().map(|line| ConsoleScriptLog {
-                level: ConsoleLevel::Log,
-                text: format!("{plugin}: {line}"),
-                elapsed_us,
-            }));
+        out.logs.extend(
+            cap_logs(host.logs)
+                .into_iter()
+                .map(|line| ConsoleScriptLog {
+                    level: ConsoleLevel::Log,
+                    text: format!("{plugin}: {line}"),
+                    elapsed_us,
+                }),
+        );
     }
     Ok(out)
 }

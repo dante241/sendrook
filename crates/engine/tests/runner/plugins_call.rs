@@ -13,6 +13,7 @@
 //! | AC-15.a | `ac15_a_cancelling_the_send_stops_the_guest` |
 //! | AC-20.a | `ac20_a_one_plugin_log_line_in_result_and_console` |
 //! | AC-20.c | `ac20_c_logged_input_masks_the_secret_field` |
+//! | AC-20.d | `ac20_d_generated_value_is_masked_before_cutting` |
 //! | AC-22.a | `ac22_a_auth_output_reaches_the_server` |
 //! | AC-22.b | `ac22_b_plugin_header_has_origin_auth` |
 //! | AC-22.c | `ac22_c_logged_input_is_the_resolved_request` |
@@ -181,6 +182,56 @@ async fn ac12_c_failure_text_masks_the_send_secrets() {
             args(&[("plugin", "fail"), ("message", "***")])
         )
     );
+}
+
+/// Plugin `gen` (auth type `t`): logs 4 090 `x` then `token`, and returns `token` as
+/// header `X-Gen`.
+fn gen_wasm(token: &str) -> Vec<u8> {
+    let manifest = r#"{\"schema\":\"sendrook.plugin/1\",\"abi\":1,\"id\":\"gen\",\"name\":\"Gen\",\"version\":\"1.0.0\",\"description\":\"Generates a token.\",\"provides\":{\"auth\":[{\"type\":\"t\",\"label\":\"T\",\"fields\":[]}]},\"permissions\":{}}"#;
+    let line = format!("{}{token}", "x".repeat(4090));
+    let output = format!(r#"{{\"headers\":[[\"X-Gen\",\"{token}\"]]}}"#);
+    let text = format!(
+        r#"(module
+  (import "sendrook" "log" (func $log (param i32 i32)))
+  (@custom "sendrook-plugin" "{manifest}")
+  (memory (export "memory") 1)
+  (global $heap (mut i32) (i32.const 32768))
+  (func (export "sr_alloc") (param $len i32) (result i32)
+    (local $ptr i32)
+    (local.set $ptr (global.get $heap))
+    (global.set $heap (i32.add (local.get $ptr) (local.get $len)))
+    (local.get $ptr))
+  (data (i32.const 1024) "{line}")
+  (data (i32.const 8192) "{output}")
+  (func (export "sr_auth") (param $ptr i32) (param $len i32) (result i64)
+    (call $log (i32.const 1024) (i32.const {line_len}))
+    (i64.or (i64.shl (i64.const 8192) (i64.const 32)) (i64.const {output_len}))))"#,
+        line_len = line.len(),
+        output_len = output.len() - output.matches('\\').count(),
+    );
+    wat::parse_str(text).unwrap()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn ac20_d_generated_value_is_masked_before_cutting() {
+    let w = workspace_w().await;
+    let token = format!("g3n-{}", "abcdefghij".repeat(6));
+    let path = w.m.base.join("in/gen.wasm");
+    fs::write(&path, gen_wasm(&token)).unwrap();
+    let info = w.engine().plugin_install(path, false).await.unwrap();
+    (w.engine())
+        .plugin_approve(&info.manifest.id, crate::plugins_support::ALL)
+        .await
+        .unwrap();
+    get_me_uses(&w, "gen").await;
+    let (sent, _, logs) = completed(w.send(w.get_me).await);
+    assert!(
+        (sent.headers.iter()).any(|h| h.name == "X-Gen" && h.value == token),
+        "{sent:?}"
+    );
+    // The token straddles byte 4 096 of the line: masked whole, then cut.
+    let lines = plugin_logs(&logs, "gen");
+    assert_eq!(lines, [format!("{}***", "x".repeat(4090))]);
 }
 
 #[tokio::test(flavor = "multi_thread")]

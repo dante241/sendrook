@@ -448,6 +448,20 @@ async fn ac17_f_big_body_is_truncated() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn ac17_f_big_body_entry_keeps_its_preview() {
+    let w = workspace_w().await;
+    use_http(&w, &[("__URL__", &w.s.url("/big"))]).await;
+    completed(w.send(w.get_me).await);
+    // The entry ends after the call, from a kept prefix only: the preview is still
+    // the first 16 KiB of what the plugin received.
+    let e = entry(&w, w.get_me, PLUGIN_GET);
+    let body = e.response.expect("a response").body;
+    assert_eq!(body.text.as_deref(), Some("a".repeat(16 * 1024).as_str()));
+    assert!(body.truncated && !body.omitted, "{body:?}");
+    assert_eq!(body.original_bytes, 8_388_608);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn ac17_g_plugin_url_is_never_interpolated() {
     let w = workspace_w().await;
     let url = w.s.url("/echo?k={{api_secret}}");

@@ -9,14 +9,15 @@ use sendrook_model::{
 use sendrook_plugin::{Host, Runtime};
 use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 
-use super::{Export, InstalledEntry, LOG_LINES_MAX, PluginError, cap_logs, net, vars};
+use super::{Export, InstalledEntry, LOG_LINES_MAX, PluginError, net, vars};
 use crate::console::{Finish, Recording};
 use crate::console_redact::Secrets;
 use crate::{CancellationToken, Engine, EngineError};
 
 /// How a request of the plugin ended; its console entry closes with the call.
 pub(crate) enum Ended {
-    /// The exchange and what the plugin received of the decoded body.
+    /// The exchange (its body already discarded) and the first bytes of what the
+    /// plugin received, enough for the preview.
     Completed(Box<(SentRequest, Response, Vec<u8>)>),
     Cancelled,
     Failed(EngineError),
@@ -43,7 +44,7 @@ impl HostCtx {
     /// Ends the console entries of the plugin's own requests, masked with the call's
     /// secrets, the `values` its output generated and the credentials of its output
     /// `headers`.
-    pub(crate) async fn close(
+    pub(crate) fn close(
         &mut self,
         engine: &Engine,
         values: &[String],
@@ -64,7 +65,6 @@ impl HostCtx {
                         prefix,
                     };
                     console.finish(rec, how);
-                    engine.discard(response).await;
                 }
                 Ended::Cancelled => console.finish(rec, Finish::Cancelled),
                 Ended::Failed(e) => console.finish(rec, Finish::Failed(&e)),
@@ -73,7 +73,9 @@ impl HostCtx {
     }
 }
 
-/// The host of one plugin call: its state and the lines it logged (masked, capped).
+/// The host of one plugin call: its state and the lines it logged (masked with the
+/// host's secrets, not cut yet: the caller masks what it generated, then
+/// [`super::cap_logs`]).
 pub(crate) struct EngineHost {
     pub(crate) ctx: HostCtx,
     pub(crate) logs: Vec<String>,
@@ -165,8 +167,9 @@ pub(crate) fn check(engine: &Engine, id: &str) -> Result<InstalledEntry, EngineE
 }
 
 /// Runs `export` of plugin `id` with `input`; gives the output and the host back,
-/// whose caller ends its running entries ([`HostCtx::close`]). Logs and errors are
-/// masked with the host's secrets; on an error the entries are ended here.
+/// whose caller ends its running entries ([`HostCtx::close`]) and cuts its logs.
+/// Logs and errors are masked with the host's secrets; on an error the entries are
+/// ended here.
 pub(crate) async fn call(
     engine: &Engine,
     id: &str,
@@ -225,20 +228,19 @@ pub(crate) async fn call(
     let (out, logs) = match done {
         Ok(done) => done,
         Err(e) => {
-            host.ctx.close(engine, &[], &[]).await;
+            host.ctx.close(engine, &[], &[]);
             return Err(e);
         }
     };
     let secrets = Secrets::of(&host.ctx.secrets);
-    let masked = logs.into_iter().map(|mut line| {
-        secrets.scrub_in_place(&mut line);
-        line
-    });
-    host.logs = cap_logs(masked.collect());
+    host.logs = logs;
+    for line in &mut host.logs {
+        secrets.scrub_in_place(line);
+    }
     match out {
         Ok(output) => Ok((output, host)),
         Err(e) => {
-            host.ctx.close(engine, &[], &[]).await;
+            host.ctx.close(engine, &[], &[]);
             Err(engine_error(id, e, &secrets))
         }
     }

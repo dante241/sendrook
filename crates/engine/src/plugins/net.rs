@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 
 use super::call::{Ended, HostCtx};
 use super::{NETWORK_BODY_LIMIT, NETWORK_MAX_REQUESTS};
-use crate::console::Origin;
+use crate::console::{CONSOLE_PREVIEW_MAX_BYTES, Origin};
 use crate::send::check_cert;
 use crate::vars::ancestry;
 use crate::{CancellationToken, Engine, EngineError, network, path_str};
@@ -89,7 +89,7 @@ pub(crate) async fn http(
     let answer = plugin_send(engine, ctx, req, cancel).await;
     // Without a send (importers) there is no entry to wait for.
     if ctx.request.is_none() {
-        ctx.close(engine, &[], &[]).await;
+        ctx.close(engine, &[], &[]);
     }
     answer
 }
@@ -192,10 +192,17 @@ async fn plugin_send(
         }
         Ok(Outcome::Completed { response, sent }) => (response, sent),
     };
-    let body = head(engine, &response).await;
+    let mut body = head(engine, &response).await;
     let truncated = response.size.body > NETWORK_BODY_LIMIT as u64;
     // The entry counts what the plugin received.
     response.size.body = body.len() as u64;
+    // Until the call ends the entry needs no body: the spilled file goes now.
+    let spent = Response {
+        body: std::mem::replace(&mut response.body, ResponseBody::Memory(Vec::new())),
+        wire_body: response.wire_body.take(),
+        ..response.clone()
+    };
+    engine.discard(spent).await;
     let headers: Vec<[&str; 2]> = (response.headers.iter())
         .map(|(k, v)| [k.as_str(), v.as_str()])
         .collect();
@@ -206,10 +213,17 @@ async fn plugin_send(
         "body": String::from_utf8_lossy(&body),
     }});
     let answer = serde_json::to_vec(&answer).unwrap_or_default();
+    body.truncate(PREVIEW_KEEP.max(rec.prefix_len() as usize));
+    body.shrink_to_fit();
     let exchange = Box::new((sent, response, body));
     ctx.running.push((rec, Ended::Completed(exchange)));
     answer
 }
+
+/// How much of a plugin response body its running entry keeps for the preview: the
+/// preview itself plus room for a secret, learned when the call ends, that starts
+/// inside the preview and runs past it.
+const PREVIEW_KEEP: usize = CONSOLE_PREVIEW_MAX_BYTES + 64 * 1024;
 
 /// The settings of a plugin request: those the containers of the request being sent
 /// give (none of its own), over the user defaults; never following redirects.

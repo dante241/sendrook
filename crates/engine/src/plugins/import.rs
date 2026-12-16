@@ -108,6 +108,7 @@ async fn ask(
     let host = EngineHost::new(entry, None);
     let input = input.as_bytes().to_vec();
     let cancel = CancellationToken::new();
+    // Plugin log lines are dropped: a detect/import has no console or history, so no `cap_logs`.
     let (output, _) = call(engine, id, export, input, host, &cancel).await?;
     serde_json::from_slice(&output).map_err(|e| EngineError::PluginAbi {
         plugin: id.clone(),

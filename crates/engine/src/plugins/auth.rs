@@ -8,7 +8,8 @@ use sendrook_model::{
 use serde_json::Value;
 
 use super::call::{EngineHost, call, check};
-use super::{Export, InstalledEntry};
+use super::{Export, InstalledEntry, cap_logs};
+use crate::console_redact::{Secrets, learn_headers};
 use crate::send::full_url;
 use crate::{CancellationToken, Engine, EngineError};
 
@@ -95,15 +96,22 @@ pub(crate) async fn apply(
     let generated: Vec<String> = (headers.iter().chain(&query))
         .map(|(_, value)| value.clone())
         .collect();
-    host.ctx.close(engine, &generated, &headers).await;
+    host.ctx.close(engine, &generated, &headers);
     output.map_err(|e| EngineError::PluginAbi {
         plugin: auth.plugin.clone(),
         reason: e.to_string(),
     })?;
+    // What the plugin generated (credentials after an auth scheme too), masked in its
+    // log lines before they are cut.
+    let mut made = Secrets::of(&generated);
+    learn_headers(&headers, &mut made);
+    for line in &mut host.logs {
+        made.scrub_in_place(line);
+    }
     // The send knows its own secrets already.
     let mut secrets = host.ctx.secrets.split_off(secrets.len());
     secrets.extend(generated);
-    let logs = (host.logs.into_iter())
+    let logs = (cap_logs(host.logs).into_iter())
         .map(|line| ConsoleScriptLog {
             level: ConsoleLevel::Log,
             text: format!("{}: {line}", auth.plugin),
