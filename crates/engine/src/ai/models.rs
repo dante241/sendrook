@@ -6,7 +6,7 @@ use sendrook_http::{HttpError, SendOptions, send_streaming};
 use sendrook_model::{AiConnection, AiModels, AiProvider, ResolvedRequest, UserSettings};
 
 use super::{ai_request, check_endpoint, check_model, secs, wire};
-use crate::{AI_ERROR_BODY_LIMIT, AiLimits, CancellationToken, Engine, EngineError, report};
+use crate::{AI_ERROR_BODY_LIMIT, AiLimits, CancellationToken, Engine, EngineError};
 
 /// Bytes of a model list body read; a longer list is not parsed.
 const MODELS_BODY_LIMIT: usize = 1_048_576;
@@ -37,7 +37,7 @@ impl Engine {
                     provider: provider.as_str().to_owned(),
                     cause: e.code().to_owned(),
                 };
-                (vec![], vec![report::diagnostic(&warning)])
+                (vec![], vec![warning.diagnostic()])
             }
         };
         Ok(AiModels {

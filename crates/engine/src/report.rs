@@ -155,7 +155,7 @@ pub fn mcp_text(once: &McpOnce) -> String {
 /// A `schema` document (`sendrook.grpc/1`, `sendrook.mcp/1`) for a call that failed
 /// before its result.
 pub fn call_error_json(schema: &str, error: &EngineError) -> Value {
-    json!({ "schema": schema, "error": diagnostic(error) })
+    json!({ "schema": schema, "error": error.diagnostic() })
 }
 
 /// Writes `text` to `path`, creating its parent folders.
@@ -172,15 +172,6 @@ fn write_text(path: &Path, text: String) -> Result<(), EngineError> {
     })
 }
 
-/// `error` as it appears in JSON documents: stable code, args, English message.
-pub fn diagnostic(error: &EngineError) -> Diagnostic {
-    Diagnostic {
-        code: error.code().into(),
-        args: error.args(),
-        message: error.to_string(),
-    }
-}
-
 /// `report` as a `sendrook.run/1` document.
 pub fn run_json(report: &RunReport) -> Value {
     with_schema(RUN_SCHEMA, serde_json::to_value(report))
@@ -188,7 +179,7 @@ pub fn run_json(report: &RunReport) -> Value {
 
 /// A `sendrook.run/1` document for a run that failed before sending anything.
 pub fn run_error_json(error: &EngineError) -> Value {
-    json!({ "schema": RUN_SCHEMA, "error": diagnostic(error) })
+    json!({ "schema": RUN_SCHEMA, "error": error.diagnostic() })
 }
 
 /// Appends `text` escaped for XML; control characters other than tab, LF and CR and
@@ -465,7 +456,7 @@ impl Engine {
         let mut ran = Ran::default();
         match self.run(id, ctx, cancel, None, &mut ran).await {
             Ok(ExecutionResult::Cancelled) => doc["cancelled"] = true.into(),
-            Err(e) => doc["error"] = json!(diagnostic(&e)),
+            Err(e) => doc["error"] = json!(e.diagnostic()),
             Ok(ExecutionResult::Completed {
                 response,
                 sent,

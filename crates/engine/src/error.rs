@@ -1015,6 +1015,15 @@ pub const WARNING_CODES: &[&str] = &[
 ];
 
 impl EngineError {
+    /// This error as it appears in JSON documents: stable code, args, English message.
+    pub fn diagnostic(&self) -> Diagnostic {
+        Diagnostic {
+            code: self.code().into(),
+            args: self.args(),
+            message: self.to_string(),
+        }
+    }
+
     pub fn code(&self) -> &'static str {
         match self {
             Self::Http(e) => e.code(),

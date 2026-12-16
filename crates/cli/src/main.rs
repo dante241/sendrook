@@ -673,7 +673,7 @@ fn send_failed(json: bool, request: Option<(&Engine, Id)>, failure: Failure) -> 
 /// failures that are not errors of the send.
 fn failure_diagnostic(failure: &Failure) -> Option<Diagnostic> {
     match failure {
-        Failure::Engine(e) => Some(report::diagnostic(e)),
+        Failure::Engine(e) => Some(e.diagnostic()),
         Failure::CookieJar(path, e) => {
             let args = BTreeMap::from([
                 ("path".to_owned(), path.display().to_string()),

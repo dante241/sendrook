@@ -6,7 +6,6 @@ use sendrook_model::{
     SendContext, UntrustedScripts,
 };
 
-use crate::report::diagnostic;
 use crate::run::label_in;
 use crate::{CancellationToken, Engine, EngineError, mpsc};
 
@@ -60,7 +59,7 @@ impl Engine {
                 (record(summary, report, error), cause)
             }
             Err(e) => {
-                let error = diagnostic(&e);
+                let error = e.diagnostic();
                 let cause = error.code.clone();
                 (record(summary, None, Some(error)), cause)
             }

@@ -8,7 +8,7 @@ use tokio::sync::broadcast::error::{RecvError, TryRecvError};
 use tokio::sync::{broadcast, mpsc};
 
 use super::{MockState, Running, live, lock, source};
-use crate::{Engine, Session, report};
+use crate::{Engine, Session};
 
 /// A change the engine made itself (the watcher skips those).
 enum Signal {
@@ -176,7 +176,7 @@ async fn reload(
                 *lock(&running.warnings) = warnings;
                 *lock(&running.error) = None;
             }
-            Err(e) => *lock(&running.error) = Some(report::diagnostic(&e)),
+            Err(e) => *lock(&running.error) = Some(e.diagnostic()),
         }
         live::changed_while_running(&state, &running);
     }

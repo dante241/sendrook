@@ -9,7 +9,7 @@ use std::thread;
 
 use sendrook_engine::i18n::Translator;
 use sendrook_engine::load::parse_error_rate;
-use sendrook_engine::report::{self, mock as lines};
+use sendrook_engine::report::mock as lines;
 use sendrook_engine::{Engine, EngineError};
 use sendrook_model::{
     Diagnostic, Id, MOCK_DEFAULT_PORT, MockDef, MockEvent, MockHit, MockHitSource, MockInfo,
@@ -50,7 +50,7 @@ pub fn mock(t: &Translator, args: MockArgs) -> ExitCode {
     };
     let info = match engine.mock_start_blocking(def) {
         Ok(info) => info,
-        Err(e) => return start_error(t, json, &report::diagnostic(&e)),
+        Err(e) => return start_error(t, json, &e.diagnostic()),
     };
     let id = info.id;
     out_line(listening(t, json, &info));
@@ -81,7 +81,7 @@ pub fn mock(t: &Translator, args: MockArgs) -> ExitCode {
         block_on(engine.mock_stop(id))
     });
     if let Err(e) = stopped {
-        return start_error(t, json, &report::diagnostic(&e));
+        return start_error(t, json, &e.diagnostic());
     }
     out_line(if json {
         lines::mock_stopped_json().to_string()
@@ -109,9 +109,9 @@ fn prepare(args: &MockArgs) -> Result<(Engine, MockDef), Diagnostic> {
     let root = start
         .ancestors()
         .find(|d| d.join(MANIFEST).is_file())
-        .ok_or_else(|| report::diagnostic(&EngineError::NoWorkspace))?
+        .ok_or_else(|| EngineError::NoWorkspace.diagnostic())?
         .to_path_buf();
-    let engine_err = |e: EngineError| report::diagnostic(&e);
+    let engine_err = |e: EngineError| e.diagnostic();
     let (engine, _) = cli_engine(Vec::new()).map_err(engine_err)?;
     let tree = block_on(engine.open_workspace(&root))
         .map_err(engine_err)?
@@ -178,7 +178,7 @@ fn real_path(path: &Path) -> PathBuf {
 }
 
 fn invalid_knobs(field: &'static str) -> Diagnostic {
-    report::diagnostic(&EngineError::MockInvalidKnobs { field })
+    EngineError::MockInvalidKnobs { field }.diagnostic()
 }
 
 /// `engine.not_found` of a `--collection` value that is neither an id nor a name.

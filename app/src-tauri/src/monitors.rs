@@ -10,7 +10,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use sendrook_engine::i18n::Translator;
 use sendrook_engine::schedule::next_fire;
-use sendrook_engine::{CancellationToken, Engine, EngineError, MonitorRun, report};
+use sendrook_engine::{CancellationToken, Engine, EngineError, MonitorRun};
 use sendrook_model::{Id, Monitor, MonitorFailed, MonitorRan};
 use tauri::{AppHandle, Manager, Runtime};
 use tokio::sync::Notify;
@@ -142,7 +142,7 @@ impl Scheduler {
         let ran = match engine_of(&state, Path::new(&m.root)).await {
             Ok(engine) => engine.run_monitor(m, now).await,
             Err(e) => {
-                let error = report::diagnostic(&e);
+                let error = e.diagnostic();
                 state.idle.record_monitor_failure(m, error, now).await
             }
         };

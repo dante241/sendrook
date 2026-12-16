@@ -48,7 +48,7 @@ pub fn mock_stopped_json() -> Value {
 
 /// The `error` line of a start that failed.
 pub fn mock_error_json(err: &EngineError) -> Value {
-    mock_diagnostic_error_json(&super::diagnostic(err))
+    mock_diagnostic_error_json(&err.diagnostic())
 }
 
 /// [`mock_error_json`] of an error already in diagnostic form.
