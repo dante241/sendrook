@@ -1,6 +1,6 @@
 # Flow: request history — record, list/search, open/save/compare, data folder
 
-Every send from a tab is stored, masked, in `<data folder>/history.sqlite` (one database for every workspace, `sendrook-store`); the UI reads it per workspace. Code map: [../modules/engine.md](../modules/engine.md#history-recording-masking-api-data-folder), [../modules/store.md](../modules/store.md), [../modules/ui.md](../modules/ui.md).
+Every send from a tab is stored, masked, in `<data folder>/history.sqlite` (one database for every workspace, `sendrook-storage`); the UI reads it per workspace. Code map: [../modules/engine.md](../modules/engine.md#history-recording-masking-api-data-folder), [../modules/storage.md](../modules/storage.md), [../modules/ui.md](../modules/ui.md).
 
 ## Record
 ```mermaid
@@ -10,7 +10,7 @@ sequenceDiagram
   participant E as Engine::send_one
   participant C as ConsoleStore
   participant H as HistoryState (blocking pool)
-  participant S as sendrook_store::History
+  participant S as sendrook_storage::History
   T->>A: request_send {tabId, id}
   A->>E: send_for_tab(tab, id, ctx, cancel)
   E->>E: under the session lock: Sending {template (draft/unsaved incl.), environment, parent, entry_id = Id::monotonic(), limits}
@@ -64,7 +64,7 @@ sequenceDiagram
 ## Want to change X → touch
 | Want | Change |
 |---|---|
-| Record something new | model + `Recorded::entry` + `history_mask` + store migration ([store.md](../modules/store.md)) → `HistoryRequest` / viewer |
+| Record something new | model + `Recorded::entry` + `history_mask` + store migration ([storage.md](../modules/storage.md)) → `HistoryRequest` / viewer |
 | Another history action in the toolbar | `HistoryActions.svelte` → engine method in `history/api.rs` → `commands/history.rs` + registration ([app.md](../modules/app.md)) |
 | Another compare source | `ResponseRef` variant → `resolve_source` → `DiffView` / `HistoryCompare` choices |
 | Move more data with the folder | `Mover::copy` + a `MoveStep` + the verify and `Mover::remove_old` steps in `data_dir.rs` |
@@ -78,4 +78,4 @@ sequenceDiagram
 - A data folder move needs a restart; the running engines keep the old folder until then.
 
 ## Verify
-`cargo test -p sendrook-store`, `cargo test -p sendrook-engine --test runner session_history::` (session entries), `cargo test -p sendrook-engine --test history_record --test history_api --test history_limits --test data_dir --test trash_history`, `cargo test -p sendrook-engine --features acceptance --test acceptance_m4b`, `cargo test -p sendrook-app --test history_ipc --test detach_draft`, `cargo test -p sendrook-app --features acceptance --test acceptance_m4b`, `pnpm -C app/ui test src/lib/components/history src/lib/stores/history.test.ts`, `pnpm -C app/ui test:acceptance tests/acceptance/m4b`. The real restart + move is checked on the real app (`pnpm -C app/ui tauri dev`).
+`cargo test -p sendrook-storage`, `cargo test -p sendrook-engine --test runner session_history::` (session entries), `cargo test -p sendrook-engine --test history_record --test history_api --test history_limits --test data_dir --test trash_history`, `cargo test -p sendrook-engine --features acceptance --test acceptance_m4b`, `cargo test -p sendrook-app --test history_ipc --test detach_draft`, `cargo test -p sendrook-app --features acceptance --test acceptance_m4b`, `pnpm -C app/ui test src/lib/components/history src/lib/stores/history.test.ts`, `pnpm -C app/ui test:acceptance tests/acceptance/m4b`. The real restart + move is checked on the real app (`pnpm -C app/ui tauri dev`).

@@ -455,7 +455,7 @@ const LATER_RUST_DEPS: &[&str] = &[
     "zbus-secret-service-keyring-store",
     "trash",
     "rusqlite",
-    "sendrook-store",
+    "sendrook-storage",
     "libc",
     "rquickjs",
     "sendrook-script",

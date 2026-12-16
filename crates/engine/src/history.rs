@@ -12,7 +12,7 @@ use sendrook_model::{
     Request, ResolvedBody, RunQuery, RunRecord, RunRecordSummary, SentRequest, Size, TestResult,
     Timing,
 };
-use sendrook_store::{History, NewEntry, NewRun, StoreError, StoredBody};
+use sendrook_storage::{History, NewEntry, NewRun, StoreError, StoredBody};
 use tokio::runtime::Handle;
 use tokio::sync::{Notify, broadcast};
 

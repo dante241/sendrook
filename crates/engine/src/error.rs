@@ -1675,9 +1675,9 @@ impl From<sendrook_git::GitError> for EngineError {
     }
 }
 
-impl From<sendrook_store::StoreError> for EngineError {
-    fn from(e: sendrook_store::StoreError) -> Self {
-        use sendrook_store::StoreError as S;
+impl From<sendrook_storage::StoreError> for EngineError {
+    fn from(e: sendrook_storage::StoreError) -> Self {
+        use sendrook_storage::StoreError as S;
         match e {
             S::Unavailable { reason } => Self::HistoryUnavailable { reason },
             S::TooNew { found, known } => Self::HistoryTooNew { found, known },

@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use sendrook_engine::HistoryStore;
 use sendrook_model::{HistorySettings, Id};
-use sendrook_store::History;
+use sendrook_storage::History;
 
 use crate::common::*;
 

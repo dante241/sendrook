@@ -12,7 +12,7 @@ L0 `model` â†’ L1 pure (`template`, `auth`, `import`, `spec`, `i18n`, `soap`) â†
 Invariants (every diff):
 - Only a composition root (L6) builds adapters (keychain, SQLite, runtime, protocol registry) and wires modules; libraries take `Arc<dyn Port>`.
 - A port (trait) is declared in the layer that NEEDS it, never inside the adapter that implements it.
-- L3 protocol crates never depend on each other, on `engine`, or on `store`/`storage`.
+- L3 protocol crates never depend on each other, on `engine`, or on `storage`.
 - No mutable `static` (Mutex/RwLock/Atomic/HashMap in OnceLock/LazyLock) in non-test code; read-only `LazyLock<Regex>`/constants are fine.
 - A dependency change between `sendrook-*` crates updates `allowed()` in `layering.rs` and the table in `ARCHITECTURE.md` in the same commit.
 

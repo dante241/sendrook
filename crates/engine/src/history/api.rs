@@ -10,7 +10,7 @@ use sendrook_model::{
     HistoryQuery, Id, Item, McpTransport, PartValue, Request, RequestDraft, ResponseSource,
     ResponseView, SavedAs, Size,
 };
-use sendrook_store::StoredBody;
+use sendrook_storage::StoredBody;
 
 use super::HistoryState;
 use crate::console_redact::MASK;

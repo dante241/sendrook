@@ -7185,7 +7185,7 @@ dependencies = [
  "sendrook-script",
  "sendrook-soap",
  "sendrook-spec",
- "sendrook-store",
+ "sendrook-storage",
  "sendrook-template",
  "sendrook-test-support",
  "sendrook-workspace",
@@ -7406,7 +7406,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "sendrook-store"
+name = "sendrook-storage"
 version = "0.1.0"
 dependencies = [
  "rusqlite",

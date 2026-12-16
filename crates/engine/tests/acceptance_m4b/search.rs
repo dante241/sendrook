@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use sendrook_engine::{CancellationToken, HistoryStore};
 use sendrook_model::{HistoryQuery, HistorySummary, Id, SendContext};
-use sendrook_store::History;
+use sendrook_storage::History;
 
 use crate::common::*;
 

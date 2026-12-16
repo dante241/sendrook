@@ -1,6 +1,6 @@
-//! Run history table of `sendrook_store::History` (AC-04.a–g). AC-04.a opens the older
+//! Run history table of `sendrook_storage::History` (AC-04.a–g). AC-04.a opens the older
 //! `fixtures/history-v1.sqlite` (this binary has no SQLite driver to write a version-2
-//! file); the exact version 2 → 3 step is covered by `sendrook-store`
+//! file); the exact version 2 → 3 step is covered by `sendrook-storage`
 //! `history_store/runs.rs` `ac04_a_*`.
 
 use std::fs;
@@ -10,7 +10,7 @@ use sendrook_model::{
     Diagnostic, HistorySettings, Id, RunKind, RunQuery, RunRecord, RunRecordOutcome,
     RunRecordReport, RunRecordSummary, RunSource,
 };
-use sendrook_store::{History, NewRun, SCHEMA_VERSION};
+use sendrook_storage::{History, NewRun, SCHEMA_VERSION};
 
 use super::support::*;
 

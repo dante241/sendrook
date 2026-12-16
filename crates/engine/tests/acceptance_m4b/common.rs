@@ -28,7 +28,7 @@ use sendrook_model::{
     HistorySummary, Id, Item, KeyValue, RawLang, Request, RequestSettings, ResponseView,
     SecretScope, SendContext, Variable, Workspace,
 };
-use sendrook_store::{History, NewEntry, StoreError, StoredBody};
+use sendrook_storage::{History, NewEntry, StoreError, StoredBody};
 use sendrook_workspace::{FileIndex, TrashBin};
 use tempfile::TempDir;
 

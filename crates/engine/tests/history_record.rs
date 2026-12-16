@@ -23,7 +23,7 @@ use sendrook_model::{
     OAuth2Auth, OAuth2ClientAuth, OAuth2Grant, PartValue, RawLang, Request, ResponseView,
     SendContext, TextMode, Variable, Workspace,
 };
-use sendrook_store::{History, NewEntry, StoreError, StoredBody};
+use sendrook_storage::{History, NewEntry, StoreError, StoredBody};
 use tempfile::TempDir;
 
 const TOKEN: &str = "s3cr3t-abc123";

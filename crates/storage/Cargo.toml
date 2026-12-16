@@ -1,5 +1,5 @@
 [package]
-name = "sendrook-store"
+name = "sendrook-storage"
 description = "Sendrook request history store (SQLite, full-text search)"
 version.workspace = true
 edition.workspace = true

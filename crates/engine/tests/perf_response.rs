@@ -14,7 +14,7 @@ use sendrook_model::{
     Auth, Body, CURRENT_FORMAT_VERSION, Collection, Extra, HistoryQuery, Id, Item, Request,
     RequestSettings, TextMode, Workspace,
 };
-use sendrook_store::History;
+use sendrook_storage::History;
 
 const LEN: usize = 52_428_800;
 

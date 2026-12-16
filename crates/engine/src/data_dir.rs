@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, PoisonError};
 
 use sendrook_model::{DataDirMoved, DataDirNotice, Diagnostic, PendingDataDir, UserSettings};
-use sendrook_store::History;
+use sendrook_storage::History;
 
 use crate::{
     Engine, EngineError, EngineShared, SharedOptions, WorkspaceRegistry, path_str, root_of,

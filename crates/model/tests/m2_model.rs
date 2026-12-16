@@ -434,7 +434,7 @@ const M3B_RUST_DEPS: [&str; 11] = [
 const M4R_RUST_DEPS: [&str; 1] = ["trash"];
 
 /// Added by request history: the SQLite history store crate and its driver.
-const HISTORY_RUST_DEPS: [&str; 2] = ["rusqlite", "sendrook-store"];
+const HISTORY_RUST_DEPS: [&str; 2] = ["rusqlite", "sendrook-storage"];
 
 /// Added by interop: `libc` to open import files without following links (unix).
 const INTEROP_RUST_DEPS: [&str; 1] = ["libc"];

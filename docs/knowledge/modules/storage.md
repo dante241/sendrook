@@ -1,6 +1,6 @@
-# sendrook-store
+# sendrook-storage
 
-`crates/store`: the request history database. Synchronous, no async runtime; depends only on `sendrook-model` (+ `rusqlite` with `default-features = false, features = ["bundled"]`, `serde_json`, `thiserror`). Only `sendrook-engine` uses it (`crates/engine/tests/layering.rs`: `allowed`, `sendrook-store` also in `FORBIDDEN_IN_PURE` with `tokio`). Engine side (what is recorded, masking, API): [engine.md](engine.md#history-recording-masking-api-data-folder).
+`crates/storage`: the request history database. Synchronous, no async runtime; depends only on `sendrook-model` (+ `rusqlite` with `default-features = false, features = ["bundled"]`, `serde_json`, `thiserror`). Only `sendrook-engine` uses it (`crates/engine/tests/layering.rs`: `allowed`, `sendrook-storage` also in `FORBIDDEN_IN_PURE` with `tokio`). Engine side (what is recorded, masking, API): [engine.md](engine.md#history-recording-masking-api-data-folder).
 
 ## Shape
 - `History` (one per process, shared by every workspace): `Mutex<rusqlite::Connection>` + an in-memory `revision` (`AtomicU64`, +1 after every insert/delete/clear/prune that changed rows; starts at 0 each process). Every method blocks: callers run it on the blocking pool.
@@ -54,4 +54,4 @@ One row per recorded run — a monitor's collection run or a load test from the 
 - `history_clear` and the request-history `prune` never touch `run`; run retention is `prune_runs` only, run on each `insert_run`.
 
 ## Verify
-`cargo test -p sendrook-store` (`--test history_store`, run table: `runs::`); layering: `cargo test -p sendrook-engine --test layering`.
+`cargo test -p sendrook-storage` (`--test history_store`, run table: `runs::`); layering: `cargo test -p sendrook-engine --test layering`.

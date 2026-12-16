@@ -5,7 +5,7 @@ use sendrook_model::{
     Diagnostic, RunKind, RunQuery, RunRecord, RunRecordOutcome, RunRecordReport, RunRecordSummary,
     RunSource,
 };
-use sendrook_store::{NewRun, RUN_KEEP_DAYS, RUN_KEEP_PER_GROUP, SCHEMA_VERSION, StoreError};
+use sendrook_storage::{NewRun, RUN_KEEP_DAYS, RUN_KEEP_PER_GROUP, SCHEMA_VERSION, StoreError};
 
 use super::*;
 

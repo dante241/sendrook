@@ -18,7 +18,7 @@ sendrook-import = { path = "crates/import", version = "0.1.0" }
 sendrook-i18n = { path = "crates/i18n", version = "0.1.0" }
 sendrook-template = { path = "crates/template", version = "0.1.0" }
 sendrook-auth = { path = "crates/auth", version = "0.1.0" }
-sendrook-store = { path = "crates/store", version = "0.1.0" }
+sendrook-storage = { path = "crates/storage", version = "0.1.0" }
 sendrook-script = { path = "crates/script", version = "0.1.0" }
 sendrook-grpc = { path = "crates/grpc", version = "0.1.0" }
 sendrook-mcp = { path = "crates/mcp", version = "0.1.0" }

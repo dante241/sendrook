@@ -24,7 +24,7 @@ use sendrook_model::{
     NodeKind, RawLang, Request, RequestEdit, ResponseRef, ResponseSource, ResponseView,
     SendContext, TextMode, TransformView, TreeNode, Workspace,
 };
-use sendrook_store::{History, NewEntry};
+use sendrook_storage::{History, NewEntry};
 use tempfile::TempDir;
 
 const TOKEN: &str = "s3cr3t-abc123";

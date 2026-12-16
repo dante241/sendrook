@@ -1,4 +1,4 @@
-//! AC-01.a–c: `sendrook-store` sits under the engine only, checked from the outside
+//! AC-01.a–c: `sendrook-storage` sits under the engine only, checked from the outside
 //! through `cargo metadata` and the manifests; `cargo deny check licenses bans` passes.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -75,7 +75,7 @@ fn id_of(names: &BTreeMap<String, String>, name: &str) -> String {
 #[test]
 fn ac01_a_store_depends_on_model_only_and_never_on_tokio() {
     let (names, deps) = graph();
-    let store = id_of(&names, "sendrook-store");
+    let store = id_of(&names, "sendrook-storage");
     let direct: BTreeSet<&str> = deps[&store]
         .iter()
         .map(|d| names[d].as_str())
@@ -97,7 +97,7 @@ fn ac01_a_store_depends_on_model_only_and_never_on_tokio() {
 #[test]
 fn ac01_b_only_the_engine_depends_on_store() {
     let (names, deps) = graph();
-    let store = id_of(&names, "sendrook-store");
+    let store = id_of(&names, "sendrook-storage");
     let dependents: BTreeSet<&str> = deps
         .iter()
         .filter(|(_, d)| d.contains(&store))
@@ -128,12 +128,13 @@ fn ac01_c_rusqlite_is_a_bundled_workspace_dependency() {
     assert!(compact.contains("default-features=false"), "{line}");
     assert!(compact.contains("\"bundled\""), "{line}");
 
-    let store = std::fs::read_to_string(workspace_root().join("crates/store/Cargo.toml")).unwrap();
+    let store =
+        std::fs::read_to_string(workspace_root().join("crates/storage/Cargo.toml")).unwrap();
     let own = section(&store, "[dependencies]");
     let line = own
         .lines()
         .find(|l| l.trim_start().starts_with("rusqlite"))
-        .expect("rusqlite in sendrook-store [dependencies]");
+        .expect("rusqlite in sendrook-storage [dependencies]");
     let compact = line.replace(' ', "");
     assert!(
         compact.contains("rusqlite.workspace=true") || compact.contains("workspace=true"),

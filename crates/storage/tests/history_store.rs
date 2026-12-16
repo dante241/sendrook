@@ -9,7 +9,7 @@ use sendrook_model::{
     HistoryQuery, HistoryResponse, HistorySettings, HttpVersion, Id, Request, SentHeader,
     SentRequest, Size,
 };
-use sendrook_store::{History, NewEntry, SCHEMA_VERSION, StoredBody};
+use sendrook_storage::{History, NewEntry, SCHEMA_VERSION, StoredBody};
 
 #[path = "history_store/runs.rs"]
 mod runs;

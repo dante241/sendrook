@@ -1,6 +1,6 @@
 # Flow: monitors (scheduled collection runs)
 
-A monitor is a collection run on a schedule while the app is open: `Monitor { id, workspace_id, root, name, target, target_path, environment, schedule, notify, enabled, mute_until_ms }` saved in user settings (`UserSettings.monitors`). One loop in the app (`app/src-tauri/src/monitors.rs`, `Scheduler` on `AppState.monitors`) runs the monitors of **every** workspace, whether a window shows that workspace or not. Each run goes through the same `Engine::run_collection` as the Runner ([run-collection.md](run-collection.md)), is recorded in the run history (store `run` table, [../modules/store.md](../modules/store.md#run-history-runsrs)) and, when it fails, alerts. Types: [../modules/model.md](../modules/model.md#monitors--run-history-monitorrs). Engine side: [../modules/engine.md](../modules/engine.md#saved-load-tests-monitors-run-history). Shell side: [../modules/app.md](../modules/app.md#monitor-scheduler-monitorsrs). UI: [../modules/ui.md](../modules/ui.md#load-test-window).
+A monitor is a collection run on a schedule while the app is open: `Monitor { id, workspace_id, root, name, target, target_path, environment, schedule, notify, enabled, mute_until_ms }` saved in user settings (`UserSettings.monitors`). One loop in the app (`app/src-tauri/src/monitors.rs`, `Scheduler` on `AppState.monitors`) runs the monitors of **every** workspace, whether a window shows that workspace or not. Each run goes through the same `Engine::run_collection` as the Runner ([run-collection.md](run-collection.md)), is recorded in the run history (store `run` table, [../modules/storage.md](../modules/storage.md#run-history-runsrs)) and, when it fails, alerts. Types: [../modules/model.md](../modules/model.md#monitors--run-history-monitorrs). Engine side: [../modules/engine.md](../modules/engine.md#saved-load-tests-monitors-run-history). Shell side: [../modules/app.md](../modules/app.md#monitor-scheduler-monitorsrs). UI: [../modules/ui.md](../modules/ui.md#load-test-window).
 
 ```mermaid
 sequenceDiagram
@@ -66,7 +66,7 @@ sequenceDiagram
 
 ## Verify
 - Engine: `cargo test -p sendrook-engine --test runner -- schedule:: saved:: monitor_run:: run_history:: monitor_codes::`.
-- Store: `cargo test -p sendrook-store --test history_store runs::`.
+- Store: `cargo test -p sendrook-storage --test history_store runs::`.
 - App: `cargo test -p sendrook-app --test run_ipc monitors::` (`commands`, `scheduler`, `alert`, `fresh`); acceptance `cargo test -p sendrook-app --features acceptance --test acceptance_m5a m6b::`.
 - UI: `pnpm -C app/ui test src/lib/monitor-alerts src/lib/stores/monitors src/lib/components/monitors` and `pnpm -C app/ui test:acceptance tests/acceptance/m6b`.
 - By hand: an OS notification while the app is in the background, and a monitor firing after the machine wakes.

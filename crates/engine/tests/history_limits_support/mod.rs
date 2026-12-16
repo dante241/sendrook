@@ -21,7 +21,7 @@ use sendrook_model::{
     HistorySettings, HistoryStats, HistorySummary, Id, Item, RawLang, Request, ResponseView,
     SendContext, Workspace,
 };
-use sendrook_store::{History, NewEntry, StoreError, StoredBody};
+use sendrook_storage::{History, NewEntry, StoreError, StoredBody};
 use tempfile::TempDir;
 use tokio::sync::Notify;
 

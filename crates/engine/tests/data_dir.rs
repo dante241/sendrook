@@ -17,7 +17,7 @@ use sendrook_engine::{
     WorkspaceRegistry,
 };
 use sendrook_model::{CookieRow, Diagnostic, Id, RequestEdit, SecretScope};
-use sendrook_store::History;
+use sendrook_storage::History;
 use tempfile::TempDir;
 
 /// Fails the steps `fail` picks; every other step passes.

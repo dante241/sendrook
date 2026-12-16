@@ -22,7 +22,7 @@ graph TD
     WS[sendrook-workspace<br/>file YAML, watcher]
     HTTP[sendrook-http<br/>hyper + rustls, cookie jar, proxy/PAC]
     SCR[sendrook-script<br/>rquickjs sandbox]
-    STORE[sendrook-store<br/>SQLite]
+    STORE[sendrook-storage<br/>SQLite]
     GIT[sendrook-git<br/>gix đọc + git CLI ghi, sync]
   end
   UI[app/ui Svelte 5] -- IPC typed --> APP
@@ -33,7 +33,7 @@ graph TD
   HTTP --> AUTH
 ```
 
-- M3B (M3B-CONTEXT D1): `sendrook-auth` là crate **thuần** (không IO/async; giờ, nonce, entropy là tham số), không phải infra như bản đầu. `sendrook-http` phụ thuộc nó để tính Digest/SigV4 mỗi hop (`ResolvedRequest.auth: WireAuth`) — vẫn chỉ đi xuống (AR-01). Token OAuth2 do engine lấy qua `sendrook_http::send`. Cookie jar (`sendrook_http::CookieJar`) nằm trong http, file jar do engine lưu ở app-data (chưa có `sendrook-store`); secret store (keychain/age) nằm ở engine (`secrets.rs`), xem AR-80.
+- M3B (M3B-CONTEXT D1): `sendrook-auth` là crate **thuần** (không IO/async; giờ, nonce, entropy là tham số), không phải infra như bản đầu. `sendrook-http` phụ thuộc nó để tính Digest/SigV4 mỗi hop (`ResolvedRequest.auth: WireAuth`) — vẫn chỉ đi xuống (AR-01). Token OAuth2 do engine lấy qua `sendrook_http::send`. Cookie jar (`sendrook_http::CookieJar`) nằm trong http, file jar do engine lưu ở app-data (chưa có `sendrook-storage`); secret store (keychain/age) nằm ở engine (`secrets.rs`), xem AR-80.
 
 ## 2. Luật phân lớp + phụ thuộc
 
@@ -64,7 +64,7 @@ Một hàng mỗi package của workspace; cột 3 là dependency `sendrook-*` t
 | sendrook-i18n | L1 | sendrook-model |
 | sendrook-soap | L1 | sendrook-model |
 | sendrook-http | L2 | sendrook-model, sendrook-auth |
-| sendrook-store | L2 | sendrook-model |
+| sendrook-storage | L2 | sendrook-model |
 | sendrook-workspace | L2 | sendrook-model |
 | sendrook-script | L2 | sendrook-model |
 | sendrook-git | L2 | sendrook-model |
@@ -72,7 +72,7 @@ Một hàng mỗi package của workspace; cột 3 là dependency `sendrook-*` t
 | sendrook-process | L2 | — |
 | sendrook-grpc | L3 | sendrook-model, sendrook-http |
 | sendrook-mcp | L3 | sendrook-model, sendrook-http |
-| sendrook-engine | L4 | sendrook-model, sendrook-workspace, sendrook-http, sendrook-import, sendrook-i18n, sendrook-template, sendrook-auth, sendrook-store, sendrook-script, sendrook-grpc, sendrook-mcp, sendrook-soap, sendrook-spec, sendrook-git, sendrook-plugin, sendrook-process |
+| sendrook-engine | L4 | sendrook-model, sendrook-workspace, sendrook-http, sendrook-import, sendrook-i18n, sendrook-template, sendrook-auth, sendrook-storage, sendrook-script, sendrook-grpc, sendrook-mcp, sendrook-soap, sendrook-spec, sendrook-git, sendrook-plugin, sendrook-process |
 | sendrook-platform | L6a | sendrook-model, sendrook-process |
 | sendrook-cli | L6b | sendrook-engine, sendrook-model |
 | sendrook-app | L6b | sendrook-engine, sendrook-model, sendrook-platform |

@@ -16,7 +16,7 @@ const LAYERS: &[(&str, &str)] = &[
     ("sendrook-i18n", "L1"),
     ("sendrook-soap", "L1"),
     ("sendrook-http", "L2"),
-    ("sendrook-store", "L2"),
+    ("sendrook-storage", "L2"),
     ("sendrook-workspace", "L2"),
     ("sendrook-script", "L2"),
     ("sendrook-git", "L2"),
@@ -35,7 +35,7 @@ const TABLE_HEADING: &str = "## Crate → được phép phụ thuộc";
 const TABLE_HEADER: &str = "| Crate | Lớp | Được phép phụ thuộc |";
 
 /// Crates no L3 protocol crate may depend on, besides the other L3 crates.
-const FORBIDDEN_FOR_L3: &[&str] = &["sendrook-engine", "sendrook-storage", "sendrook-store"];
+const FORBIDDEN_FOR_L3: &[&str] = &["sendrook-engine", "sendrook-storage"];
 
 fn rank(layer: &str) -> u8 {
     match layer {

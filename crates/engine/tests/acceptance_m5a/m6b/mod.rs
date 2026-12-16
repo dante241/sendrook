@@ -1,6 +1,6 @@
 //! Automation acceptance of the engine, black-box through the public API: the monitor and
 //! run history model, `schedule`, `load::spec_config`, the run table of
-//! `sendrook_store::History`, saved load tests and monitors, `Engine::run_monitor` /
+//! `sendrook_storage::History`, saved load tests and monitors, `Engine::run_monitor` /
 //! `record_load_run` / `run_history_*` / `target_label`, and the new codes. Fixture
 //! (`support.rs`): the load suite's recording server and the `ops-api` workspace of the
 //! "Fixture chung" in temp folders.
