@@ -50,10 +50,12 @@ sheets, the workspace popover, history, settings-data (Settings on its Data sect
 Runner window, English and Vietnamese), settings-privacy (Settings on its Privacy section with the trusted workspaces), loadtest (the
 LoadTest window with a finished run, English and Vietnamese), monitor-sheet (the New Monitor sheet over it), git (the Git
 window on its merge conflict, English and Vietnamese), git-diff (the Git window on a file's diff), git-branch (the New
-Branch sheet over the Git window, English and Vietnamese), extensions (the Extensions window on its theme in use,
+Branch sheet over the Git window, English and Vietnamese), extensions (the Extensions window on the Cognito Auth plugin,
 English and Vietnamese), extensions-preview (the theme preview sheet of a file that replaces an installed theme,
-with two warnings, English and Vietnamese) and extensions-template (the Extensions window on a request template,
-English and Vietnamese). Plain Node (22 or
+with two warnings, English and Vietnamese), extensions-template (the Extensions window on a request template,
+English and Vietnamese), extensions-no-plugins (the Extensions window with no plugin installed, English and
+Vietnamese) and auth-plugin-missing (the auth editor on a plugin auth type that is not installed, English and
+Vietnamese). Plain Node (22 or
 later), no dependency; headless Chrome as in `capture.js`.
 
 ```sh
@@ -166,15 +168,17 @@ built (clone is out of scope), masked `phase: "D48"`. The shortcut sheet's Open 
 pushes down, is masked `phase: "D41"`, and the sheet's footer region moves down with it.
 
 The `extensions-light` and `extensions-dark` pairs (refs `Extensions`, `ExtensionsDark`, `render-refs.sh Extensions
-ExtensionsDark`) score the `extensions` fixture screen: Sendrook Default (in use, selected) and Nord, the `Shop`
-templates Paginated GET and Tenant headers, and the Themes gallery. `ExtensionsDark` is a variant
-(`Extensions.dc.html` with `dark=true`) with no export, so the sanity table has no row for it. The mockup draws
-the Plugins section above Themes and the Cognito Auth plugin detail above the gallery, so the three regions
-(sidebar themes + templates, sidebar foot, themes gallery) have ref boxes 124 px and 456 px lower than their app
-boxes. Everything else is `exempt` with `phase: "M11B"` (plugins): on the ref side the traffic-light strip with
-the Plugins section and the plugin toolbar and detail; on the app side the traffic-light strip, the sidebar space
-the Plugins section takes in the mockup, the theme toolbar and the content below the gallery. Masks: the native
-chrome and the D65 selected theme row.
+ExtensionsDark`) score the `extensions` fixture screen in the artboard's Cognito state: the plugins Cognito Auth
+(new, selected), Faker Functions and Thunder Importer (off), the themes Sendrook Default (in use) and Nord, the
+`Shop` templates Paginated GET and Tenant headers, and on the right the Cognito Auth detail above the Themes
+gallery. `ExtensionsDark` is a variant (`Extensions.dc.html` with `dark=true`) with no export, so the sanity
+table has no row for it. The window follows the artboard (M11B), so its four regions (sidebar plugins + themes +
+templates, plugin detail, themes gallery, sidebar foot), measured on the mockup DOM, have the same app and ref
+boxes and tile the window with no exempt area. Masks: the native chrome and the D65 selected Cognito Auth row.
+The `auth-types-light` pair has no plugin mask left: the `auth-types` fixture enables Cognito Auth, so the Type
+menu offers Amazon Cognito (Plugin). The responsive-only screens `extensions-no-plugins` (an empty plugin
+catalog) and `auth-plugin-missing` (a request whose auth plugin is not installed, with its banner) have no
+artboard and no pair.
 
 Sanity, original export vs ref over the whole artboard (text rendering differs, layout does not):
 

@@ -1,6 +1,7 @@
 // The main window on the Auth tab of `Post JSON`: its own OAuth 2.0 with the authorization code
 // grant and `{{…}}` references, a valid access token in the token card, and the sent response on
-// its Timeline.
+// its Timeline. The plugin Cognito Auth is enabled, so the Type menu also offers its Amazon Cognito type.
+import { cognitoEnabledPlugins } from '../fixture-data';
 import { focusUrl, openMainWindow } from '../main-window';
 import type { FixtureScreenModule } from '../fixture';
 
@@ -12,6 +13,7 @@ export default {
   async setup(ctx) {
     ctx.mockIpc({
       auth_oauth2_token_get: () => ({ token_type: 'Bearer', scope: 'openid profile orders:read', expires_at: soon(), has_refresh: true }),
+      plugin_list: cognitoEnabledPlugins,
     });
     // The AuthTypes artboard shows the URL as `{{baseUrl}}/post`, with no query, in the focused field.
     const post = ctx.data.requests[ctx.data.ids.postJson];

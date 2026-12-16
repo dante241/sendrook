@@ -90,17 +90,19 @@
     display: flex;
     flex-direction: column;
     gap: var(--s4);
-    padding: var(--s3) var(--s6) var(--s6);
+    padding: var(--s5) var(--s6);
   }
-  /* The cards keep a readable line length on a wide window; the gallery under them takes the width. */
+  /* The cards keep a readable line length on a wide window (the artboard's 760 px column less its padding);
+     the gallery under them takes the width. */
   .cards {
     display: flex;
     flex-direction: column;
     gap: var(--s4);
-    max-inline-size: calc(var(--s1) * 180);
+    max-inline-size: calc(var(--s1) * 178);
   }
   .desc {
     margin: 0;
+    line-height: var(--lh-code);
     overflow-wrap: anywhere;
   }
   .warnings {

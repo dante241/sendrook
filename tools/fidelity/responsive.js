@@ -98,6 +98,10 @@ export const SCREENS = [
   { id: 'extensions-preview-vi', screen: 'extensions-preview', theme: 'light', lang: 'vi' },
   { id: 'extensions-template', screen: 'extensions-template', theme: 'light', lang: 'en' },
   { id: 'extensions-template-vi', screen: 'extensions-template', theme: 'light', lang: 'vi' },
+  { id: 'extensions-no-plugins', screen: 'extensions-no-plugins', theme: 'light', lang: 'en' },
+  { id: 'extensions-no-plugins-vi', screen: 'extensions-no-plugins', theme: 'light', lang: 'vi' },
+  { id: 'auth-plugin-missing', screen: 'auth-plugin-missing', theme: 'light', lang: 'en' },
+  { id: 'auth-plugin-missing-vi', screen: 'auth-plugin-missing', theme: 'light', lang: 'vi' },
 ];
 export const SIZES = [
   [1024, 700],

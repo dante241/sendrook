@@ -32,6 +32,11 @@ import type {
   McpEntry_Serialize,
   McpServerInfo_Serialize,
   PluginCatalog_Serialize,
+  PluginField_Serialize,
+  PluginInfo_Serialize,
+  PluginPermissions_Serialize,
+  PluginProvides_Serialize,
+  PluginStatus,
   Request_Serialize,
   ResponseView_Serialize,
   SessionMessage_Serialize,
@@ -1404,10 +1409,125 @@ const NORD_THEME: ThemeInfo_Serialize = {
   swatch: { side: '#3b4252', main: '#2e3440' },
 };
 
+const NO_GRANTS = { network: false, variables: false, secrets: false };
+
+/** An installed plugin `<id>.wasm` from `~/Downloads`, with `status`, its own grants and what it asks for. */
+function installedPlugin(
+  manifest: { id: string; name: string; version: string; description: string; provides: PluginProvides_Serialize; permissions: PluginPermissions_Serialize },
+  status: PluginStatus,
+  grants: PluginInfo_Serialize['requested'],
+  requested: PluginInfo_Serialize['requested'],
+): PluginInfo_Serialize {
+  const file = `${manifest.id}.wasm`;
+  return {
+    installed: {
+      id: manifest.id,
+      version: manifest.version,
+      sha256: '0'.repeat(64),
+      status,
+      grants,
+      source: `/Users/demo/Downloads/${file}`,
+      installed_unix_ms: Date.UTC(2026, 10, 2, 9, 30),
+    },
+    manifest: { schema: 'sendrook.plugin/1', abi: 1, ...manifest },
+    file,
+    source_display: `~/Downloads/${file}`,
+    requested,
+    theme_ids: [],
+  };
+}
+
+const COGNITO_FIELDS: PluginField_Serialize[] = [
+  { key: 'client_id', label: 'Client ID', secret: false },
+  { key: 'client_secret', label: 'Client secret', secret: true },
+  { key: 'user_pool', label: 'User pool', secret: false, placeholder: 'eu-west-1_AbC123' },
+];
+
+/** Cognito Auth as the Extensions artboard shows it; `status` `new` there, `enabled` where its auth type is offered. */
+function cognitoPlugin(status: PluginStatus): PluginInfo_Serialize {
+  const all = { network: true, variables: true, secrets: true };
+  return installedPlugin(
+    {
+      id: 'cognito-auth',
+      name: 'Cognito Auth',
+      version: '1.2.0',
+      description: 'Adds an auth type that signs in to Amazon Cognito user pools and refreshes the ID token before each request.',
+      provides: { auth: [{ type: 'cognito', label: 'Amazon Cognito', fields: COGNITO_FIELDS }] },
+      permissions: {
+        network: { hosts: ['*.amazoncognito.com', 'cognito-idp.*.amazonaws.com'] },
+        variables: { prefix: 'cognito' },
+        secrets: { reason: 'Not needed for sign-in with client credentials' },
+      },
+    },
+    status,
+    status === 'new' ? NO_GRANTS : { ...all, secrets: false },
+    all,
+  );
+}
+
+/** The plugin catalog: `plugins` in order, the auth types and functions of the enabled ones, the engine limits. */
+export function pluginCatalog(plugins: PluginInfo_Serialize[]): PluginCatalog_Serialize {
+  const enabled = plugins.filter((p) => p.installed.status === 'enabled');
+  return {
+    plugins,
+    auth_types: enabled.flatMap((p) =>
+      (p.manifest.provides.auth ?? []).map((a) => ({
+        plugin: p.installed.id,
+        plugin_name: p.manifest.name,
+        auth_type: a.type,
+        label: a.label,
+        fields: a.fields,
+      })),
+    ),
+    functions: enabled.flatMap((p) => p.manifest.provides.functions ?? []).sort(),
+    limits: { timeout_ms: 5000, memory_bytes: 67108864 },
+    warnings: [],
+  };
+}
+
+/** The Extensions artboard's plugins: Cognito Auth (new), Faker Functions (enabled), Thunder Importer (disabled). */
+export function extensionsPlugins(): PluginCatalog_Serialize {
+  return pluginCatalog([
+    cognitoPlugin('new'),
+    installedPlugin(
+      {
+        id: 'faker',
+        name: 'Faker Functions',
+        version: '0.4.1',
+        description: 'Template functions that make up names and email addresses.',
+        provides: { functions: ['faker.name', 'faker.email'] },
+        permissions: {},
+      },
+      'enabled',
+      NO_GRANTS,
+      NO_GRANTS,
+    ),
+    installedPlugin(
+      {
+        id: 'thunder',
+        name: 'Thunder Importer',
+        version: '1.0.3',
+        description: 'Imports Thunder Client collections.',
+        provides: { importers: [{ label: 'Thunder Client', extensions: ['.json'] }] },
+        permissions: {},
+      },
+      'disabled',
+      NO_GRANTS,
+      NO_GRANTS,
+    ),
+  ]);
+}
+
+/** The catalog with Cognito Auth enabled, so the auth editor offers its Amazon Cognito type. */
+export function cognitoEnabledPlugins(): PluginCatalog_Serialize {
+  return pluginCatalog([cognitoPlugin('enabled')]);
+}
+
 /**
- * The Extensions window's templates for the Extensions artboard: the workspace `Shop` with the request
- * template `Paginated GET` and the snippet `Tenant headers` (two headers), with the content each one
- * reads. The themes are the shared Sendrook Default (in use) and Nord of `fixtureIpc`.
+ * The Extensions window's data for the Extensions artboard: the plugins Cognito Auth, Faker Functions
+ * and Thunder Importer, and the workspace `Shop` with the request template `Paginated GET` and the snippet
+ * `Tenant headers` (two headers), with the content each one reads. The themes are the shared Sendrook
+ * Default (in use) and Nord of `fixtureIpc`.
  */
 export function extensionsHandlers(): FixtureHandlers {
   const list: TemplateList_Serialize = {
@@ -1455,6 +1575,7 @@ export function extensionsHandlers(): FixtureHandlers {
     },
   };
   return {
+    plugin_list: extensionsPlugins,
     template_list: () => list,
     template_read: ({ path }: { path: string }) => {
       const c = content[path];

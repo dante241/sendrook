@@ -79,11 +79,14 @@ const SCREENS: [string, string][] = [
   ['git', 'git-window'],
   ['git-diff', 'git-window'],
   ['git-branch', 'prompt-dialog'],
-  // The Extensions window: the theme in use with its Themes gallery, the workspace's templates; the preview
-  // sheet of a theme file that replaces an installed theme; a request template opened from the URL.
-  ['extensions', 'ext-gallery'],
+  // The Extensions window: the Cognito Auth plugin with its permission card; the preview sheet of a theme file
+  // that replaces an installed theme; a request template opened from the URL; no plugin installed, on the theme
+  // in use with its Themes gallery. The auth editor of a request whose plugin is not installed, on its banner.
+  ['extensions', 'ext-plugin-permissions'],
   ['extensions-preview', 'ext-preview-sheet'],
   ['extensions-template', 'ext-template-preview'],
+  ['extensions-no-plugins', 'ext-gallery'],
+  ['auth-plugin-missing', 'auth-plugin-banner'],
 ];
 
 const html = () => document.documentElement;

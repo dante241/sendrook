@@ -5527,14 +5527,6 @@
     "phase": "M12"
    },
    {
-    "x": 588,
-    "y": 512,
-    "w": 236,
-    "h": 28,
-    "reason": "\"Amazon Cognito · Plugin\" auth type",
-    "phase": "M11B"
-   },
-   {
     "x": 577,
     "y": 231,
     "w": 266,
@@ -58729,7 +58721,7 @@
   "theme": "light",
   "lang": "en",
   "artboard": "tools/fidelity/refs/Extensions.png",
-  "note": "reference rendered from source (Extensions.dc.html, its data-props defaults, headless Chrome DSF 1, SF present); original PNG vs this render 98.08 % / SSIM 0.958; window box found by find_frame (the desk and the menu bar lie outside it); regions measured on the mockup DOM and the fixture DOM: the mockup lists Plugins above Themes, so the sidebar sections sit 124 px lower there, and shows the Cognito Auth plugin detail above its Themes gallery, so the gallery sits 456 px lower there (aligned on the swatches)",
+  "note": "reference rendered from source (Extensions.dc.html, its data-props defaults, headless Chrome DSF 1, SF present); original PNG vs this render 98.08 % / SSIM 0.958; window box found by find_frame (the desk and the menu bar lie outside it); regions measured on the mockup DOM and the fixture DOM (Cognito Auth selected): the window follows the artboard, so the four regions have the same app and ref boxes and tile the window with no exempt area",
   "masks": [
    {
     "x": 14,
@@ -58805,29 +58797,61 @@
    },
    {
     "x": 10,
-    "y": 198,
+    "y": 74,
     "w": 220,
     "h": 30,
-    "reason": "D65 one selected style (accent tint, accent text, semibold) on the selected Sendrook Default row, with the selection ring of the contrast rule (the mockup selects the Cognito Auth plugin row instead; mockup box)",
+    "reason": "D65 one selected style (accent tint, accent text, semibold) on the selected Cognito Auth plugin row, with the selection ring of the contrast rule (the mockup fills it with solid accent and white text)",
     "phase": "D65"
    }
   ],
   "regions": [
    {
-    "name": "sidebar themes + templates",
+    "name": "sidebar plugins + themes + templates",
     "app": [
      0,
-     40,
+     0,
      241,
-     660
+     824
     ],
     "ref": [
      0,
-     164,
+     0,
      241,
-     660
+     824
     ],
-    "reason": "the Themes section (Sendrook Default, Nord) and the Templates section (Paginated GET request, Tenant headers snippet), with the empty sidebar below them"
+    "reason": "the traffic-light strip, the Plugins section (Cognito Auth new, Faker Functions, Thunder Importer off), the Themes section (Sendrook Default, Nord) and the Templates section (Paginated GET request, Tenant headers snippet), with the empty sidebar below them"
+   },
+   {
+    "name": "plugin detail",
+    "app": [
+     241,
+     0,
+     1175,
+     500
+    ],
+    "ref": [
+     241,
+     0,
+     1175,
+     500
+    ],
+    "reason": "the Cognito Auth toolbar (Plugin · WASM · 1.2.0 · cognito-auth.wasm, Remove, enable switch), its description, its permission request box and its Provides / Limits / Source box"
+   },
+   {
+    "name": "themes gallery",
+    "app": [
+     241,
+     500,
+     1175,
+     354
+    ],
+    "ref": [
+     241,
+     500,
+     1175,
+     354
+    ],
+    "reason": "the Themes heading and the gallery (Sendrook Default in use, Nord, Import Theme…), with the empty content below it"
    },
    {
     "name": "sidebar foot",
@@ -58844,83 +58868,6 @@
      30
     ],
     "reason": "the sidebar foot bar with Install from File…"
-   },
-   {
-    "name": "themes gallery",
-    "app": [
-     241,
-     44,
-     1175,
-     354
-    ],
-    "ref": [
-     241,
-     500,
-     1175,
-     354
-    ],
-    "reason": "the Themes heading and the gallery (Sendrook Default in use, Nord, Import Theme…), with the empty content below it"
-   }
-  ],
-  "exempt": [
-   {
-    "name": "plugins section",
-    "phase": "M11B",
-    "ref": [
-     [
-      0,
-      0,
-      241,
-      164
-     ]
-    ],
-    "app": [
-     [
-      0,
-      0,
-      241,
-      40
-     ],
-     [
-      0,
-      700,
-      241,
-      124
-     ]
-    ],
-    "reason": "the mockup's traffic-light strip and Plugins section (Cognito Auth, Faker Functions, Thunder Importer), plugins come in M11B; in the app the Themes section starts under the traffic-light strip, so the strip and the 124 px of sidebar the Plugins section takes in the mockup have no counterpart"
-   },
-   {
-    "name": "plugin detail",
-    "phase": "M11B",
-    "ref": [
-     [
-      241,
-      0,
-      1175,
-      500
-     ]
-    ],
-    "reason": "the Cognito Auth plugin toolbar (Remove, enable switch), its permission request box and its Provides / Limits / Source box, plugins come in M11B"
-   },
-   {
-    "name": "theme toolbar",
-    "phase": "M11B",
-    "app": [
-     [
-      241,
-      0,
-      1175,
-      44
-     ],
-     [
-      241,
-      398,
-      1175,
-      456
-     ]
-    ],
-    "reason": "the selected theme's toolbar (Sendrook Default, Theme · Light and Dark · Built-in, Export…, In Use) and the content below the gallery, where the mockup shows the plugin detail of M11B instead"
    }
   ]
  },
@@ -58930,7 +58877,7 @@
   "theme": "dark",
   "lang": "en",
   "artboard": "tools/fidelity/refs/ExtensionsDark.png",
-  "note": "reference rendered from source (Extensions.dc.html with dark=true, a VARIANTS entry of render-refs.sh, headless Chrome DSF 1, SF present); window box found by find_frame (the desk and the menu bar lie outside it); regions measured on the mockup DOM and the fixture DOM: the mockup lists Plugins above Themes, so the sidebar sections sit 124 px lower there, and shows the Cognito Auth plugin detail above its Themes gallery, so the gallery sits 456 px lower there (aligned on the swatches)",
+  "note": "reference rendered from source (Extensions.dc.html with dark=true, a VARIANTS entry of render-refs.sh, headless Chrome DSF 1, SF present); window box found by find_frame (the desk and the menu bar lie outside it); regions measured on the mockup DOM and the fixture DOM (Cognito Auth selected): the window follows the artboard, so the four regions have the same app and ref boxes and tile the window with no exempt area",
   "masks": [
    {
     "x": 14,
@@ -59006,29 +58953,61 @@
    },
    {
     "x": 10,
-    "y": 198,
+    "y": 74,
     "w": 220,
     "h": 30,
-    "reason": "D65 one selected style (accent tint, accent text, semibold) on the selected Sendrook Default row, with the selection ring of the contrast rule (the mockup selects the Cognito Auth plugin row instead; mockup box)",
+    "reason": "D65 one selected style (accent tint, accent text, semibold) on the selected Cognito Auth plugin row, with the selection ring of the contrast rule (the mockup fills it with solid accent and white text)",
     "phase": "D65"
    }
   ],
   "regions": [
    {
-    "name": "sidebar themes + templates",
+    "name": "sidebar plugins + themes + templates",
     "app": [
      0,
-     40,
+     0,
      241,
-     660
+     824
     ],
     "ref": [
      0,
-     164,
+     0,
      241,
-     660
+     824
     ],
-    "reason": "the Themes section (Sendrook Default, Nord) and the Templates section (Paginated GET request, Tenant headers snippet), with the empty sidebar below them"
+    "reason": "the traffic-light strip, the Plugins section (Cognito Auth new, Faker Functions, Thunder Importer off), the Themes section (Sendrook Default, Nord) and the Templates section (Paginated GET request, Tenant headers snippet), with the empty sidebar below them"
+   },
+   {
+    "name": "plugin detail",
+    "app": [
+     241,
+     0,
+     1175,
+     500
+    ],
+    "ref": [
+     241,
+     0,
+     1175,
+     500
+    ],
+    "reason": "the Cognito Auth toolbar (Plugin · WASM · 1.2.0 · cognito-auth.wasm, Remove, enable switch), its description, its permission request box and its Provides / Limits / Source box"
+   },
+   {
+    "name": "themes gallery",
+    "app": [
+     241,
+     500,
+     1175,
+     354
+    ],
+    "ref": [
+     241,
+     500,
+     1175,
+     354
+    ],
+    "reason": "the Themes heading and the gallery (Sendrook Default in use, Nord, Import Theme…), with the empty content below it"
    },
    {
     "name": "sidebar foot",
@@ -59045,83 +59024,6 @@
      30
     ],
     "reason": "the sidebar foot bar with Install from File…"
-   },
-   {
-    "name": "themes gallery",
-    "app": [
-     241,
-     44,
-     1175,
-     354
-    ],
-    "ref": [
-     241,
-     500,
-     1175,
-     354
-    ],
-    "reason": "the Themes heading and the gallery (Sendrook Default in use, Nord, Import Theme…), with the empty content below it"
-   }
-  ],
-  "exempt": [
-   {
-    "name": "plugins section",
-    "phase": "M11B",
-    "ref": [
-     [
-      0,
-      0,
-      241,
-      164
-     ]
-    ],
-    "app": [
-     [
-      0,
-      0,
-      241,
-      40
-     ],
-     [
-      0,
-      700,
-      241,
-      124
-     ]
-    ],
-    "reason": "the mockup's traffic-light strip and Plugins section (Cognito Auth, Faker Functions, Thunder Importer), plugins come in M11B; in the app the Themes section starts under the traffic-light strip, so the strip and the 124 px of sidebar the Plugins section takes in the mockup have no counterpart"
-   },
-   {
-    "name": "plugin detail",
-    "phase": "M11B",
-    "ref": [
-     [
-      241,
-      0,
-      1175,
-      500
-     ]
-    ],
-    "reason": "the Cognito Auth plugin toolbar (Remove, enable switch), its permission request box and its Provides / Limits / Source box, plugins come in M11B"
-   },
-   {
-    "name": "theme toolbar",
-    "phase": "M11B",
-    "app": [
-     [
-      241,
-      0,
-      1175,
-      44
-     ],
-     [
-      241,
-      398,
-      1175,
-      456
-     ]
-    ],
-    "reason": "the selected theme's toolbar (Sendrook Default, Theme · Light and Dark · Built-in, Export…, In Use) and the content below the gallery, where the mockup shows the plugin detail of M11B instead"
    }
   ]
  }

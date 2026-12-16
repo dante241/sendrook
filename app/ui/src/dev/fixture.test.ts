@@ -6,9 +6,10 @@
 // responsive entries, sample data and fake IPC, and no `phase: "M8B"` mask left (AC-26.b–d); the API Design
 // screens with their fidelity pairs, the exempt mock areas, no M9 phase mask and their responsive entries
 // (AC-32.c, AC-33.a); the Git screens with their fidelity pairs, the Git window state of the artboard, the
-// main window's Git status, no M10 phase mask and their responsive entries (AC-28); the Extensions screen with
-// the artboard's themes and templates, its fidelity pairs scored on three regions with the plugin areas exempt,
-// the Cognito auth-type mask deferred to the plugins phase and its responsive entries (AC-29).
+// main window's Git status, no M10 phase mask and their responsive entries (AC-28); the Extensions screen in the
+// artboard's Cognito state, its fidelity pairs scored on four regions with nothing exempt, the auth-types screen
+// offering the Cognito plugin type with no M11 phase mask left, and the responsive entries of the Extensions and
+// plugin screens (AC-36).
 
 import { cleanup, waitFor } from '@testing-library/svelte';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -111,9 +112,11 @@ const TABLE: [string, string][] = [
   ['git', 'git-window'],
   ['git-diff', 'git-window'],
   ['git-branch', 'prompt-dialog'],
-  ['extensions', 'ext-gallery'],
+  ['extensions', 'ext-plugin-permissions'],
   ['extensions-preview', 'ext-preview-sheet'],
   ['extensions-template', 'ext-template-preview'],
+  ['extensions-no-plugins', 'ext-gallery'],
+  ['auth-plugin-missing', 'auth-plugin-banner'],
 ];
 const TABLE_ROOT = new Map(TABLE);
 /** Screens of the table whose module exists. */
@@ -937,7 +940,7 @@ describe('Extensions screen', () => {
   const all = (id: string) => [...document.querySelectorAll<HTMLElement>(`[data-testid="${id}"]`)];
   const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
-  it('AC-29.b: extensions-light and extensions-dark score three regions; the rest is exempt for plugins or masked', () => {
+  it('AC-36.a: extensions-light and extensions-dark score four aligned regions tiling the window, nothing exempt', () => {
     const got = pairs().filter((p) => p.screen === 'extensions');
     expect(got.map(({ id, theme, artboard }) => ({ id, theme, artboard }))).toEqual([
       { id: 'extensions-light', theme: 'light', artboard: 'tools/fidelity/refs/Extensions.png' },
@@ -945,19 +948,18 @@ describe('Extensions screen', () => {
     ]);
     for (const pair of got) {
       const regions = pair.regions ?? [];
-      expect(regions.map((r) => r.name), pair.id).toEqual(['sidebar themes + templates', 'sidebar foot', 'themes gallery']);
-      for (const r of regions) expect([r.app[2], r.app[3]], `${pair.id} ${r.name}`).toEqual([r.ref[2], r.ref[3]]);
-      const exempt = pair.exempt ?? [];
-      expect(exempt.length, pair.id).toBeGreaterThan(0);
-      for (const e of exempt) {
-        expect(e.phase, `${pair.id} exempt ${e.name}`).toBe('M11B');
-        expect(e.reason, `${pair.id} exempt ${e.name}`).toBeTruthy();
-      }
+      expect(regions.map((r) => r.name).sort(), pair.id).toEqual(
+        ['plugin detail', 'sidebar foot', 'sidebar plugins + themes + templates', 'themes gallery'],
+      );
+      for (const r of regions) expect(r.app, `${pair.id} ${r.name}`).toEqual(r.ref);
+      expect(pair.exempt, pair.id).toBeUndefined();
       expect(pair.masks.filter((m) => m.phase !== 'native' && m.phase !== 'D65'), pair.id).toEqual([]);
       expect(pair.masks.filter((m) => m.phase === 'native'), pair.id).toHaveLength(9);
-      // Every window pixel, on either side, lies in a region or an exempt area.
+      for (const m of pair.masks) expect(m.reason, pair.id).toBeTruthy();
+      expect(pair.masks.filter((m) => m.phase === 'D65').map((m) => m.reason?.includes('Cognito Auth')), pair.id).toEqual([true]);
+      // Every window pixel, on either side, lies in a region.
       for (const side of ['app', 'ref'] as const) {
-        const boxes = [...regions.map((r) => r[side]), ...exempt.flatMap((e) => e[side] ?? [])];
+        const boxes = regions.map((r) => r[side]);
         const covered = (x: number, y: number) => boxes.some(([bx, by, w, h]) => x >= bx && x < bx + w && y >= by && y < by + h);
         const holes: string[] = [];
         for (let y = 0; y < 854; y += 2) for (let x = 0; x < 1416; x += 2) if (!covered(x, y)) holes.push(`${x},${y}`);
@@ -966,27 +968,53 @@ describe('Extensions screen', () => {
     }
   });
 
-  it('AC-29.e: the Cognito auth type of auth-types-light waits for plugins, and no mask or exempt area names a theme-phase deferral', () => {
+  it('AC-36.b, AC-36.e: auth-types-light has no plugin mask, and no mask or exempt area names an M11 phase', () => {
     const auth = pairs().find((p) => p.id === 'auth-types-light');
-    expect(auth!.masks.filter((m) => m.reason?.includes('Amazon Cognito')).map((m) => m.phase)).toEqual(['M11B']);
+    expect(auth!.masks.filter((m) => m.reason?.includes('Amazon Cognito'))).toEqual([]);
     const tagged = pairs().flatMap((p) => [...p.masks, ...(p.exempt ?? [])].map((m) => ({ pair: p.id, phase: m.phase ?? '' })));
-    expect(tagged.filter((m) => m.phase === 'M11' || (m.phase.startsWith('M11') && m.phase !== 'M11B'))).toEqual([]);
+    expect(tagged.filter((m) => m.phase.startsWith('M11'))).toEqual([]);
   });
 
-  it('AC-29.d: the responsive gate renders extensions in English and Vietnamese', () => {
+  it('AC-36.d: the responsive gate renders the Extensions and plugin screens in English and Vietnamese', () => {
+    const screens = ['extensions', 'extensions-preview', 'extensions-template', 'extensions-no-plugins', 'auth-plugin-missing'];
     const got = responsiveScreens()
-      .filter((s) => s.screen === 'extensions')
+      .filter((s) => screens.includes(s.screen))
       .map(({ id, screen, lang }) => ({ id, screen, lang }));
-    expect(got).toEqual([
-      { id: 'extensions', screen: 'extensions', lang: 'en' },
-      { id: 'extensions-vi', screen: 'extensions', lang: 'vi' },
-    ]);
+    expect(got).toEqual(
+      screens.flatMap((screen) => [
+        { id: screen, screen, lang: 'en' },
+        { id: `${screen}-vi`, screen, lang: 'vi' },
+      ]),
+    );
   });
 
-  it('extensions shows the artboard themes and templates with Sendrook Default selected and in use', async () => {
+  it('AC-36.a: extensions shows the artboard plugins, themes and templates with Cognito Auth selected', async () => {
     resetPage();
     setLang('en');
     expect((await outcomeOf('?fixture=extensions&theme=light&lang=en')).ready, 'extensions').toBe(true);
+    expect(all('ext-row').map((r) => [r.dataset.item, r.getAttribute('aria-selected')])).toEqual([
+      ['plugin:cognito-auth', 'true'],
+      ['plugin:faker', 'false'],
+      ['plugin:thunder', 'false'],
+      ['theme:builtin:sendrook-default', 'false'],
+      ['theme:builtin:nord', 'false'],
+      ['template:templates/paginated-get.req.yaml', 'false'],
+      ['template:templates/tenant-headers.snippet.yaml', 'false'],
+    ]);
+    expect(all('ext-badge').map(text)).toEqual(['new', 'off', t('extensions-badge-request'), t('extensions-badge-snippet')]);
+    expect(text(document.querySelector('[data-testid="ext-toolbar-title"]'))).toBe('Cognito Auth');
+    expect(text(document.querySelector('[data-testid="ext-toolbar-subtitle"]'))).toBe('Plugin · WASM · 1.2.0 · cognito-auth.wasm');
+    expect(document.querySelector('[data-testid="ext-plugin-permissions"]')?.getAttribute('data-attention')).toBe('true');
+    expect(all('ext-swatch').map((s) => [s.dataset.id, s.getAttribute('aria-checked')])).toEqual([
+      ['builtin:sendrook-default', 'true'],
+      ['builtin:nord', 'false'],
+    ]);
+  }, 60_000);
+
+  it('extensions-no-plugins shows the themes and templates with Sendrook Default selected and in use', async () => {
+    resetPage();
+    setLang('en');
+    expect((await outcomeOf('?fixture=extensions-no-plugins&theme=light&lang=en')).ready, 'extensions-no-plugins').toBe(true);
     expect(all('ext-row').map((r) => [r.dataset.item, text(r), r.getAttribute('aria-selected')])).toEqual([
       ['theme:builtin:sendrook-default', 'Sendrook Default', 'true'],
       ['theme:builtin:nord', 'Nord', 'false'],
@@ -1001,6 +1029,23 @@ describe('Extensions screen', () => {
       ['builtin:nord', 'false'],
     ]);
     expect(document.querySelector('[data-testid="ext-import-theme"]')).not.toBeNull();
+  }, 60_000);
+
+  it('AC-36.b: auth-types offers the enabled Cognito plugin type after the built-in ones', async () => {
+    resetPage();
+    setLang('en');
+    expect((await outcomeOf('?fixture=auth-types&theme=light&lang=en')).ready, 'auth-types').toBe(true);
+    const select = document.querySelector<HTMLSelectElement>('[data-testid="auth-editor"] select');
+    await waitFor(() => expect([...(select?.options ?? [])].map((o) => o.value)).toContain('plugin:cognito-auth:cognito'));
+  }, 60_000);
+
+  it('auth-plugin-missing shows the not-installed plugin type, its raw field and the banner', async () => {
+    resetPage();
+    setLang('en');
+    expect((await outcomeOf('?fixture=auth-plugin-missing&theme=light&lang=en')).ready, 'auth-plugin-missing').toBe(true);
+    expect(document.querySelector('[data-testid="auth-plugin-banner-open"]')).not.toBeNull();
+    const raw = document.querySelector<HTMLInputElement>('[data-testid="auth-plugin-raw-field"] input, input[data-testid="auth-plugin-raw-field"]');
+    expect(raw?.value).toBe('abc');
   }, 60_000);
 });
 
