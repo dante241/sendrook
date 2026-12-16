@@ -3,7 +3,7 @@
 //! plaintext secret scanner reports them.
 
 /// Header names (any case) whose values are secrets.
-pub(crate) const HEADERS: [&str; 7] = [
+pub const HEADERS: [&str; 7] = [
     "authorization",
     "proxy-authorization",
     "cookie",
@@ -14,7 +14,7 @@ pub(crate) const HEADERS: [&str; 7] = [
 ];
 
 /// Query parameter names (any case) whose values are secrets.
-pub(crate) const QUERY: [&str; 10] = [
+pub const QUERY: [&str; 10] = [
     "token",
     "access_token",
     "refresh_token",

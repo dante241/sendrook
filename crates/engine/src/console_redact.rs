@@ -307,7 +307,7 @@ pub fn url(url: &str, secrets: &mut Secrets) -> (String, bool) {
     (out, redacted)
 }
 
-pub(crate) fn is_secret_param(key: &str) -> bool {
+pub fn is_secret_param(key: &str) -> bool {
     let key = decode(key);
     QUERY.iter().any(|q| key.eq_ignore_ascii_case(q))
 }

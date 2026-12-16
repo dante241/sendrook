@@ -8,7 +8,7 @@ use tokio::sync::broadcast::error::{RecvError, TryRecvError};
 use tokio::sync::{broadcast, mpsc};
 
 use super::{MockState, Running, live, lock, source};
-use crate::{Engine, Session};
+use crate::{Engine, OwnWrites, WeakEngine};
 
 /// A change the engine made itself (the watcher skips those).
 enum Signal {
@@ -24,22 +24,26 @@ pub(crate) struct Reload {
     signals: Mutex<Option<mpsc::UnboundedSender<Signal>>>,
 }
 
-/// Starts the reload task of `engine` unless it runs. The task holds the mocks and the
-/// session only weakly, so dropping the engine ends it.
+/// Starts the reload task of `engine` unless it runs and makes the mocks hear of the
+/// engine's own writes. The task holds the mocks and the engine only weakly, so
+/// dropping the engine ends it.
 pub(crate) fn ensure(engine: &Engine) {
-    let mut slot = lock(&engine.mocks.reload.signals);
-    if slot.as_ref().is_some_and(|tx| !tx.is_closed()) {
-        return;
+    {
+        let mut slot = lock(&engine.mocks.reload.signals);
+        if slot.as_ref().is_some_and(|tx| !tx.is_closed()) {
+            return;
+        }
+        let (tx, rx) = mpsc::unbounded_channel();
+        *slot = Some(tx);
+        engine.runtime_handle().spawn(run(
+            Arc::downgrade(&engine.mocks),
+            engine.downgrade(),
+            engine.spec_events.subscribe(),
+            engine.events.subscribe(),
+            rx,
+        ));
     }
-    let (tx, rx) = mpsc::unbounded_channel();
-    *slot = Some(tx);
-    engine.handle.spawn(run(
-        Arc::downgrade(&engine.mocks),
-        Arc::downgrade(&engine.session),
-        engine.spec_events.subscribe(),
-        engine.events.subscribe(),
-        rx,
-    ));
+    engine.set_own_writes(Some(Arc::clone(&engine.mocks) as Arc<dyn OwnWrites>));
 }
 
 /// What a batch of changes touches.
@@ -77,7 +81,7 @@ impl Touched {
 /// Rebuilds the affected mocks after each batch of changes until the engine is gone.
 async fn run(
     mocks: Weak<MockState>,
-    session: Weak<tokio::sync::Mutex<Option<Session>>>,
+    engine: WeakEngine,
     mut specs: broadcast::Receiver<SpecChanged>,
     mut events: broadcast::Receiver<WorkspaceEvent>,
     mut signals: mpsc::UnboundedReceiver<Signal>,
@@ -119,7 +123,7 @@ async fn run(
         while let Ok(signal) = signals.try_recv() {
             touched.signal(signal);
         }
-        if !reload(&mocks, &session, &touched).await {
+        if !reload(&mocks, &engine, &touched).await {
             return;
         }
     }
@@ -128,11 +132,7 @@ async fn run(
 /// Rebuilds the tables of the running mocks `touched` affects on the blocking pool;
 /// a failed build keeps the old table and records the error. `false` once the engine
 /// is gone.
-async fn reload(
-    mocks: &Weak<MockState>,
-    session: &Weak<tokio::sync::Mutex<Option<Session>>>,
-    touched: &Touched,
-) -> bool {
+async fn reload(mocks: &Weak<MockState>, engine: &WeakEngine, touched: &Touched) -> bool {
     let affected: Vec<Arc<Running>> = {
         let Some(state) = mocks.upgrade() else {
             return false;
@@ -146,14 +146,11 @@ async fn reload(
     if affected.is_empty() {
         return true;
     }
-    let Some(session) = session.upgrade() else {
-        return false;
+    let (ws, root) = match engine.session_workspace().await {
+        Some(Some(open)) => open,
+        Some(None) => return true,
+        None => return false,
     };
-    let (ws, root) = match session.lock().await.as_ref() {
-        Some(s) => (s.workspace.clone(), s.root.clone()),
-        None => return true,
-    };
-    drop(session);
     let built = tokio::task::spawn_blocking(move || {
         (affected.into_iter())
             .map(|r| {
@@ -183,20 +180,20 @@ async fn reload(
     true
 }
 
-impl Engine {
-    /// Signals that the engine wrote spec `path`.
-    pub(crate) fn mock_spec_saved(&self, path: &str) {
-        self.mock_signal(Signal::Spec(path.to_owned()));
+impl OwnWrites for MockState {
+    fn spec_saved(&self, path: &str) {
+        self.reload.signal(Signal::Spec(path.to_owned()));
     }
 
-    /// Signals that the engine wrote the workspace.
-    pub(crate) fn mock_workspace_written(&self) {
-        self.mock_signal(Signal::Workspace);
+    fn workspace_written(&self) {
+        self.reload.signal(Signal::Workspace);
     }
+}
 
+impl Reload {
     /// Sends `signal` to the reload task, if one runs; never waits.
-    fn mock_signal(&self, signal: Signal) {
-        if let Some(tx) = lock(&self.mocks.reload.signals).as_ref() {
+    fn signal(&self, signal: Signal) {
+        if let Some(tx) = lock(&self.signals).as_ref() {
             let _ = tx.send(signal);
         }
     }

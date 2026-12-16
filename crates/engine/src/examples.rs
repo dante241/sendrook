@@ -37,7 +37,7 @@ fn valid_name(name: String) -> Result<String, EngineError> {
 
 /// The body file of `e` under the canonical `root`: `workspace.path_outside` when it
 /// resolves (symlinks included) outside the root, `example.asset_missing` when absent.
-pub(crate) fn body_file(root: &Path, e: &Example) -> Result<PathBuf, EngineError> {
+pub fn body_file(root: &Path, e: &Example) -> Result<PathBuf, EngineError> {
     let ExampleBody::File { path: rel } = &e.response.body;
     let mut path = root.join(rel);
     checked(root, &mut path)?;

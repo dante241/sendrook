@@ -154,10 +154,10 @@ impl Engine {
             not_running(&all, def.id)?;
             self.mocks.stop_alls.load(Ordering::Relaxed)
         };
-        let (workspace, root) = {
-            let s = self.session().await?;
-            (s.workspace.clone(), s.root.clone())
-        };
+        let (workspace, root) = self
+            .session_workspace()
+            .await
+            .ok_or(EngineError::NoWorkspace)?;
         let built = def.clone();
         let (table, warnings) = self
             .blocking(move || source::build(&workspace, &root, &built))

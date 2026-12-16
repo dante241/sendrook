@@ -523,7 +523,9 @@ impl Engine {
         s.workspace = ws;
         s.index = index;
         publish(&self.paths, s);
-        self.mock_workspace_written();
+        if let Some(hook) = self.own_writes() {
+            hook.workspace_written();
+        }
         self.git.request_refresh();
         Ok(out)
     }

@@ -133,8 +133,8 @@ impl Engine {
             if seen.get(path) == Some(&own) {
                 seen.remove(path);
             }
-        } else {
-            self.mock_spec_saved(path);
+        } else if let Some(hook) = self.own_writes() {
+            hook.spec_saved(path);
         }
         saved
     }

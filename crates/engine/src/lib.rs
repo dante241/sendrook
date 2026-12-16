@@ -14,7 +14,7 @@ mod cookies;
 mod docs;
 mod drafts;
 mod error;
-mod examples;
+pub mod examples;
 mod export;
 mod export_collection;
 mod git;
@@ -32,6 +32,7 @@ mod oauth2;
 mod ops;
 mod paths;
 pub mod plugins;
+mod ports;
 mod response;
 pub mod run;
 mod run_data;
@@ -40,7 +41,7 @@ mod scripts;
 mod secrets;
 mod send;
 pub mod send_doc;
-mod sensitive;
+pub mod sensitive;
 mod session;
 mod sessions;
 pub mod settings;
@@ -59,7 +60,7 @@ mod workspaces;
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32};
-use std::sync::{Arc, PoisonError, RwLock};
+use std::sync::{Arc, PoisonError, RwLock, Weak};
 use std::time::{Duration, SystemTime};
 
 use sendrook_model::{
@@ -80,6 +81,7 @@ pub use graphql::{OperationType, operation_type};
 pub use grpc::GrpcReply;
 pub use mcp::McpOnce;
 pub use paths::{APP_IDENTIFIER, default_data_dir};
+pub use ports::OwnWrites;
 pub use run_data::load_run_data;
 pub use send::ExecutionResult;
 pub use sendrook_http::CookieJar;
@@ -389,6 +391,8 @@ pub struct Engine {
     template_seen: Arc<std::sync::Mutex<std::collections::BTreeMap<String, Option<String>>>>,
     /// Running mock servers and their events.
     mocks: Arc<mock::MockState>,
+    /// Told about the files this engine writes ([`Engine::set_own_writes`]).
+    own_writes: Arc<RwLock<Option<Arc<dyn OwnWrites>>>>,
     /// Source control status, its subscribers and the Git operations running.
     git: Arc<git::GitState>,
     /// Assistant previews waiting to be sent.
@@ -532,6 +536,7 @@ impl Engine {
             template_events: broadcast::channel(16).0,
             template_seen: Arc::default(),
             mocks: Arc::default(),
+            own_writes: Arc::default(),
             ai: Arc::default(),
         }
     }
@@ -562,6 +567,7 @@ impl Engine {
             template_events: self.template_events.clone(),
             template_seen: Arc::clone(&self.template_seen),
             mocks: Arc::clone(&self.mocks),
+            own_writes: Arc::clone(&self.own_writes),
             git: Arc::clone(&self.git),
             ai: Arc::clone(&self.ai),
         }
@@ -578,6 +584,35 @@ impl Engine {
 
     pub fn shared(&self) -> &Arc<EngineShared> {
         &self.shared
+    }
+
+    /// Makes `hook` (`None` = nobody) hear of the files this engine and every
+    /// [`Engine::share`] of it write.
+    pub fn set_own_writes(&self, hook: Option<Arc<dyn OwnWrites>>) {
+        *self
+            .own_writes
+            .write()
+            .unwrap_or_else(PoisonError::into_inner) = hook;
+    }
+
+    /// The hook of [`Engine::set_own_writes`], if one is set.
+    pub(crate) fn own_writes(&self) -> Option<Arc<dyn OwnWrites>> {
+        self.own_writes
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    /// Workspace model and root of the open session; `None` without one.
+    pub async fn session_workspace(&self) -> Option<(Workspace, PathBuf)> {
+        workspace_of(&self.session).await
+    }
+
+    /// A handle on this engine's session that does not keep the engine alive.
+    pub fn downgrade(&self) -> WeakEngine {
+        WeakEngine {
+            session: Arc::downgrade(&self.session),
+        }
     }
 
     /// Makes every engine over this engine's [`EngineShared`] put the files its
@@ -727,7 +762,7 @@ impl Engine {
     }
 
     /// Runs `f` on the engine's blocking pool.
-    pub(crate) async fn blocking<T, F>(&self, f: F) -> Result<T, EngineError>
+    pub async fn blocking<T, F>(&self, f: F) -> Result<T, EngineError>
     where
         T: Send + 'static,
         F: FnOnce() -> T + Send + 'static,
@@ -739,9 +774,28 @@ impl Engine {
     }
 
     /// The runtime the engine's async work runs on, for sync wrappers outside the engine.
-    pub fn runtime_handle(&self) -> &Handle {
-        &self.handle
+    pub fn runtime_handle(&self) -> Handle {
+        self.handle.clone()
     }
+}
+
+/// An engine held weakly ([`Engine::downgrade`]): work that must end with the engine.
+#[derive(Clone)]
+pub struct WeakEngine {
+    session: Weak<Mutex<Option<Session>>>,
+}
+
+impl WeakEngine {
+    /// `None` once the engine is gone, else [`Engine::session_workspace`].
+    pub async fn session_workspace(&self) -> Option<Option<(Workspace, PathBuf)>> {
+        let session = self.session.upgrade()?;
+        Some(workspace_of(&session).await)
+    }
+}
+
+/// Workspace model and root of the session in `slot`, if one is open.
+async fn workspace_of(slot: &Mutex<Option<Session>>) -> Option<(Workspace, PathBuf)> {
+    (slot.lock().await.as_ref()).map(|s| (s.workspace.clone(), s.root.clone()))
 }
 
 /// Writes `ws.default_env` as `active_env` of `local.yaml` when that has none and the
