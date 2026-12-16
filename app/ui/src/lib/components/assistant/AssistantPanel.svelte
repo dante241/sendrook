@@ -157,7 +157,7 @@
 
 <FloatPanel label={t('assistant-title')} testid="assistant-panel">
   {#snippet header()}
-    <b class="title">{t('assistant-title')}</b>
+    <b class="panel-name">{t('assistant-title')}</b>
     <span class="sp"></span>
     <span class="provider">
       <PopUp
@@ -219,14 +219,19 @@
         summary={t(sent ? 'assistant-preview-after' : 'assistant-preview-before', { provider: nameOf(preview.provider) })}
         bind:open={previewOpen}
       >
-        <pre class="code context" data-testid="assistant-preview-context" data-selectable>{preview.context_text}</pre>
-        <span
-          class="cap"
-          data-testid="assistant-preview-caption"
-          data-count={preview.masked_count}
-          title={t('assistant-preview-masked', { count: preview.masked_count })}>{t('assistant-preview-caption')}</span
-        >
-        <Disclosure testid="assistant-preview-details" summary={t('assistant-preview-details')}>
+        <div>
+          <pre class="code context" data-testid="assistant-preview-context" data-selectable>{preview.context_text}</pre>
+          <!-- The caption runs inline in a body-text line, so its lines keep the body's spacing. -->
+          <div>
+            <span
+              class="cap"
+              data-testid="assistant-preview-caption"
+              data-count={preview.masked_count}
+              title={t('assistant-preview-masked', { count: preview.masked_count })}>{t('assistant-preview-caption')}</span
+            >
+          </div>
+        </div>
+        <Disclosure plain testid="assistant-preview-details" summary={t('assistant-preview-details')}>
           <dl class="details">
             <dt>{t('assistant-preview-endpoint')}</dt>
             <dd class="mono" data-testid="assistant-preview-endpoint" data-selectable>{preview.endpoint}</dd>
@@ -241,32 +246,34 @@
               </ul>
             </dd>
           </dl>
+          <span class="json-toggle">
+            <Button
+              variant="link"
+              testid="assistant-preview-json-toggle"
+              aria-expanded={showJson}
+              onclick={() => (showJson = !showJson)}>{t('assistant-preview-show-json')}</Button
+            >
+          </span>
+          {#if showJson}
+            <pre class="code context" data-testid="assistant-preview-json" data-selectable>{preview.body_text}</pre>
+          {/if}
         </Disclosure>
-        <span class="json-toggle">
-          <Button
-            variant="link"
-            testid="assistant-preview-json-toggle"
-            aria-expanded={showJson}
-            onclick={() => (showJson = !showJson)}>{t('assistant-preview-show-json')}</Button
-          >
-        </span>
-        {#if showJson}
-          <pre class="code context" data-testid="assistant-preview-json" data-selectable>{preview.body_text}</pre>
-        {/if}
       </Disclosure>
     {/if}
   {/if}
 
   {#snippet footer()}
     {#if ready}
-      <TextField
-        multiline
-        rows={2}
-        testid="assistant-question"
-        bind:value={question}
-        placeholder={t('assistant-question-placeholder')}
-        aria-label={t('assistant-question-label')}
-      />
+      <span class="question">
+        <TextField
+          multiline
+          rows={2}
+          testid="assistant-question"
+          bind:value={question}
+          placeholder={t('assistant-question-placeholder')}
+          aria-label={t('assistant-question-label')}
+        />
+      </span>
       <div class="send-row">
         <Check testid="assistant-include-body" bind:checked={includeBody}>{t('assistant-include-body')}</Check>
         <span class="sp"></span>
@@ -290,12 +297,23 @@
 </FloatPanel>
 
 <style>
-  .title {
+  .panel-name {
     flex: none;
   }
+  /* The pop-up fills this box: at least the artboard's width, shrinking its label when the header is tight. */
   .provider {
-    min-inline-size: 0;
+    min-inline-size: calc(var(--s1) * 37.5);
     flex: 0 1 auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .question {
+    display: flex;
+    flex-direction: column;
+  }
+  .question :global(textarea) {
+    min-block-size: calc(var(--s8) * 2);
+    line-height: var(--lh-chat);
   }
   .text {
     margin: 0;

@@ -92,6 +92,12 @@
   {:else if artifact.kind === 'assertions'}
     <Card>
       <Table>
+        <colgroup>
+          <col class="third" />
+          <col class="third" />
+          <col />
+          <col class="verdict" />
+        </colgroup>
         <thead class="visually-hidden">
           <tr>
             <th>{t('assistant-col-target')}</th>
@@ -106,8 +112,8 @@
             <tr data-testid="assistant-artifact-row" data-passed={result ? String(result.passed) : undefined}>
               <td class={[a.target.kind !== 'status' && a.target.kind !== 'response_time' && 'mono']}>{targetText(a)}</td>
               <td class="mono">{opText(a)}</td>
-              <td class="mono">{a.expected}</td>
-              <td class="pill">
+              <td class="mono expected">{a.expected}</td>
+              <td class="verdict">
                 {#if result}
                   <StatusPill tone={result.passed ? 'ok' : 'err'}
                     >{result.passed ? t('assistant-check-pass') : t('assistant-check-fail')}</StatusPill
@@ -143,9 +149,19 @@
     flex-direction: column;
     gap: var(--s2);
   }
-  .pill {
+  /* Target, check and expected keep equal thirds; the pass/fail pill takes the end of the last third. */
+  .third {
+    inline-size: calc(100% / 3);
+  }
+  col.verdict {
+    inline-size: calc(var(--s1) * 12);
+  }
+  td.expected {
+    padding-inline-end: 0;
+  }
+  td.verdict {
+    padding-inline-start: 0;
     text-align: end;
-    white-space: nowrap;
   }
   .raw {
     margin: 0;

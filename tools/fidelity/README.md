@@ -180,6 +180,18 @@ menu offers Amazon Cognito (Plugin). The responsive-only screens `extensions-no-
 catalog) and `auth-plugin-missing` (a request whose auth plugin is not installed, with its banner) have no
 artboard and no pair.
 
+The `assistant-light` and `assistant-dark` pairs (refs `Assistant`, `AssistantDark`, `render-refs.sh Assistant
+AssistantDark`) score only the Assistant panel of the `assistant` fixture (the main window under it is scored by
+the main pairs): four regions measured on the mockup and fixture DOM, `assistant header` (panel top at the app's
+`--h-pane`, 44 px, as in the mockup), `assistant conversation` and `assistant preview` (not moved; the app
+preview box is 22 px taller for its closed Request details disclosure, which holds Show request JSON, D48) and
+`assistant composer`, bottom-aligned because the app panel ends with it while the mockup puts the MCP server card
+(M12B) under it. The body between preview and composer and the card are exempt. Masks: the native chrome, the
+panel's backdrop vibrancy over the D62 Send button (`native`, D47, manual AC-29.d), the MCP server card (M12B),
+the Review and Send button, disabled under the empty question (D46, AC-24.e) and, light only, the four 1 px
+strips of the question field's border (`--field-border` 3:1 vs the artboard's .20, D49). The responsive-only
+screens `assistant-off` and `settings-assistant` (+ `-vi`) have no pair.
+
 Sanity, original export vs ref over the whole artboard (text rendering differs, layout does not):
 
 | artboard | pixel · SSIM |

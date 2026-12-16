@@ -59089,32 +59089,32 @@
      1037,
      304,
      372,
-     230
+     194
     ],
     "ref": [
      1037,
-     306,
+     304,
      372,
-     230
+     194
     ],
-    "reason": "the What was sent disclosure, 2 px higher in the app (the reply is 2 px shorter)",
-    "cause": "the app adds the closed Request details disclosure and the Show request JSON link under the caption (D11, preview = what is sent); the mockup has empty panel body there"
+    "reason": "the What was sent disclosure, not moved; the box down to the app disclosure's bottom (the mockup's ends 22 px higher, over empty panel body)",
+    "cause": "the app adds the closed Request details disclosure (AC-24.f; Show request JSON inside it, D48) under the caption; the mockup has empty panel body there"
    },
    {
     "name": "assistant composer",
     "app": [
      1037,
-     746,
+     730,
      372,
-     101
+     112
     ],
     "ref": [
      1037,
-     634,
+     618,
      372,
-     101
+     112
     ],
-    "reason": "composer bottom-aligned: the app panel ends with it (the MCP server card is M12B), the mockup puts the card under it; the app text field (rows=2, D11) is 16 px shorter, so the boxes share the field bottom, Include response body and Review and Send"
+    "reason": "composer (its top hairline, the question field, Include response body and Review and Send) bottom-aligned: the app panel ends with it (the MCP server card is M12B), the mockup puts the card under it"
    }
   ],
   "exempt": [
@@ -59179,56 +59179,40 @@
     "app": [
      [
       1037,
-      534,
+      498,
       372,
-      212
+      232
      ]
     ],
     "ref": [
      [
       1037,
-      536,
+      498,
       372,
-      82
+      120
      ]
     ],
     "reason": "empty scrolling body: the app composer sits at the panel bottom (no MCP server card yet), the mockup one above the card"
    },
    {
-    "name": "preview offset",
-    "ref": [
-     [
-      1037,
-      304,
-      372,
-      2
-     ]
-    ],
-    "reason": "the mockup reply is 2 px taller, so its preview starts 2 px lower"
-   },
-   {
-    "name": "composer top",
-    "ref": [
-     [
-      1037,
-      618,
-      372,
-      16
-     ]
-    ],
-    "reason": "the mockup text field is 16 px taller than the app one (TextField multiline rows=2, D11)"
-   },
-   {
     "name": "MCP server card",
+    "app": [
+     [
+      1037,
+      842,
+      372,
+      5
+     ]
+    ],
     "ref": [
      [
       1037,
-      735,
+      730,
       372,
-      112
+      117
      ]
     ],
-    "reason": "the MCP server card and its margins land with M12B; the app `assistant-footer` is empty"
+    "reason": "the MCP server card and its margins land with M12B; the app `assistant-footer` is empty, so the app panel's rounded bottom edge sits where the mockup's card starts"
    }
   ],
   "masks": [
@@ -59311,6 +59295,54 @@
     "h": 100,
     "reason": "MCP server card (MCP server switch, Connected client, Activity\u2026): lands with M12B",
     "phase": "M12B"
+   },
+   {
+    "x": 1300,
+    "y": 44,
+    "w": 109,
+    "h": 29,
+    "reason": "backdrop vibrancy over the D62 Send button, manual AC-29.d, D47",
+    "phase": "native"
+   },
+   {
+    "x": 1261,
+    "y": 700,
+    "w": 136,
+    "h": 25,
+    "reason": "disabled while the question is empty (AC-24.e) vs enabled in the artboard, D46",
+    "phase": "D46"
+   },
+   {
+    "x": 1049,
+    "y": 629,
+    "w": 348,
+    "h": 1,
+    "reason": "field border 3:1 contrast token (--field-border) vs artboard .20, D49",
+    "phase": "D49"
+   },
+   {
+    "x": 1049,
+    "y": 692,
+    "w": 348,
+    "h": 1,
+    "reason": "field border 3:1 contrast token (--field-border) vs artboard .20, D49",
+    "phase": "D49"
+   },
+   {
+    "x": 1049,
+    "y": 630,
+    "w": 1,
+    "h": 62,
+    "reason": "field border 3:1 contrast token (--field-border) vs artboard .20, D49",
+    "phase": "D49"
+   },
+   {
+    "x": 1396,
+    "y": 630,
+    "w": 1,
+    "h": 62,
+    "reason": "field border 3:1 contrast token (--field-border) vs artboard .20, D49",
+    "phase": "D49"
    }
   ]
  },
@@ -59360,32 +59392,32 @@
      1037,
      304,
      372,
-     230
+     194
     ],
     "ref": [
      1037,
-     306,
+     304,
      372,
-     230
+     194
     ],
-    "reason": "the What was sent disclosure, 2 px higher in the app (the reply is 2 px shorter)",
-    "cause": "the app adds the closed Request details disclosure and the Show request JSON link under the caption (D11, preview = what is sent); the mockup has empty panel body there"
+    "reason": "the What was sent disclosure, not moved; the box down to the app disclosure's bottom (the mockup's ends 22 px higher, over empty panel body)",
+    "cause": "the app adds the closed Request details disclosure (AC-24.f; Show request JSON inside it, D48) under the caption; the mockup has empty panel body there"
    },
    {
     "name": "assistant composer",
     "app": [
      1037,
-     746,
+     730,
      372,
-     101
+     112
     ],
     "ref": [
      1037,
-     634,
+     618,
      372,
-     101
+     112
     ],
-    "reason": "composer bottom-aligned: the app panel ends with it (the MCP server card is M12B), the mockup puts the card under it; the app text field (rows=2, D11) is 16 px shorter, so the boxes share the field bottom, Include response body and Review and Send"
+    "reason": "composer (its top hairline, the question field, Include response body and Review and Send) bottom-aligned: the app panel ends with it (the MCP server card is M12B), the mockup puts the card under it"
    }
   ],
   "exempt": [
@@ -59450,56 +59482,40 @@
     "app": [
      [
       1037,
-      534,
+      498,
       372,
-      212
+      232
      ]
     ],
     "ref": [
      [
       1037,
-      536,
+      498,
       372,
-      82
+      120
      ]
     ],
     "reason": "empty scrolling body: the app composer sits at the panel bottom (no MCP server card yet), the mockup one above the card"
    },
    {
-    "name": "preview offset",
-    "ref": [
-     [
-      1037,
-      304,
-      372,
-      2
-     ]
-    ],
-    "reason": "the mockup reply is 2 px taller, so its preview starts 2 px lower"
-   },
-   {
-    "name": "composer top",
-    "ref": [
-     [
-      1037,
-      618,
-      372,
-      16
-     ]
-    ],
-    "reason": "the mockup text field is 16 px taller than the app one (TextField multiline rows=2, D11)"
-   },
-   {
     "name": "MCP server card",
+    "app": [
+     [
+      1037,
+      842,
+      372,
+      5
+     ]
+    ],
     "ref": [
      [
       1037,
-      735,
+      730,
       372,
-      112
+      117
      ]
     ],
-    "reason": "the MCP server card and its margins land with M12B; the app `assistant-footer` is empty"
+    "reason": "the MCP server card and its margins land with M12B; the app `assistant-footer` is empty, so the app panel's rounded bottom edge sits where the mockup's card starts"
    }
   ],
   "masks": [
@@ -59582,6 +59598,22 @@
     "h": 100,
     "reason": "MCP server card (MCP server switch, Connected client, Activity\u2026): lands with M12B",
     "phase": "M12B"
+   },
+   {
+    "x": 1300,
+    "y": 44,
+    "w": 109,
+    "h": 29,
+    "reason": "backdrop vibrancy over the D62 Send button, manual AC-29.d, D47",
+    "phase": "native"
+   },
+   {
+    "x": 1261,
+    "y": 700,
+    "w": 136,
+    "h": 25,
+    "reason": "disabled while the question is empty (AC-24.e) vs enabled in the artboard, D46",
+    "phase": "D46"
    }
   ]
  }

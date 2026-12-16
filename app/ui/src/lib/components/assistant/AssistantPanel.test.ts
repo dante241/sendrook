@@ -79,7 +79,7 @@ describe('AssistantPanel', () => {
     const markup = '<img src=x onerror="window.__pwned = 1"><b>bold</b>';
     await emitEvent(`ai://${stream}`, { type: 'delta', text: markup });
     await waitFor(() => expect(one('assistant-bubble-reply')!.textContent).toContain(markup));
-    expect(one('assistant-panel')!.querySelector('img, b:not(.title)')).toBeNull();
+    expect(one('assistant-panel')!.querySelector('img, b:not(.panel-name)')).toBeNull();
 
     const result = { text: markup, segments: [{ type: 'text', text: markup }, { type: 'code', lang: 'html', text: '<script>1</script>' }], warnings: [] };
     await emitEvent(`ai://${stream}`, { type: 'done', result });

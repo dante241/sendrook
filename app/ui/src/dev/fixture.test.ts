@@ -1073,7 +1073,7 @@ describe('Assistant screens', () => {
   const D67 = 'D67: no window action buttons; the Assistant opens from View menu, ⌘⇧A, palette';
   const PANEL = ['assistant header', 'assistant conversation', 'assistant preview', 'assistant composer'];
 
-  it('AC-29.a: assistant-light and assistant-dark score the four panel regions, masking only native chrome and the M12B card', () => {
+  it('AC-29.a: assistant-light and assistant-dark score the four panel regions, masking only native chrome, the M12B card and the D46 button', () => {
     const got = pairs().filter((p) => p.screen === 'assistant');
     expect(got.map(({ id, theme, lang, artboard }) => ({ id, theme, lang, artboard }))).toEqual([
       { id: 'assistant-light', theme: 'light', lang: 'en', artboard: 'tools/fidelity/refs/Assistant.png' },
@@ -1089,8 +1089,20 @@ describe('Assistant screens', () => {
       const header = regions.find((r) => r.name === 'assistant header')!;
       expect([header.app[1], header.ref[1]], pair.id).toEqual([44, 44]);
       for (const r of regions) expect([r.app[2], r.app[3]], `${pair.id} ${r.name}`).toEqual([r.ref[2], r.ref[3]]);
-      expect([...new Set(pair.masks.map((m) => m.phase))].sort(), pair.id).toEqual(['M12B', 'native']);
-      expect(pair.masks.filter((m) => m.phase === 'native'), pair.id).toHaveLength(9);
+      // The light field border (3:1 contrast token) is masked as four 1 px strips, D49; dark meets the gate without.
+      const phases = pair.theme === 'light' ? ['D46', 'D49', 'M12B', 'native'] : ['D46', 'M12B', 'native'];
+      expect([...new Set(pair.masks.map((m) => m.phase))].sort(), pair.id).toEqual(phases);
+      const border = pair.masks.filter((m) => m.phase === 'D49');
+      expect(border.length, pair.id).toBe(pair.theme === 'light' ? 4 : 0);
+      for (const m of border) {
+        expect(m.reason, pair.id).toBe('field border 3:1 contrast token (--field-border) vs artboard .20, D49');
+        expect(Math.min(m.w, m.h), pair.id).toBe(1);
+      }
+      // Window chrome (traffic lights, corners, border) and the panel's vibrancy over the D62 Send button (D47).
+      expect(pair.masks.filter((m) => m.phase === 'native'), pair.id).toHaveLength(10);
+      // Review and Send is disabled under the empty question (AC-24.e); the artboard draws it enabled.
+      const review = pair.masks.filter((m) => m.phase === 'D46');
+      expect(review.map((m) => m.reason), pair.id).toEqual(['disabled while the question is empty (AC-24.e) vs enabled in the artboard, D46']);
       for (const m of pair.masks) expect(m.reason, pair.id).toBeTruthy();
       // The MCP server card of the mockup sits under the composer, below the panel body.
       const card = pair.masks.filter((m) => m.phase === 'M12B');

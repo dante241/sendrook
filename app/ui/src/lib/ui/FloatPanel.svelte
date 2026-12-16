@@ -57,12 +57,14 @@
     align-self: flex-end;
     max-width: 85%;
     padding: var(--s2) calc(var(--s1) * 2.75);
+    line-height: var(--lh-chat);
     border-radius: var(--r-xl);
     background: var(--accent);
     color: var(--fg-on-accent);
   }
   .body :global(.bubble.reply) {
     align-self: flex-start;
+    line-height: var(--lh-relaxed);
     display: flex;
     flex-direction: column;
     gap: var(--s2);
