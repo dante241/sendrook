@@ -24,6 +24,8 @@
 //! | AC-19.c | `ac19_c_tracing_holds_no_secret` |
 //! | AC-20.b | `ac20_b_logs_keep_500_lines_of_at_most_4096_bytes` |
 //! | AC-20.d | `ac20_d_masking_happens_before_cutting` |
+//! | AC-20.d | `ac20_d_send_secret_is_masked_before_cutting` |
+//! | AC-37.b | `ac37_b_token_hides_in_the_plugin_request_entry` |
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -644,6 +646,70 @@ async fn ac20_b_logs_keep_500_lines_of_at_most_4096_bytes() {
     // AC-20.b: `/big` with the grant → the line after `auth-http: ` is ≤ 4 096 bytes.
     let lines = plugin_logs(&logs, "auth-http");
     assert!(lines[0].len() <= 4096, "{}", lines[0].len());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn ac20_d_send_secret_is_masked_before_cutting() {
+    let w = workspace_w().await;
+    let secret = "q".repeat(5000);
+    (w.engine())
+        .secret_set(
+            SecretScope::Environment { id: w.dev },
+            "api_secret".into(),
+            secret,
+        )
+        .await
+        .unwrap();
+    let headers = vec![
+        KeyValue::new("Accept", "application/json"),
+        KeyValue::new("X-K", "{{api_secret}}"),
+    ];
+    edit(&w, w.get_me, vec![RequestEdit::Headers(headers)]).await;
+    w.m.install("auth_const", "auth_const", &[]).await;
+    let (_, logs) = completed(w.send(w.get_me).await);
+    // The logged input carries the send's secret header: masked before the 4 096 cut.
+    let lines = plugin_logs(&logs, "auth-const");
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(lines[0].contains(r#"["X-K","***"]"#), "{}", lines[0]);
+    assert!(!lines[0].contains("qqqq"), "{}", lines[0]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn ac37_b_token_hides_in_the_plugin_request_entry() {
+    let w = workspace_w().await;
+    let sample =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/plugins/token-auth.wasm");
+    let path = w.m.base.join("in/token-auth.wasm");
+    fs::copy(sample, &path).unwrap();
+    let info = w.engine().plugin_install(path, false).await.unwrap();
+    let grants = PluginGrants {
+        network: true,
+        variables: false,
+        secrets: false,
+    };
+    (w.engine())
+        .plugin_approve(&info.manifest.id, grants)
+        .await
+        .unwrap();
+    let auth = Auth::Plugin(PluginAuth {
+        plugin: "token-auth".into(),
+        auth_type: "token".into(),
+        fields: [("token_url".to_owned(), w.s.url("/token"))].into(),
+        extra: Default::default(),
+    });
+    edit(&w, w.get_me, vec![RequestEdit::Auth(auth)]).await;
+    w.send(w.get_me).await;
+    // The plugin fetched `tok-1` and made it the credential: its own request entry
+    // (response body included) hides it like the send's entry does.
+    let fetch = entry(&w, w.get_me, "token-auth: GET 127.0.0.1");
+    assert!(fetch.response.is_some(), "{fetch:?}");
+    entry(&w, w.get_me, "Get me");
+    let engine = w.engine();
+    for s in engine.console_list(ConsoleFilter::default()).entries {
+        let e = engine.console_get(s.id).unwrap();
+        let json = serde_json::to_string(&e).unwrap();
+        assert!(!json.contains("tok-1"), "{json}");
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]

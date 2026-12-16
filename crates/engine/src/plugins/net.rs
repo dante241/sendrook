@@ -1,5 +1,6 @@
 //! `http` host requests of a plugin: checked against its grants, sent like
-//! `pm.sendRequest`, with a console entry of their own.
+//! `pm.sendRequest`, with a console entry of their own, ended once the call's
+//! secrets are all known ([`HostCtx::close`]).
 
 use std::io::Read as _;
 
@@ -10,9 +11,9 @@ use sendrook_model::{
 };
 use serde_json::{Value, json};
 
-use super::call::HostCtx;
+use super::call::{Ended, HostCtx};
 use super::{NETWORK_BODY_LIMIT, NETWORK_MAX_REQUESTS};
-use crate::console::{Finish, Origin};
+use crate::console::Origin;
 use crate::send::check_cert;
 use crate::vars::ancestry;
 use crate::{CancellationToken, Engine, EngineError, network, path_str};
@@ -85,22 +86,28 @@ pub(crate) async fn http(
         return error("plugin.network_limit", &message);
     }
     ctx.requests += 1;
-    match plugin_send(engine, ctx, req, cancel).await {
-        Ok(answer) => answer,
-        Err(e) => error(e.code(), &e.to_string()),
+    let answer = plugin_send(engine, ctx, req, cancel).await;
+    // Without a send (importers) there is no entry to wait for.
+    if ctx.request.is_none() {
+        ctx.close(engine, &[], &[]).await;
     }
+    answer
 }
 
 /// Sends `req` like `pm.sendRequest` (proxy, TLS and settings of the containers of the
 /// request being sent), but literally: no template, auth, cookie jar, script, history
-/// or redirect; records it as `"<plugin>: <METHOD> <host>"` of that request.
+/// or redirect; records it as `"<plugin>: <METHOD> <host>"` of that request, an entry
+/// left running in `ctx` until the call ends.
 async fn plugin_send(
     engine: &Engine,
-    ctx: &HostCtx,
+    ctx: &mut HostCtx,
     req: HttpRequest,
     cancel: &CancellationToken,
-) -> Result<Vec<u8>, EngineError> {
-    let settings = settings(engine, ctx).await?;
+) -> Vec<u8> {
+    let settings = match settings(engine, ctx).await {
+        Ok(settings) => settings,
+        Err(e) => return error(e.code(), &e.to_string()),
+    };
     let host = url::Url::parse(&req.url)
         .ok()
         .and_then(|u| u.host_str().map(str::to_owned))
@@ -138,7 +145,10 @@ async fn plugin_send(
     let name = format!("{}: {} {host}", ctx.plugin, request.method);
     let rec = match &ctx.request {
         Some((id, _)) => {
-            let s = engine.session().await?;
+            let s = match engine.session().await {
+                Ok(s) => s,
+                Err(e) => return error(e.code(), &e.to_string()),
+            };
             let origin = Origin {
                 workspace_id: s.workspace.id,
                 workspace_name: s.workspace.name.clone(),
@@ -172,12 +182,13 @@ async fn plugin_send(
     .await;
     let (mut response, sent) = match sent {
         Err(e) => {
-            console.finish(rec, Finish::Failed(&e));
-            return Err(e);
+            let answer = error(e.code(), &e.to_string());
+            ctx.running.push((rec, Ended::Failed(e)));
+            return answer;
         }
         Ok(Outcome::Cancelled) => {
-            console.finish(rec, Finish::Cancelled);
-            return Ok(error("plugin.cancelled", "the send was cancelled"));
+            ctx.running.push((rec, Ended::Cancelled));
+            return error("plugin.cancelled", "the send was cancelled");
         }
         Ok(Outcome::Completed { response, sent }) => (response, sent),
     };
@@ -185,15 +196,6 @@ async fn plugin_send(
     let truncated = response.size.body > NETWORK_BODY_LIMIT as u64;
     // The entry counts what the plugin received.
     response.size.body = body.len() as u64;
-    let want = (rec.prefix_len() as usize).min(body.len());
-    console.finish(
-        rec,
-        Finish::Completed {
-            sent: &sent,
-            response: &response,
-            prefix: &body[..want],
-        },
-    );
     let headers: Vec<[&str; 2]> = (response.headers.iter())
         .map(|(k, v)| [k.as_str(), v.as_str()])
         .collect();
@@ -204,8 +206,9 @@ async fn plugin_send(
         "body": String::from_utf8_lossy(&body),
     }});
     let answer = serde_json::to_vec(&answer).unwrap_or_default();
-    engine.discard(response).await;
-    Ok(answer)
+    let exchange = Box::new((sent, response, body));
+    ctx.running.push((rec, Ended::Completed(exchange)));
+    answer
 }
 
 /// The settings of a plugin request: those the containers of the request being sent

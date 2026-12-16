@@ -589,7 +589,9 @@ impl Engine {
             let calls = function_calls(&s, id, ctx, files, &fills, work)?;
             (scoped, calls)
         };
-        let mut computed = match plugins::functions::compute(self, id, ctx, calls, cancel).await {
+        let known = fill_values(&fills);
+        let computed = plugins::functions::compute(self, id, ctx, calls, &known, cancel).await;
+        let mut computed = match computed {
             Ok(computed) => computed,
             Err(EngineError::PluginCancelled { .. }) => {
                 return Ok(Prepare::Cancelled(fill_values(&fills)));
@@ -717,6 +719,7 @@ impl Engine {
             auth_owner,
             jwt_key,
             ctx,
+            &secrets,
             keep,
             cancel,
         )

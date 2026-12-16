@@ -3,13 +3,24 @@
 
 use std::sync::{Arc, mpsc};
 
-use sendrook_model::{Diagnostic, Id, PluginGrants, PluginManifest, PluginStatus, SendContext};
+use sendrook_model::{
+    Diagnostic, Id, PluginGrants, PluginManifest, PluginStatus, Response, SendContext, SentRequest,
+};
 use sendrook_plugin::{Host, Runtime};
 use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 
 use super::{Export, InstalledEntry, LOG_LINES_MAX, PluginError, cap_logs, net, vars};
+use crate::console::{Finish, Recording};
 use crate::console_redact::Secrets;
 use crate::{CancellationToken, Engine, EngineError};
+
+/// How a request of the plugin ended; its console entry closes with the call.
+pub(crate) enum Ended {
+    /// The exchange and what the plugin received of the decoded body.
+    Completed(Box<(SentRequest, Response, Vec<u8>)>),
+    Cancelled,
+    Failed(EngineError),
+}
 
 /// The async side's state of one plugin call.
 pub(crate) struct HostCtx {
@@ -21,8 +32,45 @@ pub(crate) struct HostCtx {
     /// Requests sent so far in this call.
     pub(crate) requests: usize,
     pub(crate) warnings: Vec<Diagnostic>,
-    /// Values to mask in the logs and the console of the send.
+    /// Values to mask in the logs, errors and console entries of the call: the send's
+    /// secrets, then those the call learns.
     pub(crate) secrets: Vec<String>,
+    /// The plugin's own requests, their entries running until [`HostCtx::close`].
+    pub(crate) running: Vec<(Recording, Ended)>,
+}
+
+impl HostCtx {
+    /// Ends the console entries of the plugin's own requests, masked with the call's
+    /// secrets, the `values` its output generated and the credentials of its output
+    /// `headers`.
+    pub(crate) async fn close(
+        &mut self,
+        engine: &Engine,
+        values: &[String],
+        headers: &[(String, String)],
+    ) {
+        let console = &engine.shared.console;
+        for (mut rec, ended) in self.running.drain(..) {
+            rec.learn(&self.secrets, headers);
+            rec.learn(values, &[]);
+            match ended {
+                Ended::Completed(exchange) => {
+                    let (sent, response, body) = *exchange;
+                    let want = (rec.prefix_len() as usize).min(body.len());
+                    let prefix = &body[..want];
+                    let how = Finish::Completed {
+                        sent: &sent,
+                        response: &response,
+                        prefix,
+                    };
+                    console.finish(rec, how);
+                    engine.discard(response).await;
+                }
+                Ended::Cancelled => console.finish(rec, Finish::Cancelled),
+                Ended::Failed(e) => console.finish(rec, Finish::Failed(&e)),
+            }
+        }
+    }
 }
 
 /// The host of one plugin call: its state and the lines it logged (masked, capped).
@@ -42,6 +90,7 @@ impl EngineHost {
                 requests: 0,
                 warnings: vec![],
                 secrets: vec![],
+                running: vec![],
             },
             logs: vec![],
         }
@@ -115,7 +164,9 @@ pub(crate) fn check(engine: &Engine, id: &str) -> Result<InstalledEntry, EngineE
     Ok(entry)
 }
 
-/// Runs `export` of plugin `id` with `input`; gives the output and the host back.
+/// Runs `export` of plugin `id` with `input`; gives the output and the host back,
+/// whose caller ends its running entries ([`HostCtx::close`]). Logs and errors are
+/// masked with the host's secrets; on an error the entries are ended here.
 pub(crate) async fn call(
     engine: &Engine,
     id: &str,
@@ -125,11 +176,13 @@ pub(crate) async fn call(
     cancel: &CancellationToken,
 ) -> Result<(Vec<u8>, EngineHost), EngineError> {
     check(engine, id)?;
-    let (sha, wasm) = engine.shared.plugins.wasm(id)?;
     let shared = Arc::clone(&engine.shared);
+    let plugin = id.to_owned();
     let stop = cancel.clone();
     let (asks, mut requests) = unbounded_channel::<Ask>();
+    // The module read (and hash check) runs off the async threads too.
     let job = engine.blocking(move || {
+        let (sha, wasm) = shared.plugins.wasm(&plugin)?;
         let mut sandbox = ChannelHost { asks, logs: vec![] };
         let runtime = &shared.plugins.runtime;
         let runtime = match runtime.get() {
@@ -138,7 +191,7 @@ pub(crate) async fn call(
                 let new = Runtime::new();
                 match new {
                     Ok(new) => runtime.get_or_init(|| new),
-                    Err(e) => return (Err(e), sandbox.logs),
+                    Err(e) => return Ok((Err(e), sandbox.logs)),
                 }
             }
         };
@@ -153,12 +206,12 @@ pub(crate) async fn call(
             &limits,
             &cancelled,
         );
-        (out, sandbox.logs)
+        Ok((out, sandbox.logs))
     });
     tokio::pin!(job);
-    let (out, logs) = loop {
+    let done = loop {
         tokio::select! {
-            done = &mut job => break done?,
+            done = &mut job => break done.and_then(|done| done),
             Some((ask, reply)) = requests.recv() => {
                 let answer = match ask {
                     HostCall::VarGet(req) => vars::get(engine, &mut host.ctx, &req).await,
@@ -169,6 +222,13 @@ pub(crate) async fn call(
             }
         }
     };
+    let (out, logs) = match done {
+        Ok(done) => done,
+        Err(e) => {
+            host.ctx.close(engine, &[], &[]).await;
+            return Err(e);
+        }
+    };
     let secrets = Secrets::of(&host.ctx.secrets);
     let masked = logs.into_iter().map(|mut line| {
         secrets.scrub_in_place(&mut line);
@@ -177,20 +237,37 @@ pub(crate) async fn call(
     host.logs = cap_logs(masked.collect());
     match out {
         Ok(output) => Ok((output, host)),
-        Err(e) => Err(engine_error(id, e)),
+        Err(e) => {
+            host.ctx.close(engine, &[], &[]).await;
+            Err(engine_error(id, e, &secrets))
+        }
     }
 }
 
-/// A call error of the plugin crate as the engine reports it, naming plugin `id`.
-fn engine_error(id: &str, e: PluginError) -> EngineError {
+/// A call error of the plugin crate as the engine reports it, naming plugin `id`;
+/// the text the plugin chose is masked with `secrets`.
+fn engine_error(id: &str, e: PluginError, secrets: &Secrets) -> EngineError {
     let plugin = id.to_owned();
+    let masked = |mut text: String| {
+        secrets.scrub_in_place(&mut text);
+        text
+    };
     match e {
-        PluginError::Failed { message } => EngineError::PluginFailed { plugin, message },
-        PluginError::Abi { reason } => EngineError::PluginAbi { plugin, reason },
+        PluginError::Failed { message } => EngineError::PluginFailed {
+            plugin,
+            message: masked(message),
+        },
+        PluginError::Abi { reason } => EngineError::PluginAbi {
+            plugin,
+            reason: masked(reason),
+        },
         PluginError::Timeout { ms } => EngineError::PluginTimeout { plugin, ms },
         PluginError::Memory { max } => EngineError::PluginMemory { plugin, max },
         PluginError::Cancelled => EngineError::PluginCancelled { plugin },
-        PluginError::Trap { reason } => EngineError::PluginTrap { plugin, reason },
+        PluginError::Trap { reason } => EngineError::PluginTrap {
+            plugin,
+            reason: masked(reason),
+        },
         PluginError::InvalidModule { reason } => EngineError::PluginInvalidModule { reason },
         other => EngineError::Internal(other.to_string()),
     }

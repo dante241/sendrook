@@ -6,6 +6,7 @@
 //! | Clause  | Test |
 //! |---------|------|
 //! | AC-12.c | `ac12_c_fail_and_trap_fail_the_send_before_the_network` |
+//! | AC-12.c | `ac12_c_failure_text_masks_the_send_secrets` |
 //! | AC-13.a | `ac13_a_endless_guest_times_out` |
 //! | AC-14.a | `ac14_a_memory_growth_past_the_limit` |
 //! | AC-14.b | `ac14_b_initial_memory_past_the_limit` |
@@ -25,8 +26,8 @@ use std::time::{Duration, Instant};
 use sendrook_engine::{CancellationToken, EngineError, ExecutionResult, PluginLimits};
 use sendrook_model::{
     Auth, ConsoleEntry, ConsoleFilter, ConsoleLevel, ConsoleOutcome, ConsoleScriptLog,
-    HeaderOriginKind, HistoryQuery, Id, KeyValue, PluginAuth, RequestEdit, Scripts, SentRequest,
-    TrustDecision,
+    HeaderOriginKind, HistoryQuery, Id, KeyValue, PluginAuth, RequestEdit, Scripts, SecretScope,
+    SentRequest, TrustDecision,
 };
 use serde_json::{Value, json};
 
@@ -157,6 +158,29 @@ async fn ac12_c_fail_and_trap_fail_the_send_before_the_network() {
     assert!(a.contains_key("reason"), "{a:?}");
     // AC-12.c: S received 0 requests.
     assert!(w.s.got().is_empty(), "{:?}", w.s.got());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn ac12_c_failure_text_masks_the_send_secrets() {
+    let w = w_with("fail", "fail", &[]).await;
+    // The plugin's message echoes a secret the send carries.
+    (w.engine())
+        .secret_set(
+            SecretScope::Environment { id: w.dev },
+            "api_secret".into(),
+            "bad creds".into(),
+        )
+        .await
+        .unwrap();
+    let headers = vec![KeyValue::new("X-K", "{{api_secret}}")];
+    edit(&w, w.get_me, vec![RequestEdit::Headers(headers)]).await;
+    assert_eq!(
+        fail(try_send(&w, w.get_me).await),
+        (
+            "plugin.failed".to_owned(),
+            args(&[("plugin", "fail"), ("message", "***")])
+        )
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]

@@ -92,6 +92,16 @@ impl Recording {
         &self.secrets
     }
 
+    /// Adds `values`, and the secret parts of the sensitive `headers` (credentials
+    /// after an auth scheme, cookie values), to the secrets [`ConsoleStore::finish`]
+    /// masks in this entry.
+    pub(crate) fn learn(&mut self, values: &[String], headers: &[(String, String)]) {
+        for v in values {
+            self.secrets.add_value(v);
+        }
+        console_redact::learn_headers(headers, &mut self.secrets);
+    }
+
     /// Microseconds since the entry began.
     pub(crate) fn elapsed_us(&self) -> u64 {
         self.started.elapsed().as_micros() as u64

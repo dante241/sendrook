@@ -52,13 +52,15 @@ pub(crate) fn target(engine: &Engine, auth: &PluginAuth) -> Result<InstalledEntr
 }
 
 /// Runs the auth type `auth.auth_type` of plugin `auth.plugin` for `req`, a send of
-/// request `id`.
+/// request `id` whose `secrets` are masked in what the plugin logs, fails with and
+/// sends.
 pub(crate) async fn apply(
     engine: &Engine,
     id: Id,
     req: &ResolvedRequest,
     auth: &PluginAuth,
     ctx: &SendContext,
+    secrets: &[String],
     cancel: &CancellationToken,
 ) -> Result<Applied, EngineError> {
     let entry = target(engine, auth)?;
@@ -79,18 +81,28 @@ pub(crate) async fn apply(
     });
     let input = serde_json::to_vec(&input).map_err(|e| EngineError::Internal(e.to_string()))?;
     let mut host = EngineHost::new(&entry, Some((id, ctx.clone())));
+    host.ctx.secrets.extend_from_slice(secrets);
     host.ctx.secrets.extend(secret_fields);
     let started = Instant::now();
-    let (output, host) = call(engine, &auth.plugin, Export::Auth, input, host, cancel).await?;
+    let (output, mut host) = call(engine, &auth.plugin, Export::Auth, input, host, cancel).await?;
     let elapsed_us = u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX);
-    let output: Value = serde_json::from_slice(&output).map_err(|e| EngineError::PluginAbi {
+    let output = serde_json::from_slice::<Value>(&output);
+    let (headers, query) = match &output {
+        Ok(output) => (pairs(output, "headers"), pairs(output, "query")),
+        Err(_) => (vec![], vec![]),
+    };
+    // The plugin's own requests (e.g. a token fetch) hide what it made of them.
+    let generated: Vec<String> = (headers.iter().chain(&query))
+        .map(|(_, value)| value.clone())
+        .collect();
+    host.ctx.close(engine, &generated, &headers).await;
+    output.map_err(|e| EngineError::PluginAbi {
         plugin: auth.plugin.clone(),
         reason: e.to_string(),
     })?;
-    let (headers, query) = (pairs(&output, "headers"), pairs(&output, "query"));
-    let mut secrets = host.ctx.secrets;
-    let generated = headers.iter().chain(&query);
-    secrets.extend(generated.map(|(_, value)| value.clone()));
+    // The send knows its own secrets already.
+    let mut secrets = host.ctx.secrets.split_off(secrets.len());
+    secrets.extend(generated);
     let logs = (host.logs.into_iter())
         .map(|line| ConsoleScriptLog {
             level: ConsoleLevel::Log,

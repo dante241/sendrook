@@ -58,8 +58,17 @@ async fn ac37_b_sample_flow_fetches_a_token_and_hides_it() {
     assert_eq!(paths, ["/token", "/echo"]);
     assert_eq!(got[0].method, "GET");
     assert_eq!(got[1].header("authorization"), Some("Bearer tok-1"));
-    let e = entry_json(&entry(w.engine(), w.get_me, "Get me"));
-    assert!(!e.contains("tok-1"), "console holds the token");
+    // Every entry of the send: its own and the plugin's `/token` request.
+    let entries: Vec<_> = (console(w.engine()).into_iter())
+        .filter(|e| e.request_id == w.get_me)
+        .collect();
+    let names: Vec<&str> = entries.iter().map(|e| e.request_name.as_str()).collect();
+    assert!(names.contains(&"token-auth: GET 127.0.0.1"), "{names:?}");
+    assert!(names.contains(&"Get me"), "{names:?}");
+    for e in &entries {
+        let json = entry_json(e);
+        assert!(!json.contains("tok-1"), "console holds the token: {json}");
+    }
     for h in history(w.engine(), w.get_me).await {
         assert!(
             !history_json(&h).contains("tok-1"),

@@ -33,23 +33,26 @@ pub(crate) struct Computed {
 }
 
 impl Computed {
-    /// The value of the next call, `name`; `None` keeps the token literal.
+    /// The value of the next call, `name`: the first computed one of that name, the
+    /// calls before it dropped (the request changed while the plugins ran); `None`
+    /// keeps the token literal.
     pub(crate) fn next(&mut self, name: &str) -> Option<String> {
-        match self.values.front() {
-            Some((n, _)) if n == name => self.values.pop_front().and_then(|(_, v)| v),
-            _ => None,
-        }
+        let at = self.values.iter().position(|(n, _)| n == name)?;
+        self.values.drain(..at);
+        self.values.pop_front().and_then(|(_, v)| v)
     }
 }
 
 /// Calls `sr_function` once per entry of `calls` (the function calls of a send of
-/// request `id`, in resolve order). A name no enabled plugin provides is not called:
-/// its tokens stay literal with one `plugin.function_unknown {name}`.
+/// request `id`, in resolve order; its `secrets` masked in what the plugins log, fail
+/// with and send). A name no enabled plugin provides is not called: its tokens stay
+/// literal with one `plugin.function_unknown {name}`.
 pub(crate) async fn compute(
     engine: &Engine,
     id: Id,
     ctx: &SendContext,
     calls: Vec<String>,
+    secrets: &[String],
     cancel: &CancellationToken,
 ) -> Result<Computed, EngineError> {
     let mut out = Computed::default();
@@ -76,9 +79,12 @@ pub(crate) async fn compute(
         let plugin = &entry.installed.id;
         let input = serde_json::to_vec(&serde_json::json!({ "name": name }))
             .map_err(|e| EngineError::Internal(e.to_string()))?;
-        let host = EngineHost::new(entry, Some((id, ctx.clone())));
+        let mut host = EngineHost::new(entry, Some((id, ctx.clone())));
+        host.ctx.secrets.extend_from_slice(secrets);
         let started = Instant::now();
-        let (output, host) = call(engine, plugin, Export::Function, input, host, cancel).await?;
+        let (output, mut host) =
+            call(engine, plugin, Export::Function, input, host, cancel).await?;
+        host.ctx.close(engine, &[], &[]).await;
         let elapsed_us = u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX);
         let abi = |reason: String| EngineError::PluginAbi {
             plugin: plugin.clone(),
@@ -89,7 +95,9 @@ pub(crate) async fn compute(
             .ok_or_else(|| abi("missing string \"value\"".to_owned()))?;
         out.values.push_back((name, Some(value.to_owned())));
         out.warnings.extend(host.ctx.warnings);
-        out.secrets.extend(host.ctx.secrets);
+        // The send knows its own secrets already.
+        out.secrets
+            .extend(host.ctx.secrets.split_off(secrets.len()));
         out.logs
             .extend(host.logs.into_iter().map(|line| ConsoleScriptLog {
                 level: ConsoleLevel::Log,
@@ -98,4 +106,35 @@ pub(crate) async fn compute(
             }));
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Computed;
+
+    fn computed(calls: &[(&str, Option<&str>)]) -> Computed {
+        Computed {
+            values: (calls.iter())
+                .map(|(n, v)| ((*n).to_owned(), v.map(str::to_owned)))
+                .collect(),
+            ..Computed::default()
+        }
+    }
+
+    #[test]
+    fn next_skips_calls_the_request_no_longer_makes() {
+        // Computed for `a b`; the draft now resolves only `b`, then a new `c`.
+        let mut c = computed(&[("a", Some("1")), ("b", Some("2"))]);
+        assert_eq!(c.next("b").as_deref(), Some("2"));
+        assert_eq!(c.next("c"), None);
+    }
+
+    #[test]
+    fn next_keeps_the_queue_for_a_name_it_never_computed() {
+        let mut c = computed(&[("a", Some("1")), ("a", Some("2"))]);
+        assert_eq!(c.next("x"), None);
+        assert_eq!(c.next("a").as_deref(), Some("1"));
+        assert_eq!(c.next("a").as_deref(), Some("2"));
+        assert_eq!(c.next("a"), None);
+    }
 }

@@ -204,7 +204,7 @@ fn sign_oauth1(
 /// the request already sends wins over the auth's (`auth.header_overridden`).
 /// `jwt_key` = the JWT key path as written, which errors name instead of its value.
 /// `keep` = an OAuth2 token request gets its own console entry. `id` = the request
-/// being sent.
+/// being sent, `secrets` its secret values (a plugin auth masks them first).
 #[allow(clippy::too_many_arguments, reason = "crate-private; one caller")]
 pub(crate) async fn apply_auth(
     engine: &Engine,
@@ -214,6 +214,7 @@ pub(crate) async fn apply_auth(
     owner: HeaderOrigin,
     jwt_key: Option<&str>,
     ctx: &SendContext,
+    secrets: &[String],
     keep: bool,
     cancel: &CancellationToken,
 ) -> Result<AuthApplied, EngineError> {
@@ -292,7 +293,7 @@ pub(crate) async fn apply_auth(
             }
         }
         Auth::Plugin(a) => {
-            let applied = plugins::auth::apply(engine, id, req, &a, ctx, cancel).await?;
+            let applied = plugins::auth::apply(engine, id, req, &a, ctx, secrets, cancel).await?;
             out.secrets.extend(applied.secrets);
             out.warnings.extend(applied.warnings);
             out.script_logs = applied.logs;
