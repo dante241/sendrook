@@ -2,7 +2,7 @@
 //! what a send transmits) and the reply stream.
 #![expect(
     unused_variables,
-    reason = "skeleton: `open_unsaved` and `ai/models.rs` bodies come with their tasks"
+    reason = "skeleton: the `ai/models.rs` bodies come with their task"
 )]
 
 pub mod output;
@@ -24,12 +24,14 @@ use sendrook_http::sse::{Parser as SseParser, SseEvent};
 use sendrook_http::{HttpError, ProxyResolver, ProxyRoute, SendOptions, send_streaming};
 use sendrook_model::{
     AiAsk, AiAuthScheme, AiEvent, AiPreview, AiProvider, AiResult, AiSettings, Diagnostic,
-    ErrorInfo, HeaderOrigin, HeaderOriginKind, Id, RawLang, Request, RequestDraft, RequestSettings,
-    ResolvedBody, ResolvedHeader, ResolvedRequest, SecretScope, UserSettings, WireAuth,
+    ErrorInfo, HeaderOrigin, HeaderOriginKind, Id, RawLang, Request, RequestDraft, RequestKind,
+    RequestSettings, ResolvedBody, ResolvedHeader, ResolvedRequest, SecretScope, UserSettings,
+    WireAuth,
 };
 use tokio::sync::mpsc;
 
 use crate::console_redact::MASK;
+use crate::drafts::Unsaved;
 use crate::{CancellationToken, Engine, EngineError, network, secret_key};
 use wire::{AiChunk, NdjsonSplitter};
 
@@ -135,7 +137,6 @@ fn is_loopback(url: &url::Url) -> bool {
 pub(crate) struct StoredPreview {
     pub(crate) preview: AiPreview,
     /// Response the question was about (the dry run of assertions uses it).
-    #[expect(dead_code, reason = "read by the dry run of assertion artifacts")]
     pub(crate) snapshot_id: Option<Id>,
     /// Settings at prepare time; a send under other settings is refused.
     pub(crate) settings: AiSettings,
@@ -210,7 +211,11 @@ impl Engine {
         cancel: CancellationToken,
     ) -> Result<(), EngineError> {
         let user = self.user_settings();
-        let preview = self.take_preview(preview_id, &user.ai)?.preview;
+        let StoredPreview {
+            preview,
+            snapshot_id,
+            ..
+        } = self.take_preview(preview_id, &user.ai)?;
         let provider = preview.provider;
         let key = self.ai_api_key(provider).await?;
         let limits = self.shared.options.ai_limits;
@@ -238,7 +243,10 @@ impl Engine {
             idle: Duration::from_secs(user.ai.stream_idle_timeout_sec),
             events: &events,
         };
-        let (end, status) = reply.read(&request, &opts, &cancel).await;
+        let (mut end, status) = reply.read(&request, &opts, &cancel).await;
+        if let AiEvent::Done { result } = &mut end {
+            artifacts::finish(self, result, snapshot_id).await;
+        }
         let code = match &end {
             AiEvent::Done { .. } => "done",
             AiEvent::Cancelled { .. } => "cancelled",
@@ -317,13 +325,34 @@ impl Engine {
         Ok(opts)
     }
 
-    /// Opens `request` as a new unsaved draft (never sent by itself).
+    /// Opens `request` under a new id as an unsaved draft resolving as if it sat under
+    /// `parent`; it is never sent by itself and writes no file. Only HTTP requests:
+    /// another kind is `ai.invalid_output {kind:"request", reason:"not_http"}`.
     pub async fn open_unsaved(
         &self,
-        request: Request,
+        mut request: Request,
         parent: Option<Id>,
     ) -> Result<RequestDraft, EngineError> {
-        todo!()
+        if request.kind != RequestKind::Http {
+            return Err(EngineError::AiInvalidOutput {
+                kind: "request".into(),
+                reason: "not_http".into(),
+            });
+        }
+        request.id = Id::new();
+        let mut s = self.session().await?;
+        s.drafts.1.insert(
+            request.id,
+            Unsaved {
+                request: request.clone(),
+                parent,
+            },
+        );
+        Ok(RequestDraft {
+            request,
+            dirty: false,
+            conflict: None,
+        })
     }
 }
 
