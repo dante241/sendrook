@@ -40,6 +40,7 @@ mod yaml;
 
 pub mod bulk;
 pub mod cookie;
+pub mod protocol_api;
 pub mod url;
 
 pub use ai::{

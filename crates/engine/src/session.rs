@@ -46,13 +46,12 @@ use crate::send::Prepared;
 use crate::send::{Prepare, SendScope};
 use crate::vars::ancestry_of;
 use crate::{Engine, EngineError};
-use dialect::{Dialect, DialectEvent, Kind, Row, Step, WsOut};
+use dialect::{Dialect, Kind};
 use graphql_ws::GqlState;
 use sendrook_model::ResolvedBody;
+use sendrook_model::protocol_api::{DialectEvent, PREVIEW_BYTES, Row, Step, WsOut, shown};
 use socketio::SioState;
 
-/// Longest `preview` of a logged message, in bytes.
-pub const PREVIEW_BYTES: usize = 65_536;
 /// Messages a tab's log keeps (the oldest go first).
 pub const LOG_MAX_MESSAGES: usize = 5_000;
 /// Bytes a tab's log keeps (the oldest go first).
@@ -441,22 +440,6 @@ fn cut(text: &str, max: usize) -> &str {
         end -= 1;
     }
     &text[..end]
-}
-
-/// Text (cut to `max` bytes) or base64 of the leading bytes that encode within `max`,
-/// and how many bytes of `data` it shows.
-fn shown(binary: bool, data: &[u8], max: usize) -> (String, usize) {
-    match binary {
-        true => {
-            let part = &data[..data.len().min(max / 4 * 3)];
-            (STANDARD.encode(part), part.len())
-        }
-        false => {
-            let text = cut(&String::from_utf8_lossy(data), max).to_owned();
-            let len = text.len().min(data.len());
-            (text, len)
-        }
-    }
 }
 
 /// What a dialect starts with, known before the network.

@@ -15,6 +15,9 @@ use serde_json::{Value, json};
 #[path = "m2_model/ids.rs"]
 mod ids;
 
+#[path = "m2_model/protocol_api.rs"]
+mod protocol_api;
+
 fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }

@@ -20,9 +20,10 @@ use crate::console::Finish;
 use crate::console_redact::{self, Secrets};
 use crate::history::Seen;
 use crate::send::Prepared;
+use crate::session::Cmd;
 use crate::session::history::{Entry, Head};
-use crate::session::{Cmd, PREVIEW_BYTES};
 use crate::{Engine, EngineError};
+use sendrook_model::protocol_api::PREVIEW_BYTES;
 
 fn info(e: &EngineError) -> ErrorInfo {
     ErrorInfo {

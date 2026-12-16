@@ -5,7 +5,7 @@ use std::time::Instant;
 use sendrook_model::{CloseBy, MessageDir, MessageKind};
 
 use super::{GQL_ACK_WAIT, GqlState};
-use crate::session::dialect::{DialectEvent, Step, WsOut};
+use sendrook_model::protocol_api::{DialectEvent, Step, WsOut};
 
 const OPERATION: &str = r#"{"query":"subscription S { a }"}"#;
 

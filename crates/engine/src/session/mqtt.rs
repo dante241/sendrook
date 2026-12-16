@@ -15,11 +15,11 @@ use sendrook_model::{
 };
 use serde_json::{Map, Value, json};
 
-use super::dialect::{DialectEvent, Row, Step, WsOut};
-use super::{MqttMemory, PREVIEW_BYTES, shown};
+use super::MqttMemory;
 use crate::EngineError;
 pub(crate) use codec::PacketIds;
 use codec::{Packet, QoS};
+use sendrook_model::protocol_api::{DialectEvent, PREVIEW_BYTES, Row, Step, WsOut, shown};
 
 /// The keep-alive of a spec that sets none, in seconds.
 const DEFAULT_KEEP_ALIVE_S: u16 = 60;

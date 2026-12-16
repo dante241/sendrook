@@ -5,9 +5,10 @@ use std::time::{Duration, Instant};
 use sendrook_model::{CloseBy, MessageDir, MessageKind};
 use serde_json::Value;
 
-use super::dialect::{DialectEvent, Row, Step, WsOut, error_text};
+use super::dialect::error_text;
 use super::info;
 use crate::EngineError;
+use sendrook_model::protocol_api::{DialectEvent, Row, Step, WsOut};
 
 #[cfg(test)]
 mod tests;

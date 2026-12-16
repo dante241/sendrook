@@ -35,10 +35,11 @@ use crate::mcp::process::Server;
 use crate::paths::{canonical_root, checked};
 use crate::send::{Prepare, Prepared, ScopeScripts, SendScope};
 use crate::session::history::{Entry, Head};
-use crate::session::{Cmd, Live, MESSAGE_MAX_BYTES, PREVIEW_BYTES};
+use crate::session::{Cmd, Live, MESSAGE_MAX_BYTES};
 use crate::trust::ScriptGate;
 use crate::vars::{SendFiles, Working, interpolate};
 use crate::{Engine, EngineError, SessionHandle};
+use sendrook_model::protocol_api::PREVIEW_BYTES;
 
 /// Log lines the client may queue before it waits for the driver.
 const LOG_LINES: usize = 256;

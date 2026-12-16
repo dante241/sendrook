@@ -3,9 +3,9 @@
 
 use std::time::{Duration, Instant};
 
+use sendrook_model::protocol_api::{Row, Step};
 use sendrook_model::{
-    Body, CloseBy, GraphqlWsProtocol, MessageDir, MessageKind, MqttPublish, MqttSubscribe, Request,
-    RequestKind, SioEmit,
+    Body, GraphqlWsProtocol, MqttPublish, MqttSubscribe, Request, RequestKind, SioEmit,
 };
 use tokio_util::bytes::Bytes;
 
@@ -136,44 +136,6 @@ pub(crate) enum Dialect {
     Socketio(Box<SioState>),
     GraphqlWs(GqlState),
     Mqtt(Box<MqttState>),
-}
-
-/// What one input to a dialect produced.
-#[derive(Debug, Default)]
-pub(crate) struct Step {
-    pub out: Vec<WsOut>,
-    pub rows: Vec<Row>,
-    pub event: Option<DialectEvent>,
-}
-
-/// A frame to write on the WebSocket.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum WsOut {
-    Text(String),
-    /// A binary frame on a WebSocket; the bytes as they are on a raw stream.
-    Binary(Vec<u8>),
-    Close(u16, String),
-}
-
-/// One message log row.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Row {
-    pub dir: MessageDir,
-    pub kind: MessageKind,
-    pub preview: String,
-    /// The frame or packet as sent or received.
-    pub raw: String,
-    /// The bytes on the wire: `raw` and any binary attachments.
-    pub size: u64,
-    pub event: Option<String>,
-    pub ack_id: Option<u64>,
-    pub op_id: Option<String>,
-    /// `raw` is base64 of the bytes.
-    pub binary: bool,
-    pub topic: Option<String>,
-    pub qos: Option<u8>,
-    pub retain: Option<bool>,
-    pub packet_id: Option<u16>,
 }
 
 impl Dialect {
@@ -311,13 +273,4 @@ impl Dialect {
             _ => None,
         }
     }
-}
-
-/// A change of the session's state.
-#[derive(Debug, Clone, PartialEq)]
-pub(crate) enum DialectEvent {
-    /// The protocol handshake completed.
-    Open { sid: Option<String> },
-    /// The protocol ended the session; `reconnect` when it may be reopened.
-    End { by: CloseBy, reconnect: bool },
 }

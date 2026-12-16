@@ -4,10 +4,10 @@
 use sendrook_model::{Diagnostic, HttpVersion, SentRequest, SessionMessage, Size, Timing};
 use tokio::runtime::Handle;
 
-use super::shown;
 use crate::console_redact::Secrets;
 use crate::history::{Ended, Seen, Sending};
 use crate::history_mask::mask_json;
+use sendrook_model::protocol_api::shown;
 
 /// The handshake head the entry shows.
 pub(crate) struct Head {

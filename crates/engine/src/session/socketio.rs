@@ -8,9 +8,9 @@ use sendrook_model::{CloseBy, MessageDir, MessageKind, SioEmit};
 use serde_json::Value;
 use tokio_util::bytes::Bytes;
 
-use super::PREVIEW_BYTES;
-use super::dialect::{DialectEvent, Row, Step, WsOut, error_text};
+use super::dialect::error_text;
 use crate::EngineError;
+use sendrook_model::protocol_api::{DialectEvent, PREVIEW_BYTES, Row, Step, WsOut};
 
 #[cfg(test)]
 mod tests;

@@ -9,7 +9,7 @@ use super::codec::{self, Packet};
 use super::{Answer, Connect, MqttState, connack, topic_filter, userinfo};
 use crate::EngineError;
 use crate::session::MqttMemory;
-use crate::session::dialect::{DialectEvent, WsOut};
+use sendrook_model::protocol_api::{DialectEvent, WsOut};
 
 /// A v5 session right after its CONNACK.
 fn open() -> MqttState {
