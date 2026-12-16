@@ -47,6 +47,9 @@ JSON, UTF-8, at most `THEME_FILE_LIMIT` (65 536 bytes; larger → `color_theme.t
 
 ## External themes (plugins)
 `register_external_theme(id, source, bytes)`: `id` must start with `EXTERNAL_PREFIX` (`plugin:`, else `color_theme.not_found`); bytes go through `parse_theme` (errors refuse, warnings returned); registering an id again replaces it. `unregister_external_theme(id) -> bool`; a theme in use that goes away falls back to Sendrook Default with `color_theme.missing`. External themes are listed after file themes and can be chosen like any other; they are never written to the store.
+- Plugins ([plugin.md](plugin.md)) put themes inline in their manifest (`provides.themes`, each ≤ 64 KiB, checked with `parse_theme` at install). Id `plugin:<plugin id>:<slugify(theme name)>`, source `ThemeSource::Plugin { plugin_id }` (`plugin_themes` in `plugins.rs`). They are registered through the synchronous helpers `ThemeRegistry::register_external_sync` / `unregister_external_sync` (the async `register_external_theme` uses the same helper), because `plugins::load` runs inside `EngineShared::new`.
+- Registered while the plugin is enabled (startup load, approve, enable); dropped when it is disabled, becomes `new` (files changed on disk) or is removed. `PluginInfo.theme_ids` lists them even while unregistered. Removing the plugin whose theme is in use resets `color_theme` to `None` (`PluginRemoved.settings`); disabling it only unregisters, so `color_theme` stays and resolves to Sendrook Default with `color_theme.missing` until the plugin is enabled again.
+- The app sends `themes://changed` after a plugin command whose themes changed, after `apply_shell` ([app.md](app.md#extensions-window)).
 
 ## App and UI
 - Native chrome: every `native_theme(…)` / `apply_native_theme(…)` call in `app/src-tauri/src` (outside `appearance.rs`) passes `effective_mode()`, so a dark-only theme makes the title bar dark while the setting says Light ([app.md](app.md#system-appearance)).
@@ -60,7 +63,7 @@ JSON, UTF-8, at most `THEME_FILE_LIMIT` (65 536 bytes; larger → `color_theme.t
 | New font slot | `ThemeFonts` (model) → `THEME_FONT_KEYS` + `variant` in `parse.rs` → a `--theme-<slot>` in `windowLook` and its `var(--theme-<slot>, …)` fallback in `tokens.css` |
 | New built-in theme | JSON in `themes/builtin/` → `BUILTIN_*` id + entry in `builtins()` → Settings / gallery fixtures; a dark-only built-in also needs a contrast run like Nord |
 | New theme warning / error | `Diagnostic` code `color_theme.*` (or `EngineError` variant + `code()` + `args()`) → `WARNING_CODES` / `ERROR_CODES` → `errors.ftl` en + vi ([i18n.md](i18n.md)) |
-| Themes from a new source | `ThemeSource` variant → `register_external_theme` with its own id prefix rule |
+| Themes from a new source | `ThemeSource` variant → `register_external_theme` (or `register_external_sync` at startup) with its own id prefix rule |
 
 ## Traps
 - `applyAppearance` writes `--accent`, `--focus`, `--sel-fg`… inline after the theme colours: a theme `accent` reaches the UI only as the accent passed to `applyAppearance` (`windowLook` skips `--accent` in the colour loop). Writing `--accent` directly would be overwritten.
@@ -70,4 +73,4 @@ JSON, UTF-8, at most `THEME_FILE_LIMIT` (65 536 bytes; larger → `color_theme.t
 - A builder or `apply_shell` path that passes `settings.theme` instead of `effective_mode()` leaves a light title bar under Nord.
 
 ## Verify
-`cargo test -p sendrook-model --lib color_theme::`; `cargo test -p sendrook-engine --lib themes::` (parse, keys in `tokens.css`); `cargo test -p sendrook-engine --test runner themes_store::`; acceptance `cargo test -p sendrook-engine --features acceptance --test acceptance_m5a m11a::`; app `cargo test -p sendrook-app --test run_ipc extensions_ipc::`; UI `pnpm -C app/ui test src/lib/styles` (Nord contrast, `window-look`), `pnpm -C app/ui test:acceptance tests/acceptance/m11a`.
+`cargo test -p sendrook-model --lib color_theme::`; `cargo test -p sendrook-engine --lib themes::` (parse, keys in `tokens.css`); `cargo test -p sendrook-engine --test runner themes_store::`; plugin themes `--test runner plugins_lifecycle::`; acceptance `cargo test -p sendrook-engine --features acceptance --test acceptance_m5a m11a::`; app `cargo test -p sendrook-app --test run_ipc extensions_ipc::`; UI `pnpm -C app/ui test src/lib/styles` (Nord contrast, `window-look`), `pnpm -C app/ui test:acceptance tests/acceptance/m11a`.

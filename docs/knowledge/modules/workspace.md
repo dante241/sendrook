@@ -228,8 +228,22 @@ soap:
   action: http://example.com/Convert
 ```
 - `mqtt` / `soap` are plain serde fields of `Request` (`MqttSpec`, `SoapSpec`, [model.md](model.md#request-kinds--live-sessions-protocolrs)); each keeps unknown keys in `extra` and stays on the request when its kind changes.
-- `CURRENT_FORMAT_VERSION` = 10. `save` raises the manifest to `MQTT_SOAP_FORMAT_VERSION` (10) for a `kind: mqtt` or `kind: soap` request (through `kinds_format_version`); keyed on `kind`, so an `mqtt:` / `soap:` block left on a request of another kind does not raise it. Raise-only.
+- `save` raises the manifest to `MQTT_SOAP_FORMAT_VERSION` (10) for a `kind: mqtt` or `kind: soap` request (through `kinds_format_version`); keyed on `kind`, so an `mqtt:` / `soap:` block left on a request of another kind does not raise it. Raise-only.
 - An app older than format 10 opens such a workspace read-only (`workspace.format_too_new` on save).
+
+## Plugin auth + `format_version: 11`
+```yaml
+# collections/api/me.req.yaml   (collections and folders use the same `auth:` key)
+auth:
+  type: plugin
+  plugin: token-auth          # plugin id
+  auth_type: token            # an auth type the plugin's manifest provides
+  fields:                     # manifest field keys → values ({{vars}} allowed)
+    token_url: 'http://localhost:8080/token'
+```
+- `Auth::Plugin(PluginAuth { plugin, auth_type, fields, extra })` ([model.md](model.md), [plugin.md](plugin.md#kinds-and-where-they-are-called)). The plugin itself is per machine and never stored in the workspace: a teammate without it gets `plugin.not_installed` when sending.
+- `CURRENT_FORMAT_VERSION` = 11. `save_with` raises the manifest to `PLUGIN_FORMAT_VERSION` (11) when `uses_plugin_auth(ws)` (a plugin auth on any collection, folder or request). Raise-only.
+- An app older than format 11 opens such a workspace read-only (`workspace.format_too_new` on save).
 
 ## Spec files (`specs/`)
 Module `specs.rs` (`pub mod specs`, re-exported): raw OpenAPI files under `SPECS_DIR` (`specs/`). They are **not** part of the model: `open` / `save` never read, write or index them, and nothing here parses them (that is `sendrook-spec`, [spec.md](spec.md)). Engine side: [engine.md](engine.md#spec-design-api-design-window).
@@ -242,7 +256,7 @@ Module `specs.rs` (`pub mod specs`, re-exported): raw OpenAPI files under `SPECS
 - `FileIndex::format_version`: the manifest version as last read or written (the engine copies it into the model after a save).
 
 ## Template files (`templates/`)
-Module `templates.rs` (`pub mod templates`, re-exported like `specs`): request templates and snippets under `TEMPLATES_DIR` (`templates/`), shared through git with the workspace. Like `specs/`, they are **not** part of the model: `open` / `save` never read or write them, and the folder does not raise `format_version` (stays 10). Engine side: [engine.md](engine.md#request-templates-and-snippets).
+Module `templates.rs` (`pub mod templates`, re-exported like `specs`): request templates and snippets under `TEMPLATES_DIR` (`templates/`), shared through git with the workspace. Like `specs/`, they are **not** part of the model: `open` / `save` never read or write them, and the folder never raises `format_version`. Engine side: [engine.md](engine.md#request-templates-and-snippets).
 - Files, one level, not hidden (`is_template_file(path)`, the one rule of listing and of the watcher): `templates/<slug>.req.yaml` (`REQUEST_TEMPLATE_EXT`, a `Request` written with `to_yaml`, same shape as a collection request file) and `templates/<slug>.snippet.yaml` (`SNIPPET_EXT`, a `SnippetDef { name, description?, headers?, body? }`; `headers` empty and `None` fields are not written). The model wraps both as `TemplateContent::{Request, Snippet}` (tag `kind`).
 - `list_templates(root) -> (Vec<(path, TemplateContent)>, warnings)`: sorted by path; a file that does not parse → `request_template.parse {path}` and skipped; `templates/` resolving outside the root → empty list; a file symlinked out of the root is skipped.
 - `read_template(root, path)`: `path` must pass `is_template_file` and resolve (through symlinks) to a file inside the root (`resolve`; else `request_template.path_invalid` / `request_template.not_found`).
@@ -263,6 +277,7 @@ Module `templates.rs` (`pub mod templates`, re-exported like `specs`): request t
 | New script field | `Scripts` (model, [model.md](model.md)) → `uses_scripts` if it needs format 5 → `NodeFile.scripts` for containers |
 | New request kind / protocol field | model `RequestKind` (+ its `min_format_version`) / `RealtimeSpec` / `GrpcSpec` / `McpSpec` / `SocketioSpec` / `GraphqlWsSpec` (keep `extra`) — a field inside an existing kind's block needs no new version; a new kind that older apps cannot read needs a new `*_FORMAT_VERSION` (like `WS_DIALECTS_FORMAT_VERSION`), `CURRENT_FORMAT_VERSION` bumped and its `min_format_version`; a new block any kind may carry needs its own `uses_*` check in `save_with` (like `uses_graphql_ws`); add to `uses_protocols` only when the new thing can appear on an HTTP request |
 | New assertion field / target | `Assertion` / `AssertTarget` (model; keep `extra`) — format 6 already covers any row; a new on-disk meaning needs a new `*_FORMAT_VERSION` + `uses_*` check in `save_with` |
+| New `Auth` variant | model `Auth` (keep `extra`) → a new `*_FORMAT_VERSION` + `uses_*` check in `save_with` when older apps cannot read it (like `PLUGIN_FORMAT_VERSION` / `uses_plugin_auth`), `CURRENT_FORMAT_VERSION` bumped |
 | New folder of workspace files outside the model (like `specs/`, `templates/`) | its own module with a path rule (`is_*_file`), symlink checks (`resolve`) and a revision fn; no `format_version` change; the engine watcher must split the folder off before the reload ([engine.md](engine.md#watcher-reload--events)) |
 
 ## Traps
@@ -277,4 +292,4 @@ Module `templates.rs` (`pub mod templates`, re-exported like `specs`): request t
 - Conflict markers left by a merge or pull: `Loader::read` falls back to `conflict::ours` only when the plain parse fails, and every loaded file must go through `Loader::read` (a new file kind read with a bare `from_yaml` would make `open` fail, and the engine's watcher reload drops a failed `open` silently, so the app would keep the pre-pull model). The `workspace.git_conflict` warning names the path; the ours side is in memory only until the next save rewrites the file without markers ([git.md](git.md)).
 
 ## Verify
-Spec files: `cargo test -p sendrook-workspace --lib specs::`. Template files: `cargo test -p sendrook-workspace --lib templates::`. `cargo test -p sendrook-workspace` (layout, slugs, byte-identical re-save, proptest round-trip incl. variables/headers/environments, permissions, rename chain, `save_faults`; `--test examples --test descriptions --test local_state --test vars --test secrets_auth --test scripts_store` (scripts and assertion rows, format 5/6); MQTT/SOAP format 10: `--test acceptance_extra format_mqtt_soap::`).
+Spec files: `cargo test -p sendrook-workspace --lib specs::`. Template files: `cargo test -p sendrook-workspace --lib templates::`. `cargo test -p sendrook-workspace` (layout, slugs, byte-identical re-save, proptest round-trip incl. variables/headers/environments, permissions, rename chain, `save_faults`; `--test examples --test descriptions --test local_state --test vars --test secrets_auth --test scripts_store` (scripts and assertion rows, format 5/6); MQTT/SOAP format 10: `--test acceptance_extra format_mqtt_soap::`; plugin auth format 11: `--test secrets_auth plugin_auth::`).
