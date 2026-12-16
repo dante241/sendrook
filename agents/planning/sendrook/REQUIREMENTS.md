@@ -18,7 +18,7 @@
 
 **M11A/M11B** (tách M11 2026-12-15, auto): `phases/M11-extensibility/research/{scout-wasm,scout-ui,scout-integration}.md`; artboard `docs/design/sendrook-ui/screens/Extensions.png` (+ hộp Theme ở `Settings.png`), mask `phase: "M11"` của cặp `auth-types-light` (`tools/fidelity/screens.json`) thuộc M11B.
 
-**M12A/M12B** (tách M12 2026-12-16, auto): `phases/M12-ai/research/{scout-ai,scout-mcp-server,scout-ui,discuss}.md`; artboard `docs/design/sendrook-ui/screens/Assistant.png`, `AssistantDark.png` (+ `source/Assistant.dc.html`); M12A làm UC57 + khung panel/Settings › Assistant, M12B làm UC61 (thẻ MCP trong panel + Settings, vùng che `phase: "M12B"` của cặp `assistant-light/-dark`). **M12D** (user 2026-12-16): phần provider cloud của UC57 — Bedrock, Vertex AI, Azure AI Foundry, credential helper — theo https://claude.com/docs/third-party/claude-desktop/configuration; M12A làm gateway/anthropic/openai/ollama (M12A-CONTEXT D34). **M12C** (user 2026-12-16): phần agent của UC57 — hội thoại nhiều lượt có tool-use trong panel Assistant, dùng tool MCP server của M12B sau cổng trust + Allow/Deny mỗi lần gửi, preview/cho phép payload mỗi lượt (AR-131), lịch sử theo phiên panel; đọc thêm `phases/M12A-ai-assistant/M12A-CONTEXT.md` (Hợp đồng chung) và CONTEXT của M12B. Phase cloud cũ M12C đổi tên **M12D**.
+**M12A/M12B** (tách M12 2026-12-16, auto): `phases/M12-ai/research/{scout-ai,scout-mcp-server,scout-ui,discuss}.md`; artboard `docs/design/sendrook-ui/screens/Assistant.png`, `AssistantDark.png` (+ `source/Assistant.dc.html`); M12A làm UC57 + khung panel/Settings › Assistant, M12B làm UC61 (thẻ MCP trong panel + Settings, vùng che `phase: "M12B"` của cặp `assistant-light/-dark`). **Backlog ai-cloud-providers** (deferred, user 2026-12-16; từng là M12C rồi M12D): phần provider cloud của UC57 — Bedrock, Vertex AI, Azure AI Foundry, credential helper — theo https://claude.com/docs/third-party/claude-desktop/configuration; M12A làm gateway/anthropic/openai/ollama (M12A-CONTEXT D34). **M12C** (user 2026-12-16): phần agent của UC57 — hội thoại nhiều lượt có tool-use trong panel Assistant, dùng tool MCP server của M12B sau cổng trust + Allow/Deny mỗi lần gửi, preview/cho phép payload mỗi lượt (AR-131), lịch sử theo phiên panel; đọc thêm `phases/M12A-ai-assistant/M12A-CONTEXT.md` (Hợp đồng chung) và CONTEXT của M12B. Phase cloud cũ M12C đổi tên M12D rồi hoãn sang backlog (deferred, user 2026-12-16).
 
 **M7A/M7B** (tách M7 2026-12-13, auto): `phases/M7-protocols/research/{scout-engine,scout-ui,scout-libs,discuss}.md`; artboard `docs/design/sendrook-ui/screens/{GraphQL,GraphQLDark,Realtime,RealtimeDark}.png` (M7A), `{Grpc,McpClient}.png` (M7B).
 
@@ -126,7 +126,7 @@
 | UC54 | **Thiết kế OpenAPI**: editor OpenAPI 3.x có lint (quy tắc kiểu Spectral), xem trước tài liệu, sinh collection từ spec và đồng bộ khi spec đổi | M9A |
 | UC55 | **Giao thức thêm**: MQTT (pub/sub, QoS, retained), Socket.IO (emit/on, namespace), SOAP/WSDL (nạp WSDL, sinh envelope) | M8A (Socket.IO), M8B (MQTT, SOAP/WSDL) |
 | UC56 | **Plugin WASM**: plugin auth/template-function/importer/theme chạy trong sandbox WASM (wasmtime), quyền khai báo trước (mạng/biến), cài từ file hoặc thư mục | M11B |
-| UC57 | **Trợ lý AI**: sinh request/test/assertion từ mô tả hoặc từ response, giải thích lỗi; dùng API key của user (OpenAI/Anthropic/…) hoặc model local (Ollama); tắt mặc định, chỉ gửi dữ liệu khi user bấm, hiện trước nội dung sẽ gửi | M12A (gateway/Anthropic/OpenAI-compatible/Ollama, một lượt); M12C (agent nhiều lượt có tool-use qua tool MCP của M12B); M12D (Bedrock, Vertex AI, Azure AI Foundry, credential helper) |
+| UC57 | **Trợ lý AI**: sinh request/test/assertion từ mô tả hoặc từ response, giải thích lỗi; dùng API key của user (OpenAI/Anthropic/…) hoặc model local (Ollama); tắt mặc định, chỉ gửi dữ liệu khi user bấm, hiện trước nội dung sẽ gửi | M12A (gateway/Anthropic/OpenAI-compatible/Ollama, một lượt); M12C (agent nhiều lượt có tool-use qua tool MCP của M12B); backlog (deferred, user 2026-12-16): Bedrock, Vertex AI, Azure AI Foundry, credential helper |
 | UC58 | **Nhiều cửa sổ**: mở workspace/request ở cửa sổ riêng, kéo tab ra cửa sổ mới | M2 |
 | UC59 | **Trạng thái git trên sidebar**: đánh dấu request/folder mới, đã sửa, chưa commit, xung đột | M10 |
 | UC60 | **Theme tuỳ biến**: file theme (màu, font) cài/chia sẻ được; theme qua plugin (UC56) | M11A (file theme) · M11B (theme qua plugin) |
@@ -139,7 +139,8 @@
 
 ## v2 (sau — không làm milestone này)
 
-- (không còn — mọi mục v2 đã gom vào v1 ngày 2026-11-16)
+- (mọi mục v2 cũ đã gom vào v1 ngày 2026-11-16)
+- **UC57 › provider AI trên cloud** (Amazon Bedrock bearer/SigV4, Google Vertex AI OAuth, Azure AI Foundry, credential helper script) — deferred, user 2026-12-16 (từng là phase M12C → M12D): chưa cần; M12A có kind `gateway` để đi qua gateway tự host. Lý do + hợp đồng giữ ở ROADMAP (Backlog + contract deferred) và M12A-CONTEXT D34.
 
 ## Out-of-scope (KHÔNG làm — ranh giới cứng)
 

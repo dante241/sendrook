@@ -6,11 +6,11 @@ branch: ""
 status: executing
 active_phase: "M12A"
 next_action: go
-next_phases: ["M12A","M12B","M12C","M12D","M13"]
+next_phases: ["M12A","M12B","M12C","M13"]
 progress:
-  total_phases: 29
+  total_phases: 28
   completed_phases: 24
-  percent: 83
+  percent: 86
 last_updated: "2026-12-16"
 ---
 
@@ -80,12 +80,12 @@ Last activity: 2026-12-16 — ship M11B (VERIFICATION CONDITIONAL, gate 40/40, 2
 - NEEDS-CONFIRM M4 AC-07 (07.j) import collection + env Postman thật của team · AC-09 (09.f) chạy snippet Python với server thật · AC-14 (14.g) phần nhìn dialog Import/Snippet light/dark — user, bản release (user chấp nhận đóng có điều kiện 2026-12-09)
 
 ## Log
+- 2026-12-16 user: M12D cloud providers chưa cần → backlog (deferred)
 - 2026-12-16 user: M12A giữ 1 lượt; agent (tool-use nhiều vòng dùng tool MCP M12B + Allow/Deny) → phase mới M12C-assistant-agent sau M12B; cloud providers đổi tên M12D
 - 2026-12-16 M12A plan auto-approved: writer → plan-review 4 lens (NEEDS-FIX) → vòng 2 (NEEDS-FIX) → sửa; 19 task/35 AC; phase_gate plan exit 0
 - 2026-12-16 user: provider theo Claude Desktop 3P (gateway bearer/x-api-key + custom headers, anthropic, openai-compatible, ollama, model discovery, Test connection, idle timeout) ở M12A; Bedrock/Vertex/Foundry/credential helper → M12C-ai-cloud-providers; không OAuth subscription (ToS)
 - 2026-12-16 M12 plan --auto: 3 scout (ai, mcp-server, ui) + discuss (ba) → tách M12A-ai-assistant (~31 AC) → M12B-mcp-server (~27 AC); D67 thắng nút toolbar mockup; 8 NEEDS-CONFIRM
 - 2026-12-16 M11B (digest) SHIPPED CONDITIONAL `e6e333f6..315eb672`: plan auto (discuss D-a…h, 2 vòng plan-review) → go T0a/T0b/T1–T21 + TZ (re-red T1/T2/T4/T9/T10; build-dir chung → binary cũ, `cargo clean -p`) → ship 3 reviewer + 2 tester mutation → converge T22–T25; GATE 40/40; 31 PASS · 7 NC
-- 2026-12-16 ship M11A CONDITIONAL: 28 PASS + 3 NEEDS-CONFIRM [manual]; phase_gate verification CONDITIONAL; ROADMAP [x]
 
 ## Session Continuity
 Chế độ (user, 2026-12-13/14): chạy `--all --auto` tới hết ROADMAP, không dừng hỏi; điểm không tự quyết → subagent ba/reviewer; vẫn không được → `USER-REVIEW.md` rồi chạy tiếp. Song song tối đa.
