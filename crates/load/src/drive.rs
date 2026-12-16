@@ -1,9 +1,5 @@
-//! Load test: many virtual users send a run target's requests for a while, and the
-//! latencies, statuses and errors are summed per second.
-
-mod metrics;
-mod parse;
-mod spec;
+//! Driving a load test: the plan and its checks, the virtual users and their schedule,
+//! the report.
 
 use std::collections::VecDeque;
 use std::future::{Future, poll_fn};
@@ -11,7 +7,9 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::task::Poll;
 
-use sendrook_http::CookieJar;
+use sendrook_engine::console_redact::Secrets;
+use sendrook_engine::run::{LoadPrepared, diagnostic, stops_run, unix_ms};
+use sendrook_engine::{CancellationToken, CookieJar, Engine, EngineError, ExecutionResult, chart};
 use sendrook_model::{
     Diagnostic, Id, LoadConfig, LoadEvent, LoadOptions, LoadPlan, LoadReport, RunOptions,
     RunTarget, SendContext,
@@ -21,67 +19,7 @@ use tokio::sync::mpsc;
 use tokio::time::{Duration, Instant};
 use url::{Host, Url};
 
-use crate::console_redact::Secrets;
-use crate::run::{LoadPrepared, diagnostic, stops_run, unix_ms};
-use crate::{CancellationToken, Engine, EngineError, ExecutionResult, chart};
-
-pub use metrics::{LoadSummary, Metrics, Sample, evaluate_thresholds, nearest_rank};
-pub use parse::{parse_duration, parse_error_rate};
-pub use spec::spec_config;
-
-/// Most virtual users without `--no-limits`.
-pub const MAX_VUS: u32 = 100;
-/// Highest target requests per second without `--no-limits`.
-pub const MAX_RPS: u32 = 500;
-/// Longest duration without `--no-limits` (10 minutes).
-pub const MAX_DURATION_MS: u64 = 600_000;
-/// Virtual users when none are given.
-pub const DEFAULT_VUS: u32 = 10;
-/// Duration when none is given (30 seconds).
-pub const DEFAULT_DURATION_MS: u64 = 30_000;
-/// Most points of a chart series.
-pub const MAX_POINTS: usize = 300;
-
-/// Checks `config` for usable values, then against the caps (unless `no_limits`), each
-/// in the order vus, rps, duration, ramp-up.
-pub fn validate(config: &LoadConfig) -> Result<(), EngineError> {
-    let invalid = |field: &str| {
-        Err(EngineError::LoadInvalid {
-            field: field.into(),
-        })
-    };
-    if config.vus == 0 {
-        return invalid("vus");
-    }
-    if config.rps == Some(0) {
-        return invalid("rps");
-    }
-    if config.duration_ms == 0 {
-        return invalid("duration");
-    }
-    if config.ramp_up_ms > config.duration_ms {
-        return invalid("ramp_up");
-    }
-    if config.no_limits {
-        return Ok(());
-    }
-    let capped = |field: &str, max: &str| {
-        Err(EngineError::LoadCapExceeded {
-            field: field.into(),
-            max: max.into(),
-        })
-    };
-    if config.vus > MAX_VUS {
-        return capped("vus", &MAX_VUS.to_string());
-    }
-    if config.rps.is_some_and(|r| r > MAX_RPS) {
-        return capped("rps", &MAX_RPS.to_string());
-    }
-    if config.duration_ms > MAX_DURATION_MS {
-        return capped("duration", "10m");
-    }
-    Ok(())
-}
+use crate::{MAX_RPS, Metrics, Sample, evaluate_thresholds, validate};
 
 /// The host of `url` when it is not a loopback host (`localhost`, `*.localhost`,
 /// `127.0.0.0/8`, `::1`); `None` for a loopback host or a URL without a host.
@@ -362,151 +300,150 @@ struct Prepared {
     environment: Option<String>,
 }
 
-impl Engine {
-    /// What a load test of `target` would send, without sending anything.
-    pub async fn load_plan(
-        &self,
-        target: RunTarget,
-        options: &LoadOptions,
-    ) -> Result<LoadPlan, EngineError> {
-        Ok(self.prepare_load(target, options).await?.plan)
-    }
+/// What a load test of `target` would send, without sending anything.
+pub(crate) async fn load_plan(
+    engine: &Engine,
+    target: RunTarget,
+    options: &LoadOptions,
+) -> Result<LoadPlan, EngineError> {
+    Ok(prepare_load(engine, target, options).await?.plan)
+}
 
-    /// Every check of a load test before its first send, and its warnings: options,
-    /// target and environment, prompts, then the URL of each request and of each
-    /// dependency it sends, interpolated (secrets read, nothing sent), for the hosts
-    /// that are not loopback (secrets masked).
-    async fn prepare_load(
-        &self,
-        target: RunTarget,
-        options: &LoadOptions,
-    ) -> Result<Prepared, EngineError> {
-        validate(&options.config)?;
-        let run_options = RunOptions {
-            context: options.context.clone(),
-            folders: options.folders.clone(),
-            ..RunOptions::default()
+/// Every check of a load test before its first send, and its warnings: options,
+/// target and environment, prompts, then the URL of each request and of each
+/// dependency it sends, interpolated (secrets read, nothing sent), for the hosts
+/// that are not loopback (secrets masked).
+async fn prepare_load(
+    engine: &Engine,
+    target: RunTarget,
+    options: &LoadOptions,
+) -> Result<Prepared, EngineError> {
+    validate(&options.config)?;
+    let run_options = RunOptions {
+        context: options.context.clone(),
+        folders: options.folders.clone(),
+        ..RunOptions::default()
+    };
+    let LoadPrepared {
+        info,
+        requests,
+        environment,
+        sent,
+        scripted,
+        skipped,
+    } = engine
+        .load_prepare(target, &run_options, &options.context)
+        .await?;
+    let (mut hosts, mut filled): (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());
+    for id in sent {
+        // Errors other than those stopping the load show at the send.
+        let (url, values) = match engine.preview_url(id, &options.context).await {
+            Ok(previewed) => previewed,
+            Err(e) if stops_run(&e) => return Err(e),
+            Err(_) => continue,
         };
-        let LoadPrepared {
-            info,
-            requests,
-            environment,
-            sent,
-            scripted,
-            skipped,
-        } = self
-            .load_prepare(target, &run_options, &options.context)
-            .await?;
-        let (mut hosts, mut filled): (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());
-        for id in sent {
-            // Errors other than those stopping the load show at the send.
-            let (url, values) = match self.preview_url(id, &options.context).await {
-                Ok(previewed) => previewed,
-                Err(e) if stops_run(&e) => return Err(e),
-                Err(_) => continue,
-            };
-            // The host comes out lowercased.
-            filled.extend(values.iter().map(|v| v.to_ascii_lowercase()));
-            filled.extend(values);
-            if let Some(host) = remote_host(&url).filter(|h| !hosts.contains(h)) {
-                hosts.push(host);
-            }
+        // The host comes out lowercased.
+        filled.extend(values.iter().map(|v| v.to_ascii_lowercase()));
+        filled.extend(values);
+        if let Some(host) = remote_host(&url).filter(|h| !hosts.contains(h)) {
+            hosts.push(host);
         }
-        let mask = Secrets::of(&filled);
-        let mut shown: Vec<String> = Vec::new();
-        for host in hosts {
-            // A secret holding the whole URL (`https://host:port`) reveals the host too.
-            let host = if (filled.iter()).any(|v| v.to_ascii_lowercase().contains(&host)) {
-                "***".to_owned()
-            } else {
-                mask.scrub(&host).unwrap_or(host)
-            };
-            if !shown.contains(&host) {
-                shown.push(host);
-            }
-        }
-        let mut warnings: Vec<Diagnostic> = (shown.into_iter())
-            .map(|host| {
-                let message = format!("{host} is not a loopback host");
-                Diagnostic::new("load.remote_target", message).arg("host", host)
-            })
-            .collect();
-        if scripted {
-            let message = "scripts do not run during a load test";
-            warnings.push(Diagnostic::new("load.scripts_skipped", message));
-        }
-        warnings.extend(skipped);
-        let plan = LoadPlan {
-            target: info,
-            requests,
-            warnings,
-        };
-        Ok(Prepared { plan, environment })
     }
-
-    /// Drives `target` with `options.config`, reporting each second on `progress`.
-    pub async fn load_test(
-        &self,
-        target: RunTarget,
-        options: LoadOptions,
-        progress: mpsc::Sender<LoadEvent>,
-        cancel: CancellationToken,
-    ) -> Result<LoadReport, EngineError> {
-        let Prepared { plan, environment } = self.prepare_load(target, &options).await?;
-        let count = u32::try_from(plan.requests.len()).unwrap_or(u32::MAX);
-        let warnings = plan.warnings;
-        let started = LoadEvent::Started {
-            requests: count,
-            warnings: warnings.clone(),
+    let mask = Secrets::of(&filled);
+    let mut shown: Vec<String> = Vec::new();
+    for host in hosts {
+        // A secret holding the whole URL (`https://host:port`) reveals the host too.
+        let host = if (filled.iter()).any(|v| v.to_ascii_lowercase().contains(&host)) {
+            "***".to_owned()
+        } else {
+            mask.scrub(&host).unwrap_or(host)
         };
-        emit(&progress, started).await;
-        let started_unix_ms = unix_ms();
-        let ids = plan.requests.iter().map(|r| r.id).collect();
-        let driver = Driver::new(self, &options.config, ids, &options.context);
-        let driven = driver.run(&progress, &cancel).await;
-        let summary = driven.metrics.finish(driven.elapsed_ms);
-        let mut totals = summary.totals;
-        totals.checks_passed = driven.checks_passed;
-        totals.checks_failed = driven.checks_failed;
-        let p99 = summary.buckets.iter().map(|b| b.p99_us).max().unwrap_or(0);
-        let completed = LoadEvent::Completed {
-            totals: totals.clone(),
-            cancelled: driven.cancelled,
-        };
-        emit(&progress, completed).await;
-        Ok(LoadReport {
-            target: plan.target,
-            environment,
-            config: options.config,
-            requests: plan.requests,
-            started_unix_ms,
-            finished_unix_ms: unix_ms(),
-            elapsed_ms: driven.elapsed_ms,
-            thresholds: evaluate_thresholds(&options.thresholds, &totals),
-            totals,
-            connect_p50_us: summary.connect_p50_us,
-            tls_p50_us: summary.tls_p50_us,
-            buckets: summary.buckets,
-            errors_by_code: summary.errors_by_code,
-            warnings,
-            axis: chart::axis(f64::from(p99) / 1000.0, driven.elapsed_ms),
-            cancelled: driven.cancelled,
-            error: driven.error,
+        if !shown.contains(&host) {
+            shown.push(host);
+        }
+    }
+    let mut warnings: Vec<Diagnostic> = (shown.into_iter())
+        .map(|host| {
+            let message = format!("{host} is not a loopback host");
+            Diagnostic::new("load.remote_target", message).arg("host", host)
         })
+        .collect();
+    if scripted {
+        let message = "scripts do not run during a load test";
+        warnings.push(Diagnostic::new("load.scripts_skipped", message));
     }
+    warnings.extend(skipped);
+    let plan = LoadPlan {
+        target: info,
+        requests,
+        warnings,
+    };
+    Ok(Prepared { plan, environment })
+}
 
-    /// Sync wrapper over [`Engine::load_test`]; refuses to run inside an async runtime.
-    pub fn load_test_blocking(
-        &self,
-        target: RunTarget,
-        options: LoadOptions,
-        progress: mpsc::Sender<LoadEvent>,
-        cancel: CancellationToken,
-    ) -> Result<LoadReport, EngineError> {
-        if Handle::try_current().is_ok() {
-            return Err(EngineError::BlockingInAsync);
-        }
-        self.handle
-            .block_on(self.load_test(target, options, progress, cancel))
+/// Drives `target` with `options.config`, reporting each second on `progress`.
+pub(crate) async fn load_test(
+    engine: &Engine,
+    target: RunTarget,
+    options: LoadOptions,
+    progress: mpsc::Sender<LoadEvent>,
+    cancel: CancellationToken,
+) -> Result<LoadReport, EngineError> {
+    let Prepared { plan, environment } = prepare_load(engine, target, &options).await?;
+    let count = u32::try_from(plan.requests.len()).unwrap_or(u32::MAX);
+    let warnings = plan.warnings;
+    let started = LoadEvent::Started {
+        requests: count,
+        warnings: warnings.clone(),
+    };
+    emit(&progress, started).await;
+    let started_unix_ms = unix_ms();
+    let ids = plan.requests.iter().map(|r| r.id).collect();
+    let driver = Driver::new(engine, &options.config, ids, &options.context);
+    let driven = driver.run(&progress, &cancel).await;
+    let summary = driven.metrics.finish(driven.elapsed_ms);
+    let mut totals = summary.totals;
+    totals.checks_passed = driven.checks_passed;
+    totals.checks_failed = driven.checks_failed;
+    let p99 = summary.buckets.iter().map(|b| b.p99_us).max().unwrap_or(0);
+    let completed = LoadEvent::Completed {
+        totals: totals.clone(),
+        cancelled: driven.cancelled,
+    };
+    emit(&progress, completed).await;
+    Ok(LoadReport {
+        target: plan.target,
+        environment,
+        config: options.config,
+        requests: plan.requests,
+        started_unix_ms,
+        finished_unix_ms: unix_ms(),
+        elapsed_ms: driven.elapsed_ms,
+        thresholds: evaluate_thresholds(&options.thresholds, &totals),
+        totals,
+        connect_p50_us: summary.connect_p50_us,
+        tls_p50_us: summary.tls_p50_us,
+        buckets: summary.buckets,
+        errors_by_code: summary.errors_by_code,
+        warnings,
+        axis: chart::axis(f64::from(p99) / 1000.0, driven.elapsed_ms),
+        cancelled: driven.cancelled,
+        error: driven.error,
+    })
+}
+
+/// Sync wrapper over [`LoadEngine::load_test`](crate::LoadEngine::load_test); refuses to run inside an async runtime.
+pub(crate) fn load_test_blocking(
+    engine: &Engine,
+    target: RunTarget,
+    options: LoadOptions,
+    progress: mpsc::Sender<LoadEvent>,
+    cancel: CancellationToken,
+) -> Result<LoadReport, EngineError> {
+    if Handle::try_current().is_ok() {
+        return Err(EngineError::BlockingInAsync);
     }
+    engine
+        .runtime_handle()
+        .block_on(load_test(engine, target, options, progress, cancel))
 }

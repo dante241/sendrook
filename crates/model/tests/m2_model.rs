@@ -494,10 +494,11 @@ const PLUGIN_RUST_DEPS: [&str; 5] = [
 
 /// Added by the architecture restructure: the test fixtures crate, the crate that
 /// spawns child processes, the OS seams crate, the monitors crate and the reports crate.
-const M12R_RUST_DEPS: [&str; 5] = [
+const M12R_RUST_DEPS: [&str; 6] = [
     "sendrook-test-support",
     "sendrook-process",
     "sendrook-platform",
+    "sendrook-load",
     "sendrook-monitor",
     "sendrook-report",
 ];

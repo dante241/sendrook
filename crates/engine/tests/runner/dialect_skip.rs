@@ -8,6 +8,7 @@
 //! subscriptions (`POST {{baseUrl}}/echo`).
 
 use sendrook_engine::{CancellationToken, mpsc};
+use sendrook_load::LoadEngine as _;
 use sendrook_model::{
     Body, Diagnostic, EnvironmentSelection, ExportFormat, Extra, GraphqlWsProtocol, GraphqlWsSpec,
     Id, Item, KeyValue, LoadConfig, LoadEvent, LoadOptions, LoadThresholds, Monitor, Request,

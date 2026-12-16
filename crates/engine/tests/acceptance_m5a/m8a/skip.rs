@@ -2,6 +2,7 @@
 //! skip them; GraphQL queries still go over HTTP.
 
 use sendrook_engine::{CancellationToken, ExecutionResult, mpsc};
+use sendrook_load::LoadEngine as _;
 use sendrook_model::{
     Diagnostic, Id, LoadConfig, LoadOptions, LoadThresholds, Monitor, RequestEdit, RunOptions,
     RunReport, RunTarget, Schedule, SendContext,

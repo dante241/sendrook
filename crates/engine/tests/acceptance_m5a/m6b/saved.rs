@@ -1,6 +1,7 @@
 //! Saved load tests and monitors in `settings.json` through `Engine` (AC-05.a, c, d, e, g);
 //! the IPC events and scheduler reload (AC-05.b, f) are in `sendrook-app` `m6b::`.
 
+use sendrook_load::LoadEngine as _;
 use sendrook_model::{Id, Schedule};
 use sendrook_monitor::MonitorEngine;
 

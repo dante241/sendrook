@@ -2,6 +2,7 @@
 //! targets / environments / prompts / secrets (AC-07.a–e) and the remote-target warning
 //! (AC-11.a–d).
 
+use sendrook_load::LoadEngine as _;
 use sendrook_model::{
     EnvironmentSelection, Id, LoadConfig, LoadEvent, LoadOptions, RunTarget, SendContext,
 };

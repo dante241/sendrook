@@ -5,6 +5,7 @@ use std::fs;
 use std::time::Duration;
 
 use sendrook_engine::{CancellationToken, mpsc};
+use sendrook_load::LoadEngine as _;
 use sendrook_model::{
     Diagnostic, EnvironmentSelection, ExportFormat, Id, LoadConfig, LoadOptions, LoadThresholds,
     Monitor, RunOptions, RunReport, RunTarget, Schedule, SendContext, SnippetLang,

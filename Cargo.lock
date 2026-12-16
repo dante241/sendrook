@@ -7084,6 +7084,7 @@ dependencies = [
  "rcgen",
  "sendrook-engine",
  "sendrook-grpc",
+ "sendrook-load",
  "sendrook-mcp",
  "sendrook-model",
  "sendrook-monitor",
@@ -7135,6 +7136,7 @@ dependencies = [
  "rustls",
  "sendrook-engine",
  "sendrook-grpc",
+ "sendrook-load",
  "sendrook-mcp",
  "sendrook-model",
  "sendrook-platform",
@@ -7180,6 +7182,7 @@ dependencies = [
  "sendrook-http",
  "sendrook-i18n",
  "sendrook-import",
+ "sendrook-load",
  "sendrook-mcp",
  "sendrook-model",
  "sendrook-monitor",
@@ -7314,6 +7317,16 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "sendrook-load"
+version = "0.1.0"
+dependencies = [
+ "sendrook-engine",
+ "sendrook-model",
+ "tokio",
+ "url",
 ]
 
 [[package]]

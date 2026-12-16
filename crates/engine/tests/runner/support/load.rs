@@ -14,6 +14,7 @@ use super::data_scope as m3;
 use super::load_fx::{Lx, load_fx};
 use m3::Hit;
 use sendrook_engine::{CancellationToken, EngineError, mpsc};
+use sendrook_load::LoadEngine as _;
 use sendrook_model::{
     Diagnostic, Id, Item, LoadConfig, LoadEvent, LoadOptions, LoadReport, LoadThresholds,
     SendContext,

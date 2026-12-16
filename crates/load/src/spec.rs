@@ -2,8 +2,8 @@
 
 use sendrook_model::{LoadConfig, LoadSpec};
 
-use super::parse_duration;
-use crate::EngineError;
+use crate::parse_duration;
+use sendrook_engine::EngineError;
 
 /// Parses the fields of `spec`, in the order vus, rps, duration, ramp-up; text that does
 /// not parse is `load.invalid {field}`. An empty `rps` is unset, `ramp_up` may be zero.

@@ -11,6 +11,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 
 use sendrook_engine::{CancellationToken, mpsc};
+use sendrook_load::LoadEngine as _;
 use sendrook_model::{
     AssertOp, AssertTarget, Assertion, Body, Diagnostic, Extra, Id, LoadConfig, LoadEvent,
     LoadOptions, LoadThresholds, Monitor, RequestKind, RunOptions, RunRecordReport, RunReport,

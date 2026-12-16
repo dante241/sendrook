@@ -7,6 +7,7 @@
 //! `POST <soap fixture>/currency.asmx`, which records every request).
 
 use sendrook_engine::{CancellationToken, mpsc};
+use sendrook_load::LoadEngine as _;
 use sendrook_model::{
     Body, Diagnostic, EnvironmentSelection, ExportFormat, Id, Item, LoadConfig, LoadOptions,
     LoadThresholds, Monitor, MqttSpec, MqttSubscription, MqttVersion, MqttWill, RawLang, Request,

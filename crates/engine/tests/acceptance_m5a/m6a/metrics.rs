@@ -2,7 +2,8 @@
 //! nearest-rank percentiles (AC-12.a–g), the chart axis (AC-13.a–c) and thresholds
 //! (AC-15.a, b).
 
-use sendrook_engine::{chart, load};
+use sendrook_engine::chart;
+use sendrook_load as load;
 use sendrook_model::{LoadThresholdKind, LoadThresholds, LoadTotals};
 
 use super::support::*;

@@ -10,6 +10,7 @@
 use std::collections::BTreeMap;
 
 use sendrook_engine::{CancellationToken, EngineEvent};
+use sendrook_load::LoadEngine as _;
 use sendrook_model::{
     ConsoleFilter, ErrorCount, HistoryQuery, RunOptions, RunTarget, SendContext, UntrustedScripts,
 };

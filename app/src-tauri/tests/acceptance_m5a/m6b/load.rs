@@ -123,15 +123,15 @@ fn ac02_f_check_error_names_the_field() {
     let e = check(&lt, fx.ws.list_orders, spec("101", "", "30s", "0s", None)).unwrap_err();
     assert_eq!(code(&e), "load.cap_exceeded");
     assert_eq!(e["detail"]["field"], "vus");
-    let max_vus = sendrook_engine::load::MAX_VUS.to_string();
+    let max_vus = sendrook_load::MAX_VUS.to_string();
     assert_eq!(e["detail"]["max"], max_vus);
 
     let long = spec("10", "", "11m", "0s", None);
     let e = check(&lt, fx.ws.list_orders, long.clone()).unwrap_err();
     assert_eq!(code(&e), "load.cap_exceeded");
     assert_eq!(e["detail"]["field"], "duration");
-    let config = sendrook_engine::load::spec_config(&serde_json::from_value(long).unwrap());
-    let engine_max = match sendrook_engine::load::validate(&config.unwrap()) {
+    let config = sendrook_load::spec_config(&serde_json::from_value(long).unwrap());
+    let engine_max = match sendrook_load::validate(&config.unwrap()) {
         Err(sendrook_engine::EngineError::LoadCapExceeded { max, .. }) => max,
         other => panic!("the engine accepts 11m: {other:?}"),
     };

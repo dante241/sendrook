@@ -8,8 +8,9 @@ use std::thread;
 
 use clap::ValueEnum;
 use sendrook_engine::i18n::Translator;
-use sendrook_engine::load::{DEFAULT_VUS, parse_duration, parse_error_rate};
 use sendrook_engine::{Engine, EngineError, mpsc, read_env_file};
+use sendrook_load::LoadEngine as _;
+use sendrook_load::{DEFAULT_VUS, parse_duration, parse_error_rate};
 use sendrook_model::ReportKind;
 use sendrook_model::{
     EnvironmentSelection, LoadBucket, LoadConfig, LoadEvent, LoadOptions, LoadReport,

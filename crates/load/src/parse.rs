@@ -1,6 +1,6 @@
 //! Durations and percentages as written on the command line.
 
-use crate::EngineError;
+use sendrook_engine::EngineError;
 
 /// Units with their size in milliseconds; `ms` comes before `m` so it matches first.
 /// A duration lists its units largest first, each at most once.

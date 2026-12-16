@@ -29,6 +29,7 @@ sendrook-plugin = { path = "crates/plugin", version = "0.1.0" }
 sendrook-test-support = { path = "crates/test-support", version = "0.1.0" }
 sendrook-process = { path = "crates/process", version = "0.1.0" }
 sendrook-platform = { path = "crates/platform", version = "0.1.0" }
+sendrook-load = { path = "crates/load", version = "0.1.0" }
 sendrook-monitor = { path = "crates/monitor", version = "0.1.0" }
 sendrook-report = { path = "crates/report", version = "0.1.0" }
 

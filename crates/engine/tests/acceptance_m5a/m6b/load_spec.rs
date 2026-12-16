@@ -1,7 +1,8 @@
 //! `load::spec_config` parsing of the typed setup and the M6A caps after it (AC-02.a–d);
 //! the IPC side (AC-02.e, f) is in `sendrook-app` `m6b::`.
 
-use sendrook_engine::load::spec_config;
+use sendrook_load::LoadEngine as _;
+use sendrook_load::spec_config;
 use sendrook_model::{LoadConfig, RunTarget};
 
 use super::support::*;

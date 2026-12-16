@@ -11,7 +11,7 @@
 //! - AC-15.a: error rate then p95 checked against their limits
 //! - AC-15.b: no limits gives no results; equal to the limit passes; no requests pass
 
-use sendrook_engine::load::{Metrics, Sample, evaluate_thresholds, nearest_rank};
+use sendrook_load::{Metrics, Sample, evaluate_thresholds, nearest_rank};
 use sendrook_model::{
     ErrorCount, LoadBucket, LoadThresholdKind, LoadThresholds, LoadTotals, ThresholdResult,
 };

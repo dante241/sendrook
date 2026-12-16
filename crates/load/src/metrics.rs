@@ -6,7 +6,7 @@ use sendrook_model::{
     ErrorCount, LoadBucket, LoadThresholdKind, LoadThresholds, LoadTotals, ThresholdResult,
 };
 
-use super::MAX_POINTS;
+use crate::MAX_POINTS;
 
 /// Most error codes kept in `errors_by_code`.
 const MAX_ERROR_CODES: usize = 10;

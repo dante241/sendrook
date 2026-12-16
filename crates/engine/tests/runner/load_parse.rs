@@ -8,7 +8,7 @@
 //! - AC-03.d: out of range or not a number gives `load.threshold_invalid {value}`
 
 use sendrook_engine::EngineError;
-use sendrook_engine::load::{parse_duration, parse_error_rate};
+use sendrook_load::{parse_duration, parse_error_rate};
 
 fn assert_invalid(err: EngineError, code: &str, value: &str) {
     assert_eq!(err.code(), code, "{value:?}");

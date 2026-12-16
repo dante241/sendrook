@@ -9,7 +9,8 @@
 use std::collections::BTreeMap;
 
 use sendrook_engine::EngineError;
-use sendrook_engine::load::spec_config;
+use sendrook_load::LoadEngine as _;
+use sendrook_load::spec_config;
 use sendrook_model::{LoadConfig, LoadSpec, RunTarget};
 
 use crate::support::load::*;

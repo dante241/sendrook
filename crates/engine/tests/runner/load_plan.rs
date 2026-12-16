@@ -12,6 +12,7 @@
 use std::collections::BTreeMap;
 
 use sendrook_engine::{CancellationToken, EngineError, mpsc};
+use sendrook_load::LoadEngine as _;
 use sendrook_model::{EnvironmentSelection, Id, LoadConfig, LoadOptions, LoadPlan, RunTarget};
 
 use crate::support::load::*;

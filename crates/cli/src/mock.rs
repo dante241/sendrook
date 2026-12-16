@@ -8,8 +8,8 @@ use std::process::ExitCode;
 use std::thread;
 
 use sendrook_engine::i18n::Translator;
-use sendrook_engine::load::parse_error_rate;
 use sendrook_engine::{Engine, EngineError};
+use sendrook_load::parse_error_rate;
 use sendrook_model::{
     Diagnostic, Id, MOCK_DEFAULT_PORT, MockDef, MockEvent, MockHit, MockHitSource, MockInfo,
     MockKnobs, MockSource,

@@ -16,6 +16,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use sendrook_engine::{Engine, EngineError, EngineShared, SharedOptions};
+use sendrook_load::LoadEngine as _;
 use sendrook_model::{
     Id, LoadSpec, Monitor, RunTarget, SavedLoadTest, Schedule, UserSettings, WorkspaceTemplate,
 };

@@ -13,6 +13,7 @@ path = "src/main.rs"
 
 [dependencies]
 sendrook-engine.workspace = true
+sendrook-load.workspace = true
 sendrook-model.workspace = true
 sendrook-platform.workspace = true
 sendrook-report.workspace = true

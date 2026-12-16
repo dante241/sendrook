@@ -4,7 +4,8 @@
 
 use std::time::Duration;
 
-use sendrook_engine::{CancellationToken, chart, load, mpsc};
+use sendrook_engine::{CancellationToken, chart, mpsc};
+use sendrook_load::{self as load, LoadEngine as _};
 use sendrook_model::{LoadConfig, LoadEvent, LoadOptions, LoadThresholds, RunTarget};
 
 use super::support::*;

@@ -1,6 +1,7 @@
 //! AC-15: runner, load and monitor skip WebSocket / SSE requests; GraphQL runs as HTTP.
 
 use sendrook_engine::{CancellationToken, mpsc};
+use sendrook_load::LoadEngine as _;
 use sendrook_model::{
     AssertOp, AssertTarget, Assertion, Diagnostic, Extra, LoadConfig, LoadOptions, LoadThresholds,
     Monitor, RunOptions, RunReport, RunTarget, Schedule, Scripts, SendContext,

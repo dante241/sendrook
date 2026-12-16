@@ -65,6 +65,7 @@ rcgen.workspace = true
 rustls = { workspace = true, features = ["ring"] }
 sendrook-grpc = { workspace = true, features = ["fixture"] }
 sendrook-mcp = { workspace = true, features = ["fixture"] }
+sendrook-load.workspace = true
 sendrook-monitor.workspace = true
 sendrook-report.workspace = true
 sendrook-platform.workspace = true

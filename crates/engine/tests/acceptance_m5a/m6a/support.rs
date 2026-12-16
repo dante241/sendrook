@@ -20,6 +20,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use sendrook_engine::{CancellationToken, Engine, EngineError, EngineShared, SharedOptions, mpsc};
+use sendrook_load::LoadEngine as _;
 use sendrook_model::{
     AssertOp, AssertTarget, Assertion, Auth, AuthPlacement, Collection, Extra, Id, Item,
     LoadBucket, LoadConfig, LoadEvent, LoadOptions, LoadPlan, LoadReport, LoadThresholds,

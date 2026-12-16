@@ -25,7 +25,6 @@ mod history;
 mod history_mask;
 mod import;
 mod leaks;
-pub mod load;
 mod mcp;
 pub mod mock;
 mod network;
@@ -83,6 +82,7 @@ pub use mcp::McpOnce;
 pub use paths::{APP_IDENTIFIER, default_data_dir};
 pub use run_data::load_run_data;
 pub use send::ExecutionResult;
+pub use sendrook_http::CookieJar;
 pub use sendrook_i18n as i18n;
 pub use sendrook_plugin::Limits as PluginLimits;
 pub use sendrook_workspace::{OsTrash, TrashBin};
@@ -736,6 +736,11 @@ impl Engine {
             .spawn_blocking(f)
             .await
             .map_err(|e| EngineError::Internal(e.to_string()))
+    }
+
+    /// The runtime the engine's async work runs on, for sync wrappers outside the engine.
+    pub fn runtime_handle(&self) -> &Handle {
+        &self.handle
     }
 }
 

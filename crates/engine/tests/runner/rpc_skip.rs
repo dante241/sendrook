@@ -4,6 +4,7 @@
 //! server spawned (the stdio requests point at a probe script that records its start).
 
 use sendrook_engine::{CancellationToken, mpsc};
+use sendrook_load::LoadEngine as _;
 use sendrook_model::{
     Diagnostic, Id, LoadConfig, LoadOptions, LoadThresholds, Monitor, RunOptions, RunRecordReport,
     RunReport, RunTarget, Schedule,
