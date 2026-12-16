@@ -30,6 +30,7 @@
 //! | AC-24.a, b | `codes::ac24_*` |
 //! | AC-27.a–c | `import::ac27_*` |
 //! | AC-29.a–d | `vars::ac29_*` |
+#![allow(clippy::disallowed_methods)]
 
 mod chain;
 mod codes;

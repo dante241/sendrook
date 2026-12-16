@@ -18,6 +18,7 @@
 //! | remaining-budget read cap                                          | internal, not observable; spec says no test |
 
 #![cfg(unix)]
+#![allow(clippy::disallowed_methods)]
 
 #[path = "import_batch_support/hardening.rs"]
 mod hardening;

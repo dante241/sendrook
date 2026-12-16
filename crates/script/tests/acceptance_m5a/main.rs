@@ -17,6 +17,7 @@
 //! | AC-07.e | `pm::ac07_e_assigning_request_url_after_the_response_is_harmless` |
 //! | AC-08.a–h | `pm::ac08_*` |
 //! | AC-12.d | `pm::ac12_d_send_request_takes_a_postman_request_object` |
+#![allow(clippy::disallowed_methods)]
 
 mod m5b;
 mod pm;

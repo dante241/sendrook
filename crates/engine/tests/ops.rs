@@ -1,6 +1,7 @@
 //! Workspace mutations through the engine: every change is written to disk at
 //! once and touches only the files it must; deletes are restorable; drafts stay
 //! in memory until saved and keep unknown keys.
+#![allow(clippy::disallowed_methods)]
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;

@@ -4,6 +4,7 @@
 //! directly. Every bin here is a fake: the OS Trash is never touched (moving files to
 //! the real Trash, and the app attaching `OsTrash` at startup, are checked by hand and
 //! by the app's own tests). Local servers only (127.0.0.1:0).
+#![allow(clippy::disallowed_methods)]
 
 use std::collections::BTreeMap;
 use std::fs;

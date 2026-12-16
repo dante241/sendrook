@@ -7,6 +7,7 @@
 //! (`common.rs`), built in temp directories.
 //!
 //! Run: `cargo test -p sendrook-engine --features acceptance --test acceptance_m4c`.
+#![allow(clippy::disallowed_methods)]
 
 mod batch;
 mod batch_walk;

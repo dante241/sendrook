@@ -8,6 +8,7 @@
 //! and run history commands → `monitors`. Request kind over IPC (AC-03.h, AC-18.h) →
 //! `session_ipc`; `graphql_schema` and live sessions (AC-06.h, AC-18.a–f) →
 //! `session_live`.
+#![allow(clippy::disallowed_methods)]
 
 mod m8b_ipc;
 mod support;

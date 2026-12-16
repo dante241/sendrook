@@ -5,6 +5,7 @@
 //! engine's public API (`EngineShared`, `WorkspaceRegistry`, `Engine`).
 //! Tests are named after the behaviour they prove; the clause map lives in the
 //! phase plan directory.
+#![allow(clippy::disallowed_methods)]
 
 mod console;
 mod contract;

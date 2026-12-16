@@ -1,5 +1,6 @@
 //! Codes for Bruno/HAR/Swagger import and HAR/OpenAPI export are registered and
 //! translated in `en` + `vi`; `export.field_dropped` names the export format.
+#![allow(clippy::disallowed_methods)]
 
 use std::collections::BTreeSet;
 use std::fs;

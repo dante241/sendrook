@@ -1,4 +1,5 @@
 //! M2 model + dependency contract (T1): shortcuts, descriptions, window-local state, deps.
+#![allow(clippy::disallowed_methods)]
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};

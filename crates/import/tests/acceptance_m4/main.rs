@@ -8,6 +8,7 @@
 //! Run: `cargo test -p sendrook-import --features acceptance --test acceptance_m4`.
 //!
 //! Clause → test map: `crates/engine/tests/acceptance_m4/CLAUSES.md`.
+#![allow(clippy::disallowed_methods)]
 
 #[path = "../common/mod.rs"]
 mod common;

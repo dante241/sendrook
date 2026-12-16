@@ -120,6 +120,7 @@
 //! - AC-22.a → layering::ac22_a_layering_with_sendrook_auth
 //! - AC-22.b → layering::ac22_b_banned_crates_absent_and_cargo_deny_green
 //! - AC-22.d → layering::ac22_d_new_codes_listed_with_en_and_vi_keys
+#![allow(clippy::disallowed_methods)]
 
 mod auth;
 mod common;

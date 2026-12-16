@@ -4,6 +4,7 @@
 //! `.env`/prompt sources and secrecy — black-box over the public APIs of model,
 //! template, workspace and engine, against localhost servers and temp workspaces.
 //! Tests are named after the acceptance clause code (`acNN_x_…`).
+#![allow(clippy::disallowed_methods)]
 
 mod chain;
 mod common;

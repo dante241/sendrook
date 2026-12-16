@@ -29,6 +29,7 @@
 //!   ac12_h_error_body_is_error_and_description, ac12_h_poll_outcomes,
 //!   ac12_h_parse_callback_checks_state
 //! - AC-12.i → basic_digest::ac12_i_basic_ascii_and_utf8_username
+#![allow(clippy::disallowed_methods)]
 
 mod basic_digest;
 mod common;

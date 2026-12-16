@@ -2,6 +2,12 @@ allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 allow-panic-in-tests = true
 
+# Child processes are spawned only through sendrook-process.
+disallowed-methods = [
+  { path = "std::process::Command::new", reason = "spawn through sendrook-process" },
+  { path = "tokio::process::Command::new", reason = "spawn through sendrook-process", allow-invalid = true },
+]
+
 # MQTT runs on Sendrook's own connection; only the rumqttc packet codec is used.
 disallowed-types = [
   { path = "rumqttc::EventLoop", reason = "use the packet codec on the engine connection" },

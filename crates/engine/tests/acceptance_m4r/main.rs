@@ -7,6 +7,7 @@
 //! file is temporary.
 //!
 //! Run: `cargo test -p sendrook-engine --features acceptance --test acceptance_m4r`.
+#![allow(clippy::disallowed_methods)]
 
 mod codes;
 mod common;

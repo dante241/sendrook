@@ -1,6 +1,7 @@
 //! Filter (JSONPath in process, jq in the worker process) and line diff of response
 //! snapshots into paged documents (AC-06, AC-07, AC-08, AC-11.d). Local servers only
 //! (127.0.0.1:0); worker processes are counted with `ps` (macOS/Linux).
+#![allow(clippy::disallowed_methods)]
 #![allow(
     clippy::await_holding_lock,
     reason = "worker_lock serialises tests that count worker processes"

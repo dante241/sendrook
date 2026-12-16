@@ -1,5 +1,6 @@
 //! IPC behaviour against a real engine: settings round-trip and startup load, recent
 //! workspaces, menu language, response events, startup duration.
+#![allow(clippy::disallowed_methods)]
 
 use std::io::{Read, Write};
 use std::net::TcpListener;

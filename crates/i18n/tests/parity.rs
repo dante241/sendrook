@@ -4,6 +4,7 @@
 //! copy of this crate built against a locales tree with an extra `fr/` directory
 //! (and a message only `en` defines) lists `fr` and renders that message in `vi`
 //! as the `en` sentence, without any code change.
+#![allow(clippy::disallowed_methods)]
 
 use std::collections::BTreeSet;
 use std::env;

@@ -13,6 +13,7 @@
 //! AC-21.b/c `cli-format`, `cli-send-trust` in `en` + `vi` and in `send --help`.
 //! Fixture: the `team-api` parts of the acceptance suite, every run with
 //! `SENDROOK_DATA_DIR` in a temp folder (`send_scripts_support`).
+#![allow(clippy::disallowed_methods)]
 
 mod send_scripts_support;
 

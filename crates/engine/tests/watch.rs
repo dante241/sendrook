@@ -1,6 +1,7 @@
 //! The open workspace follows its files: changes made outside the app reload the
 //! model and are broadcast once per burst; requests with unsaved edits are marked
 //! in conflict instead of being overwritten; the app's own writes raise no conflict.
+#![allow(clippy::disallowed_methods)]
 
 use std::fs;
 use std::path::{Path, PathBuf};

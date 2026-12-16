@@ -2,6 +2,7 @@
 //! branches, log, diffs, conflict stages) and changed only through the `git` command
 //! line (stage, commit, switch, fetch, pull, push), never by writing `.git` by hand.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+#![cfg_attr(test, allow(clippy::disallowed_methods))]
 
 mod cli;
 mod ports;

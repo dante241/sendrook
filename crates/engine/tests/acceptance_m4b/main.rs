@@ -8,6 +8,7 @@
 //! - AC-03 `write_failed` · AC-04 `mask` · AC-05 `body` · AC-06 `retention`
 //! - AC-07 `search` · AC-08 `manage` · AC-09 `open` · AC-10 `save` · AC-11 `compare`
 //! - AC-12 `data_dir` · AC-14 `trash` · AC-20.a, c `codes`
+#![allow(clippy::disallowed_methods)]
 
 mod body;
 mod codes;

@@ -1,5 +1,6 @@
 //! Enforces the crate layering rules: dependencies only point downward and
 //! the pure `model`, `template`, `import`, `i18n`, `store` and `script` crates stay free of async runtimes.
+#![allow(clippy::disallowed_methods)]
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::process::Command;

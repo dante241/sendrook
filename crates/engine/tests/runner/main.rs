@@ -3,6 +3,7 @@
 //! Fixtures live in `support/` (one module per topic).
 //!
 //! Run: `cargo test -p sendrook-engine --test runner` (one topic: append `<module>::`).
+#![allow(clippy::disallowed_methods)]
 
 mod ai_artifacts;
 mod ai_context;

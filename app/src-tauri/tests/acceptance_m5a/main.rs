@@ -16,6 +16,7 @@
 //! | AC-16.e | `ac16_e_item_scripts_set_and_config_get` |
 //! | AC-16.f | `ac16_f_bindings_carry_script_and_trust_types` |
 //! | AC-16.g | `ac16_g_no_fs_or_shell_permission` |
+#![allow(clippy::disallowed_methods)]
 
 mod m10;
 mod m11a;
