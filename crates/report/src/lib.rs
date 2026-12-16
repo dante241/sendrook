@@ -3,7 +3,6 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod html;
-pub mod mock;
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};

@@ -22,8 +22,9 @@ use sendrook_spec::mock::{MockReply, MockRequest};
 use tokio::net::TcpListener;
 use tokio::sync::broadcast;
 
+use sendrook_engine::EngineError;
+
 use super::Running;
-use crate::EngineError;
 
 const ALLOW_METHODS: &str = "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS";
 /// A connection that sends no full request head within this time is closed.
@@ -196,8 +197,9 @@ mod tests {
     use tokio::time::{Instant, timeout};
 
     use super::super::{Running, live::Live};
+    use sendrook_engine::CancellationToken;
+
     use super::{HEADER_READ_TIMEOUT, run};
-    use crate::CancellationToken;
 
     // A client that never ends its request head does not hold the connection.
     // Paused time: the clock jumps to each timer once the runtime idles.

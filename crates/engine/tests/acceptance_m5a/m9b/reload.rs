@@ -32,7 +32,7 @@ async fn pets_served(port: u16) -> Option<Reply> {
 #[tokio::test(flavor = "multi_thread")]
 async fn ac16_a_outside_write_reloads_the_table() {
     let (fx, info) = running().await;
-    let mut rx = fx.engine.subscribe_mocks();
+    let mut rx = fx.mocks.subscribe_mocks();
     fx.put(USERS, MOCK_USERS_V2.as_bytes());
     let r = pets_served(info.port)
         .await
@@ -57,7 +57,7 @@ async fn ac16_b_spec_save_of_the_app_reloads_too() {
 #[tokio::test(flavor = "multi_thread")]
 async fn ac16_c_broken_spec_keeps_the_old_table_then_recovers() {
     let (fx, info) = running().await;
-    let mut rx = fx.engine.subscribe_mocks();
+    let mut rx = fx.mocks.subscribe_mocks();
     fx.put(USERS, MOCK_USERS_BROKEN.as_bytes());
     changed_where(&mut rx, info.id, |i| {
         i.error.as_ref().is_some_and(|e| e.code == "spec.syntax")
@@ -71,7 +71,7 @@ async fn ac16_c_broken_spec_keeps_the_old_table_then_recovers() {
 #[tokio::test(flavor = "multi_thread")]
 async fn ac16_d_deleted_spec_keeps_the_old_table() {
     let (fx, info) = running().await;
-    let mut rx = fx.engine.subscribe_mocks();
+    let mut rx = fx.mocks.subscribe_mocks();
     fs::remove_file(fx.path(USERS)).unwrap();
     changed_where(&mut rx, info.id, |i| {
         i.error.as_ref().is_some_and(|e| e.code == "spec.not_found")
@@ -86,7 +86,7 @@ async fn ac16_e_example_delete_and_save_update_the_examples() {
     let fx = &e.fx;
     let info = fx.start_users(MockKnobs::default()).await;
     assert_eq!(info.examples, 3);
-    let mut rx = fx.engine.subscribe_mocks();
+    let mut rx = fx.mocks.subscribe_mocks();
     let port = info.port;
     fx.engine.example_delete(e.up).await.unwrap();
     changed_where(&mut rx, info.id, |i| i.examples == 2).await;
@@ -166,8 +166,8 @@ async fn ac17_b_stop_all_stops_every_mock() {
     let fx = users().await;
     let a = fx.start_users(MockKnobs::default()).await;
     let b = fx.start_users(MockKnobs::default()).await;
-    fx.engine.mock_stop_all();
-    assert_eq!(fx.engine.mock_list(), vec![]);
+    fx.mocks.mock_stop_all(&fx.engine);
+    assert_eq!(fx.mocks.mock_list(&fx.engine), vec![]);
     assert!(refused(a.port).await, "port a open");
     assert!(refused(b.port).await, "port b open");
 }

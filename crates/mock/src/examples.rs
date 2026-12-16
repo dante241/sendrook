@@ -11,8 +11,8 @@ use sendrook_spec::link;
 use sendrook_spec::mock::MockExample;
 use sendrook_spec::mock::route::request_template;
 
-use crate::examples::body_file;
-use crate::{EngineError, sensitive};
+use sendrook_engine::examples::body_file;
+use sendrook_engine::{EngineError, sensitive};
 
 /// Header names the transport sets on its own; a request row of one of them is no
 /// constraint on what a client sends.

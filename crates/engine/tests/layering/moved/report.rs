@@ -22,11 +22,6 @@ fn moved_report_m2_formatters_are_public_in_sendrook_report() {
     // Importing the names is the check; signatures and byte output are proven by the
     // existing callers and report tests.
     #[allow(unused_imports)]
-    use sendrook_report::mock::{
-        mock_diagnostic_error_json, mock_error_json, mock_hit_json, mock_listening_json,
-        mock_reload_json, mock_stopped_json,
-    };
-    #[allow(unused_imports)]
     use sendrook_report::{
         call_error_json, default_load_report_path, default_report_path, grpc_json, grpc_text,
         load_html, load_json, mcp_json, mcp_text, run_error_json, run_html, run_json, run_junit,

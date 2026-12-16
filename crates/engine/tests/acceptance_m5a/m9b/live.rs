@@ -75,7 +75,7 @@ async fn ac13_d_stop_does_not_wait_for_a_sleeping_request() {
     // The request is in its latency sleep well before this.
     tokio::time::sleep(Duration::from_millis(300)).await;
     let t = Instant::now();
-    assert!(fx.engine.mock_stop(info.id).await.unwrap());
+    assert!(fx.mocks.mock_stop(&fx.engine, info.id).await.unwrap());
     assert!(t.elapsed() <= Duration::from_secs(1), "{:?}", t.elapsed());
     tokio::time::timeout(BUDGET, pending)
         .await
@@ -88,8 +88,8 @@ async fn ac14_a_update_changes_knobs_in_place() {
     let fx = users().await;
     let info = fx.start_users(MockKnobs::default()).await;
     let updated = fx
-        .engine
-        .mock_update(info.id, knobs(0, 100.0))
+        .mocks
+        .mock_update(&fx.engine, info.id, knobs(0, 100.0))
         .await
         .unwrap();
     assert_eq!(updated.knobs, knobs(0, 100.0));
@@ -107,8 +107,8 @@ async fn ac14_b_open_keep_alive_connection_survives_update() {
     let mut conn = Conn::open(port).await;
     let one = raw_request(port, "GET", "/v1/users", &[], None, false);
     assert_eq!(conn.send(&one).await.status, 200);
-    fx.engine
-        .mock_update(info.id, knobs(0, 100.0))
+    fx.mocks
+        .mock_update(&fx.engine, info.id, knobs(0, 100.0))
         .await
         .unwrap();
     assert_eq!(conn.send(&one).await.status, 500);
@@ -118,9 +118,9 @@ async fn ac14_b_open_keep_alive_connection_survives_update() {
 async fn ac14_c_update_emits_changed_with_new_knobs() {
     let fx = users().await;
     let info = fx.start_users(MockKnobs::default()).await;
-    let mut rx = fx.engine.subscribe_mocks();
-    fx.engine
-        .mock_update(info.id, knobs(0, 100.0))
+    let mut rx = fx.mocks.subscribe_mocks();
+    fx.mocks
+        .mock_update(&fx.engine, info.id, knobs(0, 100.0))
         .await
         .unwrap();
     let got = changed_where(&mut rx, info.id, |i| i.knobs.error_rate == 100.0).await;
@@ -132,16 +132,16 @@ async fn ac14_d_invalid_update_keeps_knobs_and_unknown_id_is_not_found() {
     let fx = users().await;
     let info = fx.start_users(knobs(10, 0.0)).await;
     let e = fx
-        .engine
-        .mock_update(info.id, knobs(60_001, 0.0))
+        .mocks
+        .mock_update(&fx.engine, info.id, knobs(60_001, 0.0))
         .await
         .unwrap_err();
     assert_eq!(e.code(), "mock.invalid_knobs");
-    assert_eq!(fx.engine.mock_list()[0].knobs, knobs(10, 0.0));
+    assert_eq!(fx.mocks.mock_list(&fx.engine)[0].knobs, knobs(10, 0.0));
     let nope = Id::new();
     let e = fx
-        .engine
-        .mock_update(nope, MockKnobs::default())
+        .mocks
+        .mock_update(&fx.engine, nope, MockKnobs::default())
         .await
         .unwrap_err();
     assert_eq!(
@@ -211,7 +211,7 @@ async fn ac15_a_hits_have_every_field_and_count_from_one() {
 async fn ac15_b_traffic_events_arrive_in_seq_order() {
     let fx = users().await;
     let info = fx.start_users(MockKnobs::default()).await;
-    let mut rx = fx.engine.subscribe_mocks();
+    let mut rx = fx.mocks.subscribe_mocks();
     for _ in 0..3 {
         get(info.port, "/v1/users").await;
     }
@@ -236,10 +236,10 @@ async fn ac15_c_ring_keeps_the_last_200() {
     for _ in 0..250 {
         assert_eq!(conn.send(&one).await.status, 200);
     }
-    let e = &fx.engine;
+    let (m, e) = (&fx.mocks, &fx.engine);
     let id = info.id;
     let hits = eventually(WAIT, || async move {
-        e.mock_traffic(id)
+        m.mock_traffic(e, id)
             .ok()
             .filter(|h| h.last().is_some_and(|l| l.seq == 250))
     })
@@ -281,11 +281,11 @@ async fn ac15_d_sensitive_query_values_are_masked_and_no_headers_or_body() {
 #[tokio::test(flavor = "multi_thread")]
 async fn ac15_e_changed_on_start_and_stop_and_unknown_traffic_id() {
     let fx = users().await;
-    let mut rx = fx.engine.subscribe_mocks();
+    let mut rx = fx.mocks.subscribe_mocks();
     let info = fx.start_users(MockKnobs::default()).await;
     changed_where(&mut rx, info.id, |i| i.running).await;
-    fx.engine.mock_stop(info.id).await.unwrap();
+    fx.mocks.mock_stop(&fx.engine, info.id).await.unwrap();
     changed_where(&mut rx, info.id, |i| !i.running).await;
-    let e = fx.engine.mock_traffic(Id::new()).unwrap_err();
+    let e = fx.mocks.mock_traffic(&fx.engine, Id::new()).unwrap_err();
     assert_eq!(e.code(), "mock.not_found");
 }

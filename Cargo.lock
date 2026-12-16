@@ -7086,6 +7086,7 @@ dependencies = [
  "sendrook-grpc",
  "sendrook-load",
  "sendrook-mcp",
+ "sendrook-mock",
  "sendrook-model",
  "sendrook-monitor",
  "sendrook-platform",
@@ -7138,6 +7139,7 @@ dependencies = [
  "sendrook-grpc",
  "sendrook-load",
  "sendrook-mcp",
+ "sendrook-mock",
  "sendrook-model",
  "sendrook-platform",
  "sendrook-report",
@@ -7184,6 +7186,7 @@ dependencies = [
  "sendrook-import",
  "sendrook-load",
  "sendrook-mcp",
+ "sendrook-mock",
  "sendrook-model",
  "sendrook-monitor",
  "sendrook-platform",
@@ -7344,6 +7347,25 @@ dependencies = [
  "tokio",
  "tokio-util",
  "url",
+]
+
+[[package]]
+name = "sendrook-mock"
+version = "0.1.0"
+dependencies = [
+ "bytes",
+ "fastrand",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "sendrook-engine",
+ "sendrook-model",
+ "sendrook-spec",
+ "sendrook-test-support",
+ "sendrook-workspace",
+ "serde_json",
+ "tempfile",
+ "tokio",
 ]
 
 [[package]]

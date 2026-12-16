@@ -5,16 +5,18 @@ use std::collections::BTreeMap;
 use std::env;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::Arc;
 use std::thread;
 
 use sendrook_engine::i18n::Translator;
-use sendrook_engine::{Engine, EngineError};
+use sendrook_engine::{Engine, EngineError, OwnWrites};
 use sendrook_load::parse_error_rate;
+use sendrook_mock::Mocks;
+use sendrook_mock::report as lines;
 use sendrook_model::{
     Diagnostic, Id, MOCK_DEFAULT_PORT, MockDef, MockEvent, MockHit, MockHitSource, MockInfo,
     MockKnobs, MockSource,
 };
-use sendrook_report::mock as lines;
 
 use super::{Format, MANIFEST, block_on, cancel_on_ctrlc, cli_engine};
 use crate::run::out_line;
@@ -48,14 +50,16 @@ pub fn mock(t: &Translator, args: MockArgs) -> ExitCode {
         Ok(ready) => ready,
         Err(e) => return start_error(t, json, &e),
     };
-    let info = match engine.mock_start_blocking(def) {
+    let mocks = Mocks::new();
+    engine.set_own_writes(Some(Arc::clone(&mocks) as Arc<dyn OwnWrites>));
+    let info = match mocks.mock_start_blocking(&engine, def) {
         Ok(info) => info,
         Err(e) => return start_error(t, json, &e.diagnostic()),
     };
     let id = info.id;
     out_line(listening(t, json, &info));
     // Subscribed after the start, so its own `Changed` is not a reload line.
-    let mut events = engine.subscribe_mocks();
+    let mut events = mocks.subscribe_mocks();
     let stopped = thread::scope(|s| {
         s.spawn(|| {
             loop {
@@ -71,14 +75,14 @@ pub fn mock(t: &Translator, args: MockArgs) -> ExitCode {
                         out_line(reload(t, json, &info));
                     }
                     // A lag drops the oldest events only, never the stop; the channel
-                    // cannot close while `engine` lives (`tokio`, which names the
+                    // cannot close while `mocks` lives (`tokio`, which names the
                     // error variants, is no dependency of the CLI).
                     Ok(_) | Err(_) => {}
                 }
             }
         });
         block_on(cancel.cancelled());
-        block_on(engine.mock_stop(id))
+        block_on(mocks.mock_stop(&engine, id))
     });
     if let Err(e) = stopped {
         return start_error(t, json, &e.diagnostic());

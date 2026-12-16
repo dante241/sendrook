@@ -153,7 +153,9 @@ async fn ac19_d_collection_source_and_collection_override() {
     let unknown = Id::new();
     let mut d = spec_def();
     d.collection = Some(unknown);
-    let err = Box::pin(e.fx.engine.mock_start(d)).await.unwrap_err();
+    let err = Box::pin(e.fx.mocks.mock_start(&e.fx.engine, d))
+        .await
+        .unwrap_err();
     assert_eq!(err.code(), "engine.not_found");
     let want = BTreeMap::from([("id".to_owned(), unknown.to_string())]);
     assert_eq!(err.args(), want);

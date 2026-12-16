@@ -72,7 +72,7 @@ async fn pets_served(port: u16) -> Option<Reply> {
 #[tokio::test(flavor = "multi_thread")]
 async fn ac16_a_outside_write_reloads_the_table() {
     let (fx, info) = running().await;
-    let mut rx = fx.engine.subscribe_mocks();
+    let mut rx = fx.mocks.subscribe_mocks();
     fx.put(USERS, MOCK_USERS_V2.as_bytes());
     // "`eventually` (≤ 2 s) `GET /v1/pets` 200 `[{"id":1,"name":"Rex"}]`"
     let r = pets_served(info.port)
@@ -87,7 +87,7 @@ async fn ac16_a_outside_write_reloads_the_table() {
 async fn ac16_b_spec_save_of_the_app_reloads_too() {
     let (fx, info) = running().await;
     let mut specs = fx.engine.subscribe_specs();
-    let mut rx = fx.engine.subscribe_mocks();
+    let mut rx = fx.mocks.subscribe_mocks();
     fx.engine
         .spec_save(USERS, MOCK_USERS_V2, None)
         .await
@@ -105,7 +105,7 @@ async fn ac16_b_spec_save_of_the_app_reloads_too() {
 #[tokio::test(flavor = "multi_thread")]
 async fn ac16_c_broken_spec_keeps_the_old_table_then_recovers() {
     let (fx, info) = running().await;
-    let mut rx = fx.engine.subscribe_mocks();
+    let mut rx = fx.mocks.subscribe_mocks();
     fx.put(USERS, MOCK_USERS_BROKEN.as_bytes());
     // "`Changed.error.code == "spec.syntax"`"
     let broken = changed_where(&mut rx, info.id, |i| i.error.is_some()).await;
@@ -121,7 +121,7 @@ async fn ac16_c_broken_spec_keeps_the_old_table_then_recovers() {
 #[tokio::test(flavor = "multi_thread")]
 async fn ac16_d_deleted_spec_keeps_the_old_table() {
     let (fx, info) = running().await;
-    let mut rx = fx.engine.subscribe_mocks();
+    let mut rx = fx.mocks.subscribe_mocks();
     std::fs::remove_file(fx.root.join(USERS)).unwrap();
     // "`Changed.error.code == "spec.not_found"`"
     let gone = changed_where(&mut rx, info.id, |i| i.error.is_some()).await;
@@ -139,7 +139,7 @@ async fn ac16_e_example_delete_and_save_update_the_examples() {
     let port = info.port;
     let probe = [("X-Probe", "on")];
     assert_eq!(get_h(port, "/v1/health", &probe).await.status, 200);
-    let mut rx = fx.engine.subscribe_mocks();
+    let mut rx = fx.mocks.subscribe_mocks();
     // "`example_delete` example `up` (ghi của chính engine, không `WorkspaceEvent`) →
     // `Changed.examples` 3 → 2, `GET /v1/health` + header → 404"
     fx.engine.example_delete(e.up).await.unwrap();
@@ -202,8 +202,8 @@ async fn ac17_b_stop_all_stops_every_mock() {
     let fx = users().await;
     let (a, b) = (fx.start(def()).await, fx.start(def()).await);
     // "hai mock chạy; `mock_stop_all()` → `mock_list() == []`"
-    fx.engine.mock_stop_all();
-    assert_eq!(fx.engine.mock_list(), vec![]);
+    fx.mocks.mock_stop_all(&fx.engine);
+    assert_eq!(fx.mocks.mock_list(&fx.engine), vec![]);
     // "cả hai cổng bị từ chối ≤ 2 s"
     assert!(refused(a.port).await, "port a open");
     assert!(refused(b.port).await, "port b open");
@@ -214,13 +214,13 @@ async fn ac17_b_stop_all_stops_every_mock() {
 #[tokio::test(flavor = "multi_thread")]
 async fn stop_all_during_a_start_leaves_no_mock_running() {
     let fx = users().await;
-    let mut start = Box::pin(fx.engine.mock_start(def()));
+    let mut start = Box::pin(fx.mocks.mock_start(&fx.engine, def()));
     // One poll: the start is now waiting for its table.
     let first = std::future::poll_fn(|cx| Poll::Ready(start.as_mut().poll(cx))).await;
     assert!(first.is_pending(), "{first:?}");
-    fx.engine.mock_stop_all();
+    fx.mocks.mock_stop_all(&fx.engine);
     let info = start.await.unwrap();
     assert!(!info.running, "{info:?}");
-    assert_eq!(fx.engine.mock_list(), vec![]);
+    assert_eq!(fx.mocks.mock_list(&fx.engine), vec![]);
     assert!(refused(info.port).await, "port open");
 }

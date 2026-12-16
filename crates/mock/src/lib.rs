@@ -1,9 +1,12 @@
 //! Local mock servers of the workspace: start, stop and list them. Every mock listens
 //! on `127.0.0.1` only.
+#![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+#![cfg_attr(test, allow(clippy::disallowed_methods))]
 
 mod examples;
 mod live;
 mod reload;
+pub mod report;
 mod saved;
 mod serve;
 mod source;
@@ -19,7 +22,14 @@ use tokio::runtime::Handle;
 use tokio::sync::broadcast;
 use tokio::task::JoinHandle;
 
-use crate::{CancellationToken, Engine, EngineError};
+use sendrook_engine::{CancellationToken, Engine, EngineError};
+
+/// The mock servers of one engine. The composition root builds it with [`Mocks::new`]
+/// and hands it to the engine with `Engine::set_own_writes`, so running mocks reload
+/// on the engine's own writes.
+pub struct Mocks {
+    state: Arc<MockState>,
+}
 
 /// Mocks of one engine and their event channel.
 pub(crate) struct MockState {
@@ -145,21 +155,28 @@ impl Running {
     }
 }
 
-impl Engine {
+impl Mocks {
+    /// No mock running yet.
+    pub fn new() -> Arc<Mocks> {
+        Arc::new(Mocks {
+            state: Arc::default(),
+        })
+    }
+
     /// Starts a mock of `def` on `127.0.0.1`.
-    pub async fn mock_start(&self, def: MockDef) -> Result<MockInfo, EngineError> {
+    pub async fn mock_start(&self, engine: &Engine, def: MockDef) -> Result<MockInfo, EngineError> {
         check_knobs(&def.knobs)?;
         let stop_alls = {
-            let all = lock(&self.mocks.running);
+            let all = lock(&self.state.running);
             not_running(&all, def.id)?;
-            self.mocks.stop_alls.load(Ordering::Relaxed)
+            self.state.stop_alls.load(Ordering::Relaxed)
         };
-        let (workspace, root) = self
+        let (workspace, root) = engine
             .session_workspace()
             .await
             .ok_or(EngineError::NoWorkspace)?;
         let built = def.clone();
-        let (table, warnings) = self
+        let (table, warnings) = engine
             .blocking(move || source::build(&workspace, &root, &built))
             .await??;
         let bind_failed = |e: std::io::Error| EngineError::MockBindFailed {
@@ -168,8 +185,9 @@ impl Engine {
         };
         let listener = serve::bind(def.port)?;
         let port = listener.local_addr().map_err(bind_failed)?.port();
+        let handle = engine.runtime_handle();
         let listener = {
-            let _runtime = self.handle.enter();
+            let _runtime = handle.enter();
             tokio::net::TcpListener::from_std(listener).map_err(bind_failed)?
         };
         let running = Arc::new(Running {
@@ -183,37 +201,41 @@ impl Engine {
             task: Mutex::default(),
         });
         let info = {
-            let mut all = lock(&self.mocks.running);
+            let mut all = lock(&self.state.running);
             not_running(&all, running.def.id)?;
-            if self.mocks.stop_alls.load(Ordering::Relaxed) != stop_alls {
+            if self.state.stop_alls.load(Ordering::Relaxed) != stop_alls {
                 // `mock_stop_all` ran during the start (the last API Design window
                 // closed): no mock runs unseen.
                 return Ok(running.stopped());
             }
-            let task = serve::run(listener, Arc::clone(&running), self.mocks.events.clone());
-            *lock(&running.task) = Some(self.handle.spawn(task));
+            let task = serve::run(listener, Arc::clone(&running), self.state.events.clone());
+            *lock(&running.task) = Some(handle.spawn(task));
             all.push(Arc::clone(&running));
             // Sent under the lock, so a stop's `running: false` comes after it.
             let info = running.info();
-            live::changed(&self.mocks, info.clone());
+            live::changed(&self.state, info.clone());
             info
         };
-        reload::ensure(self);
+        reload::ensure(&self.state, engine);
         Ok(info)
     }
 
-    /// [`Engine::mock_start`] for sync callers (CLI).
-    pub fn mock_start_blocking(&self, def: MockDef) -> Result<MockInfo, EngineError> {
+    /// [`Mocks::mock_start`] for sync callers (CLI).
+    pub fn mock_start_blocking(
+        &self,
+        engine: &Engine,
+        def: MockDef,
+    ) -> Result<MockInfo, EngineError> {
         if Handle::try_current().is_ok() {
             return Err(EngineError::BlockingInAsync);
         }
-        self.handle.block_on(Box::pin(self.mock_start(def)))
+        (engine.runtime_handle()).block_on(Box::pin(self.mock_start(engine, def)))
     }
 
     /// Stops mock `id`; `false` when it was not running.
-    pub async fn mock_stop(&self, id: Id) -> Result<bool, EngineError> {
+    pub async fn mock_stop(&self, _engine: &Engine, id: Id) -> Result<bool, EngineError> {
         let running = {
-            let mut all = lock(&self.mocks.running);
+            let mut all = lock(&self.state.running);
             match all.iter().position(|r| r.def.id == id) {
                 Some(i) => all.remove(i),
                 None => return Ok(false),
@@ -226,18 +248,18 @@ impl Engine {
             None => Ok(()),
         };
         // Sent whatever the join gave: `sendrook mock` exits on this event.
-        live::changed(&self.mocks, running.stopped());
+        live::changed(&self.state, running.stopped());
         joined.map(|()| true)
     }
 
     /// Stops every mock of this engine.
-    pub fn mock_stop_all(&self) {
-        self.mocks.stop_all();
+    pub fn mock_stop_all(&self, _engine: &Engine) {
+        self.state.stop_all();
     }
 
     /// Running mocks, in start order.
-    pub fn mock_list(&self) -> Vec<MockInfo> {
-        lock(&self.mocks.running).iter().map(|r| r.info()).collect()
+    pub fn mock_list(&self, _engine: &Engine) -> Vec<MockInfo> {
+        lock(&self.state.running).iter().map(|r| r.info()).collect()
     }
 }
 
@@ -247,7 +269,9 @@ mod tests {
 
     use sendrook_model::{Id, MockDef, MockEvent, MockKnobs, MockSource, WorkspaceTemplate};
 
-    use crate::{Engine, EngineError, EngineShared, SharedOptions};
+    use sendrook_engine::{Engine, EngineError, EngineShared, SharedOptions};
+
+    use crate::Mocks;
 
     const SPEC: &str = "openapi: 3.0.3\ninfo: {title: T, version: '1'}\npaths: {}\n";
 
@@ -278,14 +302,15 @@ mod tests {
             seed: None,
             collection: None,
         };
-        let id = Box::pin(engine.mock_start(def)).await.unwrap().id;
+        let mocks = Mocks::new();
+        let id = Box::pin(mocks.mock_start(&engine, def)).await.unwrap().id;
         // The serve task ends in a `JoinError`; the replaced one ends on the cancel.
-        let failing = engine.handle.spawn(std::future::pending::<()>());
+        let failing = engine.runtime_handle().spawn(std::future::pending::<()>());
         failing.abort();
-        let running = Arc::clone(&super::lock(&engine.mocks.running)[0]);
+        let running = Arc::clone(&super::lock(&mocks.state.running)[0]);
         drop(super::lock(&running.task).replace(failing));
-        let mut events = engine.subscribe_mocks();
-        let err = Box::pin(engine.mock_stop(id)).await.unwrap_err();
+        let mut events = mocks.subscribe_mocks();
+        let err = Box::pin(mocks.mock_stop(&engine, id)).await.unwrap_err();
         assert!(matches!(err, EngineError::Internal(_)), "{err:?}");
         let event = events.try_recv().unwrap();
         assert!(

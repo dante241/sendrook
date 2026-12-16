@@ -29,7 +29,9 @@ use sendrook_storage::{MemoryStore, SecretStore};
 use tempfile::TempDir;
 use tokio::net::TcpStream;
 
-use crate::support::mock::{Conn, USERS, exchange, loopback_port, raw_request, refused};
+use sendrook_mock::Mocks;
+
+use crate::support::mock::{Conn, USERS, exchange, loopback_port, mocks_of, raw_request, refused};
 
 // ---------------------------------------------------------------- fixture
 
@@ -37,6 +39,7 @@ struct Fx {
     _tmp: TempDir,
     _data: TempDir,
     engine: Engine,
+    mocks: Arc<Mocks>,
 }
 
 /// A new trusted workspace `mock-api` with `specs` (path, text) written to disk.
@@ -66,6 +69,7 @@ async fn fx(specs: &[(&str, &str)]) -> Fx {
     Fx {
         _tmp: tmp,
         _data: data,
+        mocks: mocks_of(&engine),
         engine,
     }
 }
@@ -84,13 +88,13 @@ fn def(path: &str, port: u16, knobs: MockKnobs) -> MockDef {
 
 impl Fx {
     async fn start(&self, d: MockDef) -> MockInfo {
-        Box::pin(self.engine.mock_start(d))
+        Box::pin(self.mocks.mock_start(&self.engine, d))
             .await
             .unwrap_or_else(|e| panic!("mock_start: {} {e}", e.code()))
     }
 
     async fn start_err(&self, d: MockDef) -> EngineError {
-        match Box::pin(self.engine.mock_start(d)).await {
+        match Box::pin(self.mocks.mock_start(&self.engine, d)).await {
             Ok(info) => panic!("mock_start = Ok({info:?}), want an error"),
             Err(e) => e,
         }
@@ -251,7 +255,7 @@ async fn ac10_d_mock_list_has_the_running_mock() {
     let d = def(USERS, 0, MockKnobs::default());
     let info = fx.start(d.clone()).await;
     // "`mock_list()` có đúng một mục id đó `running true`"
-    let list = fx.engine.mock_list();
+    let list = fx.mocks.mock_list(&fx.engine);
     assert_eq!(list.len(), 1, "{list:?}");
     assert_eq!(list[0].id, d.id);
     assert!(list[0].running);
@@ -265,10 +269,10 @@ async fn ac10_e_stop_frees_the_port() {
     let info = fx.start(d.clone()).await;
     // "`mock_stop(id)` → `true`; kết nối tới cổng bị từ chối ≤ 2 s; `mock_list() == []`;
     // `mock_stop(id)` lần hai → `false`"
-    assert!(fx.engine.mock_stop(d.id).await.unwrap());
+    assert!(fx.mocks.mock_stop(&fx.engine, d.id).await.unwrap());
     assert!(refused(info.port).await, "port {} still open", info.port);
-    assert_eq!(fx.engine.mock_list(), vec![]);
-    assert!(!fx.engine.mock_stop(d.id).await.unwrap());
+    assert_eq!(fx.mocks.mock_list(&fx.engine), vec![]);
+    assert!(!fx.mocks.mock_stop(&fx.engine, d.id).await.unwrap());
 }
 
 // ---------------------------------------------------------------- AC-11
@@ -283,7 +287,7 @@ async fn ac11_a_taken_port_is_port_in_use() {
     // "→ `mock.port_in_use {port: "<port>"}`"
     assert_eq!(e.code(), "mock.port_in_use", "{e:?}");
     assert_eq!(e.args().get("port"), Some(&port.to_string()));
-    assert_eq!(fx.engine.mock_list(), vec![]);
+    assert_eq!(fx.mocks.mock_list(&fx.engine), vec![]);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -295,7 +299,7 @@ async fn ac11_b_same_id_twice_is_already_running() {
     // "`mock_start` cùng `MockDef.id` khi đang chạy → `mock.already_running {id}`"
     assert_eq!(e.code(), "mock.already_running", "{e:?}");
     assert_eq!(e.args().get("id"), Some(&d.id.to_string()));
-    assert_eq!(fx.engine.mock_list().len(), 1);
+    assert_eq!(fx.mocks.mock_list(&fx.engine).len(), 1);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -321,7 +325,7 @@ async fn ac11_c_knobs_out_of_range_are_invalid() {
             Some(field),
             "{k:?}"
         );
-        assert_eq!(fx.engine.mock_list(), vec![]);
+        assert_eq!(fx.mocks.mock_list(&fx.engine), vec![]);
     }
 }
 
@@ -342,7 +346,7 @@ async fn ac11_d_spec_errors_start_nothing() {
     for (path, code) in cases {
         let e = fx.start_err(def(path, 0, MockKnobs::default())).await;
         assert_eq!(e.code(), code, "{path}: {e:?}");
-        assert_eq!(fx.engine.mock_list(), vec![], "{path}");
+        assert_eq!(fx.mocks.mock_list(&fx.engine), vec![], "{path}");
     }
 }
 

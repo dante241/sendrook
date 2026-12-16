@@ -5,8 +5,9 @@ use std::path::Path;
 use sendrook_model::{Diagnostic, MockDef, MockSource, Workspace};
 use sendrook_spec::mock::MockTable;
 
+use sendrook_engine::EngineError;
+
 use super::examples;
-use crate::EngineError;
 
 /// The table of `def` over workspace `ws` at `root`, with the warnings of its examples.
 /// Reads files: run it on the blocking pool.

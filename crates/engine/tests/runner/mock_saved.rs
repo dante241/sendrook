@@ -19,12 +19,13 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use sendrook_engine::{Engine, EngineError, EngineShared, SharedOptions};
+use sendrook_mock::Mocks;
 use sendrook_model::{Id, MockSource, SavedMock, UserSettings, WorkspaceTemplate};
 use sendrook_spec::fixture::{MOCK_USERS, PETS_V1};
 use tempfile::TempDir;
 use tokio::net::TcpStream;
 
-use crate::support::mock::{USERS, knobs, refused};
+use crate::support::mock::{USERS, knobs, mocks_of, refused};
 
 const PETS: &str = "specs/pets.yaml";
 const BARE: &str = "specs/bare-api.yaml";
@@ -36,6 +37,7 @@ const UNKNOWN_KEY: &str = "future_setting";
 /// An engine with one workspace open over the shared settings.
 struct Ws {
     engine: Engine,
+    mocks: Arc<Mocks>,
     id: Id,
     root: String,
 }
@@ -76,6 +78,7 @@ async fn open(shared: &Arc<EngineShared>, parent: &Path, name: &str) -> Ws {
         10
     );
     Ws {
+        mocks: mocks_of(&engine),
         engine,
         id,
         root: snap.tree.root,
@@ -146,7 +149,11 @@ fn files(root: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
 #[tokio::test]
 async fn ac18_a_create_saves_a_mock_scoped_to_the_workspace() {
     let f = fx().await;
-    let m = f.a.engine.mock_server_create(USERS).await.unwrap();
+    let m =
+        f.a.mocks
+            .mock_server_create(&f.a.engine, USERS)
+            .await
+            .unwrap();
     // `SavedMock {name: "Users API mock", source: Spec {path: "specs/users.yaml"},
     // port: 4010, knobs: 0/0, seed: None}` scoped `(workspace_id, root)` of A.
     assert_eq!(m.name, "Users API mock");
@@ -159,7 +166,7 @@ async fn ac18_a_create_saves_a_mock_scoped_to_the_workspace() {
         (f.a.id, f.a.root.as_str())
     );
     // `mock_servers()` has it; it lives in `UserSettings.mock_servers`.
-    assert_eq!(f.a.engine.mock_servers(), vec![m.clone()]);
+    assert_eq!(f.a.mocks.mock_servers(&f.a.engine), vec![m.clone()]);
     assert_eq!(f.a.engine.user_settings().mock_servers, vec![m.clone()]);
     assert_eq!(f.on_disk().mock_servers, vec![m]);
 }
@@ -167,31 +174,50 @@ async fn ac18_a_create_saves_a_mock_scoped_to_the_workspace() {
 #[tokio::test]
 async fn ac18_b_create_is_idempotent_and_takes_the_next_port() {
     let f = fx().await;
-    let users = f.a.engine.mock_server_create(USERS).await.unwrap();
+    let users =
+        f.a.mocks
+            .mock_server_create(&f.a.engine, USERS)
+            .await
+            .unwrap();
     // Same path again → same `id`, `mock_servers()` still one entry.
-    let again = f.a.engine.mock_server_create(USERS).await.unwrap();
+    let again =
+        f.a.mocks
+            .mock_server_create(&f.a.engine, USERS)
+            .await
+            .unwrap();
     assert_eq!(again, users);
-    assert_eq!(f.a.engine.mock_servers(), vec![users.clone()]);
+    assert_eq!(f.a.mocks.mock_servers(&f.a.engine), vec![users.clone()]);
     // Second spec (`specs/pets.yaml` = `PETS_V1`) → `port 4011`, name `Pets API mock`.
-    let pets = f.a.engine.mock_server_create(PETS).await.unwrap();
+    let pets =
+        f.a.mocks
+            .mock_server_create(&f.a.engine, PETS)
+            .await
+            .unwrap();
     assert_ne!(pets.id, users.id);
     assert_eq!(pets.name, "Pets API mock");
     assert_eq!(pets.port, 4011);
     assert_eq!(pets.source, MockSource::Spec { path: PETS.into() });
     // Spec without `info.title` → name `<stem> mock`.
-    let bare = f.a.engine.mock_server_create(BARE).await.unwrap();
+    let bare =
+        f.a.mocks
+            .mock_server_create(&f.a.engine, BARE)
+            .await
+            .unwrap();
     assert_eq!(bare.name, "bare-api mock");
     assert_eq!(bare.port, 4012);
-    assert_eq!(f.a.engine.mock_servers(), vec![users, pets, bare]);
+    assert_eq!(f.a.mocks.mock_servers(&f.a.engine), vec![users, pets, bare]);
 }
 
 #[tokio::test]
 async fn ac18_c_another_workspace_lists_none() {
     let f = fx().await;
-    f.a.engine.mock_server_create(USERS).await.unwrap();
+    f.a.mocks
+        .mock_server_create(&f.a.engine, USERS)
+        .await
+        .unwrap();
     // B: `mock_servers() == []`.
-    assert_eq!(f.b.engine.mock_servers(), Vec::<SavedMock>::new());
-    assert_eq!(f.a.engine.mock_servers().len(), 1);
+    assert_eq!(f.b.mocks.mock_servers(&f.b.engine), Vec::<SavedMock>::new());
+    assert_eq!(f.a.mocks.mock_servers(&f.a.engine).len(), 1);
 }
 
 // D17: saved-mock ports are numbered per workspace, so B's first mock takes 4010 while
@@ -199,12 +225,20 @@ async fn ac18_c_another_workspace_lists_none() {
 #[tokio::test]
 async fn saved_mock_ports_are_numbered_per_workspace() {
     let f = fx().await;
-    let a = f.a.engine.mock_server_create(USERS).await.unwrap();
+    let a =
+        f.a.mocks
+            .mock_server_create(&f.a.engine, USERS)
+            .await
+            .unwrap();
     assert_eq!(a.port, 4010);
     let p = Path::new(&f.b.root).join(USERS);
     fs::create_dir_all(p.parent().unwrap()).unwrap();
     fs::write(p, MOCK_USERS).unwrap();
-    let b = f.b.engine.mock_server_create(USERS).await.unwrap();
+    let b =
+        f.b.mocks
+            .mock_server_create(&f.b.engine, USERS)
+            .await
+            .unwrap();
     assert_ne!(b.id, a.id);
     assert_eq!((b.workspace_id, b.port), (f.b.id, 4010));
 }
@@ -212,13 +246,17 @@ async fn saved_mock_ports_are_numbered_per_workspace() {
 #[tokio::test]
 async fn ac18_d_start_saved_binds_loopback_with_saved_port_and_knobs() {
     let f = fx().await;
-    let m = f.a.engine.mock_server_create(USERS).await.unwrap();
+    let m =
+        f.a.mocks
+            .mock_server_create(&f.a.engine, USERS)
+            .await
+            .unwrap();
     // The test sets the saved port to 0 through settings (D32), here with saved knobs too.
     f.edit_saved(m.id, |s| {
         s.port = 0;
         s.knobs = knobs(30, 0.0);
     });
-    let info = f.a.engine.mock_start_saved(m.id).await.unwrap();
+    let info = f.a.mocks.mock_start_saved(&f.a.engine, m.id).await.unwrap();
     // `MockInfo {url: "http://127.0.0.1:<p>", p > 0, knobs = saved}`.
     assert!(info.port > 0, "{info:?}");
     assert_eq!(info.url, format!("http://127.0.0.1:{}", info.port));
@@ -226,10 +264,14 @@ async fn ac18_d_start_saved_binds_loopback_with_saved_port_and_knobs() {
     assert_eq!((info.id, info.running), (m.id, true));
     assert_eq!(info.name, "Users API mock");
     TcpStream::connect(("127.0.0.1", info.port)).await.unwrap();
-    f.a.engine.mock_stop(m.id).await.unwrap();
+    f.a.mocks.mock_stop(&f.a.engine, m.id).await.unwrap();
     // Unknown id → `mock.not_found`.
     let unknown = Id::new();
-    let err = f.a.engine.mock_start_saved(unknown).await.unwrap_err();
+    let err =
+        f.a.mocks
+            .mock_start_saved(&f.a.engine, unknown)
+            .await
+            .unwrap_err();
     assert!(
         matches!(err, EngineError::MockNotFound { id } if id == unknown),
         "{err:?}"
@@ -240,39 +282,63 @@ async fn ac18_d_start_saved_binds_loopback_with_saved_port_and_knobs() {
 #[tokio::test]
 async fn ac18_e_update_saves_knobs_running_and_stopped() {
     let f = fx().await;
-    let m = f.a.engine.mock_server_create(USERS).await.unwrap();
+    let m =
+        f.a.mocks
+            .mock_server_create(&f.a.engine, USERS)
+            .await
+            .unwrap();
     f.edit_saved(m.id, |s| s.port = 0);
-    f.a.engine.mock_start_saved(m.id).await.unwrap();
+    f.a.mocks.mock_start_saved(&f.a.engine, m.id).await.unwrap();
     // `mock_update(id, {120, 5})` while running → `mock_servers()` has the new knobs.
-    f.a.engine.mock_update(m.id, knobs(120, 5.0)).await.unwrap();
-    assert_eq!(f.a.engine.mock_servers()[0].knobs, knobs(120, 5.0));
+    f.a.mocks
+        .mock_update(&f.a.engine, m.id, knobs(120, 5.0))
+        .await
+        .unwrap();
+    assert_eq!(
+        f.a.mocks.mock_servers(&f.a.engine)[0].knobs,
+        knobs(120, 5.0)
+    );
     assert_eq!(f.on_disk().mock_servers[0].knobs, knobs(120, 5.0));
     // Once more after it stopped.
-    f.a.engine.mock_stop(m.id).await.unwrap();
+    f.a.mocks.mock_stop(&f.a.engine, m.id).await.unwrap();
     let info =
-        f.a.engine
-            .mock_update(m.id, knobs(250, 10.0))
+        f.a.mocks
+            .mock_update(&f.a.engine, m.id, knobs(250, 10.0))
             .await
             .unwrap();
     assert!(!info.running);
-    assert_eq!(f.a.engine.mock_servers()[0].knobs, knobs(250, 10.0));
+    assert_eq!(
+        f.a.mocks.mock_servers(&f.a.engine)[0].knobs,
+        knobs(250, 10.0)
+    );
     assert_eq!(f.on_disk().mock_servers[0].knobs, knobs(250, 10.0));
 }
 
 #[tokio::test]
 async fn ac18_f_delete_stops_a_running_mock_and_removes_it() {
     let f = fx().await;
-    let m = f.a.engine.mock_server_create(USERS).await.unwrap();
+    let m =
+        f.a.mocks
+            .mock_server_create(&f.a.engine, USERS)
+            .await
+            .unwrap();
     f.edit_saved(m.id, |s| s.port = 0);
-    let info = f.a.engine.mock_start_saved(m.id).await.unwrap();
-    f.a.engine.mock_server_delete(m.id).await.unwrap();
+    let info = f.a.mocks.mock_start_saved(&f.a.engine, m.id).await.unwrap();
+    f.a.mocks
+        .mock_server_delete(&f.a.engine, m.id)
+        .await
+        .unwrap();
     // The port is refused within 2 s, `mock_servers()` no longer has the entry.
     assert!(refused(info.port).await, "port {} still open", info.port);
-    assert_eq!(f.a.engine.mock_servers(), Vec::<SavedMock>::new());
+    assert_eq!(f.a.mocks.mock_servers(&f.a.engine), Vec::<SavedMock>::new());
     assert!(f.on_disk().mock_servers.is_empty());
-    assert!(f.a.engine.mock_list().is_empty());
+    assert!(f.a.mocks.mock_list(&f.a.engine).is_empty());
     // Unknown id → `mock.not_found`.
-    let err = f.a.engine.mock_server_delete(m.id).await.unwrap_err();
+    let err =
+        f.a.mocks
+            .mock_server_delete(&f.a.engine, m.id)
+            .await
+            .unwrap_err();
     assert!(
         matches!(err, EngineError::MockNotFound { id } if id == m.id),
         "{err:?}"
@@ -284,13 +350,26 @@ async fn ac18_g_no_workspace_file_changes_and_unknown_settings_key_stays() {
     let f = fx().await;
     let root = Path::new(&f.a.root);
     let before = files(root);
-    let m = f.a.engine.mock_server_create(USERS).await.unwrap();
-    f.a.engine.mock_server_create(PETS).await.unwrap();
-    f.a.engine.mock_servers();
+    let m =
+        f.a.mocks
+            .mock_server_create(&f.a.engine, USERS)
+            .await
+            .unwrap();
+    f.a.mocks
+        .mock_server_create(&f.a.engine, PETS)
+        .await
+        .unwrap();
+    f.a.mocks.mock_servers(&f.a.engine);
     f.edit_saved(m.id, |s| s.port = 0);
-    f.a.engine.mock_start_saved(m.id).await.unwrap();
-    f.a.engine.mock_update(m.id, knobs(120, 5.0)).await.unwrap();
-    f.a.engine.mock_server_delete(m.id).await.unwrap();
+    f.a.mocks.mock_start_saved(&f.a.engine, m.id).await.unwrap();
+    f.a.mocks
+        .mock_update(&f.a.engine, m.id, knobs(120, 5.0))
+        .await
+        .unwrap();
+    f.a.mocks
+        .mock_server_delete(&f.a.engine, m.id)
+        .await
+        .unwrap();
     // The file list under the workspace root and the bytes of `sendrook.yaml` are unchanged.
     assert_eq!(files(root), before);
     // `format_version` 10.

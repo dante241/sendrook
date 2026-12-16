@@ -13,7 +13,10 @@
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use std::sync::Arc;
+
 use sendrook_engine::{Engine, EngineError, EngineShared, SharedOptions};
+use sendrook_mock::Mocks;
 use sendrook_model::{
     Id, MockDef, MockEvent, MockHit, MockHitSource, MockInfo, MockKnobs, MockSource,
     WorkspaceTemplate,
@@ -26,7 +29,7 @@ use tokio::sync::broadcast;
 use tokio::sync::broadcast::error::TryRecvError;
 use tokio::time::{Instant, sleep, timeout};
 
-use crate::support::mock::{Conn, USERS, exchange, raw_request};
+use crate::support::mock::{Conn, USERS, exchange, mocks_of, raw_request};
 
 /// Upper bound of one raw HTTP exchange without latency.
 const EXCHANGE: Duration = Duration::from_secs(10);
@@ -39,6 +42,7 @@ struct Fx {
     _tmp: TempDir,
     _data: TempDir,
     engine: Engine,
+    mocks: Arc<Mocks>,
 }
 
 /// A new trusted workspace with `MOCK_USERS` at `specs/users.yaml`.
@@ -62,6 +66,7 @@ async fn fx() -> Fx {
     Fx {
         _tmp: tmp,
         _data: data,
+        mocks: mocks_of(&engine),
         engine,
     }
 }
@@ -87,13 +92,13 @@ fn def(knobs: MockKnobs, seed: Option<u64>) -> MockDef {
 
 impl Fx {
     async fn start(&self, d: MockDef) -> MockInfo {
-        Box::pin(self.engine.mock_start(d))
+        Box::pin(self.mocks.mock_start(&self.engine, d))
             .await
             .unwrap_or_else(|e| panic!("mock_start: {} {e}", e.code()))
     }
 
     async fn update(&self, id: Id, k: MockKnobs) -> Result<MockInfo, EngineError> {
-        Box::pin(self.engine.mock_update(id, k)).await
+        Box::pin(self.mocks.mock_update(&self.engine, id, k)).await
     }
 }
 
@@ -108,10 +113,10 @@ fn now_ms() -> u64 {
 }
 
 /// `mock_traffic(id)` once it has at least `n` hits, within `EVENT`.
-async fn traffic_of(engine: &Engine, id: Id, n: usize) -> Vec<MockHit> {
+async fn traffic_of(fx: &Fx, id: Id, n: usize) -> Vec<MockHit> {
     let end = Instant::now() + EVENT;
     loop {
-        let hits = engine.mock_traffic(id).unwrap();
+        let hits = fx.mocks.mock_traffic(&fx.engine, id).unwrap();
         if hits.len() >= n || Instant::now() >= end {
             return hits;
         }
@@ -192,7 +197,7 @@ async fn ac13_a_latency_delays_the_answer_and_the_hit() {
         started.elapsed()
     );
     // "hit tương ứng `ms ≥ 300` (`eventually`)"
-    let hits = traffic_of(&fx.engine, info.id, 1).await;
+    let hits = traffic_of(&fx, info.id, 1).await;
     assert_eq!(hits.len(), 1, "{hits:?}");
     assert!(hits[0].ms >= 300, "hit ms {}", hits[0].ms);
 }
@@ -255,7 +260,7 @@ async fn ac13_d_stop_does_not_wait_for_a_sleeping_request() {
     let started = Instant::now();
     let stopped = timeout(
         Duration::from_secs(1),
-        Box::pin(fx.engine.mock_stop(info.id)),
+        Box::pin(fx.mocks.mock_stop(&fx.engine, info.id)),
     )
     .await
     .expect("mock_stop within 1 s")
@@ -280,7 +285,7 @@ async fn ac14_abc_update_applies_without_restart_and_sends_changed() {
     let port = info.port;
     let mut conn = Conn::open(port).await;
     assert_eq!(conn.send(&get(port, "/v1/users")).await.status, 200);
-    let mut rx = fx.engine.subscribe_mocks();
+    let mut rx = fx.mocks.subscribe_mocks();
 
     let updated = fx.update(info.id, knobs(0, 100.0)).await.unwrap();
     // AC-14.a: "`mock_update(id, {0, 100})` → `MockInfo.knobs` mới, `port`/`url` không đổi"
@@ -317,7 +322,7 @@ async fn ac14_d_invalid_knobs_keep_the_old_ones_and_an_unknown_id_is_not_found()
         ),
         "{err:?}"
     );
-    let list = fx.engine.mock_list();
+    let list = fx.mocks.mock_list(&fx.engine);
     assert_eq!(list.len(), 1);
     assert_eq!(list[0].knobs, knobs(0, 0.0));
     // "id lạ (không chạy, không lưu) → `mock.not_found {id}`"
@@ -337,13 +342,13 @@ async fn ac15_ab_each_request_is_one_hit_in_seq_order() {
     let fx = fx().await;
     let info = fx.start(def(knobs(0, 0.0), None)).await;
     let port = info.port;
-    let mut rx = fx.engine.subscribe_mocks();
+    let mut rx = fx.mocks.subscribe_mocks();
     let before = now_ms();
     let mut conn = Conn::open(port).await;
     assert_eq!(conn.send(&get(port, "/v1/users?page=2")).await.status, 200);
     assert_eq!(conn.send(&get(port, "/v1/users/me")).await.status, 200);
     assert_eq!(conn.send(&get(port, "/v1/nope")).await.status, 404);
-    let hits = traffic_of(&fx.engine, info.id, 3).await;
+    let hits = traffic_of(&fx, info.id, 3).await;
     let after = now_ms();
     // AC-15.a: "hit có đủ field; `seq` 1, 2, 3 cho ba request; `method`, `path` (gồm
     // query), `status`, `source`, `operation` đúng của request"
@@ -406,7 +411,7 @@ async fn ac15_c_the_log_keeps_the_last_200_hits() {
     // "250 request → `mock_traffic(id)` dài 200, `seq` đầu 51, cuối 250, tăng dần"
     let end = Instant::now() + EVENT;
     let hits = loop {
-        let hits = fx.engine.mock_traffic(info.id).unwrap();
+        let hits = fx.mocks.mock_traffic(&fx.engine, info.id).unwrap();
         if hits.last().is_some_and(|h| h.seq == 250) || Instant::now() >= end {
             break hits;
         }
@@ -425,7 +430,7 @@ async fn ac15_d_sensitive_query_values_are_masked_and_no_header_or_body_is_kept(
     let mut conn = Conn::open(port).await;
     conn.send(&get(port, "/v1/users?page=1&token=abc")).await;
     conn.send(&get(port, "/v1/users?Access_Token=x")).await;
-    let hits = traffic_of(&fx.engine, info.id, 2).await;
+    let hits = traffic_of(&fx, info.id, 2).await;
     // "`/v1/users?page=1&token=abc` và `?Access_Token=x` → path `…token=***`,
     // `…Access_Token=***`"
     assert_eq!(hits.len(), 2, "{hits:?}");
@@ -461,17 +466,21 @@ async fn ac15_d_sensitive_query_values_are_masked_and_no_header_or_body_is_kept(
 #[tokio::test(flavor = "multi_thread")]
 async fn ac15_e_changed_on_start_and_stop_and_unknown_traffic_is_not_found() {
     let fx = fx().await;
-    let mut rx = fx.engine.subscribe_mocks();
+    let mut rx = fx.mocks.subscribe_mocks();
     let info = fx.start(def(knobs(0, 0.0), None)).await;
     // "`Changed` khi start (`running true`) và stop (`running false`)"
     let started = next_changed(&mut rx, info.id).await;
     assert!(started.running);
-    assert!(Box::pin(fx.engine.mock_stop(info.id)).await.unwrap());
+    assert!(
+        Box::pin(fx.mocks.mock_stop(&fx.engine, info.id))
+            .await
+            .unwrap()
+    );
     let stopped = next_changed(&mut rx, info.id).await;
     assert!(!stopped.running);
     // "`mock_traffic` id lạ → `mock.not_found`"
     let unknown = Id::new();
-    let err = fx.engine.mock_traffic(unknown).unwrap_err();
+    let err = fx.mocks.mock_traffic(&fx.engine, unknown).unwrap_err();
     assert_eq!(err.code(), "mock.not_found");
     assert!(
         matches!(err, EngineError::MockNotFound { id } if id == unknown),
@@ -506,8 +515,11 @@ fn changed_of(rx: &mut broadcast::Receiver<MockEvent>, id: Id) -> Vec<MockEvent>
 fn an_update_racing_a_stop_never_shows_the_stopped_mock_running() {
     let rt = tokio::runtime::Runtime::new().unwrap();
     let fx = rt.block_on(fx());
-    let engine = &fx.engine;
-    let id = rt.block_on(engine.mock_server_create(USERS)).unwrap().id;
+    let (engine, mocks) = (&fx.engine, &fx.mocks);
+    let id = rt
+        .block_on(mocks.mock_server_create(engine, USERS))
+        .unwrap()
+        .id;
     // Any free port, so parallel tests never share one.
     let snap = engine.user_settings_snapshot();
     let mut settings = snap.settings;
@@ -516,20 +528,21 @@ fn an_update_racing_a_stop_never_shows_the_stopped_mock_running() {
         .set_user_settings_checked(settings, snap.revision)
         .unwrap();
     for round in 0..RACE_ROUNDS {
-        rt.block_on(Box::pin(engine.mock_start_saved(id))).unwrap();
-        let (mut events, mut updated) = (engine.subscribe_mocks(), engine.subscribe_mocks());
+        rt.block_on(Box::pin(mocks.mock_start_saved(engine, id)))
+            .unwrap();
+        let (mut events, mut updated) = (mocks.subscribe_mocks(), mocks.subscribe_mocks());
         std::thread::scope(|s| {
             s.spawn(|| {
                 // Updates until one sees the mock stopped; most of each is the save.
                 while rt
-                    .block_on(Box::pin(engine.mock_update(id, knobs(round, 0.0))))
+                    .block_on(Box::pin(mocks.mock_update(engine, id, knobs(round, 0.0))))
                     .unwrap()
                     .running
                 {}
             });
             rt.block_on(async {
                 next_changed(&mut updated, id).await;
-                assert!(Box::pin(engine.mock_stop(id)).await.unwrap());
+                assert!(Box::pin(mocks.mock_stop(engine, id)).await.unwrap());
             });
         });
         let states: Vec<bool> = changed_of(&mut events, id)
@@ -545,7 +558,7 @@ fn an_update_racing_a_stop_never_shows_the_stopped_mock_running() {
             states[first_stopped..].iter().all(|running| !running),
             "round {round}: running after the stop: {states:?}"
         );
-        assert!(engine.mock_list().is_empty());
+        assert!(mocks.mock_list(engine).is_empty());
     }
 }
 
@@ -589,14 +602,18 @@ async fn no_hit_follows_the_stop_and_every_answer_had_its_hit() {
     let fx = fx().await;
     for round in 0..RACE_ROUNDS * 10 {
         let info = fx.start(def(knobs(0, 0.0), None)).await;
-        let (mut events, mut first) = (fx.engine.subscribe_mocks(), fx.engine.subscribe_mocks());
+        let (mut events, mut first) = (fx.mocks.subscribe_mocks(), fx.mocks.subscribe_mocks());
         let clients: Vec<_> = (0..8).map(|_| tokio::spawn(hammer(info.port))).collect();
         timeout(EVENT, async {
             while !matches!(first.recv().await.unwrap(), MockEvent::Traffic { .. }) {}
         })
         .await
         .expect("a hit in time");
-        assert!(Box::pin(fx.engine.mock_stop(info.id)).await.unwrap());
+        assert!(
+            Box::pin(fx.mocks.mock_stop(&fx.engine, info.id))
+                .await
+                .unwrap()
+        );
         let mut answered = 0;
         for client in clients {
             answered += timeout(EXCHANGE, client).await.unwrap().unwrap();

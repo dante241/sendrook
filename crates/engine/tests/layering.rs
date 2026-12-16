@@ -68,10 +68,10 @@ fn ac32_c_boon_is_a_direct_dependency_of_the_engine_and_spec_only() {
     assert_eq!(users, BTreeSet::from(["sendrook-engine", "sendrook-spec"]));
 }
 
-// ---- hyper `server` + `http1`: the engine's mock server and the test-support fixtures ----
+// ---- hyper `server` + `http1`: the mock server and the test-support fixtures ----
 
 #[test]
-fn only_the_engine_has_a_normal_hyper_dependency_with_server() {
+fn only_the_mock_has_a_normal_hyper_dependency_with_server() {
     let meta = cargo_metadata(true);
     let mut users = BTreeSet::new();
     for p in meta["packages"].as_array().expect("packages array") {
@@ -100,7 +100,7 @@ fn only_the_engine_has_a_normal_hyper_dependency_with_server() {
     }
     assert_eq!(
         users,
-        BTreeSet::from(["sendrook-engine", "sendrook-test-support"])
+        BTreeSet::from(["sendrook-mock", "sendrook-test-support"])
     );
 }
 
@@ -210,6 +210,7 @@ fn allowed() -> BTreeMap<&'static str, BTreeSet<&'static str>> {
             BTreeSet::from([
                 "sendrook-engine",
                 "sendrook-load",
+                "sendrook-mock",
                 "sendrook-model",
                 "sendrook-platform",
                 "sendrook-report",
@@ -218,6 +219,15 @@ fn allowed() -> BTreeMap<&'static str, BTreeSet<&'static str>> {
         (
             "sendrook-load",
             BTreeSet::from(["sendrook-engine", "sendrook-model"]),
+        ),
+        (
+            "sendrook-mock",
+            BTreeSet::from([
+                "sendrook-engine",
+                "sendrook-model",
+                "sendrook-spec",
+                "sendrook-workspace",
+            ]),
         ),
         (
             "sendrook-monitor",
@@ -232,6 +242,7 @@ fn allowed() -> BTreeMap<&'static str, BTreeSet<&'static str>> {
             BTreeSet::from([
                 "sendrook-engine",
                 "sendrook-load",
+                "sendrook-mock",
                 "sendrook-model",
                 "sendrook-monitor",
                 "sendrook-platform",

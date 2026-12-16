@@ -32,9 +32,6 @@ csv.workspace = true
 dotenvy.workspace = true
 fastrand.workspace = true
 futures-util.workspace = true
-http-body-util.workspace = true
-hyper = { workspace = true, features = ["server", "http1"] }
-hyper-util = { workspace = true, features = ["server", "tokio"] }
 jaq-core.workspace = true
 jaq-json.workspace = true
 jaq-std.workspace = true
@@ -59,13 +56,16 @@ libc.workspace = true
 
 [dev-dependencies]
 flate2.workspace = true
+http-body-util.workspace = true
 hyper = { workspace = true, features = ["server", "http1", "http2"] }
+hyper-util = { workspace = true, features = ["server", "tokio"] }
 proptest.workspace = true
 rcgen.workspace = true
 rustls = { workspace = true, features = ["ring"] }
 sendrook-grpc = { workspace = true, features = ["fixture"] }
 sendrook-mcp = { workspace = true, features = ["fixture"] }
 sendrook-load.workspace = true
+sendrook-mock.workspace = true
 sendrook-monitor.workspace = true
 sendrook-report.workspace = true
 sendrook-platform.workspace = true

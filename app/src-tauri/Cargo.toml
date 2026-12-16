@@ -18,6 +18,7 @@ path = "src/main.rs"
 sendrook-engine.workspace = true
 sendrook-model = { workspace = true, features = ["specta", "gen"] }
 sendrook-load.workspace = true
+sendrook-mock.workspace = true
 sendrook-monitor.workspace = true
 sendrook-report.workspace = true
 sendrook-platform.workspace = true

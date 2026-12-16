@@ -10,7 +10,7 @@ use sendrook_model::{ErrorInfo, Id, MockHit, MockInfo, MockKnobs, SavedMock};
 use tauri::{Runtime, WebviewWindow};
 
 use crate::error_info;
-use crate::windows::engine;
+use crate::windows::engine_mocks;
 
 /// `id` as a mock id; one that is no id at all names no mock (`mock.not_found`).
 fn mock_id(id: &str) -> Result<Id, ErrorInfo> {
@@ -32,8 +32,9 @@ pub async fn mock_start<R: Runtime>(
     id: String,
 ) -> Result<MockInfo, ErrorInfo> {
     let id = mock_id(&id)?;
-    engine(&window)?
-        .mock_start_saved(id)
+    let (engine, mocks) = engine_mocks(&window)?;
+    mocks
+        .mock_start_saved(&engine, id)
         .await
         .map_err(error_info)
 }
@@ -48,14 +49,16 @@ pub async fn mock_stop<R: Runtime>(
     let Ok(id) = id.parse() else {
         return Ok(false);
     };
-    engine(&window)?.mock_stop(id).await.map_err(error_info)
+    let (engine, mocks) = engine_mocks(&window)?;
+    mocks.mock_stop(&engine, id).await.map_err(error_info)
 }
 
 /// Running mocks, in start order.
 #[tauri::command]
 #[specta::specta]
 pub async fn mock_list<R: Runtime>(window: WebviewWindow<R>) -> Result<Vec<MockInfo>, ErrorInfo> {
-    Ok(engine(&window)?.mock_list())
+    let (engine, mocks) = engine_mocks(&window)?;
+    Ok(mocks.mock_list(&engine))
 }
 
 /// Traffic log of running mock `id`, oldest first.
@@ -66,7 +69,8 @@ pub async fn mock_traffic<R: Runtime>(
     id: String,
 ) -> Result<Vec<MockHit>, ErrorInfo> {
     let id = mock_id(&id)?;
-    engine(&window)?.mock_traffic(id).map_err(error_info)
+    let (engine, mocks) = engine_mocks(&window)?;
+    mocks.mock_traffic(&engine, id).map_err(error_info)
 }
 
 /// Sets the latency and error rate of running mock `id`, and saves them.
@@ -78,8 +82,9 @@ pub async fn mock_update<R: Runtime>(
     knobs: MockKnobs,
 ) -> Result<MockInfo, ErrorInfo> {
     let id = mock_id(&id)?;
-    engine(&window)?
-        .mock_update(id, knobs)
+    let (engine, mocks) = engine_mocks(&window)?;
+    mocks
+        .mock_update(&engine, id, knobs)
         .await
         .map_err(error_info)
 }
@@ -90,7 +95,8 @@ pub async fn mock_update<R: Runtime>(
 pub async fn mock_server_list<R: Runtime>(
     window: WebviewWindow<R>,
 ) -> Result<Vec<SavedMock>, ErrorInfo> {
-    Ok(engine(&window)?.mock_servers())
+    let (engine, mocks) = engine_mocks(&window)?;
+    Ok(mocks.mock_servers(&engine))
 }
 
 /// Saves a mock of the spec at `path`.
@@ -100,8 +106,9 @@ pub async fn mock_server_create<R: Runtime>(
     window: WebviewWindow<R>,
     path: String,
 ) -> Result<SavedMock, ErrorInfo> {
-    engine(&window)?
-        .mock_server_create(&path)
+    let (engine, mocks) = engine_mocks(&window)?;
+    mocks
+        .mock_server_create(&engine, &path)
         .await
         .map_err(error_info)
 }
@@ -114,8 +121,9 @@ pub async fn mock_server_delete<R: Runtime>(
     id: String,
 ) -> Result<(), ErrorInfo> {
     let id = mock_id(&id)?;
-    engine(&window)?
-        .mock_server_delete(id)
+    let (engine, mocks) = engine_mocks(&window)?;
+    mocks
+        .mock_server_delete(&engine, id)
         .await
         .map_err(error_info)
 }

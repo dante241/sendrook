@@ -7,8 +7,9 @@ use sendrook_model::{MockSource, SpecChanged, WorkspaceEvent};
 use tokio::sync::broadcast::error::{RecvError, TryRecvError};
 use tokio::sync::{broadcast, mpsc};
 
-use super::{MockState, Running, live, lock, source};
-use crate::{Engine, OwnWrites, WeakEngine};
+use sendrook_engine::{Engine, OwnWrites, WeakEngine};
+
+use super::{MockState, Mocks, Running, live, lock, source};
 
 /// A change the engine made itself (the watcher skips those).
 enum Signal {
@@ -24,26 +25,23 @@ pub(crate) struct Reload {
     signals: Mutex<Option<mpsc::UnboundedSender<Signal>>>,
 }
 
-/// Starts the reload task of `engine` unless it runs and makes the mocks hear of the
-/// engine's own writes. The task holds the mocks and the engine only weakly, so
-/// dropping the engine ends it.
-pub(crate) fn ensure(engine: &Engine) {
-    {
-        let mut slot = lock(&engine.mocks.reload.signals);
-        if slot.as_ref().is_some_and(|tx| !tx.is_closed()) {
-            return;
-        }
-        let (tx, rx) = mpsc::unbounded_channel();
-        *slot = Some(tx);
-        engine.runtime_handle().spawn(run(
-            Arc::downgrade(&engine.mocks),
-            engine.downgrade(),
-            engine.spec_events.subscribe(),
-            engine.events.subscribe(),
-            rx,
-        ));
+/// Starts the reload task of `mocks` over `engine` unless it runs. The task holds the
+/// mocks and the engine only weakly, so dropping either ends it. The engine's own
+/// writes reach it through the [`OwnWrites`] hook of [`Mocks`].
+pub(crate) fn ensure(mocks: &Arc<MockState>, engine: &Engine) {
+    let mut slot = lock(&mocks.reload.signals);
+    if slot.as_ref().is_some_and(|tx| !tx.is_closed()) {
+        return;
     }
-    engine.set_own_writes(Some(Arc::clone(&engine.mocks) as Arc<dyn OwnWrites>));
+    let (tx, rx) = mpsc::unbounded_channel();
+    *slot = Some(tx);
+    engine.runtime_handle().spawn(run(
+        Arc::downgrade(mocks),
+        engine.downgrade(),
+        engine.subscribe_specs(),
+        engine.subscribe(),
+        rx,
+    ));
 }
 
 /// What a batch of changes touches.
@@ -180,13 +178,13 @@ async fn reload(mocks: &Weak<MockState>, engine: &WeakEngine, touched: &Touched)
     true
 }
 
-impl OwnWrites for MockState {
+impl OwnWrites for Mocks {
     fn spec_saved(&self, path: &str) {
-        self.reload.signal(Signal::Spec(path.to_owned()));
+        self.state.reload.signal(Signal::Spec(path.to_owned()));
     }
 
     fn workspace_written(&self) {
-        self.reload.signal(Signal::Workspace);
+        self.state.reload.signal(Signal::Workspace);
     }
 }
 

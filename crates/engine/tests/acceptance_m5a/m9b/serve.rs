@@ -76,7 +76,7 @@ async fn ac10_c_keep_alive_and_chunked_request_body() {
 async fn ac10_d_mock_list_has_the_running_mock() {
     let fx = users().await;
     let info = fx.start_users(MockKnobs::default()).await;
-    let list = fx.engine.mock_list();
+    let list = fx.mocks.mock_list(&fx.engine);
     assert_eq!(list.len(), 1);
     assert_eq!(list[0].id, info.id);
     assert!(list[0].running);
@@ -86,10 +86,10 @@ async fn ac10_d_mock_list_has_the_running_mock() {
 async fn ac10_e_stop_refuses_connections() {
     let fx = users().await;
     let info = fx.start_users(MockKnobs::default()).await;
-    assert!(fx.engine.mock_stop(info.id).await.unwrap());
+    assert!(fx.mocks.mock_stop(&fx.engine, info.id).await.unwrap());
     assert!(refused(info.port).await, "port {} still open", info.port);
-    assert_eq!(fx.engine.mock_list(), vec![]);
-    assert!(!fx.engine.mock_stop(info.id).await.unwrap());
+    assert_eq!(fx.mocks.mock_list(&fx.engine), vec![]);
+    assert!(!fx.mocks.mock_stop(&fx.engine, info.id).await.unwrap());
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -98,7 +98,7 @@ async fn ac11_a_taken_port_is_port_in_use() {
     let (_hold, port) = taken_port();
     let mut d = def(spec(USERS), MockKnobs::default());
     d.port = port;
-    let e = fx.engine.mock_start(d).await.unwrap_err();
+    let e = fx.mocks.mock_start(&fx.engine, d).await.unwrap_err();
     assert_eq!(
         err(e),
         (
@@ -106,7 +106,7 @@ async fn ac11_a_taken_port_is_port_in_use() {
             args(&[("port", &port.to_string())])
         )
     );
-    assert_eq!(fx.engine.mock_list(), vec![]);
+    assert_eq!(fx.mocks.mock_list(&fx.engine), vec![]);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -114,7 +114,11 @@ async fn ac11_b_same_id_twice_is_already_running() {
     let fx = users().await;
     let d = def(spec(USERS), MockKnobs::default());
     fx.start(d.clone()).await;
-    let e = fx.engine.mock_start(d.clone()).await.unwrap_err();
+    let e = fx
+        .mocks
+        .mock_start(&fx.engine, d.clone())
+        .await
+        .unwrap_err();
     assert_eq!(
         err(e),
         (
@@ -122,7 +126,7 @@ async fn ac11_b_same_id_twice_is_already_running() {
             args(&[("id", &d.id.to_string())])
         )
     );
-    assert_eq!(fx.engine.mock_list().len(), 1);
+    assert_eq!(fx.mocks.mock_list(&fx.engine).len(), 1);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -136,8 +140,8 @@ async fn ac11_c_invalid_knobs_name_the_field() {
     ];
     for (k, field) in cases {
         let e = fx
-            .engine
-            .mock_start(def(spec(USERS), k.clone()))
+            .mocks
+            .mock_start(&fx.engine, def(spec(USERS), k.clone()))
             .await
             .unwrap_err();
         assert_eq!(
@@ -145,7 +149,7 @@ async fn ac11_c_invalid_knobs_name_the_field() {
             ("mock.invalid_knobs".into(), args(&[("field", field)])),
             "{k:?}"
         );
-        assert_eq!(fx.engine.mock_list(), vec![]);
+        assert_eq!(fx.mocks.mock_list(&fx.engine), vec![]);
     }
 }
 
@@ -163,12 +167,12 @@ async fn ac11_d_spec_errors_leave_nothing_running() {
     ];
     for (path, code) in cases {
         let e = fx
-            .engine
-            .mock_start(def(spec(path), MockKnobs::default()))
+            .mocks
+            .mock_start(&fx.engine, def(spec(path), MockKnobs::default()))
             .await
             .unwrap_err();
         assert_eq!(e.code(), code, "{path}");
-        assert_eq!(fx.engine.mock_list(), vec![], "{path}");
+        assert_eq!(fx.mocks.mock_list(&fx.engine), vec![], "{path}");
     }
 }
 

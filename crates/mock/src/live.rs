@@ -7,9 +7,10 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use sendrook_model::{Id, MOCK_TRAFFIC_LIMIT, MockDef, MockEvent, MockHit, MockInfo, MockKnobs};
 use tokio::sync::broadcast;
 
-use super::{MockState, Running, check_knobs, lock};
-use crate::console_redact::is_secret_param;
-use crate::{Engine, EngineError};
+use sendrook_engine::console_redact::is_secret_param;
+use sendrook_engine::{Engine, EngineError};
+
+use super::{MockState, Mocks, Running, check_knobs, lock};
 
 /// Knobs, random source and traffic of one running mock.
 pub(crate) struct Live {
@@ -128,21 +129,26 @@ pub(crate) fn changed_while_running(state: &MockState, running: &Arc<Running>) {
     }
 }
 
-impl Engine {
+impl Mocks {
     /// Sets the knobs of mock `id` without a restart: the running mock answers its next
     /// request with them, and a saved mock of that id keeps them.
-    pub async fn mock_update(&self, id: Id, knobs: MockKnobs) -> Result<MockInfo, EngineError> {
+    pub async fn mock_update(
+        &self,
+        engine: &Engine,
+        id: Id,
+        knobs: MockKnobs,
+    ) -> Result<MockInfo, EngineError> {
         check_knobs(&knobs)?;
-        let running = lock(&self.mocks.running)
+        let running = lock(&self.state.running)
             .iter()
             .find(|r| r.def.id == id)
             .cloned();
         if let Some(running) = &running {
             running.live.set_knobs(knobs.clone());
         }
-        let saved = if self.save_mock_knobs(id, knobs.clone())? {
+        let saved = if super::saved::save_mock_knobs(engine, id, knobs.clone())? {
             Some(
-                self.mock_servers()
+                self.mock_servers(engine)
                     .into_iter()
                     .find(|m| m.id == id)
                     .map(|m| MockInfo {
@@ -165,7 +171,7 @@ impl Engine {
         };
         // Decided and sent under the lock: a mock stopped meanwhile never shows as
         // running after its stop's `Changed`.
-        let all = lock(&self.mocks.running);
+        let all = lock(&self.state.running);
         let info = match (all.iter().find(|r| r.def.id == id), saved, running) {
             (Some(now), ..) => {
                 // A restart during the save started with the old knobs.
@@ -176,13 +182,13 @@ impl Engine {
             (None, None, Some(stopped)) => stopped.stopped(),
             (None, None, None) => return Err(EngineError::MockNotFound { id }),
         };
-        changed(&self.mocks, info.clone());
+        changed(&self.state, info.clone());
         Ok(info)
     }
 
     /// Traffic log of running mock `id`, oldest first.
-    pub fn mock_traffic(&self, id: Id) -> Result<Vec<MockHit>, EngineError> {
-        lock(&self.mocks.running)
+    pub fn mock_traffic(&self, _engine: &Engine, id: Id) -> Result<Vec<MockHit>, EngineError> {
+        lock(&self.state.running)
             .iter()
             .find(|r| r.def.id == id)
             .map(|r| r.live.traffic())
@@ -191,7 +197,7 @@ impl Engine {
 
     /// Traffic and changes of every mock of this engine.
     pub fn subscribe_mocks(&self) -> broadcast::Receiver<MockEvent> {
-        self.mocks.events.subscribe()
+        self.state.events.subscribe()
     }
 }
 

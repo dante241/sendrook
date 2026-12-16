@@ -26,7 +26,6 @@ mod history_mask;
 mod import;
 mod leaks;
 mod mcp;
-pub mod mock;
 mod network;
 mod oauth2;
 mod ops;
@@ -36,7 +35,6 @@ mod ports;
 mod response;
 pub mod run;
 mod run_data;
-mod saved;
 mod scripts;
 mod secrets;
 mod send;
@@ -389,8 +387,6 @@ pub struct Engine {
     /// Path → revision of the template files this engine wrote last (`None` = the
     /// engine removed or renamed it away), so the watcher skips them.
     template_seen: Arc<std::sync::Mutex<std::collections::BTreeMap<String, Option<String>>>>,
-    /// Running mock servers and their events.
-    mocks: Arc<mock::MockState>,
     /// Told about the files this engine writes ([`Engine::set_own_writes`]).
     own_writes: Arc<RwLock<Option<Arc<dyn OwnWrites>>>>,
     /// Source control status, its subscribers and the Git operations running.
@@ -535,7 +531,6 @@ impl Engine {
             spec_seen: Arc::default(),
             template_events: broadcast::channel(16).0,
             template_seen: Arc::default(),
-            mocks: Arc::default(),
             own_writes: Arc::default(),
             ai: Arc::default(),
         }
@@ -566,7 +561,6 @@ impl Engine {
             spec_seen: Arc::clone(&self.spec_seen),
             template_events: self.template_events.clone(),
             template_seen: Arc::clone(&self.template_seen),
-            mocks: Arc::clone(&self.mocks),
             own_writes: Arc::clone(&self.own_writes),
             git: Arc::clone(&self.git),
             ai: Arc::clone(&self.ai),

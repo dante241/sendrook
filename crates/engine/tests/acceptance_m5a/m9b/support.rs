@@ -13,7 +13,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use sendrook_engine::{CancellationToken, Engine, EngineError, EngineShared, SharedOptions};
+use sendrook_engine::{
+    CancellationToken, Engine, EngineError, EngineShared, OwnWrites, SharedOptions,
+};
+use sendrook_mock::Mocks;
 use sendrook_model::{
     Id, KeyValue, MockDef, MockEvent, MockHit, MockInfo, MockKnobs, MockSource, ParentRef,
     RequestEdit, RequestKind, ResponseRef, SyncPlan, TreeNode, Variable, Workspace,
@@ -47,6 +50,14 @@ pub struct Fx {
     /// Data dir (settings file), shared by the workspaces of one test.
     pub data: Arc<TempDir>,
     pub engine: Engine,
+    pub mocks: Arc<Mocks>,
+}
+
+/// The mocks of `engine`, wired to hear of its own writes as the app and CLI do.
+pub fn mocks_of(engine: &Engine) -> Arc<Mocks> {
+    let mocks = Mocks::new();
+    engine.set_own_writes(Some(Arc::clone(&mocks) as Arc<dyn OwnWrites>));
+    mocks
 }
 
 /// Process state over `data` (settings file + data dir), an in-memory secret store.
@@ -87,6 +98,7 @@ pub async fn fx_on(
         tmp,
         root,
         data,
+        mocks: mocks_of(&engine),
         engine,
     };
     for (path, text) in specs {
@@ -132,8 +144,9 @@ impl Fx {
             root,
             data,
             engine: old,
+            mocks,
         } = self;
-        drop(old);
+        drop((old, mocks));
         let mut opened = sendrook_workspace::open(&root).unwrap();
         edit(&mut opened.workspace);
         sendrook_workspace::save(&opened.workspace, &root, &mut opened.file_index).unwrap();
@@ -143,6 +156,7 @@ impl Fx {
             tmp,
             root,
             data,
+            mocks: mocks_of(&engine),
             engine,
         }
     }
@@ -174,8 +188,8 @@ impl Fx {
 
     /// Starts `def`, panicking with the error code.
     pub async fn start(&self, def: MockDef) -> MockInfo {
-        self.engine
-            .mock_start(def)
+        self.mocks
+            .mock_start(&self.engine, def)
             .await
             .unwrap_or_else(|e| panic!("mock_start: {} {:?}", e.code(), e.args()))
     }
@@ -187,12 +201,12 @@ impl Fx {
 
     /// `mock_traffic(id)` once it holds at least `n` hits (within `WAIT`).
     pub async fn hits(&self, id: Id, n: usize) -> Vec<MockHit> {
-        let e = &self.engine;
+        let (m, e) = (&self.mocks, &self.engine);
         eventually(WAIT, || async move {
-            e.mock_traffic(id).ok().filter(|h| h.len() >= n)
+            m.mock_traffic(e, id).ok().filter(|h| h.len() >= n)
         })
         .await
-        .unwrap_or_else(|| panic!("fewer than {n} hits: {:?}", e.mock_traffic(id)))
+        .unwrap_or_else(|| panic!("fewer than {n} hits: {:?}", m.mock_traffic(e, id)))
     }
 
     /// Writes `port` as the saved port of mock `id` through the checked settings write.

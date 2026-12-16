@@ -491,6 +491,7 @@ const LATER_RUST_DEPS: &[&str] = &[
     "sendrook-process",
     "sendrook-platform",
     "sendrook-load",
+    "sendrook-mock",
     "sendrook-monitor",
     "sendrook-report",
 ];

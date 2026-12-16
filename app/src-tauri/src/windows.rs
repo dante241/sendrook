@@ -8,7 +8,10 @@ use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::{Duration, Instant};
 
-use sendrook_engine::{CancellationToken, Engine, EngineError, EngineEvent, SessionHandle};
+use sendrook_engine::{
+    CancellationToken, Engine, EngineError, EngineEvent, OwnWrites, SessionHandle,
+};
+use sendrook_mock::Mocks;
 use sendrook_model::{
     ApiDesignOpen, ErrorInfo, Id, LoadReport, LoadTestOpen, LoadTestSection, MockEvent,
     ResponseView, RunReport, RunTarget, SendContext, SessionEvent, TabDetached, TabTransfer,
@@ -377,6 +380,8 @@ pub(crate) struct Windows {
     transfers: Mutex<HashMap<Id, Transfer>>,
     /// Engines whose workspace events are already forwarded.
     forwarded: Mutex<Vec<Weak<Engine>>>,
+    /// The mock servers of each engine, made on first use.
+    mocks: Mutex<Vec<(Weak<Engine>, Arc<Mocks>)>>,
     sends: Mutex<u64>,
     /// The main window focused last.
     last_main: Mutex<Option<String>>,
@@ -735,7 +740,6 @@ impl AppState {
         forwarded.push(Arc::downgrade(engine));
         self.forward_cookie_events(app, engine);
         self.forward_spec_events(app, engine);
-        self.forward_mock_events(app, engine);
         self.forward_git_events(app, engine);
         self.forward_template_events(app, engine);
         let (mut events, weak, app) = (engine.subscribe(), Arc::downgrade(engine), app.clone());
@@ -799,10 +803,39 @@ impl AppState {
         });
     }
 
+    /// The mocks of `engine`, if it has any yet.
+    fn mocks_if_any(&self, engine: &Arc<Engine>) -> Option<Arc<Mocks>> {
+        let mut all = lock(&self.windows.mocks);
+        all.retain(|(w, _)| w.strong_count() > 0);
+        (all.iter())
+            .find(|(w, _)| w.as_ptr() == Arc::as_ptr(engine))
+            .map(|(_, m)| Arc::clone(m))
+    }
+
+    /// The mocks of `engine`; the first call makes them, makes them hear of the
+    /// engine's own writes and forwards their events.
+    fn mocks_of<R: Runtime>(&self, app: &AppHandle<R>, engine: &Arc<Engine>) -> Arc<Mocks> {
+        let mut all = lock(&self.windows.mocks);
+        all.retain(|(w, _)| w.strong_count() > 0);
+        if let Some((_, m)) = all.iter().find(|(w, _)| w.as_ptr() == Arc::as_ptr(engine)) {
+            return Arc::clone(m);
+        }
+        let mocks = Mocks::new();
+        engine.set_own_writes(Some(Arc::clone(&mocks) as Arc<dyn OwnWrites>));
+        self.forward_mock_events(app, engine, &mocks);
+        all.push((Arc::downgrade(engine), Arc::clone(&mocks)));
+        mocks
+    }
+
     /// Sends every mock hit of `engine` as `mock://traffic` (`MockHit`) and every mock
     /// state change as `mock://changed` (`MockInfo`) to each API Design window bound to it.
-    fn forward_mock_events<R: Runtime>(&self, app: &AppHandle<R>, engine: &Arc<Engine>) {
-        let (mut events, weak) = (engine.subscribe_mocks(), Arc::downgrade(engine));
+    fn forward_mock_events<R: Runtime>(
+        &self,
+        app: &AppHandle<R>,
+        engine: &Arc<Engine>,
+        mocks: &Mocks,
+    ) {
+        let (mut events, weak) = (mocks.subscribe_mocks(), Arc::downgrade(engine));
         let app = app.clone();
         tauri::async_runtime::spawn(async move {
             loop {
@@ -1096,8 +1129,9 @@ impl AppState {
                 .labels_of(&binding.engine)
                 .iter()
                 .any(|l| is_api_design(l))
+            && let Some(mocks) = self.mocks_if_any(&binding.engine)
         {
-            binding.engine.mock_stop_all();
+            mocks.mock_stop_all(&binding.engine);
         }
         let owned: Vec<String> = {
             let mut tabs = lock(&self.windows.tabs);
@@ -1226,6 +1260,15 @@ async fn forward_session<R: Runtime>(
 /// The engine of the calling window.
 pub(crate) fn engine<R: Runtime>(window: &WebviewWindow<R>) -> Result<Arc<Engine>, ErrorInfo> {
     Ok(window.state::<AppState>().binding(window.label())?.0)
+}
+
+/// The engine of the calling window and its mocks.
+pub(crate) fn engine_mocks<R: Runtime>(
+    window: &WebviewWindow<R>,
+) -> Result<(Arc<Engine>, Arc<Mocks>), ErrorInfo> {
+    let engine = engine(window)?;
+    let mocks = (window.state::<AppState>()).mocks_of(window.app_handle(), &engine);
+    Ok((engine, mocks))
 }
 
 /// The engine whose workspace the calling window acts on: for the Settings window, which

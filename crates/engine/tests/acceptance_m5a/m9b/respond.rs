@@ -195,7 +195,7 @@ async fn ac06_h_range_keys_and_no_2xx_response() {
     let bad = get(port, "/bad").await;
     assert_eq!(bad.status, 404);
     assert_eq!(bad.json()["code"], "mock.no_response");
-    let id = fx.engine.mock_list()[0].id;
+    let id = fx.mocks.mock_list(&fx.engine)[0].id;
     assert_eq!(fx.hits(id, 3).await[2].source, MockHitSource::NoResponse);
     let (_fx2, injected) = resp(knobs(0, 100.0)).await;
     let r = get(injected, "/bad").await;
