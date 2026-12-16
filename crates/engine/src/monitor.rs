@@ -97,7 +97,7 @@ impl Engine {
             Err(_) => None,
         };
         RunRecordSummary {
-            id: Id::monotonic(),
+            id: self.shared.ids.next(),
             workspace_id: m.workspace_id,
             kind: RunKind::Collection,
             source: RunSource::Monitor,

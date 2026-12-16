@@ -11,6 +11,10 @@ use sendrook_model::{
 };
 use serde_json::{Value, json};
 
+#[cfg(feature = "gen")]
+#[path = "m2_model/ids.rs"]
+mod ids;
+
 fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }

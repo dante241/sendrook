@@ -14,6 +14,8 @@ mod example;
 mod explain;
 mod git;
 mod history;
+#[cfg(feature = "gen")]
+mod ids;
 mod interop;
 mod load;
 mod mock;
@@ -78,6 +80,8 @@ pub use history::{
     HistoryQuery, HistoryResponse, HistorySettings, HistoryStats, HistorySummary, PendingDataDir,
     SavedAs,
 };
+#[cfg(feature = "gen")]
+pub use ids::MonotonicIds;
 pub use interop::{
     ExportFormat, ExportSaved, Exported, ImportBatch, ImportFormat, ImportItem, ImportItemKind,
     ImportReport, ImportSource, Snippet, SnippetLang,
@@ -216,20 +220,6 @@ impl<'de> Deserialize<'de> for Id {
 impl Id {
     pub fn new() -> Self {
         Self(ulid::Ulid::generate())
-    }
-
-    /// A fresh id larger than every id this function returned before in this process,
-    /// even within one millisecond: ids made in order sort in that order.
-    pub fn monotonic() -> Self {
-        static NEXT: std::sync::Mutex<ulid::Generator> =
-            std::sync::Mutex::new(ulid::Generator::new());
-        let mut next = NEXT
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        Self(
-            next.generate()
-                .unwrap_or_else(ulid::Overflow::commit_overflow_increment),
-        )
     }
 }
 

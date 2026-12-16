@@ -41,7 +41,7 @@ impl Engine {
             RunRecordOutcome::Passed
         };
         let summary = RunRecordSummary {
-            id: Id::monotonic(),
+            id: self.shared.ids.next(),
             workspace_id,
             kind: RunKind::Load,
             source: RunSource::Load,

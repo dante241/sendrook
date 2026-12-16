@@ -62,7 +62,7 @@ mod watch;
 mod workspaces;
 
 use std::path::{Path, PathBuf};
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, AtomicU32};
 use std::sync::{Arc, PoisonError, RwLock};
 use std::time::{Duration, SystemTime};
 
@@ -236,6 +236,11 @@ pub struct EngineShared {
     pub(crate) themes: themes::ThemeRegistry,
     /// Installed plugins and the plugin sandbox.
     pub(crate) plugins: plugins::PluginRegistry,
+    /// Next undo handle of every session over this state, so a handle from a
+    /// previous session never matches a new delete.
+    pub(crate) undo_ids: AtomicU32,
+    /// Ids of history entries and runs, sorting in the order they were made.
+    pub(crate) ids: sendrook_model::MonotonicIds,
 }
 
 impl EngineShared {
@@ -302,7 +307,14 @@ impl EngineShared {
             script_pool: std::sync::OnceLock::new(),
             themes,
             plugins,
+            undo_ids: AtomicU32::new(0),
+            ids: Default::default(),
         }))
+    }
+
+    /// Ids that sort in the order they were made, shared by every engine over this state.
+    pub fn ids(&self) -> &sendrook_model::MonotonicIds {
+        &self.ids
     }
 
     /// Deletes the spilled bodies of the responses every engine over this state still

@@ -766,7 +766,7 @@ impl Engine {
                 parent_id,
                 template,
                 limits: user.history.clone(),
-                entry_id: Id::monotonic(),
+                entry_id: self.shared.ids.next(),
                 method: request.method.clone(),
                 url: full_url(&request),
                 body: request.body.clone(),

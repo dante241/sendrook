@@ -603,12 +603,15 @@ impl Engine {
                 return Err(e);
             }
         };
-        let undo = s.undo.push(undo::Entry::Environment(undo::EnvDeleted {
-            env,
-            index,
-            active,
-            secrets,
-        }));
+        let undo = s.undo.push(
+            &self.shared.undo_ids,
+            undo::Entry::Environment(undo::EnvDeleted {
+                env,
+                index,
+                active,
+                secrets,
+            }),
+        );
         self.publish_vars(&s);
         Ok(EnvDeleteReceipt {
             snapshot: snapshot(&s),

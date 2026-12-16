@@ -279,11 +279,14 @@ impl Engine {
             Ok(())
         })
         .await?;
-        let undo = s.undo.push(undo::Entry::Example(undo::Deleted {
-            nodes: vec![],
-            examples: vec![example],
-            stash,
-        }));
+        let undo = s.undo.push(
+            &self.shared.undo_ids,
+            undo::Entry::Example(undo::Deleted {
+                nodes: vec![],
+                examples: vec![example],
+                stash,
+            }),
+        );
         Ok(ExampleDeleteReceipt {
             undo,
             warnings: std::mem::take(&mut s.untrashed),

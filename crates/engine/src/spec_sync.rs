@@ -221,14 +221,17 @@ impl Engine {
         changed.extend(before.iter().map(|r| r.id));
         changed.push(cid);
         let conflicts = mark_conflicts(&mut s, &before);
-        let undo = s.undo.push(Entry::Sync(Box::new(SyncUndo {
-            before,
-            after,
-            created: created.clone(),
-            collection_before,
-            collection_after,
-            delete_undo,
-        })));
+        let undo = s.undo.push(
+            &self.shared.undo_ids,
+            Entry::Sync(Box::new(SyncUndo {
+                before,
+                after,
+                created: created.clone(),
+                collection_before,
+                collection_after,
+                delete_undo,
+            })),
+        );
         // Nobody listening is fine.
         let _ = self.events.send(WorkspaceEvent {
             changed,

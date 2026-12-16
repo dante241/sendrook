@@ -13,6 +13,9 @@ use sendrook_model::{
     SettingsTarget, TreeNode, WorkspaceTemplate, WorkspaceTree, from_yaml,
 };
 
+#[path = "ops/undo_ids.rs"]
+mod undo_ids;
+
 // ---------- helpers ----------
 
 /// Every file under `root` (relative path → bytes).

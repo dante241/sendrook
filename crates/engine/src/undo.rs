@@ -19,9 +19,6 @@ const CAPACITY: usize = 20;
 /// unwatched) directory, so moving them never crosses file systems.
 const STASH_DIR: &str = ".sendrook/undo";
 
-/// Process-wide, so a handle from a previous session never matches a new delete.
-static NEXT_ID: AtomicU32 = AtomicU32::new(0);
-
 /// A copy at `at` of the body of `example` that lived at `home`; deleted with the
 /// undo entry unless moved back first.
 #[derive(Debug)]
@@ -196,9 +193,10 @@ impl Entry {
 pub(crate) struct UndoStack(VecDeque<(UndoId, Entry)>);
 
 impl UndoStack {
-    /// Records one delete; drops the oldest beyond capacity.
-    pub(crate) fn push(&mut self, entry: Entry) -> UndoId {
-        let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
+    /// Records one delete under the next handle from `ids`; drops the oldest
+    /// beyond capacity.
+    pub(crate) fn push(&mut self, ids: &AtomicU32, entry: Entry) -> UndoId {
+        let id = ids.fetch_add(1, Ordering::Relaxed);
         self.0.push_back((id, entry));
         if self.0.len() > CAPACITY {
             self.0.pop_front();

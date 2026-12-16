@@ -694,11 +694,14 @@ impl Engine {
             .await;
         // On error the stashed copies are dropped with `stash`.
         let removed = removed?;
-        let undo = s.undo.push(undo::Entry::Items(undo::Deleted {
-            nodes: removed,
-            examples,
-            stash,
-        }));
+        let undo = s.undo.push(
+            &self.shared.undo_ids,
+            undo::Entry::Items(undo::Deleted {
+                nodes: removed,
+                examples,
+                stash,
+            }),
+        );
         Ok(DeleteReceipt {
             undo,
             tree: tree(s),
