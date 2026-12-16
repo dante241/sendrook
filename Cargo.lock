@@ -7088,6 +7088,7 @@ dependencies = [
  "sendrook-model",
  "sendrook-monitor",
  "sendrook-platform",
+ "sendrook-report",
  "sendrook-soap",
  "sendrook-storage",
  "sendrook-test-support",
@@ -7137,6 +7138,7 @@ dependencies = [
  "sendrook-mcp",
  "sendrook-model",
  "sendrook-platform",
+ "sendrook-report",
  "sendrook-soap",
  "sendrook-storage",
  "sendrook-test-support",
@@ -7184,6 +7186,7 @@ dependencies = [
  "sendrook-platform",
  "sendrook-plugin",
  "sendrook-process",
+ "sendrook-report",
  "sendrook-script",
  "sendrook-soap",
  "sendrook-spec",
@@ -7389,6 +7392,15 @@ version = "0.1.0"
 dependencies = [
  "libc",
  "tokio",
+]
+
+[[package]]
+name = "sendrook-report"
+version = "0.1.0"
+dependencies = [
+ "sendrook-engine",
+ "sendrook-model",
+ "serde_json",
 ]
 
 [[package]]

@@ -18,11 +18,12 @@
 //! - AC-15.d: untrusted, `Ask` + `Slow` (no script) → `Ok`, 2 items
 //! - AC-15 row: untrusted, `Ask` + a request whose dependency has scripts → `Err`
 
-use sendrook_engine::{CancellationToken, report};
+use sendrook_engine::CancellationToken;
 use sendrook_model::{
     ConsoleFilter, HistoryQuery, KeyValue, RequestEdit, RunItem, RunOptions, RunOutcome, RunTarget,
     SendContext, UntrustedScripts,
 };
+use sendrook_report as report;
 use serde_json::Value;
 
 use crate::support::data_scope::{post, pre};

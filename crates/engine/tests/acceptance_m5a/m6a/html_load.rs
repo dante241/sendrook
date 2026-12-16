@@ -6,8 +6,8 @@ use std::path::PathBuf;
 
 use sendrook_engine::chart;
 use sendrook_engine::i18n::Translator;
-use sendrook_engine::report;
 use sendrook_model::ChartAxis;
+use sendrook_report as report;
 
 use super::html::{assert_frame, chart, msg, said, tags, visible};
 use super::support::*;

@@ -7,12 +7,12 @@
 //!   `reason.args`) nor the `send_json` document holds it; `***` stands in its place;
 //!   likewise a jar cookie the response echoes back
 
-use sendrook_engine::report::{send_error_json, set_send_error};
 use sendrook_engine::{CancellationToken, mpsc};
 use sendrook_model::{
     AssertOp, AssertTarget, Assertion, CookieRow, Diagnostic, Extra, Id, RequestEdit, RunOptions,
     RunTarget, TestResult, TestSource,
 };
+use sendrook_report::{send_error_json, set_send_error};
 use serde_json::{Value, json};
 
 use crate::support::data_scope::SECRET;

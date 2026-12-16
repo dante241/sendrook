@@ -15,6 +15,7 @@ path = "src/main.rs"
 sendrook-engine.workspace = true
 sendrook-model.workspace = true
 sendrook-platform.workspace = true
+sendrook-report.workspace = true
 anyhow.workspace = true
 clap.workspace = true
 ctrlc.workspace = true

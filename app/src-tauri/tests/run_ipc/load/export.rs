@@ -71,7 +71,7 @@ fn ac10_b_export_writes_the_report_bytes_default_folder_or_given_path() {
     let want = out.path().join("want.json");
     let report: LoadReport = serde_json::from_value(report).unwrap();
     let vi = Translator::new("vi");
-    sendrook_engine::report::write_load_report(&report, ReportKind::Json, &want, &vi).unwrap();
+    sendrook_report::write_load_report(&report, ReportKind::Json, &want, &vi).unwrap();
     assert_eq!(fs::read(&to).unwrap(), fs::read(&want).unwrap());
 }
 

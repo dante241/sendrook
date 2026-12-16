@@ -5,7 +5,8 @@ use std::fs;
 use std::path::Path;
 
 use sendrook_engine::i18n::Translator;
-use sendrook_engine::report::{self, ReportKind};
+use sendrook_model::ReportKind;
+use sendrook_report as report;
 
 use super::support::*;
 

@@ -7,8 +7,9 @@
 
 use std::path::Path;
 
-use sendrook_engine::report::{self, ReportKind};
 use sendrook_i18n::Translator;
+use sendrook_model::ReportKind;
+use sendrook_report as report;
 use serde_json::Value;
 
 use crate::support::report::{broken, shop};

@@ -6,11 +6,11 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
-use sendrook_i18n::Translator;
+use sendrook_engine::i18n::Translator;
 use sendrook_model::{ChartAxis, Diagnostic, LoadReport, LoadThresholdKind, RunReport};
 
 use super::{attr, civil, escape};
-use crate::chart;
+use sendrook_engine::chart;
 
 const CSP: &str = r#"<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">"#;
 

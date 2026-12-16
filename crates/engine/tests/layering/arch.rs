@@ -26,6 +26,7 @@ const LAYERS: &[(&str, &str)] = &[
     ("sendrook-mcp", "L3"),
     ("sendrook-engine", "L4"),
     ("sendrook-monitor", "L5"),
+    ("sendrook-report", "L5"),
     ("sendrook-platform", "L6a"),
     ("sendrook-cli", "L6b"),
     ("sendrook-app", "L6b"),

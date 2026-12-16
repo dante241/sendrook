@@ -3,7 +3,8 @@
 use std::path::Path;
 
 use sendrook_engine::EngineError;
-use sendrook_engine::report::{self, ReportKind};
+use sendrook_model::ReportKind;
+use sendrook_report as report;
 
 use crate::support::report::{broken, keys, shop};
 

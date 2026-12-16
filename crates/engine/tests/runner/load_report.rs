@@ -9,9 +9,10 @@
 
 use std::path::Path;
 
-use sendrook_engine::report::{self, ReportKind};
 use sendrook_i18n::Translator;
 use sendrook_model::LoadReport;
+use sendrook_model::ReportKind;
+use sendrook_report as report;
 
 use crate::support::load_report::{STARTED, empty, spike};
 use crate::support::report::keys;

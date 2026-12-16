@@ -3,8 +3,8 @@
 use std::fs;
 use std::path::Path;
 
-use sendrook_engine::report::{run_json, run_junit};
 use sendrook_model::RunReport;
+use sendrook_report::{run_json, run_junit};
 use serde_json::{Value, json};
 
 use crate::support::*;

@@ -7,12 +7,12 @@ use std::fs;
 
 use sendrook_engine::EngineError;
 use sendrook_engine::i18n::Translator;
-use sendrook_engine::report::{run_json, run_junit, write_run_report};
 use sendrook_model::AssertOp::*;
 use sendrook_model::{
     Id, KeyValue, ReportKind, RequestEdit, RunData, RunEvent, RunOptions, RunReport, RunTarget,
     SendContext, UntrustedScripts,
 };
+use sendrook_report::{run_json, run_junit, write_run_report};
 
 use super::support::*;
 

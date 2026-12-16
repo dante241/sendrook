@@ -3,7 +3,7 @@
 use sendrook_model::{Diagnostic, MockHit, MockInfo};
 use serde_json::{Value, json};
 
-use crate::EngineError;
+use sendrook_engine::EngineError;
 
 /// `schema` of every mock JSON line.
 pub const MOCK_SCHEMA: &str = "sendrook.mock/1";

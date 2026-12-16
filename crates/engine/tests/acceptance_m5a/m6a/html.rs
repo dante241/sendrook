@@ -4,8 +4,8 @@
 use std::collections::BTreeMap;
 
 use sendrook_engine::i18n::Translator;
-use sendrook_engine::report;
 use sendrook_model::Diagnostic;
+use sendrook_report as report;
 
 use super::support::*;
 

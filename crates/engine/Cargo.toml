@@ -66,6 +66,7 @@ rustls = { workspace = true, features = ["ring"] }
 sendrook-grpc = { workspace = true, features = ["fixture"] }
 sendrook-mcp = { workspace = true, features = ["fixture"] }
 sendrook-monitor.workspace = true
+sendrook-report.workspace = true
 sendrook-platform.workspace = true
 sendrook-soap = { workspace = true, features = ["fixture"] }
 sendrook-spec = { workspace = true, features = ["fixture"] }

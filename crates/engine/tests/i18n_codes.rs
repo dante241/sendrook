@@ -113,13 +113,6 @@ fn ac28_a_runner_window_errors_have_their_code_and_args() {
     );
 }
 
-#[test]
-fn report_kind_of_the_engine_is_the_model_type() {
-    let kind: sendrook_model::ReportKind = sendrook_engine::report::ReportKind::Junit;
-    let back: sendrook_engine::report::ReportKind = sendrook_model::ReportKind::Json;
-    assert_ne!(kind, back);
-}
-
 fn errors_ftl(lang: &str) -> String {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../locales")

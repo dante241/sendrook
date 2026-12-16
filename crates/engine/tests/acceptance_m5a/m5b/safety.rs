@@ -1,9 +1,10 @@
 //! No history (AC-13.a–c) and secrets masked in items and reports (AC-14.a–e).
 
-use sendrook_engine::{CancellationToken, report};
+use sendrook_engine::CancellationToken;
 use sendrook_model::{
     ConsoleFilter, EnvironmentSelection, HistoryQuery, RunItem, RunOptions, RunReport, SendContext,
 };
+use sendrook_report as report;
 use serde_json::Value;
 
 use super::support::*;

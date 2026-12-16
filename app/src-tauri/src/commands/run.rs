@@ -5,11 +5,12 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use sendrook_engine::i18n::Translator;
-use sendrook_engine::{CancellationToken, Engine, load_run_data, mpsc, report};
+use sendrook_engine::{CancellationToken, Engine, load_run_data, mpsc};
 use sendrook_model::{
     ErrorInfo, ReportKind, RunData, RunDataPreview, RunOptions, RunPlan, RunProgress, RunReport,
     RunStartOptions, RunTarget, SendContext, UntrustedScripts,
 };
+use sendrook_report as report;
 use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
 
 use crate::windows::{emit_to, engine};

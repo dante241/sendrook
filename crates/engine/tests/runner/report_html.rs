@@ -4,9 +4,10 @@
 use std::collections::BTreeSet;
 
 use sendrook_engine::chart;
-use sendrook_engine::report::{self, ReportKind};
 use sendrook_i18n::Translator;
 use sendrook_model::Diagnostic;
+use sendrook_model::ReportKind;
+use sendrook_report as report;
 
 use crate::support::load_report::{
     connect_error, empty, esc, ftl, label, remote_target, shop, spike, svg, visible,

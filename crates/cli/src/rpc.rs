@@ -5,9 +5,9 @@ use std::collections::BTreeMap;
 use std::io::{self, Write};
 
 use sendrook_engine::i18n::Translator;
-use sendrook_engine::report;
 use sendrook_engine::{CancellationToken, Engine, EngineError};
 use sendrook_model::{Id, RequestKind, SendContext};
+use sendrook_report as report;
 
 use crate::{Failure, print_warnings};
 

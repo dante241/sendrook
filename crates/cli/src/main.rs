@@ -14,7 +14,6 @@ use std::task::{Context as TaskContext, Poll, Wake};
 use anyhow::Context;
 use clap::{Arg, ArgAction, CommandFactory, FromArgMatches, Parser, Subcommand, ValueEnum};
 use sendrook_engine::i18n::Translator;
-use sendrook_engine::report;
 use sendrook_engine::{
     CancellationToken, Engine, EngineError, EngineShared, ExecutionResult, SharedOptions,
     read_env_file,
@@ -25,6 +24,7 @@ use sendrook_model::{
     ResponseBody, SendContext, SnippetLang, TestResult, Timing, UntrustedScripts, Variables,
 };
 use sendrook_platform::secrets::{PlatformSecretStores, keychain, stores_for_mode};
+use sendrook_report as report;
 
 mod load;
 mod mock;

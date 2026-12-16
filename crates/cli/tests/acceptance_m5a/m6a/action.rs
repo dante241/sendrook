@@ -239,8 +239,8 @@ mod summary {
     use std::path::Path;
     use std::process::{Command, Output};
 
-    use sendrook_engine::report;
     use sendrook_model::Diagnostic;
+    use sendrook_report as report;
 
     use super::repo;
     use crate::m6a::reports::shop;

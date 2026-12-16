@@ -9,12 +9,13 @@ use std::thread;
 use clap::ValueEnum;
 use sendrook_engine::i18n::Translator;
 use sendrook_engine::load::{DEFAULT_VUS, parse_duration, parse_error_rate};
-use sendrook_engine::report::{self, ReportKind};
 use sendrook_engine::{Engine, EngineError, mpsc, read_env_file};
+use sendrook_model::ReportKind;
 use sendrook_model::{
     EnvironmentSelection, LoadBucket, LoadConfig, LoadEvent, LoadOptions, LoadReport,
     LoadThresholdKind, LoadThresholds, RunTarget, SendContext, UntrustedScripts, Variables,
 };
+use sendrook_report as report;
 
 use super::{Format, cancel_on_ctrlc, cli_engine, print_warnings, var_parser};
 use crate::run::{REPORTS_DIR, out_line, report_write_failed, report_written};

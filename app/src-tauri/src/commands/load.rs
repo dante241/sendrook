@@ -7,12 +7,13 @@ use std::sync::Arc;
 use std::time::UNIX_EPOCH;
 
 use sendrook_engine::i18n::Translator;
-use sendrook_engine::{CancellationToken, Engine, EngineError, chart, load, mpsc, report};
+use sendrook_engine::{CancellationToken, Engine, EngineError, chart, load, mpsc};
 use sendrook_model::{
     EnvironmentSelection, ErrorInfo, Id, LoadEvent, LoadOptions, LoadPlan, LoadProgress,
     LoadReport, LoadSpec, ReportFile, ReportKind, RunTarget, SavedLoadTest, SendContext,
     UntrustedScripts,
 };
+use sendrook_report as report;
 use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
 
 use super::run::REPORTS_DIR;

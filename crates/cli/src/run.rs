@@ -9,12 +9,13 @@ use std::thread;
 
 use clap::ValueEnum;
 use sendrook_engine::i18n::Translator;
-use sendrook_engine::report::{self, ReportKind};
 use sendrook_engine::{Engine, EngineError, load_run_data, mpsc};
+use sendrook_model::ReportKind;
 use sendrook_model::{
     Diagnostic, EnvironmentSelection, RunEvent, RunItem, RunOptions, RunReport, RunTarget,
     SendContext, UntrustedScripts, Variables,
 };
+use sendrook_report as report;
 
 use super::{CLI_IO, Format, cancel_on_ctrlc, cli_engine, print_warnings, test_line};
 

@@ -6,8 +6,8 @@ use std::fs;
 use std::path::Path;
 use std::process::{Command, Output};
 
-use sendrook_engine::report::run_json;
 use sendrook_model::{Diagnostic, RunReport};
+use sendrook_report::run_json;
 
 use super::root;
 use crate::support::{stderr, stdout};

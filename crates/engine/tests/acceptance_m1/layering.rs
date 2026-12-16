@@ -158,10 +158,19 @@ fn ac23_a_layering_matrix() {
         ),
         (
             "sendrook-cli",
-            set(&["sendrook-engine", "sendrook-model", "sendrook-platform"]),
+            set(&[
+                "sendrook-engine",
+                "sendrook-model",
+                "sendrook-platform",
+                "sendrook-report",
+            ]),
         ),
         (
             "sendrook-monitor",
+            set(&["sendrook-engine", "sendrook-model"]),
+        ),
+        (
+            "sendrook-report",
             set(&["sendrook-engine", "sendrook-model"]),
         ),
         (
@@ -171,6 +180,7 @@ fn ac23_a_layering_matrix() {
                 "sendrook-model",
                 "sendrook-monitor",
                 "sendrook-platform",
+                "sendrook-report",
             ]),
         ),
         (

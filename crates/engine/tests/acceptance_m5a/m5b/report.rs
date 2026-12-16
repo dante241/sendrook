@@ -2,8 +2,9 @@
 
 use std::path::{Path, PathBuf};
 
-use sendrook_engine::report::{self, ReportKind};
+use sendrook_model::ReportKind;
 use sendrook_model::{RunOptions, RunReport};
+use sendrook_report as report;
 
 use super::support::*;
 

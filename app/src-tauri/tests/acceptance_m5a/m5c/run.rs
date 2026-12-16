@@ -249,7 +249,7 @@ fn ac25_b_report_name_and_export_to_a_path_or_the_default_folder() {
     let xml = fs::read_to_string(&to).unwrap();
     assert_eq!(xml.matches("<testsuite ").count(), 3, "{xml}");
     let report: sendrook_model::RunReport = serde_json::from_value(report_json).unwrap();
-    assert_eq!(xml, sendrook_engine::report::run_junit(&report));
+    assert_eq!(xml, sendrook_report::run_junit(&report));
 
     let written = ok(
         &fx.runner,
@@ -265,7 +265,7 @@ fn ac25_b_report_name_and_export_to_a_path_or_the_default_folder() {
     let got = std::path::PathBuf::from(written.as_str().unwrap());
     assert_eq!(got.canonicalize().unwrap(), want.canonicalize().unwrap());
     let doc: Value = serde_json::from_str(&fs::read_to_string(&got).unwrap()).unwrap();
-    assert_eq!(doc, sendrook_engine::report::run_json(&report));
+    assert_eq!(doc, sendrook_report::run_json(&report));
 }
 
 #[test]

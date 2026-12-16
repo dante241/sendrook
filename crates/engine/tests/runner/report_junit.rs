@@ -1,7 +1,7 @@
 //! `report::run_junit`: one `<testsuite>` per sent item, one `<testcase>` per test, an
 //! extra error testcase per failed item, escaped values and times in seconds.
 
-use sendrook_engine::report;
+use sendrook_report as report;
 
 use crate::support::report::{broken, item, report, shop, test};
 

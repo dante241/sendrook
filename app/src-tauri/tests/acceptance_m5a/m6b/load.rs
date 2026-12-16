@@ -358,13 +358,8 @@ fn ac10_b_export_json_default_path_and_html_language() {
     );
     let dir = tempfile::tempdir().unwrap();
     let want = dir.path().join("want.json");
-    sendrook_engine::report::write_load_report(
-        &report,
-        ReportKind::Json,
-        &want,
-        &Translator::new("vi"),
-    )
-    .unwrap();
+    sendrook_report::write_load_report(&report, ReportKind::Json, &want, &Translator::new("vi"))
+        .unwrap();
     assert_eq!(fs::read(&written).unwrap(), fs::read(&want).unwrap());
 
     let to = dir.path().join("out.html");
