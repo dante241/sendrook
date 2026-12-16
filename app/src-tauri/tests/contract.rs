@@ -452,6 +452,72 @@ fn ac30_a_plugin_commands_have_the_contract_ts_signature_and_are_wired() {
     assert_wired_into_invoke_handler(M11B_SIGNATURES);
 }
 
+/// The assistant commands (› IPC); the main windows may call all of them.
+const M12A_COMMANDS: &[&str] = &[
+    "ai_prepare",
+    "ai_send",
+    "ai_cancel",
+    "ai_key_state",
+    "ai_open_request",
+    "ai_models",
+    "ai_test_connection",
+];
+
+/// Same shape as `M2_SIGNATURES`, for every assistant command (› IPC).
+#[rustfmt::skip]
+const M12A_SIGNATURES: &[(&str, &str, &str)] = &[
+    ("ai_prepare", "AiPreview", "{ ask }"),
+    ("ai_send", "null", "{ previewId, streamId }"),
+    ("ai_cancel", "boolean", "{ streamId }"),
+    ("ai_key_state", "boolean", "{ provider }"),
+    ("ai_open_request", "RequestDraft", "{ request, parent }"),
+    ("ai_models", "AiModels", "{ provider }"),
+    ("ai_test_connection", "AiConnection", "{ provider }"),
+];
+
+/// Assistant commands the settings window may call: key state, model list, connection test.
+const M12A_SETTINGS_COMMANDS: &[&str] = &["ai_key_state", "ai_models", "ai_test_connection"];
+
+#[test]
+fn ac21_a_assistant_commands_have_the_contract_ts_signature_and_are_wired() {
+    assert_ts_signatures(M12A_SIGNATURES);
+    assert_wired_into_invoke_handler(M12A_SIGNATURES);
+}
+
+#[test]
+fn ac21_b_only_default_and_settings_capabilities_grant_assistant_commands() {
+    let allow = |c: &&str| format!("allow-{}", c.replace('_', "-"));
+    let default = capability("default", &["main", "workspace-*"]);
+    for want in M12A_COMMANDS.iter().map(allow) {
+        assert!(default.contains(&want), "default.json lacks {want}");
+    }
+    let settings = capability("settings", &["settings"]);
+    let granted: BTreeSet<String> = settings
+        .iter()
+        .filter(|p| p.starts_with("allow-ai-"))
+        .cloned()
+        .collect();
+    let want: BTreeSet<String> = M12A_SETTINGS_COMMANDS.iter().map(allow).collect();
+    assert_eq!(granted, want, "settings.json allow-ai-*");
+    for id in [
+        "apidesign",
+        "extensions",
+        "git",
+        "loadtest",
+        "runner",
+        "workspaces",
+    ] {
+        let cap = read_json(&format!("capabilities/{id}.json"));
+        let perms = cap["permissions"].as_array().unwrap();
+        assert!(
+            perms
+                .iter()
+                .all(|p| !p.as_str().unwrap().starts_with("allow-ai-")),
+            "{id}.json grants an assistant command"
+        );
+    }
+}
+
 #[test]
 fn ac18_b_extensions_capability_is_only_the_extensions_window_with_the_pinned_permissions() {
     let perms = capability("extensions", &["extensions"]);
@@ -482,7 +548,7 @@ fn ac22_d_default_capability_does_not_match_apidesign_windows() {
     }
     assert_eq!(
         cap["permissions"].as_array().unwrap().len(),
-        185,
+        192,
         "default.json permission count"
     );
 }
@@ -1213,6 +1279,7 @@ fn all_commands() -> BTreeSet<&'static str> {
         .chain(M10_COMMANDS)
         .chain(M11A_COMMANDS)
         .chain(M11B_COMMANDS)
+        .chain(M12A_COMMANDS)
         .copied()
         .collect()
 }
@@ -1697,6 +1764,9 @@ fn the_settings_and_workspaces_windows_have_only_the_commands_they_use() {
             "window_has_main",
             "theme_list",
             "window_open_extensions",
+            "ai_key_state",
+            "ai_models",
+            "ai_test_connection",
         ],
         &extra,
     );

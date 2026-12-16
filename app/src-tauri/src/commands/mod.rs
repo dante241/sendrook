@@ -1,5 +1,6 @@
 //! IPC commands, one module per domain; each is a thin wrapper over the engine.
 
+pub(crate) mod ai;
 pub(crate) mod app;
 pub(crate) mod auth;
 pub(crate) mod collection;

@@ -555,6 +555,23 @@ export const commands = {
 	pluginSetGrants: (id: string, grants: PluginGrants, options?: InvokeOptions) => __TAURI_INVOKE<PluginInfo_Serialize>("plugin_set_grants", { id, grants }, options),
 	/**  Moves plugin `id` to the trash and forgets it. */
 	pluginRemove: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<PluginRemoved_Serialize>("plugin_remove", { id }, options),
+	/**  The preview of exactly what [`ai_send`] would transmit for `ask`; no network IO. */
+	aiPrepare: (ask: AiAsk_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<AiPreview>("ai_prepare", { ask }, options),
+	/**
+	 *  Sends preview `preview_id`, streaming the reply to the calling window as
+	 *  `ai://<stream_id>`; `ai.busy` while the window streams another reply.
+	 */
+	aiSend: (previewId: string, streamId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("ai_send", { previewId, streamId }, options),
+	/**  Cancels stream `stream_id` of the calling window; `false` when it does not run. */
+	aiCancel: (streamId: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("ai_cancel", { streamId }, options),
+	/**  Whether the API key of `provider` is stored (`false` for Ollama, which has none). */
+	aiKeyState: (provider: AiProvider, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("ai_key_state", { provider }, options),
+	/**  Opens the generated `request` as a new unsaved draft under `parent`; nothing is sent. */
+	aiOpenRequest: (request: Request_Deserialize, parent: Id | null, options?: InvokeOptions) => __TAURI_INVOKE<RequestDraft_Serialize>("ai_open_request", { request, parent }, options),
+	/**  Models `provider` lists next to the configured ones; settings are not written. */
+	aiModels: (provider: AiProvider, options?: InvokeOptions) => __TAURI_INVOKE<AiModels_Serialize>("ai_models", { provider }, options),
+	/**  One minimal chat request to `provider` with its default model, no workspace data. */
+	aiTestConnection: (provider: AiProvider, options?: InvokeOptions) => __TAURI_INVOKE<AiConnection>("ai_test_connection", { provider }, options),
 };
 
 /* Types */
@@ -574,6 +591,246 @@ export type ActiveTheme_Serialize = {
 	def: ThemeDef_Serialize,
 	forced: Theme | null,
 };
+
+/**  A request, assertion rows or a test script proposed by a reply, checked. */
+export type AiArtifact = AiArtifact_Serialize | AiArtifact_Deserialize;
+
+/**  What an artifact of a reply proposes. */
+export type AiArtifactKind = "request" | "assertions" | "test";
+
+/**  A request, assertion rows or a test script proposed by a reply, checked. */
+export type AiArtifact_Deserialize = {
+	kind: AiArtifactKind,
+	/**  The fenced text as received. */
+	raw: string,
+	/**  What Copy puts on the clipboard. */
+	copy_text: string,
+	request?: Request_Deserialize | null,
+	assertions: Assertion_Deserialize[],
+	/**  Dry run of `assertions` on the response the question was about. */
+	results: TestResult_Deserialize[],
+	script?: string | null,
+	problems: Diagnostic_Deserialize[],
+};
+
+/**  A request, assertion rows or a test script proposed by a reply, checked. */
+export type AiArtifact_Serialize = {
+	kind: AiArtifactKind,
+	/**  The fenced text as received. */
+	raw: string,
+	/**  What Copy puts on the clipboard. */
+	copy_text: string,
+	request: Request_Serialize | null,
+	assertions: Assertion_Serialize[],
+	/**  Dry run of `assertions` on the response the question was about. */
+	results: TestResult_Serialize[],
+	script: string | null,
+	problems: Diagnostic_Serialize[],
+};
+
+/**  A question to the assistant and the context it may include. */
+export type AiAsk = AiAsk_Serialize | AiAsk_Deserialize;
+
+/**  A question to the assistant and the context it may include. */
+export type AiAsk_Deserialize = {
+	request_id?: Id | null,
+	snapshot_id?: Id | null,
+	include_body: boolean,
+	include_error: boolean,
+	question: string,
+	/**  Language of the reply. */
+	locale: string,
+};
+
+/**  A question to the assistant and the context it may include. */
+export type AiAsk_Serialize = {
+	request_id: Id | null,
+	snapshot_id: Id | null,
+	include_body: boolean,
+	include_error: boolean,
+	question: string,
+	/**  Language of the reply. */
+	locale: string,
+};
+
+/**  How a gateway receives the API key. */
+export type AiAuthScheme = 
+/**  `authorization: Bearer <key>`. */
+"bearer" | 
+/**  `x-api-key: <key>`. */
+"x_api_key";
+
+/**  A successful connection test: the model asked and the HTTP status. */
+export type AiConnection = {
+	model: string,
+	status: number,
+};
+
+/**
+ *  Settings of the Anthropic, OpenAI-compatible and Ollama kinds; `models[0]` is the
+ *  model asked.
+ */
+export type AiEndpoint = AiEndpoint_Serialize | AiEndpoint_Deserialize;
+
+/**
+ *  Settings of the Anthropic, OpenAI-compatible and Ollama kinds; `models[0]` is the
+ *  model asked.
+ */
+export type AiEndpoint_Deserialize = {
+	/**  `None` = the kind's public default. */
+	base_url?: string | null,
+	models?: string[],
+} & { [key in string]: Value };
+
+/**
+ *  Settings of the Anthropic, OpenAI-compatible and Ollama kinds; `models[0]` is the
+ *  model asked.
+ */
+export type AiEndpoint_Serialize = {
+	/**  `None` = the kind's public default. */
+	base_url?: string,
+	models?: string[],
+} & { [key in string]: Value };
+
+/**  One event of a reply stream; `Done`, `Failed` and `Cancelled` end it. */
+export type AiEvent = AiEvent_Serialize | AiEvent_Deserialize;
+
+/**  One event of a reply stream; `Done`, `Failed` and `Cancelled` end it. */
+export type AiEvent_Deserialize = { type: "delta"; text: string } | { type: "done"; result: AiResult_Deserialize } | { type: "failed"; error: ErrorInfo } | 
+/**  `text` = what arrived before the cancel. */
+{ type: "cancelled"; text: string };
+
+/**  One event of a reply stream; `Done`, `Failed` and `Cancelled` end it. */
+export type AiEvent_Serialize = { type: "delta"; text: string } | { type: "done"; result: AiResult_Serialize } | { type: "failed"; error: ErrorInfo } | 
+/**  `text` = what arrived before the cancel. */
+{ type: "cancelled"; text: string };
+
+/**  Settings of the gateway kind; `models[0]` is the model asked. */
+export type AiGateway = AiGateway_Serialize | AiGateway_Deserialize;
+
+/**  Settings of the gateway kind; `models[0]` is the model asked. */
+export type AiGateway_Deserialize = {
+	base_url?: string,
+	auth_scheme?: AiAuthScheme,
+	/**  Routing / tenant headers by name; never credentials, shown as is in the preview. */
+	custom_headers?: { [key in string]: string },
+	models?: string[],
+} & { [key in string]: Value };
+
+/**  Settings of the gateway kind; `models[0]` is the model asked. */
+export type AiGateway_Serialize = {
+	base_url: string,
+	auth_scheme: AiAuthScheme,
+	/**  Routing / tenant headers by name; never credentials, shown as is in the preview. */
+	custom_headers?: { [key in string]: string },
+	models?: string[],
+} & { [key in string]: Value };
+
+/**  Models of a provider: listed by the provider and configured in settings. */
+export type AiModels = AiModels_Serialize | AiModels_Deserialize;
+
+/**  Models of a provider: listed by the provider and configured in settings. */
+export type AiModels_Deserialize = {
+	discovered: string[],
+	configured: string[],
+	warnings: Diagnostic_Deserialize[],
+};
+
+/**  Models of a provider: listed by the provider and configured in settings. */
+export type AiModels_Serialize = {
+	discovered: string[],
+	configured: string[],
+	warnings: Diagnostic_Serialize[],
+};
+
+/**  Exactly what a send transmits, secrets masked. */
+export type AiPreview = {
+	preview_id: string,
+	provider: AiProvider,
+	model: string,
+	endpoint: string,
+	/**  Headers in wire order; the key's value is `***`. */
+	headers: ([string, string])[],
+	context_text: string,
+	body_text: string,
+	masked_count: number,
+	bytes: number,
+};
+
+/**  The kind of provider the assistant talks to. */
+export type AiProvider = 
+/**  A self-hosted gateway speaking the Anthropic Messages wire. */
+"gateway" | "anthropic" | 
+/**  Any OpenAI-compatible endpoint. */
+"openai" | "ollama";
+
+/**  A finished reply. */
+export type AiResult = AiResult_Serialize | AiResult_Deserialize;
+
+/**  A finished reply. */
+export type AiResult_Deserialize = {
+	text: string,
+	segments: AiSegment_Deserialize[],
+	warnings: Diagnostic_Deserialize[],
+};
+
+/**  A finished reply. */
+export type AiResult_Serialize = {
+	text: string,
+	segments: AiSegment_Serialize[],
+	warnings: Diagnostic_Serialize[],
+};
+
+/**  One part of a reply. */
+export type AiSegment = AiSegment_Serialize | AiSegment_Deserialize;
+
+/**  One part of a reply. */
+export type AiSegment_Deserialize = ({ type: "text"; text: string }) & { lang?: never } | { type: "code"; lang: string; text: string } | 
+/**  Boxed: an artifact is far larger than the text variants; serialized the same. */
+{
+	type: "artifact",
+} & AiArtifact_Deserialize;
+
+/**  One part of a reply. */
+export type AiSegment_Serialize = ({ type: "text"; text: string }) & { lang?: never } | { type: "code"; lang: string; text: string } | 
+/**  Boxed: an artifact is far larger than the text variants; serialized the same. */
+{
+	type: "artifact",
+} & AiArtifact_Serialize;
+
+/**
+ *  `UserSettings.ai`: the chosen provider (`None` = assistant off) and every kind's
+ *  settings, kept when another kind is chosen.
+ */
+export type AiSettings = AiSettings_Serialize | AiSettings_Deserialize;
+
+/**
+ *  `UserSettings.ai`: the chosen provider (`None` = assistant off) and every kind's
+ *  settings, kept when another kind is chosen.
+ */
+export type AiSettings_Deserialize = {
+	provider?: AiProvider | null,
+	gateway?: AiGateway_Deserialize,
+	anthropic?: AiEndpoint_Deserialize,
+	openai?: AiEndpoint_Deserialize,
+	ollama?: AiEndpoint_Deserialize,
+	/**  Seconds without reply bytes before the stream fails. */
+	stream_idle_timeout_sec?: number,
+} & { [key in string]: Value };
+
+/**
+ *  `UserSettings.ai`: the chosen provider (`None` = assistant off) and every kind's
+ *  settings, kept when another kind is chosen.
+ */
+export type AiSettings_Serialize = {
+	provider?: AiProvider,
+	gateway?: AiGateway_Serialize,
+	anthropic?: AiEndpoint_Serialize,
+	openai?: AiEndpoint_Serialize,
+	ollama?: AiEndpoint_Serialize,
+	/**  Seconds without reply bytes before the stream fails. */
+	stream_idle_timeout_sec?: number,
+} & { [key in string]: Value };
 
 /**  What an API Design window opens with. */
 export type ApiDesignOpen = ApiDesignOpen_Serialize | ApiDesignOpen_Deserialize;
@@ -4709,7 +4966,7 @@ export type SearchQuery = {
 };
 
 /**  Where a secret value lives in the secret store. */
-export type SecretScope = { type: "globals" } | { type: "environment"; id: Id } | { type: "collection"; id: Id } | { type: "folder"; id: Id } | { type: "client_cert"; host: string } | { type: "proxy"; host: string };
+export type SecretScope = { type: "globals" } | { type: "environment"; id: Id } | { type: "collection"; id: Id } | { type: "folder"; id: Id } | { type: "client_cert"; host: string } | { type: "proxy"; host: string } | { type: "ai"; provider: AiProvider };
 
 export type SecretsPermission = SecretsPermission_Serialize | SecretsPermission_Deserialize;
 
@@ -5961,6 +6218,8 @@ export type UserSettings_Deserialize = {
 	mock_servers?: SavedMock_Deserialize[],
 	/**  Installed WASM plugins. */
 	plugins?: InstalledPlugin[],
+	/**  The assistant; off by default. */
+	ai?: AiSettings_Deserialize,
 } & { [key in string]: Value };
 
 /**  Per-machine preferences (never stored in a workspace). */
@@ -6016,6 +6275,8 @@ export type UserSettings_Serialize = {
 	mock_servers?: SavedMock_Serialize[],
 	/**  Installed WASM plugins. */
 	plugins?: InstalledPlugin[],
+	/**  The assistant; off by default. */
+	ai?: AiSettings_Serialize,
 } & { [key in string]: Value };
 
 export type Value = null | boolean | number | string | Value[] | { [key in string]: Value };

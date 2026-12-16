@@ -202,6 +202,13 @@ const LATER_COMMANDS: &[&str] = &[
     "template_instantiate",
     "template_insert_snippet",
     "plugin_list",
+    "ai_prepare",
+    "ai_send",
+    "ai_cancel",
+    "ai_key_state",
+    "ai_open_request",
+    "ai_models",
+    "ai_test_connection",
 ];
 
 /// Non-command permissions of the previous phase.

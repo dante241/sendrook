@@ -454,6 +454,14 @@ function handlers(w: World): Record<string, (args: Json) => unknown> {
     template_list: () => ({ workspace: null, items: [], warnings: [] }),
     theme_list: () => themeCatalog(),
     plugin_list: () => ({ plugins: [], auth_types: [], functions: [], limits: { timeout_ms: 5000, memory_bytes: 67108864 }, warnings: [] }),
+    // No assistant key; a test that prepares or sends overrides these.
+    ai_key_state: () => false,
+    ai_prepare: () => {
+      throw errorInfo('engine.internal');
+    },
+    ai_send: () => {
+      throw errorInfo('engine.internal');
+    },
     workspace_relative_path: (a) => String(a.path).replace(/^\/w\//, ''),
     workspace_file_size: () => 1229,
     item_create: () => [ID.list, tree()],

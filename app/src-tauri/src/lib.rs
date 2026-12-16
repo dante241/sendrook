@@ -16,10 +16,10 @@ use sendrook_engine::{
     Engine, EngineError, EngineShared, OsTrash, SharedOptions, TrashBin, WorkspaceRegistry,
 };
 use sendrook_model::{
-    ApiDesignOpen, ConsoleChanged, ErrorInfo, HistoryChanged, LoadProgress, LoadTestOpen, MockDef,
-    MockEvent, MonitorFailed, MonitorRan, PromptField, ResponseEvent, RunProgress, SessionEvent,
-    SettingsSnapshot, SpecChanged, TabDetached, TemplatesChanged, ThemeCatalog, UntrustedScripts,
-    UserSettings, WorkspaceEvent,
+    AiEvent, ApiDesignOpen, ConsoleChanged, ErrorInfo, HistoryChanged, LoadProgress, LoadTestOpen,
+    MockDef, MockEvent, MonitorFailed, MonitorRan, PromptField, ResponseEvent, RunProgress,
+    SessionEvent, SettingsSnapshot, SpecChanged, TabDetached, TemplatesChanged, ThemeCatalog,
+    UntrustedScripts, UserSettings, WorkspaceEvent,
 };
 use tauri::{AppHandle, Manager, Runtime};
 use tokio::sync::broadcast;
@@ -45,6 +45,8 @@ pub struct AppState {
     pub(crate) windows: windows::Windows,
     /// Runs the saved monitors of every workspace on their schedule.
     pub monitors: monitors::Scheduler,
+    /// The assistant stream of each window.
+    pub(crate) ai_streams: commands::ai::AiStreams,
 }
 
 impl AppState {
@@ -138,7 +140,7 @@ pub(crate) fn check_tab(tab: &str) -> Result<(), ErrorInfo> {
 /// Command list and IPC types; the TypeScript bindings are generated from it.
 pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
     use commands::{
-        app, auth, collection, console, cookie, env, example, git, grpc, history, import, item,
+        ai, app, auth, collection, console, cookie, env, example, git, grpc, history, import, item,
         load, mcp, menu, mock, monitor, plugins, request, response, run, secret, session, settings,
         soap, spec, templates, themes, trust, window, workspace, workspaces,
     };
@@ -382,6 +384,13 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
             plugins::plugin_set_enabled::<tauri::Wry>,
             plugins::plugin_set_grants::<tauri::Wry>,
             plugins::plugin_remove::<tauri::Wry>,
+            ai::ai_prepare::<tauri::Wry>,
+            ai::ai_send::<tauri::Wry>,
+            ai::ai_cancel::<tauri::Wry>,
+            ai::ai_key_state::<tauri::Wry>,
+            ai::ai_open_request::<tauri::Wry>,
+            ai::ai_models::<tauri::Wry>,
+            ai::ai_test_connection::<tauri::Wry>,
         ])
         .typ::<ErrorInfo>()
         .typ::<appearance::Appearance>()
@@ -417,6 +426,8 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
         .typ::<ThemeCatalog>()
         .typ::<TemplatesChanged>()
         .typ::<ExtensionsSelect>()
+        // Payload of `ai://<stream_id>`.
+        .typ::<AiEvent>()
         .dangerously_cast_bigints_to_number()
 }
 
@@ -514,6 +525,7 @@ fn app_state(options: AppOptions, trash: Option<Arc<dyn TrashBin>>) -> anyhow::R
         data_dir,
         windows: windows::Windows::default(),
         monitors: monitors::Scheduler::default(),
+        ai_streams: commands::ai::AiStreams::default(),
     };
     // The saved monitors are scheduled from the moment the app starts.
     let saved = state.idle.all_monitors();

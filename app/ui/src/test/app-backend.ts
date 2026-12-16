@@ -69,6 +69,14 @@ export function appBackend(opts: { label?: string; tree: WorkspaceTree_Serialize
     history_list: () => ({ entries: [], next: null, revision: 1 }),
     response_close: () => null,
     plugin_list: () => ({ plugins: [], auth_types: [], functions: [], limits: { timeout_ms: 5000, memory_bytes: 67108864 }, warnings: [] }),
+    // No assistant key; a test that prepares or sends overrides these.
+    ai_key_state: () => false,
+    ai_prepare: () => {
+      throw { code: 'engine.internal', message: 'engine.internal message', detail: {} };
+    },
+    ai_send: () => {
+      throw { code: 'engine.internal', message: 'engine.internal message', detail: {} };
+    },
     ...extra,
   };
 }

@@ -239,6 +239,13 @@ const COMMANDS: &[&str] = &[
     "plugin_set_enabled",
     "plugin_set_grants",
     "plugin_remove",
+    "ai_prepare",
+    "ai_send",
+    "ai_cancel",
+    "ai_key_state",
+    "ai_open_request",
+    "ai_models",
+    "ai_test_connection",
 ];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {

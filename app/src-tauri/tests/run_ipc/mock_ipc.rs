@@ -291,10 +291,10 @@ fn ac24_c_api_design_capability_adds_exactly_the_eight_mock_permissions() {
 
 #[test]
 fn ac24_c_default_capability_has_no_mock_permission_and_the_capability_files_are_pinned() {
-    // AC-24.c: "`default.json` không đổi"; 185 since the Extensions window, templates and
-    // the plugin list.
+    // AC-24.c: "`default.json` không đổi"; 192 since the Extensions window, templates,
+    // the plugin list and the assistant.
     let perms = permissions();
-    assert_eq!(perms.len(), 185, "default.json permission count");
+    assert_eq!(perms.len(), 192, "default.json permission count");
     for cmd in COMMANDS {
         assert!(
             !perms.contains(&allow(cmd)),

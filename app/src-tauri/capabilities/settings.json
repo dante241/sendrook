@@ -22,6 +22,9 @@
     "allow-window-run-command",
     "allow-window-has-main",
     "allow-theme-list",
-    "allow-window-open-extensions"
+    "allow-window-open-extensions",
+    "allow-ai-key-state",
+    "allow-ai-models",
+    "allow-ai-test-connection"
   ]
 }

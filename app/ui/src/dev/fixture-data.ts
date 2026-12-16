@@ -1742,6 +1742,14 @@ export function fixtureIpc(data: FixtureData): FixtureHandlers {
       limits: { timeout_ms: 5000, memory_bytes: 67108864 },
       warnings: [],
     }),
+    // No assistant key; a screen that prepares or sends overrides these.
+    ai_key_state: () => false,
+    ai_prepare: () => {
+      throw { code: 'engine.internal', message: 'no assistant in this fixture', detail: {} };
+    },
+    ai_send: () => {
+      throw { code: 'engine.internal', message: 'no assistant in this fixture', detail: {} };
+    },
     app_reveal_data_dir: () => null,
     // A main window is open behind the settings window, so Cookies › Manage… can reach it.
     window_has_main: () => true,

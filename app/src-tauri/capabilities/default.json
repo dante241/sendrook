@@ -191,6 +191,13 @@
     "allow-template-save-snippet",
     "allow-template-instantiate",
     "allow-template-insert-snippet",
-    "allow-plugin-list"
+    "allow-plugin-list",
+    "allow-ai-prepare",
+    "allow-ai-send",
+    "allow-ai-cancel",
+    "allow-ai-key-state",
+    "allow-ai-open-request",
+    "allow-ai-models",
+    "allow-ai-test-connection"
   ]
 }
