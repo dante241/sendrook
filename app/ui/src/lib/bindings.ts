@@ -607,8 +607,12 @@ export type AiArtifact_Deserialize = {
 	copy_text: string,
 	request?: Request_Deserialize | null,
 	assertions: Assertion_Deserialize[],
-	/**  Dry run of `assertions` on the response the question was about. */
-	results: TestResult_Deserialize[],
+	/**
+	 *  Dry run of `assertions` on the response the question was about: one per row,
+	 *  `None` for a row not evaluated (disabled, or `response_time`, which the response
+	 *  keeps no timing for); empty without a response.
+	 */
+	results: (TestResult_Deserialize | null)[],
 	script?: string | null,
 	problems: Diagnostic_Deserialize[],
 };
@@ -622,8 +626,12 @@ export type AiArtifact_Serialize = {
 	copy_text: string,
 	request: Request_Serialize | null,
 	assertions: Assertion_Serialize[],
-	/**  Dry run of `assertions` on the response the question was about. */
-	results: TestResult_Serialize[],
+	/**
+	 *  Dry run of `assertions` on the response the question was about: one per row,
+	 *  `None` for a row not evaluated (disabled, or `response_time`, which the response
+	 *  keeps no timing for); empty without a response.
+	 */
+	results: (TestResult_Serialize | null)[],
 	script: string | null,
 	problems: Diagnostic_Serialize[],
 };

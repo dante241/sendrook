@@ -13,7 +13,8 @@
 //! - AC-03.f: no key → `ai_prepare` Ok, `ai_send` `Err ai.key_missing {provider}`, P 0
 //! - AC-04.d: key `""` → `ai_send` `Err ai.key_missing`, P 0
 //! - AC-04.f: `UnavailableStore` → `ai_send` `Err ai.key_missing`, P 0
-//! - AC-05.b–f: Anthropic / gateway wire through P, events, preview headers, endpoints
+//! - AC-05.b–f: Anthropic / gateway wire through P, events, preview headers (every header
+//!   sent, transport ones included, in wire order), endpoints
 //! - AC-06.b–d: OpenAI wire through P, `/compat` base, default endpoint
 //! - AC-07.b–c: Ollama wire through P, line over 1 MiB, default endpoint
 //! - AC-08.a–e: nothing sent before `ai_send`, preview = what is sent, one send, TTL,
@@ -787,4 +788,26 @@ async fn ac09_a_e_the_sent_body_holds_no_secret_and_the_key_only_its_header() {
         .map(|(k, _)| k.as_str())
         .collect();
     assert_eq!(holding, ["x-api-key"]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn ac05_e_preview_headers_are_every_header_sent_in_wire_order() {
+    let fx = ready(AiProvider::Gateway).await;
+    let (preview, _) = fx.round("hi").await;
+    let shown: Vec<(String, String)> = (preview.headers.iter())
+        .map(|(k, v)| (k.to_ascii_lowercase(), v.clone()))
+        .collect();
+    let sent: Vec<(String, String)> = (only(&fx.p).headers.into_iter())
+        .map(|(k, v)| (k, v.replace(GW_KEY, "***")))
+        .collect();
+    assert_eq!(shown, sent);
+    let names: Vec<&str> = shown.iter().map(|(k, _)| k.as_str()).collect();
+    for transport in ["host", "user-agent", "content-length"] {
+        assert!(names.contains(&transport), "{names:?}");
+    }
+    let length = preview.bytes.to_string();
+    assert!(
+        shown.contains(&("content-length".to_owned(), length)),
+        "{shown:?}"
+    );
 }

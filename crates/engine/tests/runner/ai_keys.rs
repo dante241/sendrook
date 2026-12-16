@@ -11,6 +11,7 @@
 //! - AC-04.d: an empty key → `ai_key_state` false
 //! - AC-04.e: no workspace → `secret_set(Ai…)` and `ai_key_state` fail `engine.no_workspace`
 //! - AC-04.f: an unavailable store → `ai_key_state` `Ok(false)`
+//! - AC-04.a (write-only key): `secret_reveal(Ai…)` is refused
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -215,4 +216,19 @@ async fn ac04_f_an_unavailable_store_reads_as_no_key() {
             "{provider:?}"
         );
     }
+}
+
+// ---- AC-04: the key is write-only ----
+
+#[tokio::test(flavor = "multi_thread")]
+async fn ac04_a_secret_reveal_refuses_the_ai_key() {
+    let fx = open(Arc::new(MemoryStore::default())).await;
+    set_key(&fx, AiProvider::Anthropic, "sk-ant-9").await;
+    let err = fx
+        .engine
+        .secret_reveal(ai(AiProvider::Anthropic), "api_key".into())
+        .await
+        .unwrap_err();
+    assert_eq!(err.code(), "secret.not_secret");
+    assert!(!err.to_string().contains("sk-ant-9"), "{err}");
 }

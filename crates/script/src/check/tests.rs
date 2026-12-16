@@ -52,3 +52,28 @@ fn ac18_c_script_at_limit_is_ok() {
     assert_eq!(code.len(), CHECK_LIMIT);
     assert_eq!(check(&code), Ok(()));
 }
+
+#[test]
+fn ac18_a_error_on_a_later_line_reports_that_line() {
+    let err =
+        check("const a = 1;\nconst b = 2;\nconst c = ;\nconst d = 4;").expect_err("syntax error");
+    assert_eq!(err.line, Some(3), "{err:?}");
+}
+
+#[test]
+fn ac18_b_code_escaping_the_function_body_is_not_run() {
+    // Joined into a wrapper, this closes the function early and throws at top level.
+    assert_eq!(check("}); throw new Error('ran'); (function(){"), Ok(()));
+    assert_eq!(check("}); globalThis.ran = 42; (function(){"), Ok(()));
+}
+
+#[test]
+fn ac18_b_endless_loop_escaping_the_function_body_is_not_run() {
+    let started = Instant::now();
+    assert_eq!(check("}); for(;;){} (function(){"), Ok(()));
+    assert!(
+        started.elapsed() < Duration::from_secs(1),
+        "{:?}",
+        started.elapsed()
+    );
+}

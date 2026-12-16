@@ -13,6 +13,10 @@
 //! - AC-17.a: the 3 mockup rows → `assertions` with their `AssertTarget`/`AssertOp`/
 //!   `expected`; `results` 3 `passed true` on V
 //! - AC-17.b: row `Status == 201` → `passed false` with a `reason`
+//! - AC-17.a (rows 1:1): a disabled row and a `response_time` row → `None` (not
+//!   evaluated) at their index, the other rows evaluated at theirs; a row failing on
+//!   server L whose message holds the secret → masked
+//! - AC-17.d (no dry run): rows with a problem → `results []`
 //! - AC-17.c: `edit_request(id, Assertions(old ++ new))` → `dirty true`, request file bytes
 //!   unchanged; the next send → `tests` with 3 `source: Assertion` passing
 //! - AC-17.e: `snapshot_id None` → `results []`, `problems []`
@@ -34,7 +38,7 @@ use sendrook_model::{
 };
 use tokio::sync::mpsc;
 
-use crate::ai_support::{ANT_KEY, Machine, Shop, ask, machine};
+use crate::ai_support::{ANT_KEY, Machine, Shop, TOKEN, ask, leaky_server, machine};
 
 /// The 3 mockup rows (contract "3 hàng mockup"); they match the body of S `POST /post`.
 const MOCKUP_ROWS: &str = r#"[{"target":{"kind":"status"},"op":"eq","expected":"200"},{"target":{"kind":"json_path","path":"$.json.email"},"op":"matches","expected":".+@.+"},{"target":{"kind":"json_path","path":"$.json.roles"},"op":"contains","expected":"admin"}]"#;
@@ -275,7 +279,13 @@ async fn ac17_a_mockup_rows_are_dry_run_on_the_response() {
         ]
     );
     assert_eq!(a.results.len(), 3, "{:?}", a.results);
-    assert!(a.results.iter().all(|r| r.passed), "{:?}", a.results);
+    assert!(
+        a.results
+            .iter()
+            .all(|r| r.as_ref().is_some_and(|r| r.passed)),
+        "{:?}",
+        a.results
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -284,8 +294,9 @@ async fn ac17_b_status_201_fails_with_a_reason() {
     let fx = setup(&fence("sendrook-assertions", row)).await;
     let a = artifact(&fx.ask_about_response().await, AiArtifactKind::Assertions);
     assert_eq!(a.results.len(), 1, "{:?}", a.results);
-    assert!(!a.results[0].passed);
-    assert!(a.results[0].reason.is_some(), "{:?}", a.results);
+    let result = a.results[0].as_ref().expect("the status row is evaluated");
+    assert!(!result.passed);
+    assert!(result.reason.is_some(), "{:?}", a.results);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -412,4 +423,45 @@ async fn ac31_a_demo_describe_open_send_assert() {
     let tests = asserted(&last.tests);
     assert_eq!(tests.len(), 3, "{:?}", last.tests);
     assert!(tests.iter().all(|t| t.passed), "{:?}", last.tests);
+}
+
+// ---- AC-17.a: one result per row, masked ----
+
+#[tokio::test(flavor = "multi_thread")]
+async fn ac17_a_disabled_and_response_time_rows_are_not_evaluated_in_place() {
+    let rows = r#"[{"target":{"kind":"status"},"op":"eq","expected":"500","enabled":false},{"target":{"kind":"response_time"},"op":"lt","expected":"1"},{"target":{"kind":"status"},"op":"eq","expected":"200"}]"#;
+    let fx = setup(&fence("sendrook-assertions", rows)).await;
+    let a = artifact(&fx.ask_about_response().await, AiArtifactKind::Assertions);
+    assert!(a.problems.is_empty(), "{:?}", a.problems);
+    assert_eq!(a.results.len(), 3, "{:?}", a.results);
+    assert!(a.results[0].is_none(), "{:?}", a.results);
+    assert!(a.results[1].is_none(), "{:?}", a.results);
+    let last = a.results[2].as_ref().expect("the enabled status row");
+    assert!(last.passed, "{last:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn ac17_a_a_dry_run_result_holding_a_secret_is_masked() {
+    let row = r#"[{"target":{"kind":"header","name":"X-Echo"},"op":"eq","expected":"nope"}]"#;
+    let fx = setup(&fence("sendrook-assertions", row)).await;
+    let leak = fx.m.leaky_request(&fx.shop, &leaky_server()).await;
+    let v = fx.m.send(leak).await;
+    let result = fx
+        .round(ask(Some(leak), Some(v.snapshot_id), "Write assertions"))
+        .await;
+    let a = artifact(&result, AiArtifactKind::Assertions);
+    let failed = a.results[0].as_ref().expect("the header row is evaluated");
+    assert!(!failed.passed, "{failed:?}");
+    let json = serde_json::to_string(&a.results).unwrap();
+    assert!(!json.contains(TOKEN), "{json}");
+    assert!(json.contains("***"), "{json}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn ac17_d_rows_with_a_problem_are_not_dry_run() {
+    let row = r#"[{"target":{"kind":"schema","path":"s.json"},"op":"eq","expected":"x"}]"#;
+    let fx = setup(&fence("sendrook-assertions", row)).await;
+    let a = artifact(&fx.ask_about_response().await, AiArtifactKind::Assertions);
+    assert!(!a.problems.is_empty(), "{:?}", a);
+    assert!(a.results.is_empty(), "{:?}", a.results);
 }

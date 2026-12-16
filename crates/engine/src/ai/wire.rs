@@ -139,14 +139,16 @@ fn is_tchar(c: char) -> bool {
     c.is_ascii_alphanumeric() || "!#$%&'*+-.^_`|~".contains(c)
 }
 
-/// A custom gateway header must be an HTTP token that carries no credential and
-/// does not replace a header the wire sets (`ai.header_invalid`).
-pub fn check_header_name(name: &str) -> Result<(), EngineError> {
+/// A custom gateway header must be named by an HTTP token that carries no credential
+/// and does not replace a header the wire sets, and its value must hold no control
+/// character (a CR/LF would start another header) (`ai.header_invalid`).
+pub fn check_header(name: &str, value: &str) -> Result<(), EngineError> {
     let reserved = |list: &[&str]| list.iter().any(|h| name.eq_ignore_ascii_case(h));
     if name.is_empty()
         || !name.chars().all(is_tchar)
         || reserved(&sensitive::HEADERS)
         || reserved(&WIRE_HEADERS)
+        || value.chars().any(|c| c.is_control() && c != '\t')
     {
         return Err(EngineError::AiHeaderInvalid {
             name: name.to_owned(),
@@ -278,7 +280,10 @@ pub struct NdjsonSplitter {
 impl NdjsonSplitter {
     /// The complete lines `bytes` ends; `Err` when a line exceeds
     /// [`crate::AI_NDJSON_LINE_LIMIT`].
-    #[expect(clippy::result_unit_err, reason = "the contract's signature")]
+    #[expect(
+        clippy::result_unit_err,
+        reason = "the only failure is an over-long line; callers map it to their own code"
+    )]
     pub fn push(&mut self, bytes: &[u8]) -> Result<Vec<String>, ()> {
         let mut lines = Vec::new();
         let mut rest = bytes;

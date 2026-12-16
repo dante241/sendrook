@@ -476,6 +476,10 @@ impl Engine {
         scope: SecretScope,
         key: String,
     ) -> Result<Option<String>, EngineError> {
+        // AI keys are write-only from IPC: only their saved / not saved state is ever read.
+        if matches!(scope, SecretScope::Ai { .. }) {
+            return Err(EngineError::SecretNotSecret { key });
+        }
         let (store, store_key) = {
             let s = self.session().await?;
             (self.secret_store(&s.root), checked_key(&s, &scope, &key)?)

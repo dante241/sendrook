@@ -236,8 +236,10 @@ pub struct AiArtifact {
     pub copy_text: String,
     pub request: Option<Request>,
     pub assertions: Vec<Assertion>,
-    /// Dry run of `assertions` on the response the question was about.
-    pub results: Vec<TestResult>,
+    /// Dry run of `assertions` on the response the question was about: one per row,
+    /// `None` for a row not evaluated (disabled, or `response_time`, which the response
+    /// keeps no timing for); empty without a response.
+    pub results: Vec<Option<TestResult>>,
     pub script: Option<String>,
     pub problems: Vec<Diagnostic>,
 }

@@ -199,3 +199,68 @@ pub fn ask(request_id: Option<Id>, snapshot_id: Option<Id>, question: &str) -> A
         locale: "en".into(),
     }
 }
+
+/// The JWT server L answers with in a field no masking list names.
+pub const L_JWT: &str = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIyIn0.bGVha3lzaWdu";
+/// The value of `password` in the body of server L.
+pub const L_PASSWORD: &str = "pw-leak-2";
+/// The body of the PEM private key server L answers with.
+pub const L_PEM_BODY: &str = "MIIEvQIBADANBgkqhkiG9w0BAQEF";
+
+/// Server L: answers every request `200` with header `X-Echo: s3cret` and a JSON body
+/// echoing `s3cret` in `seen`, [`L_PASSWORD`] in `password`, [`L_JWT`] in `note` and a
+/// PEM private key in `cert`; returns its base URL.
+pub fn leaky_server() -> String {
+    use std::io::{Read, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let body = format!(
+        r#"{{"seen":"{TOKEN}","password":"{L_PASSWORD}","note":"{L_JWT}","cert":"-----BEGIN PRIVATE KEY-----\n{L_PEM_BODY}\n-----END PRIVATE KEY-----\n"}}"#
+    );
+    let reply = format!(
+        "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\nx-echo: {TOKEN}\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+        body.len()
+    );
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let Ok(mut stream) = stream else { return };
+            let mut head = Vec::new();
+            let mut buf = [0u8; 1024];
+            while !head.windows(4).any(|w| w == b"\r\n\r\n") {
+                match stream.read(&mut buf) {
+                    Ok(0) | Err(_) => break,
+                    Ok(n) => head.extend_from_slice(&buf[..n]),
+                }
+            }
+            let _ = stream.write_all(reply.as_bytes());
+        }
+    });
+    base
+}
+
+impl Machine {
+    /// Adds `GET {base}/leak` with auth Bearer `{{token}}` to collection `Shop`.
+    pub async fn leaky_request(&self, shop: &Shop, base: &str) -> Id {
+        let e = &self.engine;
+        let (id, _) = e
+            .create_request(
+                ParentRef::Collection(shop.collection),
+                "Get leak",
+                None,
+                RequestKind::Http,
+            )
+            .await
+            .unwrap();
+        for edit in [
+            RequestEdit::Url(format!("{base}/leak")),
+            RequestEdit::Auth(Auth::Bearer(BearerAuth {
+                token: "{{token}}".into(),
+                prefix: None,
+                extra: Extra::new(),
+            })),
+        ] {
+            e.edit_request(id, edit).await.unwrap();
+        }
+        id
+    }
+}

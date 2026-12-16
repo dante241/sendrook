@@ -505,7 +505,7 @@ fn ac13_c_mid_stream_errors_decode_as_provider_error() {
 
 #[test]
 fn ac03_e_custom_header_names_checked() {
-    assert!(check_header_name("X-Tenant").is_ok());
+    assert!(check_header("X-Tenant", "t1").is_ok());
     for name in [
         "Authorization",
         "x-api-key",
@@ -519,7 +519,7 @@ fn ac03_e_custom_header_names_checked() {
         "a b",
         "",
     ] {
-        let err = check_header_name(name).expect_err(name);
+        let err = check_header(name, "v").expect_err(name);
         assert_eq!(
             code_args(&err),
             ("ai.header_invalid", args(&[("name", name)])),
@@ -576,4 +576,17 @@ fn ac19_c_user_message_is_context_then_question() {
         prompt::user("CTX line\nmore", "why 500?"),
         "CTX line\nmore\n\nQuestion: why 500?"
     );
+}
+
+#[test]
+fn ac03_e_custom_header_value_with_a_line_break_is_invalid() {
+    assert!(check_header("X-Tenant", "a\tb").is_ok());
+    for value in ["t1\r\nCookie: sid=1", "t1\nX: y", "t1\r", "t\u{0}1"] {
+        let err = check_header("X-Tenant", value).expect_err(value);
+        assert_eq!(
+            code_args(&err),
+            ("ai.header_invalid", args(&[("name", "X-Tenant")])),
+            "{value:?}"
+        );
+    }
 }

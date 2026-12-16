@@ -152,7 +152,7 @@ fn artifact() -> AiArtifact {
         copy_text: "[]".into(),
         request: None,
         assertions,
-        results: vec![TestResult {
+        results: vec![Some(TestResult {
             name: "Status == 200".into(),
             passed: true,
             error: None,
@@ -160,10 +160,24 @@ fn artifact() -> AiArtifact {
             owner: "request".into(),
             elapsed_us: 0,
             reason: None,
-        }],
+        })],
         script: None,
         problems: vec![Diagnostic::new("ai.invalid_output", "x")],
     }
+}
+
+#[test]
+fn ac17_a_results_keep_a_null_for_a_row_not_evaluated_and_read_old_results() {
+    let mut a = artifact();
+    a.results.push(None);
+    let json = serde_json::to_value(&a).unwrap();
+    assert_eq!(json["results"][1], Value::Null);
+    let back: AiArtifact = serde_json::from_value(json.clone()).unwrap();
+    assert_eq!(back.results, a.results);
+    let mut old = json;
+    old["results"] = json!([serde_json::to_value(a.results[0].as_ref().unwrap()).unwrap()]);
+    let read: AiArtifact = serde_json::from_value(old).unwrap();
+    assert_eq!(read.results, artifact().results);
 }
 
 #[test]

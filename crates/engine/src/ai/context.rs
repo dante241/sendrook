@@ -18,11 +18,27 @@ use crate::leaks::PATTERNS;
 use crate::response::ResponseSnapshot;
 use crate::{Engine, EngineError};
 
-/// One regex per leak pattern; the patterns are constants checked by the leak tests.
-static LEAKS: LazyLock<Vec<Regex>> = LazyLock::new(|| {
-    PATTERNS
-        .iter()
-        .filter_map(|(_, pattern)| Regex::new(pattern).ok())
+/// `(pattern, replacement)` masked only in text leaving the machine, before the leak
+/// patterns: a whole PEM private key (its body too, `\n` escaped or not, up to the end
+/// of a cut text) and the string value of a JSON field named like `private_key`.
+const CONTEXT_PATTERNS: [(&str, &str); 2] = [
+    (
+        r"-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----[\s\S]*?(?:-----END (?:[A-Z]+ )?PRIVATE KEY-----|\z)",
+        MASK,
+    ),
+    (
+        r#"(?i)("[a-z0-9_-]*private[_-]?key"\s*:\s*")(?:[^"\\]|\\.)*""#,
+        "${1}***\"",
+    ),
+];
+
+/// One regex per pattern with its replacement; the patterns are constants checked by
+/// the leak tests.
+static LEAKS: LazyLock<Vec<(Regex, &'static str)>> = LazyLock::new(|| {
+    CONTEXT_PATTERNS
+        .into_iter()
+        .chain(PATTERNS.iter().map(|(_, pattern)| (*pattern, MASK)))
+        .filter_map(|(pattern, with)| Regex::new(pattern).ok().map(|r| (r, with)))
         .collect()
 });
 
@@ -68,11 +84,11 @@ pub(crate) async fn build(engine: &Engine, ask: &AiAsk) -> Result<(String, u32),
 pub(crate) fn mask_leaks(text: &str) -> (String, u32) {
     let mut out = text.to_owned();
     let mut count = 0u32;
-    for regex in LEAKS.iter() {
+    for (regex, with) in LEAKS.iter() {
         let hits = regex.find_iter(&out).count();
         if hits > 0 {
             count += u32::try_from(hits).unwrap_or(u32::MAX);
-            out = regex.replace_all(&out, MASK).into_owned();
+            out = regex.replace_all(&out, *with).into_owned();
         }
     }
     (out, count)
@@ -104,8 +120,18 @@ fn write_request(out: &mut String, request: &Request) {
     for h in request.headers.iter().filter(|h| h.enabled) {
         let _ = write!(out, "\n{}: {}", h.key, h.value);
     }
-    if !matches!(request.auth, Auth::Inherit | Auth::None)
-        && let Ok(auth) = serde_json::to_string(&request.auth)
+    let mut auth = request.auth.clone();
+    if let Auth::Plugin(plugin) = &mut auth {
+        // A plugin's fields hold whatever it asks for, secrets included; only the
+        // variable references (`{{…}}`) are kept.
+        for value in plugin.fields.values_mut() {
+            if !value.trim().is_empty() && !value.contains("{{") {
+                *value = MASK.to_owned();
+            }
+        }
+    }
+    if !matches!(auth, Auth::Inherit | Auth::None)
+        && let Ok(auth) = serde_json::to_string(&auth)
     {
         let _ = write!(out, "\nAuth: {auth}");
     }

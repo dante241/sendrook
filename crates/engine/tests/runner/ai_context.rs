@@ -7,6 +7,10 @@
 //! - AC-09.b: `context_text` holds `{{token}}`, `api_key=***`, `X-Api-Key: ***`,
 //!   `"password":"***"`
 //! - AC-09.c: `masked_count` = occurrences of `***` in `context_text`, ≥ 4 above
+//! - AC-09.a: server L (secret echoed in a response header and in the body, a typed
+//!   `password`, a JWT and a PEM private key in other fields) → none of them in the
+//!   context, each caught by its own masking step; plugin auth field values masked,
+//!   `{{…}}` kept
 //! - AC-09.d: `GET /uuid` without secrets, `include_body false` → `masked_count 0`
 //! - AC-10.a: `include_body false` → `200`, reason, line `Size: <n> bytes` (body bytes
 //!   received), response headers, no body string
@@ -18,6 +22,7 @@
 //!   `error.code` (`http.…`) and `error.message`
 //! - AC-11.b: failing `Status == 201` → `Failed tests:` (name and reason) without
 //!   `s3cret`; `GET /fail` → `Response:` with `500`, no `Failed tests:`
+//! - AC-11.b: a failing header row whose message holds the secret → masked
 //! - AC-11.c: `include_error false` → no `Error:` nor `Failed tests:`; never failed and
 //!   every test passing → neither; `request_id None` + `snapshot_id None` → no
 //!   `Request:`/`Response:`, prepare Ok
@@ -29,13 +34,14 @@
 use sendrook_engine::fixture::ai::{EchoServer, FakeFormat, FakeProvider, FakeScript, closed_port};
 use sendrook_engine::{AI_BODY_LIMIT, CancellationToken};
 use sendrook_model::{
-    AiAsk, AiPreview, AiProvider, AssertOp, AssertTarget, Assertion, ConsoleFilter, Extra, Id,
-    ParentRef, RequestEdit, RequestKind, SendContext,
+    AiAsk, AiPreview, AiProvider, AssertOp, AssertTarget, Assertion, Auth, ConsoleFilter, Extra,
+    Id, ParentRef, PluginAuth, RequestEdit, RequestKind, SendContext,
 };
 use serde_json::Value;
 
 use crate::ai_support::{
-    ANT_KEY, HEADER_KEY, Machine, PASSWORD, QUERY_KEY, S_JWT, Shop, TOKEN, ask, machine,
+    ANT_KEY, HEADER_KEY, L_JWT, L_PASSWORD, L_PEM_BODY, Machine, PASSWORD, QUERY_KEY, S_JWT, Shop,
+    TOKEN, ask, leaky_server, machine,
 };
 
 const QUESTION: &str = "Explain this response";
@@ -205,11 +211,8 @@ async fn ac10_b_a_large_body_is_cut_to_the_limit_with_a_truncated_line() {
     let start = text[..cut].rfind("Body:").unwrap() + "Body:".len();
     let part = text[start..cut].trim();
     assert!(part.contains("team@example.com"), "{text}");
-    assert!(
-        part.len() <= AI_BODY_LIMIT,
-        "body part of {} bytes",
-        part.len()
-    );
+    assert_eq!(AI_BODY_LIMIT, 32_768);
+    assert!(part.len() <= 32_768, "body part of {} bytes", part.len());
 }
 
 // ---- AC-10.c ----
@@ -483,4 +486,75 @@ async fn ac19_d_a_blank_question_is_question_empty() {
         .await
         .unwrap_err();
     assert_eq!(err.code(), "ai.question_empty");
+}
+
+// ---- AC-09.a: one fixture per masking step ----
+
+#[tokio::test(flavor = "multi_thread")]
+async fn ac09_a_secrets_of_server_l_are_masked_in_head_and_body() {
+    let s = EchoServer::start().await;
+    let (m, shop, _p) = setup(&s.url()).await;
+    let leak = m.leaky_request(&shop, &leaky_server()).await;
+    let view = m.send(leak).await;
+    let preview = prepare(&m, asking(leak, Some(view.snapshot_id), true, false)).await;
+    let text = &preview.context_text;
+    for secret in [TOKEN, L_PASSWORD, L_JWT, L_PEM_BODY] {
+        assert!(!text.contains(secret), "{secret} in context:\n{text}");
+    }
+    assert!(has_line(text, "x-echo: ***"), "{text}");
+    assert!(text.contains(r#""seen":"***""#), "{text}");
+    assert!(text.contains(r#""password":"***""#), "{text}");
+    assert!(text.contains(r#""note":"***""#), "{text}");
+    assert!(text.contains(r#""cert":"***"#), "{text}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn ac09_a_plugin_auth_field_values_are_masked_and_references_kept() {
+    let s = EchoServer::start().await;
+    let (m, shop, _p) = setup(&s.url()).await;
+    let id = add_get(&m, shop.collection, "Plugin", &format!("{}/uuid", s.url())).await;
+    let auth = PluginAuth {
+        plugin: "acme".into(),
+        auth_type: "hmac".into(),
+        fields: [
+            ("apiSecret".to_owned(), "plug-secret-1".to_owned()),
+            ("region".to_owned(), "{{region}}".to_owned()),
+        ]
+        .into(),
+        extra: Extra::new(),
+    };
+    m.engine
+        .edit_request(id, RequestEdit::Auth(Auth::Plugin(auth)))
+        .await
+        .unwrap();
+    let preview = prepare(&m, asking(id, None, false, false)).await;
+    let text = &preview.context_text;
+    assert!(!text.contains("plug-secret-1"), "{text}");
+    assert!(text.contains(r#""apiSecret":"***""#), "{text}");
+    assert!(text.contains("{{region}}"), "{text}");
+}
+
+// ---- AC-11.b: secret in a failed test ----
+
+#[tokio::test(flavor = "multi_thread")]
+async fn ac11_b_a_failed_test_holding_a_secret_is_masked() {
+    let s = EchoServer::start().await;
+    let (m, shop, _p) = setup(&s.url()).await;
+    let leak = m.leaky_request(&shop, &leaky_server()).await;
+    let row = Assertion {
+        target: AssertTarget::Header {
+            name: "X-Echo".into(),
+        },
+        ..status_assertion("nope")
+    };
+    m.engine
+        .edit_request(leak, RequestEdit::Assertions(vec![row]))
+        .await
+        .unwrap();
+    let view = m.send(leak).await;
+    assert!(view.tests.iter().any(|t| !t.passed), "{:?}", view.tests);
+    let preview = prepare(&m, asking(leak, Some(view.snapshot_id), false, true)).await;
+    let text = &preview.context_text;
+    assert!(text.contains("Failed tests:"), "{text}");
+    assert!(!text.contains(TOKEN), "{text}");
 }

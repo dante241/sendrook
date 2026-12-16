@@ -251,15 +251,22 @@ async fn ac17_a_b_rows_are_dry_run_on_the_response() {
     assert_eq!(a.assertions[1].op, AssertOp::Matches);
     assert_eq!(a.assertions[2].expected, "admin");
     assert_eq!(a.results.len(), 3, "{:?}", a.results);
-    assert!(a.results.iter().all(|r| r.passed), "{:?}", a.results);
+    assert!(
+        a.results
+            .iter()
+            .all(|r| r.as_ref().is_some_and(|r| r.passed)),
+        "{:?}",
+        a.results
+    );
 
     let w = workspace_w().await;
     let row = r#"[{"target":{"kind":"status"},"op":"eq","expected":"201"}]"#;
     let found = answered(&w, &fence("sendrook-assertions", row), true).await;
     let results = &found[0].results;
     assert_eq!(results.len(), 1);
-    assert!(!results[0].passed);
-    assert!(results[0].reason.is_some(), "{results:?}");
+    let result = results[0].as_ref().expect("the status row is evaluated");
+    assert!(!result.passed);
+    assert!(result.reason.is_some(), "{results:?}");
 }
 
 #[tokio::test(flavor = "multi_thread")]

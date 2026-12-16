@@ -112,8 +112,8 @@ pub(crate) fn check_endpoint(
         return Err(EngineError::AiEndpointInsecure { url: shown() });
     }
     if provider == AiProvider::Gateway {
-        for name in settings.gateway.custom_headers.keys() {
-            wire::check_header_name(name)?;
+        for (name, value) in &settings.gateway.custom_headers {
+            wire::check_header(name, value)?;
         }
     }
     Ok(endpoint)
@@ -165,12 +165,18 @@ impl Engine {
             AI_MAX_TOKENS,
         );
         let key = provider.needs_key().then_some(MASK);
-        let headers = wire::headers(
-            provider,
-            key,
-            settings.gateway.auth_scheme,
-            &settings.gateway.custom_headers,
-        );
+        let headers = sent_headers(&ai_request(
+            "POST",
+            &endpoint,
+            wire::headers(
+                provider,
+                key,
+                settings.gateway.auth_scheme,
+                &settings.gateway.custom_headers,
+            ),
+            Some(body_text.clone()),
+            0,
+        ));
         let preview = AiPreview {
             preview_id: Id::new().to_string(),
             provider,
@@ -376,16 +382,31 @@ fn target(s: &AiSettings) -> Target<'_> {
     )
 }
 
-/// An assistant request: `headers` as given (no auth layer), a JSON body when there is
-/// one, the head awaited at most `head_ms`, redirects not followed, TLS always checked,
-/// no proxy of its own.
+/// Every header `request` goes out with, in wire order: the transport headers the HTTP
+/// layer adds (`Host`, `User-Agent`, `Content-Length`…) and then its own.
+fn sent_headers(request: &ResolvedRequest) -> Vec<(String, String)> {
+    let auto = (sendrook_http::auto_headers(request).into_iter())
+        .filter(|row| !row.disabled && !row.overridden)
+        .filter_map(|row| Some((row.name, row.value?)));
+    let own = (request.headers.iter()).map(|h| (h.name.clone(), h.value.clone()));
+    auto.chain(own).collect()
+}
+
+/// An assistant request: `headers` as given (no auth layer) plus `Accept-Encoding:
+/// identity` unless they name one, a JSON body when there is one, the head awaited at
+/// most `head_ms`, redirects not followed, TLS always checked, no proxy of its own.
+/// Replies are never decompressed, and the explicit row makes the headers the same
+/// whether the HTTP layer sends the request as a stream or not.
 pub(crate) fn ai_request(
     method: &str,
     url: &str,
-    headers: Vec<(String, String)>,
+    mut headers: Vec<(String, String)>,
     body: Option<String>,
     head_ms: u64,
 ) -> ResolvedRequest {
+    if !(headers.iter()).any(|(name, _)| name.eq_ignore_ascii_case("accept-encoding")) {
+        headers.push(("Accept-Encoding".to_owned(), "identity".to_owned()));
+    }
     let mut settings = RequestSettings::default().effective();
     settings.timeout_ms = head_ms;
     settings.follow_redirects = false;
@@ -696,3 +717,6 @@ fn done(text: String, warnings: Vec<Diagnostic>) -> AiEvent {
         },
     }
 }
+
+#[cfg(test)]
+mod tests;
