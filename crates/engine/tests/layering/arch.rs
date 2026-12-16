@@ -21,6 +21,7 @@ const LAYERS: &[(&str, &str)] = &[
     ("sendrook-script", "L2"),
     ("sendrook-git", "L2"),
     ("sendrook-plugin", "L2"),
+    ("sendrook-process", "L2"),
     ("sendrook-grpc", "L3"),
     ("sendrook-mcp", "L3"),
     ("sendrook-engine", "L4"),

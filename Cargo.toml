@@ -27,6 +27,7 @@ sendrook-spec = { path = "crates/spec", version = "0.1.0" }
 sendrook-git = { path = "crates/git", version = "0.1.0" }
 sendrook-plugin = { path = "crates/plugin", version = "0.1.0" }
 sendrook-test-support = { path = "crates/test-support", version = "0.1.0" }
+sendrook-process = { path = "crates/process", version = "0.1.0" }
 
 anyhow = "1"
 age = "0.13"

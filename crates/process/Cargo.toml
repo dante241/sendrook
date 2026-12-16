@@ -1,0 +1,14 @@
+[package]
+name = "sendrook-process"
+description = "Sendrook child processes: the one place that spawns, signals and kills them"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+tokio = { workspace = true, features = ["process"] }
+
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true

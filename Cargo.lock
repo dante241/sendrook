@@ -7356,6 +7356,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "sendrook-process"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "tokio",
+]
+
+[[package]]
 name = "sendrook-script"
 version = "0.1.0"
 dependencies = [

@@ -69,9 +69,10 @@ Một hàng mỗi package của workspace; cột 3 là dependency `sendrook-*` t
 | sendrook-script | L2 | sendrook-model |
 | sendrook-git | L2 | sendrook-model |
 | sendrook-plugin | L2 | sendrook-model |
+| sendrook-process | L2 | — |
 | sendrook-grpc | L3 | sendrook-model, sendrook-http |
 | sendrook-mcp | L3 | sendrook-model, sendrook-http |
-| sendrook-engine | L4 | sendrook-model, sendrook-workspace, sendrook-http, sendrook-import, sendrook-i18n, sendrook-template, sendrook-auth, sendrook-store, sendrook-script, sendrook-grpc, sendrook-mcp, sendrook-soap, sendrook-spec, sendrook-git, sendrook-plugin |
+| sendrook-engine | L4 | sendrook-model, sendrook-workspace, sendrook-http, sendrook-import, sendrook-i18n, sendrook-template, sendrook-auth, sendrook-store, sendrook-script, sendrook-grpc, sendrook-mcp, sendrook-soap, sendrook-spec, sendrook-git, sendrook-plugin, sendrook-process |
 | sendrook-cli | L6b | sendrook-engine, sendrook-model |
 | sendrook-app | L6b | sendrook-engine, sendrook-model |
 | sendrook-test-support | dev | sendrook-model, sendrook-soap |

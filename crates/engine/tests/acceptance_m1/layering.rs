@@ -125,6 +125,8 @@ fn ac23_a_layering_matrix() {
         ("sendrook-git", set(&["sendrook-model"])),
         // WASM plugin sandbox right above the model, used by the engine only.
         ("sendrook-plugin", set(&["sendrook-model"])),
+        // Child processes are spawned only here; it depends on no Sendrook crate.
+        ("sendrook-process", set(&[])),
         (
             "sendrook-engine",
             set(&[
@@ -143,6 +145,7 @@ fn ac23_a_layering_matrix() {
                 "sendrook-spec",
                 "sendrook-git",
                 "sendrook-plugin",
+                "sendrook-process",
             ]),
         ),
         ("sendrook-cli", set(&["sendrook-engine", "sendrook-model"])),
