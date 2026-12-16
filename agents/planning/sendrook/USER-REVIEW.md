@@ -87,3 +87,19 @@ Each item below already has a default, and the run continues with it.
 
 1. **Don't Enable.** Declining a new plugin now turns it off and removes all its permissions. If it is switched on later, it runs with no permissions: no network, variables or secrets. The only way to give it permissions again is to reinstall it, because the Approve card shows only for new plugins. Default: keep it this way. The alternative is to add an "approve again" path to the plugin detail screen.
 2. **Manual checks in the built app:** the install menu and the file dialog filters, the native look of the Extensions window, and a real run of the token-auth example. The checklist is in `phases/M11B-wasm-plugins/M11B-VERIFICATION.md`.
+
+## M12 (plan) — 2026-12-16
+
+M12 is split into M12A-ai-assistant (UC57) and then M12B-mcp-server (UC61), because together they come to about 58 AC. Each item below already has a default, and the run continues with it. Details: `phases/M12-ai/research/discuss.md`.
+1. **Opening the Assistant.** There is no button on the toolbar, because your D67 decision (no action buttons there) wins over the mockup. The panel opens from View › Assistant, ⌘⇧A, the command palette, and the Explain button on a failed send.
+2. **One question at a time.** Each question is sent on its own; earlier turns are not re-sent.
+3. **Model name.** It starts empty and you type it in. The settings only show examples.
+4. **TLS for AI.** It is always verified, and sending a key to another machine requires `https`, even if the global TLS setting is turned off.
+5. **AI keys.** AR-80 gains the key path `sendrook/app/ai/<provider>`. On a machine without an OS keychain, the key is stored per workspace (`secrets.age`), and the key field needs an open workspace.
+6. **"Include response body".** It is off on every question and is not remembered, even though the mockup shows it ticked.
+7. **MCP server (M12B).** It has no switch to open it to the network. A send is refused when neither the app nor the bridge is running.
+8. **Real demo.** Trying M12A against a real provider (Anthropic key or local Ollama) is a manual check.
+- Decided by you (2026-12-16): provider settings follow the Claude Desktop third-party inference model.
+  - M12A covers: gateway (bearer/x-api-key, custom headers), Claude API, OpenAI-compatible, Ollama, model discovery, Test connection and the stream idle timeout.
+  - M12C-ai-cloud-providers covers: Bedrock, Vertex, Foundry and the credential helper.
+  - Not supported: Claude.ai subscription OAuth, because Anthropic's terms forbid it.

@@ -3,14 +3,14 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: executing
-active_phase: "M12"
-next_action: plan-phase
-next_phases: ["M12","M13"]
+status: planned
+active_phase: "M12A"
+next_action: execute-phase
+next_phases: ["M12A","M12B","M12C","M13"]
 progress:
-  total_phases: 26
+  total_phases: 28
   completed_phases: 24
-  percent: 92
+  percent: 86
 last_updated: "2026-12-16"
 ---
 
@@ -22,13 +22,13 @@ last_updated: "2026-12-16"
 
 See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/ROADMAP.md
 **Core value:** API client local-first, mở < 1s, collection git-friendly, cùng engine Rust cho GUI và CLI/CI.
-**Current focus:** M12-ai — trợ lý AI + MCP server; M11B shipped CONDITIONAL 2026-12-16. Chế độ `--all --auto` (user): chạy hết ROADMAP, không dừng hỏi; quyết không tự được → ba/reviewer → NEEDS-CONFIRM ở USER-REVIEW.md
+**Current focus:** M12A-ai-assistant (UC57) → M12B-mcp-server (UC61); M11B shipped CONDITIONAL 2026-12-16. Chế độ `--all --auto` (user): chạy hết ROADMAP, không dừng hỏi; quyết không tự được → ba/reviewer → NEEDS-CONFIRM ở USER-REVIEW.md
 
 ## Current Position
 
-Phase: M12-ai — M0…M11B shipped (M11B CONDITIONAL 2026-12-16, 7 NEEDS-CONFIRM); next: plan --auto M12
-Plan: (chưa có) — M12 plan --auto
-Status: M11B shipped → M12 plan
+Phase: M12A-ai-assistant — M0…M11B shipped; M12 tách M12A/M12B/M12C (discuss D-a auto + user D34 provider kiểu Claude Desktop)
+Plan: `phases/M12A-ai-assistant/M12A-01-PLAN.md` (19 task, 35 AC, D1–D44; plan-review 4 lens → 2 vòng sửa, auto-approved); width 3·4·3·2·3·1·1·1
+Status: M12A planned → go
 Last activity: 2026-12-16 — ship M11B (VERIFICATION CONDITIONAL, gate 40/40, 2 vòng converge)
 
 ## Accumulated Context
@@ -80,11 +80,12 @@ Last activity: 2026-12-16 — ship M11B (VERIFICATION CONDITIONAL, gate 40/40, 2
 - NEEDS-CONFIRM M4 AC-07 (07.j) import collection + env Postman thật của team · AC-09 (09.f) chạy snippet Python với server thật · AC-14 (14.g) phần nhìn dialog Import/Snippet light/dark — user, bản release (user chấp nhận đóng có điều kiện 2026-12-09)
 
 ## Log
+- 2026-12-16 M12A plan auto-approved: writer → plan-review 4 lens (NEEDS-FIX) → vòng 2 (NEEDS-FIX) → sửa; 19 task/35 AC; phase_gate plan exit 0
+- 2026-12-16 user: provider theo Claude Desktop 3P (gateway bearer/x-api-key + custom headers, anthropic, openai-compatible, ollama, model discovery, Test connection, idle timeout) ở M12A; Bedrock/Vertex/Foundry/credential helper → M12C-ai-cloud-providers; không OAuth subscription (ToS)
+- 2026-12-16 M12 plan --auto: 3 scout (ai, mcp-server, ui) + discuss (ba) → tách M12A-ai-assistant (~31 AC) → M12B-mcp-server (~27 AC); D67 thắng nút toolbar mockup; 8 NEEDS-CONFIRM
 - 2026-12-16 M11B (digest) SHIPPED CONDITIONAL `e6e333f6..315eb672`: plan auto (discuss D-a…h, 2 vòng plan-review) → go T0a/T0b/T1–T21 + TZ (re-red T1/T2/T4/T9/T10; build-dir chung → binary cũ, `cargo clean -p`) → ship 3 reviewer + 2 tester mutation → converge T22–T25; GATE 40/40; 31 PASS · 7 NC
 - 2026-12-16 ship M11A CONDITIONAL: 28 PASS + 3 NEEDS-CONFIRM [manual]; phase_gate verification CONDITIONAL; ROADMAP [x]
 - 2026-12-16 M11A go (digest): T0a/T0b/T1–T14 + T11b + TZ; red-first T2–T7 (T2/T4/T5 test sửa sau audit → block+unblock+re-red); D35 Nord, D36 runner, AC-15.c format_version không đổi; IPC arg camelCase; gate 37/37
-- 2026-12-15 M10 SHIPPED có điều kiện `c1c5700a..HEAD`: 27 PASS + 3 NEEDS-CONFIRM [manual] (AC-14.e, AC-26.d, AC-28.e); D51 literal pathspecs, D52 đọc git bỏ filter/diff/merge của config repo; bản đồ: docs/knowledge/modules/git.md, ui.md; P3 còn lại ghi ở M10-VERIFICATION.
-- 2026-11-15..16 M0 (digest): T1–T9 + converge T10–T19 (6108073..ce5f984 + converge); SHIPPED 14/14 AC, phase_gate DONE, bản đồ `docs/knowledge/` tạo mới; chi tiết ở M0-VERIFICATION.md
 
 ## Session Continuity
 Chế độ (user, 2026-12-13/14): chạy `--all --auto` tới hết ROADMAP, không dừng hỏi; điểm không tự quyết → subagent ba/reviewer; vẫn không được → `USER-REVIEW.md` rồi chạy tiếp. Song song tối đa.

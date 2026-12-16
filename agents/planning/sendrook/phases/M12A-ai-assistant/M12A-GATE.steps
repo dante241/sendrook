@@ -1,0 +1,157 @@
+M12A acceptance + quality gate, run with:
+  python3 ~/.omp/skills/feature/scripts/gate_run.py agents/planning/sendrook/phases/M12A-ai-assistant/M12A-GATE.steps
+One check per step; every step runs whatever the others did. M12A_BASE = HEAD when the plan was written
+(e72f5accab967f677369f8bc761843ca8aafd24b; update it in every step below if the branch is rebased before T1).
+
+=== accept-engine
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m12a::
+
+=== accept-app
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-app --features acceptance --test acceptance_m5a --no-fail-fast m12a::
+
+=== accept-app-ai-ipc
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-app --test run_ipc --no-fail-fast ai_ipc::
+
+=== accept-model-ai
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-model --all-features --lib --no-fail-fast ai::
+
+=== accept-script-check
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-script --lib --no-fail-fast check::
+
+=== accept-engine-lib-ai
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-engine --lib --no-fail-fast ai::
+
+=== accept-engine-runner-ai
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-engine --features fixture --test runner --no-fail-fast ai_
+
+=== accept-i18n-codes
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-engine --test i18n_codes --no-fail-fast
+
+=== accept-layering
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-engine --test layering --no-fail-fast
+
+=== regress-m3b
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-engine --features acceptance --test acceptance_m3b --no-fail-fast && cargo test -p sendrook-app --features acceptance --test acceptance_m3b --no-fail-fast
+
+=== regress-m5c
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m5c::
+
+=== regress-m4r-shell
+pnpm -C app/ui test:acceptance tests/acceptance/m4r/shell.test.ts
+
+=== regress-m4r-settings
+pnpm -C app/ui test:acceptance tests/acceptance/m4r/settings.test.ts
+
+=== app-menu
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-app --test menu --no-fail-fast
+
+=== accept-ui
+pnpm -C app/ui test:acceptance tests/acceptance/m12a
+
+=== ipc-commands-thin
+long=$(awk 'FNR == 1 { inside = 0 } /^pub (async )?fn / { inside = 1; start = FNR; name = $0 } inside && /^}/ { if (FNR - start + 1 > 20) print FILENAME ": " name " (" FNR - start + 1 " lines)"; inside = 0 }' app/src-tauri/src/commands/ai.rs)
+echo "commands over 20 lines: ${long:-none}"
+test -z "$long"
+
+=== ai-commands-registered
+n=$(rg -c '"ai_(prepare|send|cancel|key_state|open_request|models|test_connection)"' app/src-tauri/build.rs)
+echo "ai commands in build.rs: $n (want 7)"
+test "$n" -eq 7
+
+=== fmt
+cargo fmt --all --check
+
+=== clippy
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo clippy --workspace --all-targets --all-features -- -D warnings
+
+=== test-workspace
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+rm -rf target/debug/build/sendrook-* target/build-dir/debug/build/sendrook-*
+cargo test --workspace --all-features --no-fail-fast --exclude sendrook-i18n
+
+=== test-i18n
+unset CARGO_BUILD_BUILD_DIR
+export CARGO_TARGET_DIR="$PWD/target"
+touch crates/i18n/build.rs
+cargo test -p sendrook-i18n --no-fail-fast
+
+=== ftl-no-em-dash
+! rg -n '—' locales/en locales/vi
+
+=== deny
+cargo deny check licenses bans sources
+
+=== ui-check
+pnpm -C app/ui check
+
+=== ui-test
+pnpm -C app/ui test
+
+=== ui-acceptance
+pnpm -C app/ui test:acceptance
+
+=== fidelity
+python3 tools/fidelity/compare.py --evidence agents/planning/sendrook/phases/M12A-ai-assistant/evidence/fidelity --screens assistant,main,main-dark,settings,palette,auth-types,extensions,git,loadtest,apidesign,welcome
+
+=== responsive
+node tools/fidelity/responsive.js --check --evidence agents/planning/sendrook/phases/M12A-ai-assistant/evidence/responsive
+
+=== responsive-assistant-screens
+n=$(rg -c '^\| (assistant|assistant-off|settings-assistant)(-vi)? \| [0-9]+×[0-9]+ \| 0 \|' agents/planning/sendrook/phases/M12A-ai-assistant/evidence/responsive/REPORT.md)
+echo "rows with 0 findings: $n (want 18: 6 screens x 3 sizes)"
+test "$n" -eq 18
+
+=== assistant-pairs
+python3 -c 'import json; p = {x["id"]: x for x in json.load(open("tools/fidelity/screens.json"))}; want = ["assistant composer", "assistant conversation", "assistant header", "assistant preview"]; ok = True
+for i in ("assistant-light", "assistant-dark"):
+    x = p[i]; r = sorted(g["name"] for g in x["regions"]); e = x.get("exempt", []); m = x.get("masks", [])
+    print(i, r, len(e), "exempt", sorted({k.get("phase") for k in m}))
+    ok &= r == want and not e and all(k.get("phase") in ("native", "M12B") and k.get("reason") for k in m)
+assert ok, "four panel regions, no exempt, masks only native/M12B with a reason"'
+
+=== settings-assistant-row-mask
+python3 -c 'import json; p = {x["id"]: x for x in json.load(open("tools/fidelity/screens.json"))}; ok = True
+for i in ("settings-light", "settings-dark"):
+    m = [k for k in p[i].get("masks", []) if k.get("phase") == "D39"]
+    print(i, len(m), "D39 masks", [k.get("reason") for k in m])
+    ok &= len(m) == 1 and m[0].get("reason") == "Assistant section has no mockup, D39" and not p[i].get("exempt")
+assert ok, "exactly one D39 mask (Assistant sidebar row) per settings pair, no exempt"'
+
+=== d67-masks
+python3 -c 'import json; s = json.load(open("tools/fidelity/screens.json")); n = sum(1 for x in s for k in x.get("masks", []) if k.get("phase") == "D67" and k.get("reason", "").startswith("D67: no window action buttons")); print("D67 masks:", n, "(want 25)"); assert n == 25'
+
+=== no-m12-phase-masks
+! rg -q '"phase": "M12"' tools/fidelity/screens.json
+
+=== no-new-crates
+new=$(git diff --name-only --diff-filter=A e72f5accab967f677369f8bc761843ca8aafd24b -- ':(glob)crates/*/Cargo.toml' ':(glob)app/*/Cargo.toml')
+echo "new crate manifests: ${new:-none}"
+test -z "$new"
+
+=== lock-unchanged
+git diff --quiet e72f5accab967f677369f8bc761843ca8aafd24b -- Cargo.lock
+
+=== no-sdk-deps
+! cargo tree --workspace -e normal --prefix none | rg -q '^(reqwest|async-openai|anthropic-sdk) '
+
+=== npm-unchanged
+git diff --quiet e72f5accab967f677369f8bc761843ca8aafd24b -- app/ui/package.json app/ui/pnpm-lock.yaml
+
+=== no-new-test-binaries
+test -z "$(git diff --name-only --diff-filter=A e72f5accab967f677369f8bc761843ca8aafd24b -- ':(glob)crates/*/tests/*.rs' ':(glob)crates/*/tests/*/main.rs' ':(glob)app/src-tauri/tests/*.rs' ':(glob)app/src-tauri/tests/*/main.rs')"
+
+=== no-test-targets
+! git diff -U0 e72f5accab967f677369f8bc761843ca8aafd24b -- ':(glob)**/Cargo.toml' | rg -q '^\+\[\[test\]'

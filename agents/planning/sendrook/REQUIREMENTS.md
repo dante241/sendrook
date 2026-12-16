@@ -18,6 +18,8 @@
 
 **M11A/M11B** (tách M11 2026-12-15, auto): `phases/M11-extensibility/research/{scout-wasm,scout-ui,scout-integration}.md`; artboard `docs/design/sendrook-ui/screens/Extensions.png` (+ hộp Theme ở `Settings.png`), mask `phase: "M11"` của cặp `auth-types-light` (`tools/fidelity/screens.json`) thuộc M11B.
 
+**M12A/M12B** (tách M12 2026-12-16, auto): `phases/M12-ai/research/{scout-ai,scout-mcp-server,scout-ui,discuss}.md`; artboard `docs/design/sendrook-ui/screens/Assistant.png`, `AssistantDark.png` (+ `source/Assistant.dc.html`); M12A làm UC57 + khung panel/Settings › Assistant, M12B làm UC61 (thẻ MCP trong panel + Settings, vùng che `phase: "M12B"` của cặp `assistant-light/-dark`). **M12C** (user 2026-12-16): phần provider cloud của UC57 — Bedrock, Vertex AI, Azure AI Foundry, credential helper — theo https://claude.com/docs/third-party/claude-desktop/configuration; M12A làm gateway/anthropic/openai/ollama (M12A-CONTEXT D34).
+
 **M7A/M7B** (tách M7 2026-12-13, auto): `phases/M7-protocols/research/{scout-engine,scout-ui,scout-libs,discuss}.md`; artboard `docs/design/sendrook-ui/screens/{GraphQL,GraphQLDark,Realtime,RealtimeDark}.png` (M7A), `{Grpc,McpClient}.png` (M7B).
 
 ## v1 (làm ngay)
@@ -124,11 +126,11 @@
 | UC54 | **Thiết kế OpenAPI**: editor OpenAPI 3.x có lint (quy tắc kiểu Spectral), xem trước tài liệu, sinh collection từ spec và đồng bộ khi spec đổi | M9A |
 | UC55 | **Giao thức thêm**: MQTT (pub/sub, QoS, retained), Socket.IO (emit/on, namespace), SOAP/WSDL (nạp WSDL, sinh envelope) | M8A (Socket.IO), M8B (MQTT, SOAP/WSDL) |
 | UC56 | **Plugin WASM**: plugin auth/template-function/importer/theme chạy trong sandbox WASM (wasmtime), quyền khai báo trước (mạng/biến), cài từ file hoặc thư mục | M11B |
-| UC57 | **Trợ lý AI**: sinh request/test/assertion từ mô tả hoặc từ response, giải thích lỗi; dùng API key của user (OpenAI/Anthropic/…) hoặc model local (Ollama); tắt mặc định, chỉ gửi dữ liệu khi user bấm, hiện trước nội dung sẽ gửi | M12 |
+| UC57 | **Trợ lý AI**: sinh request/test/assertion từ mô tả hoặc từ response, giải thích lỗi; dùng API key của user (OpenAI/Anthropic/…) hoặc model local (Ollama); tắt mặc định, chỉ gửi dữ liệu khi user bấm, hiện trước nội dung sẽ gửi | M12A (gateway/Anthropic/OpenAI-compatible/Ollama); M12C (Bedrock, Vertex AI, Azure AI Foundry, credential helper) |
 | UC58 | **Nhiều cửa sổ**: mở workspace/request ở cửa sổ riêng, kéo tab ra cửa sổ mới | M2 |
 | UC59 | **Trạng thái git trên sidebar**: đánh dấu request/folder mới, đã sửa, chưa commit, xung đột | M10 |
 | UC60 | **Theme tuỳ biến**: file theme (màu, font) cài/chia sẻ được; theme qua plugin (UC56) | M11A (file theme) · M11B (theme qua plugin) |
-| UC61 | **MCP server**: Sendrook chạy như MCP server cục bộ cho AI assistant (liệt kê collection, đọc request, gửi request trong workspace đã trust), chỉ lắng nghe local, xin phép trước khi gửi | M12 |
+| UC61 | **MCP server**: Sendrook chạy như MCP server cục bộ cho AI assistant (liệt kê collection, đọc request, gửi request trong workspace đã trust), chỉ lắng nghe local, xin phép trước khi gửi | M12B |
 | UC62 | **Report HTML + GitHub Action**: runner/CLI xuất report HTML tự chứa; GitHub Action chính thức chạy `sendrook run` và đăng kết quả | M6A |
 | UC63 | **Chạy theo lịch (monitor local)**: lên lịch chạy collection định kỳ khi app mở (hoặc qua `sendrook run` + cron), thông báo khi fail, lưu lịch sử chạy | M6B |
 | UC64 | **Template request / snippet**: lưu request mẫu và đoạn body/header tái sử dụng, chèn nhanh khi tạo request | M11A |
