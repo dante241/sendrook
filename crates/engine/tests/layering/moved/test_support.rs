@@ -1,0 +1,312 @@
+//! The test fixtures leave the engine for sendrook-test-support.
+
+use std::collections::BTreeSet;
+
+use super::super::{allowed, cargo_metadata, package};
+use super::common::{code, read, repo_root, rust_files};
+
+/// Workspace crates with a direct normal (non-dev, non-build) dependency on `dep`.
+fn normal_users<'a>(meta: &'a serde_json::Value, dep: &str) -> BTreeSet<&'a str> {
+    meta["packages"]
+        .as_array()
+        .expect("packages array")
+        .iter()
+        .filter(|p| {
+            p["dependencies"]
+                .as_array()
+                .expect("dependencies array")
+                .iter()
+                .any(|d| d["name"] == dep && d["kind"].is_null())
+        })
+        .map(|p| p["name"].as_str().expect("package name"))
+        .collect()
+}
+
+/// The manifest inherits its package metadata from the workspace.
+#[test]
+fn moved_test_support_manifest_inherits_the_workspace_package_fields() {
+    let manifest = read("crates/test-support/Cargo.toml");
+    for field in [
+        "version",
+        "edition",
+        "rust-version",
+        "license",
+        "repository",
+    ] {
+        let line = format!("{field}.workspace = true");
+        assert!(
+            manifest.lines().any(|l| l.trim() == line),
+            "crates/test-support/Cargo.toml must set `{line}`"
+        );
+    }
+}
+
+/// The plugin fixtures `include_str!` the `.wat` files of `crates/plugin/tests/fixtures`
+/// by paths that resolve from the module's new home in `crates/test-support/src`.
+#[test]
+fn moved_test_support_plugin_fixture_paths_resolve_from_the_new_crate() {
+    let dir = repo_root().join("crates/test-support/src");
+    let source = read("crates/test-support/src/plugins.rs");
+    let paths: Vec<&str> = source
+        .split("include_str!(\"")
+        .skip(1)
+        .filter_map(|rest| rest.split('"').next())
+        .collect();
+    assert!(
+        paths.iter().any(|p| p.contains("plugin/tests/fixtures/")),
+        "plugins.rs must include the crates/plugin/tests/fixtures .wat files"
+    );
+    let missing: Vec<&&str> = paths.iter().filter(|p| !dir.join(p).is_file()).collect();
+    assert!(
+        missing.is_empty(),
+        "include_str! paths not found from crates/test-support/src: {missing:?}"
+    );
+}
+
+/// `ARCHITECTURE.md` lists the crate in the `dev` layer, allowed {model, soap}.
+#[test]
+fn moved_test_support_is_a_dev_row_of_the_architecture_table() {
+    let doc = read("ARCHITECTURE.md");
+    let row = doc
+        .lines()
+        .find(|l| {
+            l.split('|')
+                .nth(1)
+                .is_some_and(|c| c.trim().trim_matches('`') == "sendrook-test-support")
+        })
+        .expect("ARCHITECTURE.md crate table has a sendrook-test-support row");
+    let cells: Vec<&str> = row.split('|').map(str::trim).collect();
+    assert_eq!(
+        cells.get(2),
+        Some(&"dev"),
+        "layer of sendrook-test-support: {row}"
+    );
+    let deps: BTreeSet<&str> = cells
+        .get(3)
+        .expect("dependency column")
+        .split(", ")
+        .map(|d| d.trim_matches('`'))
+        .collect();
+    assert_eq!(
+        deps,
+        BTreeSet::from(["sendrook-model", "sendrook-soap"]),
+        "allowed dependencies of sendrook-test-support: {row}"
+    );
+}
+
+/// The fixture-only crates leave the engine's normal dependencies; `wat` is a
+/// normal dependency of the test-support crate alone.
+#[test]
+fn moved_test_support_takes_the_fixture_only_dependencies() {
+    let meta = cargo_metadata(true);
+    for dep in ["rcgen", "wat", "tokio-rustls"] {
+        assert!(
+            !normal_users(&meta, dep).contains("sendrook-engine"),
+            "sendrook-engine still has a normal dependency on {dep}"
+        );
+    }
+    assert_eq!(
+        normal_users(&meta, "wat"),
+        BTreeSet::from(["sendrook-test-support"]),
+        "crates with a normal `wat` dependency"
+    );
+}
+
+/// The test fixtures live in `sendrook-test-support`: the engine keeps no
+/// `fixture` module, no `fixture` feature, and no crate depends on the
+/// test-support crate outside its dev-dependencies.
+#[test]
+fn moved_test_support_engine_has_no_fixture() {
+    let src = repo_root().join("crates/engine/src");
+    for left in ["fixture", "fixture.rs"] {
+        assert!(
+            !src.join(left).exists(),
+            "crates/engine/src/{left} must move to crates/test-support/src"
+        );
+    }
+
+    let meta = cargo_metadata(true);
+    let features = package(&meta, "sendrook-engine")["features"]
+        .as_object()
+        .expect("features object");
+    assert!(
+        !features.contains_key("fixture"),
+        "sendrook-engine still declares the `fixture` feature"
+    );
+    assert!(
+        features.contains_key("acceptance"),
+        "sendrook-engine keeps the `acceptance` feature that gates the acceptance suites"
+    );
+
+    let normal_users: BTreeSet<&str> = meta["packages"]
+        .as_array()
+        .expect("packages array")
+        .iter()
+        .filter(|p| {
+            p["dependencies"]
+                .as_array()
+                .expect("dependencies array")
+                .iter()
+                .any(|d| d["name"] == "sendrook-test-support" && d["kind"].is_null())
+        })
+        .map(|p| p["name"].as_str().expect("package name"))
+        .collect();
+    assert!(
+        normal_users.is_empty(),
+        "sendrook-test-support must be a dev-dependency only, normal users: {normal_users:?}"
+    );
+}
+
+/// `sendrook-test-support` is an unpublished workspace crate that depends on
+/// the model and the soap crate (with its `fixture` feature) and nothing else
+/// inside the workspace.
+#[test]
+fn moved_test_support_crate_contract() {
+    let meta = cargo_metadata(true);
+    let pkg = package(&meta, "sendrook-test-support");
+    assert_eq!(
+        pkg["publish"],
+        serde_json::json!([]),
+        "sendrook-test-support must set publish = false"
+    );
+
+    let deps = pkg["dependencies"].as_array().expect("dependencies array");
+    let internal: BTreeSet<&str> = deps
+        .iter()
+        .filter(|d| d["kind"].is_null())
+        .filter_map(|d| d["name"].as_str())
+        .filter(|n| n.starts_with("sendrook-"))
+        .collect();
+    assert_eq!(
+        internal,
+        BTreeSet::from(["sendrook-model", "sendrook-soap"]),
+        "sendrook-test-support internal normal dependencies"
+    );
+    let soap = deps
+        .iter()
+        .find(|d| d["name"] == "sendrook-soap" && d["kind"].is_null())
+        .expect("sendrook-soap dependency");
+    assert!(
+        soap["features"]
+            .as_array()
+            .expect("features array")
+            .iter()
+            .any(|f| f == "fixture"),
+        "sendrook-test-support needs sendrook-soap with the `fixture` feature"
+    );
+
+    assert_eq!(
+        allowed().get("sendrook-test-support"),
+        Some(&BTreeSet::from(["sendrook-model", "sendrook-soap"])),
+        "allowed()[\"sendrook-test-support\"]"
+    );
+
+    let manifest =
+        std::fs::read_to_string(repo_root().join("Cargo.toml")).expect("workspace Cargo.toml");
+    assert!(
+        manifest.contains(
+            r#"sendrook-test-support = { path = "crates/test-support", version = "0.1.0" }"#
+        ),
+        "[workspace.dependencies] must declare sendrook-test-support"
+    );
+}
+
+/// The fixture servers that need hyper's `server` feature and `rumqttc` are
+/// dependencies of the test-support crate.
+#[test]
+fn moved_test_support_owns_the_fixture_server_dependencies() {
+    let meta = cargo_metadata(true);
+    let deps = package(&meta, "sendrook-test-support")["dependencies"]
+        .as_array()
+        .expect("dependencies array");
+    let normal = |name: &str| {
+        deps.iter()
+            .find(|d| d["name"] == name && d["kind"].is_null())
+    };
+    assert!(
+        normal("rumqttc").is_some(),
+        "sendrook-test-support depends on rumqttc"
+    );
+    let hyper = normal("hyper").expect("sendrook-test-support depends on hyper");
+    assert!(
+        hyper["features"]
+            .as_array()
+            .expect("features array")
+            .iter()
+            .any(|f| f == "server"),
+        "sendrook-test-support enables hyper's `server` feature"
+    );
+}
+
+/// Some `pub use …;` statement in `source` names `item`.
+fn reexports(source: &str, item: &str) -> bool {
+    let item = regex::Regex::new(&format!(r"\b{item}\b")).expect("item regex");
+    regex::Regex::new(r"\bpub\s+use\s+[^;]*;")
+        .expect("pub use regex")
+        .find_iter(source)
+        .any(|m| item.is_match(m.as_str()))
+}
+
+/// The fixture modules keep their names under the new crate root, `plugin_wasm`
+/// stays reachable at the root, and `closed_port`/`EchoServer` stay under `ai`.
+#[test]
+fn moved_test_support_keeps_module_and_item_paths() {
+    let src = repo_root().join("crates/test-support/src");
+    let lib_path = src.join("lib.rs");
+    assert!(
+        lib_path.is_file(),
+        "crates/test-support/src/lib.rs must exist"
+    );
+    let lib = code(&std::fs::read_to_string(&lib_path).expect("read lib.rs"));
+
+    for m in [
+        "ai",
+        "trace",
+        "sio",
+        "graphql_ws",
+        "mqtt",
+        "soap",
+        "plugins",
+    ] {
+        assert!(
+            src.join(format!("{m}.rs")).is_file() || src.join(m).join("mod.rs").is_file(),
+            "sendrook_test_support::{m} needs src/{m}.rs or src/{m}/mod.rs"
+        );
+        let decl = regex::Regex::new(&format!(r"\bpub\s+mod\s+{m}\s*[;{{]")).expect("mod regex");
+        assert!(
+            decl.is_match(&lib),
+            "crates/test-support/src/lib.rs must declare `pub mod {m}`"
+        );
+    }
+
+    let root_fn = regex::Regex::new(r"\bpub\s+(?:const\s+)?(?:async\s+)?fn\s+plugin_wasm\b")
+        .expect("fn regex");
+    assert!(
+        reexports(&lib, "plugin_wasm") || root_fn.is_match(&lib),
+        "sendrook_test_support::plugin_wasm must be reachable at the crate root"
+    );
+
+    let mut ai_files = Vec::new();
+    if src.join("ai.rs").is_file() {
+        ai_files.push(src.join("ai.rs"));
+    }
+    rust_files(&src.join("ai"), &mut ai_files);
+    let ai: Vec<String> = ai_files
+        .iter()
+        .map(|p| code(&std::fs::read_to_string(p).expect("read ai module file")))
+        .collect();
+    let closed_port = regex::Regex::new(r"\bpub\s+(?:const\s+)?(?:async\s+)?fn\s+closed_port\b")
+        .expect("fn regex");
+    assert!(
+        ai.iter()
+            .any(|s| closed_port.is_match(s) || reexports(s, "closed_port")),
+        "sendrook_test_support::ai::closed_port must be public under the ai module"
+    );
+    let echo_server =
+        regex::Regex::new(r"\bpub\s+(?:struct|enum|type)\s+EchoServer\b").expect("type regex");
+    assert!(
+        ai.iter()
+            .any(|s| echo_server.is_match(s) || reexports(s, "EchoServer")),
+        "sendrook_test_support::ai::EchoServer must be public under the ai module"
+    );
+}
