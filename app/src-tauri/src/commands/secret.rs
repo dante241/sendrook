@@ -2,7 +2,7 @@ use sendrook_model::{ErrorInfo, Id, RequestDraft, SecretScope, TemplateField};
 use tauri::{Runtime, WebviewWindow};
 
 use crate::error_info;
-use crate::windows::engine;
+use crate::windows::{engine, workspace_engine};
 
 #[tauri::command]
 #[specta::specta]
@@ -12,7 +12,7 @@ pub async fn secret_set<R: Runtime>(
     key: String,
     value: String,
 ) -> Result<(), ErrorInfo> {
-    engine(&window)?
+    workspace_engine(&window)?
         .secret_set(scope, key, value)
         .await
         .map_err(error_info)

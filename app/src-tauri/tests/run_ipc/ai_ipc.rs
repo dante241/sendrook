@@ -6,8 +6,10 @@
 //! |---|---|
 //! | AC-21.c | `ac21_c_stream_reaches_only_the_calling_window` |
 //! | AC-21.d | `ac21_d_cancel_ends_the_stream_and_a_second_send_is_busy` |
+//! | AC-21.d | `ac21_d_a_finished_send_frees_the_window_for_the_next` |
 //! | AC-21.e | `ac21_e_unknown_preview_is_a_coded_ipc_error` |
 //! | AC-21.f | `ac21_f_closing_the_calling_window_cancels_and_frees_its_slot` |
+//! | AC-27.d, AC-35.b, AC-35.d | `ac35_b_settings_window_works_on_the_main_workspace` |
 //!
 //! AC-21.a/b (registration, capabilities) are covered elsewhere. AC-21.f: P exposes no
 //! connection state, so "the stream is cancelled" is shown by the pending `ai_send` of
@@ -23,8 +25,8 @@ use std::time::{Duration, Instant};
 
 use sendrook_engine::fixture::ai::{FakeFormat, FakeProvider, FakeScript, Stall};
 use serde_json::{Value, json};
-use tauri::App;
 use tauri::test::MockRuntime;
+use tauri::{App, Manager};
 
 use crate::support::{Window, WsDir, build_mock_app, create_workspace, err, invoke, ok, record};
 
@@ -153,6 +155,38 @@ fn fx(stall: Stall) -> Fx {
     }
 }
 
+/// The Settings window is bound to the engine without a workspace; its key state,
+/// `secret_set`, model list and connection test act on the workspace in `main` (P on
+/// the Ollama wire). No key is written: the OS keychain behind the app is the user's.
+#[test]
+fn ac35_b_settings_window_works_on_the_main_workspace() {
+    let fx = fx(Stall::None);
+    ok(
+        &fx.main,
+        "window_open_settings",
+        json!({ "section": "assistant" }),
+    );
+    let settings = fx.app.get_webview_window("settings").unwrap();
+    let ollama = json!({ "provider": "ollama" });
+
+    assert_eq!(ok(&settings, "ai_key_state", ollama.clone()), false);
+    // Reaching the workspace check of the key proves a session; nothing is stored.
+    let scope = json!({ "type": "globals" });
+    let refused = err(
+        &settings,
+        "secret_set",
+        json!({ "scope": scope, "key": "absent", "value": "x" }),
+    );
+    assert_eq!(refused["code"], "secret.not_secret", "{refused}");
+
+    let models = ok(&settings, "ai_models", ollama.clone());
+    assert_eq!(models["discovered"], json!(["m-a", "m-b"]), "{models}");
+    assert_eq!(models["warnings"], json!([]), "{models}");
+    let connection = ok(&settings, "ai_test_connection", ollama);
+    assert_eq!(connection, json!({ "model": "m-1", "status": 200 }));
+    assert_eq!(fx.p.requests().len(), 2, "{:?}", fx.p.requests());
+}
+
 #[test]
 fn ac21_c_stream_reaches_only_the_calling_window() {
     let fx = fx(Stall::None);
@@ -192,6 +226,18 @@ fn ac21_d_cancel_ends_the_stream_and_a_second_send_is_busy() {
     let ends = endings(&sink);
     assert_eq!(ends.len(), 1, "{:?}", all(&sink));
     assert_eq!(ends[0]["type"], "cancelled", "{:?}", all(&sink));
+}
+
+#[test]
+fn ac21_d_a_finished_send_frees_the_window_for_the_next() {
+    let fx = fx(Stall::None);
+    let (first, second) = (prepare(&fx.main), prepare(&fx.main));
+    for (preview, stream) in [(first, "s1"), (second, "s2")] {
+        let sink = on_window(&fx.main, &format!("ai://{stream}"));
+        let sent = invoke(&fx.main, "ai_send", send_args(&preview, stream));
+        assert_eq!(sent, Ok(Value::Null), "{stream}");
+        typed(&sink, "done");
+    }
 }
 
 #[test]

@@ -1228,6 +1228,19 @@ pub(crate) fn engine<R: Runtime>(window: &WebviewWindow<R>) -> Result<Arc<Engine
     Ok(window.state::<AppState>().binding(window.label())?.0)
 }
 
+/// The engine whose workspace the calling window acts on: for the Settings window, which
+/// is bound to the engine without a workspace, the engine of the main window used last
+/// (see `AppState::main_engine`); for any other window, its own.
+pub(crate) fn workspace_engine<R: Runtime>(
+    window: &WebviewWindow<R>,
+) -> Result<Arc<Engine>, ErrorInfo> {
+    let state = window.state::<AppState>();
+    match window.label() {
+        SETTINGS => state.main_engine(SETTINGS),
+        label => Ok(state.binding(label)?.0),
+    }
+}
+
 /// The engine of the calling window and its key in `local.yaml`.
 pub(crate) fn engine_and_key<R: Runtime>(
     window: &WebviewWindow<R>,

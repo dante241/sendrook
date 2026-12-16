@@ -12,7 +12,7 @@ use sendrook_model::{
 };
 use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
 
-use crate::windows::{emit_to, engine};
+use crate::windows::{emit_to, engine, workspace_engine};
 use crate::{AppState, check_tab, error_info};
 
 /// Capacity of the event channel of one stream.
@@ -124,7 +124,7 @@ pub async fn ai_key_state<R: Runtime>(
     window: WebviewWindow<R>,
     provider: AiProvider,
 ) -> Result<bool, ErrorInfo> {
-    engine(&window)?
+    workspace_engine(&window)?
         .ai_key_state(provider)
         .await
         .map_err(error_info)
@@ -151,7 +151,7 @@ pub async fn ai_models<R: Runtime>(
     window: WebviewWindow<R>,
     provider: AiProvider,
 ) -> Result<AiModels, ErrorInfo> {
-    engine(&window)?
+    workspace_engine(&window)?
         .ai_models(provider)
         .await
         .map_err(error_info)
@@ -164,7 +164,7 @@ pub async fn ai_test_connection<R: Runtime>(
     window: WebviewWindow<R>,
     provider: AiProvider,
 ) -> Result<AiConnection, ErrorInfo> {
-    engine(&window)?
+    workspace_engine(&window)?
         .ai_test_connection(provider)
         .await
         .map_err(error_info)
