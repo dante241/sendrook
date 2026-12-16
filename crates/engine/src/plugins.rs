@@ -64,6 +64,9 @@ pub(crate) struct PluginRegistry {
     changed: RwLock<BTreeSet<String>>,
     /// The wasmtime engine; created by the first plugin call, never at start.
     pub(crate) runtime: OnceLock<sendrook_plugin::Runtime>,
+    /// Held by every change of the installed plugins (catalog rescan, install,
+    /// approval, removal), so a rescan never writes back rows read before one.
+    pub(crate) ops: tokio::sync::Mutex<()>,
 }
 
 impl PluginRegistry {
@@ -81,19 +84,34 @@ impl PluginRegistry {
             .collect()
     }
 
-    /// The `sha256` and module bytes of plugin `id`.
+    /// The `sha256` and module bytes of plugin `id`, read from the store and hashed
+    /// again: files that no longer match the approved sha make the plugin `new` with
+    /// no grants (until the next rescan saves it) and fail with `plugin.disabled`.
     pub(crate) fn wasm(&self, id: &str) -> Result<(String, Arc<[u8]>), EngineError> {
-        let entry = self
-            .installed(id)
-            .ok_or_else(|| EngineError::PluginNotInstalled {
+        let not_installed = || EngineError::PluginNotInstalled {
+            plugin: id.to_owned(),
+        };
+        let entry = self.installed(id).ok_or_else(not_installed)?;
+        let json = fs::read(entry.dir.join(PLUGIN_MANIFEST_FILE)).map_err(|_| not_installed())?;
+        let bytes = fs::read(entry.dir.join(PLUGIN_MODULE_FILE)).map_err(|_| not_installed())?;
+        if sha256(&json, &bytes) != entry.installed.sha256 {
+            self.mark_changed(id);
+            return Err(EngineError::PluginDisabled {
                 plugin: id.to_owned(),
-            })?;
-        let bytes = std::fs::read(entry.dir.join(PLUGIN_MODULE_FILE)).map_err(|_| {
-            EngineError::PluginNotInstalled {
-                plugin: id.to_owned(),
-            }
-        })?;
+            });
+        }
         Ok((entry.installed.sha256, bytes.into()))
+    }
+
+    /// Plugin `id` as the rescan leaves a row whose files changed: `new`, no grants.
+    fn mark_changed(&self, id: &str) {
+        let mut entries = self.entries.write().unwrap_or_else(PoisonError::into_inner);
+        if let Some(e) = entries.iter_mut().find(|e| e.installed.id == id) {
+            e.installed.status = PluginStatus::New;
+            e.installed.grants = PluginGrants::default();
+        }
+        drop(entries);
+        self.changed_ids_mut().insert(id.to_owned());
     }
 
     fn read(&self) -> std::sync::RwLockReadGuard<'_, Vec<InstalledEntry>> {
@@ -229,18 +247,30 @@ fn save_settings(path: &Path, user: &UserSettings) -> Result<(), EngineError> {
     Ok(sendrook_workspace::write_atomic(path, &bytes)?)
 }
 
-/// Ids (`plugin:<id>:<slug of the name>`) and contents of the themes of `manifest`.
+/// Ids (`plugin:<id>:<slug of the name>`, a slug already used in the manifest gets
+/// `-2`, `-3`, …) and contents of the themes of `manifest`.
 pub(crate) fn plugin_themes(manifest: &PluginManifest) -> Vec<(String, &Value)> {
-    (manifest.provides.themes.iter())
-        .map(|theme| {
-            let name = theme
-                .get("name")
-                .and_then(Value::as_str)
-                .unwrap_or_default();
-            let slug = sendrook_workspace::slugify(name);
-            (format!("plugin:{}:{slug}", manifest.id), theme)
-        })
-        .collect()
+    let mut out: Vec<(String, &Value)> = Vec::new();
+    for theme in &manifest.provides.themes {
+        let name = theme
+            .get("name")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        let base = format!(
+            "plugin:{}:{}",
+            manifest.id,
+            sendrook_workspace::slugify(name)
+        );
+        let mut id = base.clone();
+        for n in 2.. {
+            if !out.iter().any(|(used, _)| *used == id) {
+                break;
+            }
+            id = format!("{base}-{n}");
+        }
+        out.push((id, theme));
+    }
+    out
 }
 
 /// Registers the themes of `entry` (checked at install).

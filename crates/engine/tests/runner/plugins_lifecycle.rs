@@ -9,6 +9,8 @@
 //! | AC-09.c | `ac09_c_disable_keeps_grants_and_enable_restores` |
 //! | AC-09.d | `ac09_d_set_grants_keeps_the_status` |
 //! | AC-09.e | `ac09_e_enable_needs_approval_and_unknown_ids_fail` |
+//! | D4      | `d4_dont_enable_disables_with_no_grants` |
+//! | AC-30.b | `ac30_b_settings_set_keeps_the_plugin_rows` |
 //! | AC-10.a | `ac10_a_remove_moves_the_folder_to_the_trash` |
 //! | AC-10.b | `ac10_b_remove_theme_plugin_in_use_resets_color_theme` |
 //! | AC-10.c | `ac10_c_remove_unknown_id_fails` |
@@ -241,6 +243,71 @@ async fn ac09_e_enable_needs_approval_and_unknown_ids_fail() {
     assert_eq!(err(e), unknown);
     let e = m.engine.plugin_set_grants("zz", ALL).await.unwrap_err();
     assert_eq!(err(e), unknown);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn d4_dont_enable_disables_with_no_grants() {
+    let m = M::new();
+    install_new(&m, "auth_http", "auth_http", HTTP_VARS).await;
+    m.engine
+        .plugin_set_grants("auth-http", NET_SECRETS)
+        .await
+        .unwrap();
+
+    let info = m
+        .engine
+        .plugin_set_enabled("auth-http", false)
+        .await
+        .unwrap();
+    // D4 (Don't Enable): a `new` plugin becomes `disabled` with no grants.
+    assert_eq!(info.installed.status, PluginStatus::Disabled);
+    assert_eq!(info.installed.grants, PluginGrants::default());
+    let expected = (PluginStatus::Disabled, PluginGrants::default());
+    assert_eq!(state(&m.engine, "auth-http").await, expected);
+
+    // Enabling it afterwards runs it with no permissions.
+    let info = m
+        .engine
+        .plugin_set_enabled("auth-http", true)
+        .await
+        .unwrap();
+    assert_eq!(info.installed.status, PluginStatus::Enabled);
+    assert_eq!(info.installed.grants, PluginGrants::default());
+    let expected = (PluginStatus::Enabled, PluginGrants::default());
+    assert_eq!(state(&m.engine, "auth-http").await, expected);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn ac30_b_settings_set_keeps_the_plugin_rows() {
+    let m = M::new();
+    install_new(&m, "auth_http", "auth_http", HTTP_VARS).await;
+    let snap = m.engine.user_settings_snapshot();
+    let mut settings = snap.settings;
+    settings.plugins[0].status = PluginStatus::Enabled;
+    settings.plugins[0].grants = ALL;
+    settings.editor_font_size += 1;
+    let saved = m
+        .engine
+        .set_user_settings_checked(settings, snap.revision)
+        .unwrap();
+    // The other settings change, the plugin rows stay as the plugin_* methods left them.
+    let row = &saved.settings.plugins[0];
+    assert_eq!(
+        (row.status.clone(), row.grants),
+        (PluginStatus::New, PluginGrants::default())
+    );
+    let row = &m.engine.user_settings().plugins[0];
+    assert_eq!(
+        (row.status.clone(), row.grants),
+        (PluginStatus::New, PluginGrants::default())
+    );
+    let expected = (PluginStatus::New, PluginGrants::default());
+    assert_eq!(state(&m.engine, "auth-http").await, expected);
+    // AC-30.b: the file on disk keeps the row `new` too.
+    assert_eq!(settings_ids(&m), ["auth-http"]);
+    let json: Value =
+        serde_json::from_slice(&fs::read(m.base.join("cfg/settings.json")).unwrap()).unwrap();
+    assert_eq!(json["plugins"][0]["status"], "new");
 }
 
 #[tokio::test(flavor = "multi_thread")]

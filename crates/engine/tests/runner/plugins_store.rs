@@ -17,7 +17,7 @@ use sendrook_model::{
 };
 use serde_json::{Value, json};
 
-use crate::plugins_support::{ALL, M};
+use crate::plugins_support::{ALL, M, workspace_w};
 
 /// `__URL__` of fixture `auth_http` (never called here: nothing runs at install).
 const HTTP_VARS: &[(&str, &str)] = &[("__URL__", "http://127.0.0.1:9/never")];
@@ -538,6 +538,76 @@ async fn ac08_c_a_module_changed_on_disk_needs_approval_again() {
         saved["grants"],
         serde_json::to_value(PluginGrants::default()).unwrap()
     );
+}
+
+/// Bytes only the `import_const` importer (plugin `thunder`) claims.
+const THUNDER_TEXT: &[u8] = b"{\"tc\":1}";
+
+/// Whether an import preview of [`THUNDER_TEXT`] was read by plugin `thunder`.
+async fn thunder_reads(engine: &Engine) -> bool {
+    let batch = engine
+        .import_preview(THUNDER_TEXT.to_vec(), "x.json".into())
+        .await;
+    batch.is_ok_and(|b| {
+        b.sources[0]
+            .plugin
+            .as_ref()
+            .is_some_and(|p| p.id == "thunder")
+    })
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn ac08_c_files_changed_while_running_are_not_run_under_the_old_approval() {
+    let w = workspace_w().await;
+    w.m.install("import_const", "import_const", &[]).await;
+    assert!(thunder_reads(w.engine()).await);
+
+    // The manifest changes in the store while the app runs; no rescan in between.
+    let json = w.m.store().join("thunder/plugin.json");
+    let mut bytes = fs::read(&json).unwrap();
+    bytes.push(b'\n');
+    fs::write(&json, bytes).unwrap();
+    assert!(!thunder_reads(w.engine()).await);
+
+    let row = info(w.engine(), "thunder").await.unwrap();
+    assert_eq!(row.installed.status, PluginStatus::New);
+    assert_eq!(row.installed.grants, PluginGrants::default());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn catalog_rescan_keeps_an_approval_made_meanwhile() {
+    let w = workspace_w().await;
+    let path = w.m.wasm("import_const", "import_const", &[]);
+    w.engine().plugin_install(path, false).await.unwrap();
+
+    // The rescan reads the rows first; the approval lands before it writes back.
+    let (catalog, approved) = tokio::join!(
+        w.engine().plugins(),
+        w.engine().plugin_approve("thunder", ALL)
+    );
+    catalog.unwrap();
+    approved.unwrap();
+    assert!(thunder_reads(w.engine()).await);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn d17_a_duplicate_theme_name_gets_a_numbered_id() {
+    let m = M::new();
+    let mut v = manifest("theme_only", &[]);
+    let theme = v["provides"]["themes"][0].clone();
+    v["provides"]["themes"] = json!([theme.clone(), theme.clone(), theme]);
+    let dir = m.folder("twins", &v, "theme_only", &[]);
+    let info = m.engine.plugin_install(dir, false).await.unwrap();
+    let expected = [
+        AURORA.to_owned(),
+        format!("{AURORA}-2"),
+        format!("{AURORA}-3"),
+    ];
+    assert_eq!(info.theme_ids, expected);
+
+    m.engine.plugin_approve("aurora-themes", ALL).await.unwrap();
+    let ids = theme_ids(&m.engine).await;
+    assert!(expected.iter().all(|id| ids.contains(id)), "{ids:?}");
 }
 
 #[tokio::test(flavor = "multi_thread")]

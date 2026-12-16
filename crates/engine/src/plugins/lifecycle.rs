@@ -41,6 +41,7 @@ impl Engine {
         id: &str,
         grants: PluginGrants,
     ) -> Result<PluginInfo, EngineError> {
+        let _ops = self.shared.plugins.ops.lock().await;
         self.update_plugin(id, |row, asked| {
             row.status = PluginStatus::Enabled;
             row.grants = within(grants, asked);
@@ -49,12 +50,13 @@ impl Engine {
     }
 
     /// Enables or disables plugin `id`, grants kept; a `new` plugin needs approval
-    /// first and stays `new` when disabled.
+    /// first, and disabling it (Don't Enable) leaves it `disabled` with no grants.
     pub async fn plugin_set_enabled(
         &self,
         id: &str,
         enabled: bool,
     ) -> Result<PluginInfo, EngineError> {
+        let _ops = self.shared.plugins.ops.lock().await;
         self.update_plugin(id, |row, _| {
             match (row.status.clone(), enabled) {
                 (PluginStatus::New, true) => {
@@ -62,7 +64,12 @@ impl Engine {
                         plugin: row.id.clone(),
                     });
                 }
-                (PluginStatus::New, false) => {}
+                // Don't Enable: a declined plugin is disabled with no grants, so turning
+                // it on later runs it without permissions (only a reinstall asks again).
+                (PluginStatus::New, false) => {
+                    row.status = PluginStatus::Disabled;
+                    row.grants = PluginGrants::default();
+                }
                 (_, true) => row.status = PluginStatus::Enabled,
                 (_, false) => row.status = PluginStatus::Disabled,
             }
@@ -77,6 +84,7 @@ impl Engine {
         id: &str,
         grants: PluginGrants,
     ) -> Result<PluginInfo, EngineError> {
+        let _ops = self.shared.plugins.ops.lock().await;
         self.update_plugin(id, |row, asked| {
             row.grants = within(grants, asked);
             Ok(())
@@ -87,6 +95,7 @@ impl Engine {
     /// drops the settings row. A theme of it in use is unselected and the new settings
     /// are returned.
     pub async fn plugin_remove(&self, id: &str) -> Result<PluginRemoved, EngineError> {
+        let _ops = self.shared.plugins.ops.lock().await;
         let not_installed = || EngineError::PluginNotInstalled {
             plugin: id.to_owned(),
         };

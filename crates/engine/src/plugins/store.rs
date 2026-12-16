@@ -37,6 +37,9 @@ impl Engine {
     /// The catalog, read again from the store: a row whose files changed becomes `new`
     /// (saved), a row without readable files is left out with `plugin.missing`.
     pub(crate) async fn plugin_catalog(&self) -> Result<PluginCatalog, EngineError> {
+        // Held from reading the rows to `registry.set`: an install or approval in
+        // between would otherwise be overwritten by this older scan.
+        let _ops = self.shared.plugins.ops.lock().await;
         let store = store_dir(&self.shared.options);
         let mut rows = self.shared.user_settings().plugins;
         let (scan, rows) = self
@@ -106,6 +109,7 @@ impl Engine {
     ) -> Result<PluginInfo, EngineError> {
         let store = store_dir(&self.shared.options).ok_or(EngineError::PluginNoStore)?;
         let c = self.blocking(move || read_candidate(&path)).await??;
+        let _ops = self.shared.plugins.ops.lock().await;
         let id = c.manifest.id.clone();
         let old_row = (self.shared.user_settings().plugins.into_iter()).find(|r| r.id == id);
         if old_row.is_some() && !replace {

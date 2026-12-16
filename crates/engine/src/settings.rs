@@ -285,16 +285,18 @@ impl Engine {
     /// settings file (if any), then bumps the revision; else `settings.stale_revision`.
     /// History limits out of range are refused (`settings.invalid_history_limit`);
     /// changed limits apply to the next write at once and prune the history in the
-    /// background (`history_idle` returns once that is done).
+    /// background (`history_idle` returns once that is done). The installed plugins
+    /// are kept as they are: only the `plugin_*` methods change them.
     pub fn set_user_settings_checked(
         &self,
-        settings: UserSettings,
+        mut settings: UserSettings,
         expected_revision: u64,
     ) -> Result<SettingsSnapshot, EngineError> {
         let mut state = self.shared.settings.lock();
         if state.revision != expected_revision {
             return Err(EngineError::StaleRevision);
         }
+        settings.plugins.clone_from(&state.settings.plugins);
         settings.history.validate().map_err(limit_error)?;
         if let Some(path) = &self.shared.options.settings_path {
             save_user_settings(path, &settings)?;
