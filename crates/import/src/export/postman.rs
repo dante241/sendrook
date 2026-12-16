@@ -294,7 +294,8 @@ impl Writer<'_> {
         Value::Object(out)
     }
 
-    /// v2.1 auth (`{type, <type>: [{key, value, type}]}`); `None` for `Inherit`.
+    /// v2.1 auth (`{type, <type>: [{key, value, type}]}`); `None` for `Inherit`;
+    /// `noauth` for a plugin auth, which Postman cannot carry.
     fn auth(&mut self, auth: &Auth, location: &str) -> Option<Value> {
         let mut p = Params {
             rows: vec![],
@@ -313,7 +314,8 @@ impl Writer<'_> {
                     .arg("lang", "postman")
                     .arg("auth", "plugin"),
                 );
-                return None;
+                // `noauth`, never inheritance: the parent's credentials must not apply.
+                return Some(json!({"type": "noauth"}));
             }
             Auth::None => return Some(json!({"type": "noauth"})),
             Auth::Basic(a) => {

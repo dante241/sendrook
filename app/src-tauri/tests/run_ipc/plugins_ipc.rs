@@ -479,3 +479,46 @@ fn ac30_e_aurora_theme_changes_reach_every_window_as_themes_changed() {
         });
     }
 }
+
+#[test]
+fn ac30_d_a_widening_replace_that_withdraws_aurora_sends_themes_changed() {
+    // AC-29.f over IPC: the replaced entry is `new`, so Aurora leaves the theme catalog.
+    let fx = fx();
+    let windows = [("main", fx.main()), ("extensions", &fx.ext)];
+    let themes: Vec<(&str, Sink)> = windows
+        .iter()
+        .map(|(n, w)| (*n, record(w, "themes://changed")))
+        .collect();
+    let path = fx.input("theme_only");
+    ok(
+        &fx.ext,
+        "plugin_install",
+        json!({ "path": path, "replace": false }),
+    );
+    let approve = json!({ "id": "aurora-themes", "grants": all_grants() });
+    ok(&fx.ext, "plugin_approve", approve);
+
+    let wider = fx.base.join("in").join("aurora-wider");
+    fs::create_dir_all(&wider).unwrap();
+    let manifest = json!({
+        "schema": "sendrook.plugin/1", "abi": 1, "id": "aurora-themes",
+        "name": "Aurora Themes", "version": "1.0.0",
+        "provides": { "themes": [{ "schema": "sendrook.theme/1", "name": "Aurora",
+            "dark": { "colors": { "bg": "#101820", "fg": "#e6f0ff" } } }] },
+        "permissions": { "network": { "hosts": ["a.test"] } },
+    });
+    fs::write(wider.join("plugin.json"), manifest.to_string()).unwrap();
+    fs::write(wider.join("plugin.wasm"), plugin_wasm("theme_only", &[])).unwrap();
+    clear(&themes);
+    let info = ok(
+        &fx.ext,
+        "plugin_install",
+        json!({ "path": wider, "replace": true }),
+    );
+    assert_eq!(info["installed"]["status"], "new", "{info}");
+    for (n, s) in &themes {
+        seen(s, &format!("widening replace at {n}"), |c| {
+            c["themes"].is_array() && !lists_theme(c, AURORA)
+        });
+    }
+}

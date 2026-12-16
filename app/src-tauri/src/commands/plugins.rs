@@ -44,8 +44,10 @@ pub async fn plugin_install<R: Runtime>(
     replace: bool,
 ) -> Result<PluginInfo, ErrorInfo> {
     let engine = engine(&window)?;
+    let before = engine.plugins().await.map_err(error_info)?;
     let info = (engine.plugin_install(PathBuf::from(path), replace).await).map_err(error_info)?;
-    let themes = info.installed.status == PluginStatus::Enabled;
+    let id = &info.installed.id;
+    let themes = shows_themes(&info) || shows_themes_of(&before, id);
     plugins_changed(window.app_handle(), &engine, themes).await?;
     Ok(info)
 }
@@ -104,17 +106,23 @@ pub async fn plugin_remove<R: Runtime>(
 ) -> Result<PluginRemoved, ErrorInfo> {
     let (app, engine) = (window.app_handle(), engine(&window)?);
     let catalog = engine.plugins().await.map_err(error_info)?;
-    let themes = catalog.plugins.iter().any(|p| {
-        p.installed.id == id
-            && p.installed.status == PluginStatus::Enabled
-            && !p.theme_ids.is_empty()
-    });
+    let themes = shows_themes_of(&catalog, &id);
     let removed = engine.plugin_remove(&id).await.map_err(error_info)?;
     if let Some(snapshot) = &removed.settings {
         emit(app, "settings://changed", snapshot).map_err(internal)?;
     }
     plugins_changed(app, &engine, themes).await?;
     Ok(removed)
+}
+
+/// Whether plugin `info` is enabled with themes, which the theme catalog then lists.
+fn shows_themes(info: &PluginInfo) -> bool {
+    info.installed.status == PluginStatus::Enabled && !info.theme_ids.is_empty()
+}
+
+/// Whether plugin `id` of `catalog` is enabled with themes.
+fn shows_themes_of(catalog: &PluginCatalog, id: &str) -> bool {
+    (catalog.plugins.iter()).any(|p| p.installed.id == id && shows_themes(p))
 }
 
 /// Sends the themes when the plugin themes changed (`themes`), then the plugins, to

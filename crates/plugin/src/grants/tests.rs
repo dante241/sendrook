@@ -59,6 +59,14 @@ fn ac16_c_an_ip_matches_only_itself_on_any_port() {
 }
 
 #[test]
+fn ac16_c_a_wildcard_never_matches_an_ip() {
+    check(
+        &["*.0.0.1", "*.0.1", "*.1"],
+        &[("http://127.0.0.1/", false), ("http://10.0.0.1:8/", false)],
+    );
+}
+
+#[test]
 fn ac16_c_localhost_matches_itself() {
     check(
         &["localhost"],

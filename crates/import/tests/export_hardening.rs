@@ -3,13 +3,16 @@
 //! Clause map (ship-review convergence decision):
 //! - `export.auth_unsupported` from HAR/OpenAPI carries `lang` (`har`/`openapi3`) and `auth`
 //!   (the auth kind id): `auth_unsupported_names_lang_and_auth_*`.
+//! - a plugin auth exported to Postman is `{"type":"noauth"}` after its
+//!   `export.auth_unsupported`, never inheritance of the parent's credentials:
+//!   `plugin_auth_is_noauth_in_postman`.
 //! - a URL userinfo password (HAR `request.url`, OpenAPI `servers[].url`) is written as
 //!   `user:***@` with one `export.credential_masked {location}`: `userinfo_password_*`.
 //! - every non-empty `extra` key the exporter does not map (e.g. `bruno`) gives
 //!   `export.field_dropped {format}`; an empty one gives nothing: `unmapped_extra_*`.
 
 use sendrook_import::export::postman::ExampleIn;
-use sendrook_import::export::{har, openapi};
+use sendrook_import::export::{har, openapi, postman};
 use sendrook_model::{Collection, Diagnostic, Exported, Item, from_yaml};
 use serde_json::Value;
 
@@ -26,6 +29,24 @@ items:
       type: digest
       username: bob
       password: s3cret
+"#;
+
+const PLUGIN_UNDER_BEARER: &str = r#"
+id: "00000000000000000000000001"
+name: Plugin API
+auth:
+  type: bearer
+  token: parent-token
+items:
+  - type: request
+    id: "00000000000000000000000002"
+    name: Signed
+    method: GET
+    url: "https://api.test/x"
+    auth:
+      type: plugin
+      plugin: acme-sign
+      auth_type: hmac
 "#;
 
 const USERINFO: &str = r#"
@@ -119,6 +140,19 @@ fn auth_unsupported_names_lang_and_auth_in_har() {
 fn auth_unsupported_names_lang_and_auth_in_openapi() {
     let c = collection(DIGEST);
     assert_auth_unsupported(&openapi::export(&c, &[]), "openapi3", &auth_id(&c));
+}
+
+#[test]
+fn plugin_auth_is_noauth_in_postman() {
+    let exported = postman::export(&collection(PLUGIN_UNDER_BEARER), &[]);
+    assert_auth_unsupported(&exported, "postman", "plugin");
+    let v: Value = serde_json::from_str(&exported.text).unwrap();
+    assert_eq!(v["auth"]["type"], "bearer", "{v}");
+    assert_eq!(
+        v["item"][0]["request"]["auth"],
+        serde_json::json!({ "type": "noauth" }),
+        "{v}"
+    );
 }
 
 fn assert_one_masked(exported: &Exported) {

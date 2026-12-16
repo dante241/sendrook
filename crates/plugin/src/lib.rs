@@ -1,5 +1,6 @@
 //! WASM plugins: manifest parsing, module checks, permission globs and the
 //! wasmtime sandbox. Synchronous, no disk IO, no tokio; the engine is the only user.
+#![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::collections::BTreeMap;
 

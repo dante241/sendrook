@@ -11,9 +11,17 @@ pub fn host_allowed(globs: &[String], url: &str) -> bool {
     if !matches!(url.scheme(), "http" | "https") {
         return false;
     }
-    let Some(host) = url.host_str() else {
-        return false;
+    // An IP matches only a glob naming that exact address, never a wildcard.
+    let ip: std::net::IpAddr = match url.host() {
+        Some(url::Host::Domain(host)) => return domain_allowed(globs, host),
+        Some(url::Host::Ipv4(ip)) => ip.into(),
+        Some(url::Host::Ipv6(ip)) => ip.into(),
+        None => return false,
     };
+    globs.iter().any(|glob| glob.parse() == Ok(ip))
+}
+
+fn domain_allowed(globs: &[String], host: &str) -> bool {
     if host.ends_with('.') {
         return false;
     }
