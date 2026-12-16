@@ -7,6 +7,7 @@ use sendrook_grpc::error::GrpcError;
 use sendrook_http::HttpError;
 use sendrook_import::{FormatError, ImportError};
 use sendrook_mcp::error::McpError;
+use sendrook_model::protocol_api::ProtocolError;
 use sendrook_model::{
     Diagnostic, FilterLanguage, Id, PromptField, RequestKind, ScriptCensus, TrustOrigin,
 };
@@ -37,6 +38,9 @@ pub enum EngineError {
     Soap(#[from] SoapError),
     #[error(transparent)]
     Spec(#[from] SpecError),
+    /// An error of a registry protocol: its code, args and message as it reports them.
+    #[error("{}", .0.message)]
+    Protocol(ProtocolError),
     #[error("item {0} not found")]
     NotFound(Id),
     #[error("no workspace or request file is open")]
@@ -1034,6 +1038,7 @@ impl EngineError {
             Self::Mcp(e) => e.code(),
             Self::Soap(e) => e.code(),
             Self::Spec(e) => e.code(),
+            Self::Protocol(e) => e.code,
             Self::NotFound(_) => "engine.not_found",
             Self::NoWorkspace => "engine.no_workspace",
             Self::BlockingInAsync => "engine.blocking_in_async",
@@ -1273,6 +1278,7 @@ impl EngineError {
             Self::Mcp(e) => return e.args(),
             Self::Soap(e) => return e.args(),
             Self::Spec(e) => return e.args(),
+            Self::Protocol(e) => e.args.clone(),
             Self::NotFound(id) | Self::MockNotFound { id } | Self::MockAlreadyRunning { id } => {
                 vec![("id", id.to_string())]
             }

@@ -1,12 +1,11 @@
 //! The seam between a live WebSocket and the protocol spoken over it: a dialect
 //! turns frames and emits into frames to write, log rows and session events.
 
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use sendrook_model::protocol_api::{Row, Step};
-use sendrook_model::{
-    Body, GraphqlWsProtocol, MqttPublish, MqttSubscribe, Request, RequestKind, SioEmit,
-};
+use sendrook_model::protocol_api::{LiveProtocol, ProtocolRegistry, Row, Step};
+use sendrook_model::{Body, GraphqlWsProtocol, Request, RequestKind, SessionCmd};
 use tokio_util::bytes::Bytes;
 
 use super::graphql_ws::GqlState;
@@ -28,12 +27,19 @@ pub(crate) enum Kind {
     Socketio,
     GraphqlWs,
     Mqtt,
+    /// Spoken by the protocol `protocols` holds for the request's kind.
+    Ext,
 }
 
 impl Kind {
-    /// The dialect of `request`: a GraphQL request opens a session only for a
-    /// subscription (`send.kind_unsupported` otherwise).
-    pub(crate) fn of(request: &Request) -> Result<Kind, EngineError> {
+    /// The dialect of `request`: the protocol of its kind in `protocols` (once it
+    /// accepts the request), else a built-in one; a GraphQL request opens a session
+    /// only for a subscription (`send.kind_unsupported` otherwise).
+    pub(crate) fn of(request: &Request, protocols: &ProtocolRegistry) -> Result<Kind, EngineError> {
+        if let Some(protocol) = protocols.get(request.kind) {
+            protocol.validate(request).map_err(EngineError::Protocol)?;
+            return Ok(Kind::Ext);
+        }
         match request.kind {
             RequestKind::Socketio => Ok(Kind::Socketio),
             RequestKind::Mqtt => Ok(Kind::Mqtt),
@@ -129,6 +135,26 @@ pub(crate) fn error_text(text: &str) -> String {
     text.chars().take(ERROR_TEXT_CHARS).collect()
 }
 
+/// The protocol of an [`Dialect::Ext`], borrowed mutably without locking.
+fn live_of(live: &mut Mutex<Box<dyn LiveProtocol>>) -> &mut dyn LiveProtocol {
+    live.get_mut()
+        .unwrap_or_else(PoisonError::into_inner)
+        .as_mut()
+}
+
+/// The name of `cmd` in `session.cmd_unsupported`.
+fn cmd_name(cmd: &SessionCmd) -> &'static str {
+    match cmd {
+        SessionCmd::Send(_) => "send",
+        SessionCmd::Close { .. } => "close",
+        SessionCmd::EndStream => "end_stream",
+        SessionCmd::Emit(_) => "emit",
+        SessionCmd::Publish(_) => "publish",
+        SessionCmd::Subscribe(_) => "subscribe",
+        SessionCmd::Unsubscribe { .. } => "unsubscribe",
+    }
+}
+
 /// The protocol over a session's WebSocket.
 pub(crate) enum Dialect {
     /// Frames as they are.
@@ -136,11 +162,31 @@ pub(crate) enum Dialect {
     Socketio(Box<SioState>),
     GraphqlWs(GqlState),
     Mqtt(Box<MqttState>),
+    /// A protocol of the engine's registry; one object for the whole session, every
+    /// connection included. The mutex only makes it `Sync`: the session owns it.
+    Ext(Mutex<Box<dyn LiveProtocol>>),
+}
+
+/// The protocol of an [`Dialect::Ext`], borrowed through its mutex.
+fn held(live: &Mutex<Box<dyn LiveProtocol>>) -> MutexGuard<'_, Box<dyn LiveProtocol>> {
+    live.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 impl Dialect {
+    pub(crate) fn ext(live: Box<dyn LiveProtocol>) -> Dialect {
+        Dialect::Ext(Mutex::new(live))
+    }
+
     pub(crate) fn is_plain(&self) -> bool {
         matches!(self, Dialect::Plain)
+    }
+
+    /// The protocol of an [`Dialect::Ext`].
+    pub(crate) fn live_mut(&mut self) -> Option<&mut dyn LiveProtocol> {
+        match self {
+            Dialect::Ext(live) => Some(live_of(live)),
+            _ => None,
+        }
     }
 
     /// After the WebSocket opened.
@@ -150,15 +196,17 @@ impl Dialect {
             Dialect::Socketio(s) => s.start(now),
             Dialect::GraphqlWs(g) => g.start(now),
             Dialect::Mqtt(m) => m.start(now),
+            Dialect::Ext(live) => live_of(live).start(now),
         }
     }
 
+    /// Byte protocols (MQTT, registry protocols) take no text frames.
     pub(crate) fn on_text(&mut self, text: &str, now: Instant) -> Step {
         match self {
             Dialect::Plain => Step::default(),
             Dialect::Socketio(s) => s.on_text(text, now),
             Dialect::GraphqlWs(g) => g.on_text(text, now),
-            Dialect::Mqtt(_) => Step::default(),
+            Dialect::Mqtt(_) | Dialect::Ext(_) => Step::default(),
         }
     }
 
@@ -168,6 +216,7 @@ impl Dialect {
             Dialect::Socketio(s) => s.on_binary(data, now),
             Dialect::GraphqlWs(g) => g.on_binary(data, now),
             Dialect::Mqtt(m) => m.on_bytes(data, now),
+            Dialect::Ext(live) => live_of(live).on_bytes(data, now),
         }
     }
 
@@ -175,51 +224,35 @@ impl Dialect {
     pub(crate) fn on_bytes(&mut self, data: &[u8], now: Instant) -> Step {
         match self {
             Dialect::Mqtt(m) => m.on_bytes(data, now),
+            Dialect::Ext(live) => live_of(live).on_bytes(data, now),
             _ => Step::default(),
         }
     }
 
-    /// `session.cmd_unsupported` except on Socket.IO.
-    pub(crate) fn on_emit(&mut self, emit: &SioEmit, now: Instant) -> Result<Step, EngineError> {
-        match self {
-            Dialect::Socketio(s) => s.on_emit(emit, now),
-            _ => Err(EngineError::SessionCmdUnsupported { cmd: "emit" }),
+    /// A command other than a plain send, close or end of stream:
+    /// `session.cmd_unsupported` on a dialect that does not speak it (emit is
+    /// Socket.IO's, publish/subscribe/unsubscribe MQTT's).
+    pub(crate) fn on_cmd(&mut self, cmd: &SessionCmd, now: Instant) -> Result<Step, EngineError> {
+        match (self, cmd) {
+            (Dialect::Ext(live), cmd) => {
+                (live_of(live).on_cmd(cmd, now)).map_err(EngineError::Protocol)
+            }
+            (Dialect::Socketio(s), SessionCmd::Emit(emit)) => s.on_emit(emit, now),
+            (Dialect::Mqtt(m), SessionCmd::Publish(publish)) => m.on_publish(publish, now),
+            (Dialect::Mqtt(m), SessionCmd::Subscribe(subscribe)) => m.on_subscribe(subscribe, now),
+            (Dialect::Mqtt(m), SessionCmd::Unsubscribe { filter }) => m.on_unsubscribe(filter, now),
+            (_, cmd) => Err(EngineError::SessionCmdUnsupported { cmd: cmd_name(cmd) }),
         }
     }
 
-    /// `session.cmd_unsupported` on dialects that do not speak MQTT.
-    pub(crate) fn on_publish(
-        &mut self,
-        publish: &MqttPublish,
-        now: Instant,
-    ) -> Result<Step, EngineError> {
+    /// Whether a publish/subscribe/unsubscribe while the session reconnects is
+    /// `session.not_open` (the dialect takes them once open) rather than
+    /// `session.cmd_unsupported`.
+    pub(crate) fn refused_while_reconnecting(&self) -> bool {
         match self {
-            Dialect::Mqtt(m) => m.on_publish(publish, now),
-            _ => Err(EngineError::SessionCmdUnsupported { cmd: "publish" }),
-        }
-    }
-
-    /// `session.cmd_unsupported` on dialects that do not speak MQTT.
-    pub(crate) fn on_subscribe(
-        &mut self,
-        subscribe: &MqttSubscribe,
-        now: Instant,
-    ) -> Result<Step, EngineError> {
-        match self {
-            Dialect::Mqtt(m) => m.on_subscribe(subscribe, now),
-            _ => Err(EngineError::SessionCmdUnsupported { cmd: "subscribe" }),
-        }
-    }
-
-    /// `session.cmd_unsupported` on dialects that do not speak MQTT.
-    pub(crate) fn on_unsubscribe(
-        &mut self,
-        filter: &str,
-        now: Instant,
-    ) -> Result<Step, EngineError> {
-        match self {
-            Dialect::Mqtt(m) => m.on_unsubscribe(filter, now),
-            _ => Err(EngineError::SessionCmdUnsupported { cmd: "unsubscribe" }),
+            Dialect::Mqtt(_) => true,
+            Dialect::Ext(live) => held(live).refused_while_reconnecting(),
+            _ => false,
         }
     }
 
@@ -230,6 +263,7 @@ impl Dialect {
             Dialect::Socketio(s) => s.on_close(),
             Dialect::GraphqlWs(g) => g.on_close(),
             Dialect::Mqtt(m) => m.on_close(),
+            Dialect::Ext(live) => live_of(live).on_close(),
         }
     }
 
@@ -240,6 +274,7 @@ impl Dialect {
             Dialect::Socketio(s) => s.on_tick(now),
             Dialect::GraphqlWs(g) => g.on_tick(now),
             Dialect::Mqtt(m) => m.on_tick(now),
+            Dialect::Ext(live) => live_of(live).on_tick(now),
         }
     }
 
@@ -249,13 +284,16 @@ impl Dialect {
             Dialect::Socketio(s) => s.deadline(),
             Dialect::GraphqlWs(g) => g.deadline(),
             Dialect::Mqtt(m) => m.deadline(),
+            Dialect::Ext(live) => held(live).deadline(),
         }
     }
 
-    /// The connection was lost: the rows of what it will never answer (Socket.IO acks).
+    /// The connection was lost: the rows of what it will never answer (Socket.IO acks,
+    /// what a registry protocol keeps for the next connection).
     pub(crate) fn on_lost(&mut self) -> Vec<Row> {
         match self {
             Dialect::Socketio(s) => s.on_lost(),
+            Dialect::Ext(live) => live_of(live).on_lost(),
             _ => Vec::new(),
         }
     }

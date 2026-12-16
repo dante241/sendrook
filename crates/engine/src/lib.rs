@@ -60,6 +60,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32};
 use std::sync::{Arc, PoisonError, RwLock, Weak};
 use std::time::{Duration, SystemTime};
 
+use sendrook_model::protocol_api::ProtocolRegistry;
 use sendrook_model::{
     DataDirNotice, Diagnostic, Item, NetworkSettings, NodeKind, PendingDataDir, TreeNode,
     Workspace, WorkspaceEvent, WorkspaceSnapshot, WorkspaceTemplate, WorkspaceTree,
@@ -143,6 +144,9 @@ pub struct SharedOptions {
     pub git_env: Vec<(String, String)>,
     /// Wall time (less the time spent in host requests) and memory of each plugin call.
     pub plugin_limits: PluginLimits,
+    /// The protocols live sessions open with, built by the composition root; a kind
+    /// without one opens through the engine's built-in dialects, if it has one.
+    pub protocols: ProtocolRegistry,
 }
 
 impl SharedOptions {
@@ -167,6 +171,7 @@ impl SharedOptions {
             git_program: None,
             git_env: vec![],
             plugin_limits: PluginLimits::default(),
+            protocols: ProtocolRegistry::default(),
         }
     }
 
