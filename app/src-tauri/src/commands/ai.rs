@@ -43,6 +43,14 @@ impl AiStreams {
         }
     }
 
+    /// Cancels the stream of `label`, if any, and frees its slot.
+    pub(crate) fn release(&self, label: &str) {
+        let mut streams = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some((_, cancel)) = streams.remove(label) {
+            cancel.cancel();
+        }
+    }
+
     /// Cancels stream `stream_id` of `label`; `false` when it does not run.
     fn cancel(&self, label: &str, stream_id: &str) -> bool {
         let streams = self.0.lock().unwrap_or_else(PoisonError::into_inner);

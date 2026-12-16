@@ -1069,10 +1069,11 @@ impl AppState {
         entry.view = Some(view.clone());
     }
 
-    /// Cancels the run or load test of `label` and drops its slot, unbinds it, drops the
-    /// responses of its tabs and, for a secondary window,
+    /// Cancels the run, load test or assistant stream of `label` and drops its slot,
+    /// unbinds it, drops the responses of its tabs and, for a secondary window,
     /// its entry in `local.yaml`. A second call finds nothing to do.
     async fn release(&self, label: &str) -> Result<(), ErrorInfo> {
+        self.ai_streams.release(label);
         if let Some(cancel) = lock(&self.windows.runs)
             .remove(label)
             .and_then(|s| s.cancel)

@@ -2,8 +2,8 @@
 //! engine's fake provider P (Ollama wire: no key): registration (`collect_commands!`,
 //! `build.rs`, `tests/contract.rs`, `bindings.ts`), capabilities, the reply stream
 //! `ai://<stream_id>` to the calling window only, cancel, one stream per window, a
-//! coded IPC error, and the slot of a window freed when it closes (`main`, the one
-//! label a new window can take again).
+//! coded IPC error, and the slot of a window freed when it closes (`window_close`;
+//! label `main` then streams again).
 //!
 //! | Clause | Test |
 //! |---|---|
@@ -16,15 +16,16 @@
 
 use std::collections::BTreeSet;
 use std::fs;
+use std::sync::mpsc;
 use std::thread;
+use std::time::Duration;
 
 use sendrook_engine::fixture::ai::{FakeFormat, FakeProvider, FakeScript, Stall};
 use serde_json::{Value, json};
-use tauri::Manager;
 
 use crate::support::{
-    AppFx, Sink, Window, WsDir, app, commands_in_source, crate_dir, create_workspace, err,
-    eventually, invoke, ok, on_window, read,
+    AppFx, Sink, Window, WsDir, app, commands_in_source, crate_dir, create_workspace, err, invoke,
+    ok, on_window, read,
 };
 
 /// › IPC: the 7 commands and the start of their TS call.
@@ -50,7 +51,6 @@ const SETTINGS_AI: [&str; 3] = [
 
 /// A second window label of the default capability.
 const OTHER: &str = "workspace-01ARZ3NDEKTSV4RRFFQ69G5FAV";
-const MAIN: &str = "main";
 
 fn capability(file: &str) -> Value {
     serde_json::from_str(&read(&format!("capabilities/{file}"))).unwrap()
@@ -224,7 +224,7 @@ fn ac21_c_stream_reaches_only_the_calling_window() {
         .map(|v| v["text"].clone())
         .collect();
     assert_eq!(deltas, [json!("Hel"), json!("lo")]);
-    thread::sleep(std::time::Duration::from_secs(1));
+    thread::sleep(Duration::from_secs(1));
     assert!(theirs.all().is_empty(), "{:?}", theirs.all());
     assert_eq!(fx.p.requests().len(), 1);
 }
@@ -264,20 +264,28 @@ fn ac21_e_unknown_preview_is_a_coded_error() {
 
 #[test]
 fn ac21_f_closing_the_window_frees_its_stream() {
-    let fx = fx(Stall::MidStream(2500));
+    // P pauses 30 s after the first delta, far beyond the 5 s the close may take and
+    // below the 60 s default stream idle timeout.
+    let fx = fx(Stall::MidStream(30_000));
     let sink = on_window(&fx.h.main, "ai://s1");
     let preview = prepare(&fx.h.main);
     let sender = fx.h.main.clone();
-    // The invoke of a closed window may never answer: the thread is left running.
-    thread::spawn(move || invoke(&sender, "ai_send", send_args(&preview, "s1")));
-    typed(&sink, "delta");
-    fx.h.main.destroy().unwrap();
-    let handle = fx.h.app.handle().clone();
-    eventually("main closed", || {
-        handle.get_webview_window(MAIN).is_none().then_some(())
+    let (tx, pending) = mpsc::channel();
+    thread::spawn(move || {
+        let _ = tx.send(invoke(&sender, "ai_send", send_args(&preview, "s1")));
     });
+    typed(&sink, "delta");
+    // `MockRuntime` never emits `WindowEvent::Destroyed`: Tauri keeps label `main`
+    // registered (no new window can take it) and the destroy path never releases the
+    // window. The window closes through `window_close`, the UI's path, which releases
+    // it; the same `main` handle, bound to a new workspace, stands for the new window.
+    ok(&fx.h.main, "window_close", json!({}));
+    let r = pending
+        .recv_timeout(Duration::from_secs(5))
+        .expect("stream of the closed window still runs");
+    assert!(r.is_ok(), "{r:?}");
 
-    let again = listener_window(&fx.h, MAIN);
+    let again = fx.h.main.clone();
     let _ws = create_workspace(&again, "Again");
     let quick = provider(Stall::None);
     ollama_on(&again, &quick.base_url());
