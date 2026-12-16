@@ -7,7 +7,7 @@ use sendrook_model::{
 };
 use serde_json::Value;
 
-use super::call::{EngineHost, call};
+use super::call::{EngineHost, call, check};
 use super::{Export, InstalledEntry};
 use crate::send::full_url;
 use crate::{CancellationToken, Engine, EngineError};
@@ -36,15 +36,19 @@ fn pairs(output: &Value, key: &str) -> Vec<(String, String)> {
         .collect()
 }
 
-/// The installed entry auth `auth` runs, whatever its status.
+/// The installed entry auth `auth` runs, checked before anything goes on the wire:
+/// the plugin may run ([`check`]) and still provides `auth.auth_type`
+/// (else `plugin.auth_type_missing`).
 pub(crate) fn target(engine: &Engine, auth: &PluginAuth) -> Result<InstalledEntry, EngineError> {
-    engine
-        .shared
-        .plugins
-        .installed(&auth.plugin)
-        .ok_or_else(|| EngineError::PluginNotInstalled {
+    let entry = check(engine, &auth.plugin)?;
+    let types = &entry.manifest.provides.auth;
+    if !types.iter().any(|t| t.auth_type == auth.auth_type) {
+        return Err(EngineError::PluginAuthTypeMissing {
             plugin: auth.plugin.clone(),
-        })
+            auth_type: auth.auth_type.clone(),
+        });
+    }
+    Ok(entry)
 }
 
 /// Runs the auth type `auth.auth_type` of plugin `auth.plugin` for `req`, a send of

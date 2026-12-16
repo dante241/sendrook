@@ -3,7 +3,7 @@
 
 use std::sync::{Arc, mpsc};
 
-use sendrook_model::{Diagnostic, Id, PluginGrants, PluginManifest, SendContext};
+use sendrook_model::{Diagnostic, Id, PluginGrants, PluginManifest, PluginStatus, SendContext};
 use sendrook_plugin::{Host, Runtime};
 use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 
@@ -100,6 +100,21 @@ impl Host for ChannelHost {
     }
 }
 
+/// The entry of plugin `id` if it may run: no settings row or no readable store
+/// folder → `plugin.not_installed`; `new` or `disabled` → `plugin.disabled`.
+pub(crate) fn check(engine: &Engine, id: &str) -> Result<InstalledEntry, EngineError> {
+    let entry =
+        (engine.shared.plugins.installed(id)).ok_or_else(|| EngineError::PluginNotInstalled {
+            plugin: id.to_owned(),
+        })?;
+    if entry.installed.status != PluginStatus::Enabled {
+        return Err(EngineError::PluginDisabled {
+            plugin: id.to_owned(),
+        });
+    }
+    Ok(entry)
+}
+
 /// Runs `export` of plugin `id` with `input`; gives the output and the host back.
 pub(crate) async fn call(
     engine: &Engine,
@@ -109,6 +124,7 @@ pub(crate) async fn call(
     mut host: EngineHost,
     cancel: &CancellationToken,
 ) -> Result<(Vec<u8>, EngineHost), EngineError> {
+    check(engine, id)?;
     let (sha, wasm) = engine.shared.plugins.wasm(id)?;
     let shared = Arc::clone(&engine.shared);
     let stop = cancel.clone();
