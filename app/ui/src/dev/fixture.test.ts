@@ -9,7 +9,8 @@
 // main window's Git status, no M10 phase mask and their responsive entries (AC-28); the Extensions screen in the
 // artboard's Cognito state, its fidelity pairs scored on four regions with nothing exempt, the auth-types screen
 // offering the Cognito plugin type with no M11 phase mask left, and the responsive entries of the Extensions and
-// plugin screens (AC-36).
+// plugin screens (AC-36); the Assistant screens in the artboard's state, their fidelity pairs scored on the four
+// panel regions, the D67 toolbar masks, the D39 Settings row mask and their responsive entries (AC-29, AC-30).
 
 import { cleanup, waitFor } from '@testing-library/svelte';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -117,6 +118,9 @@ const TABLE: [string, string][] = [
   ['extensions-template', 'ext-template-preview'],
   ['extensions-no-plugins', 'ext-gallery'],
   ['auth-plugin-missing', 'auth-plugin-banner'],
+  ['assistant', 'assistant-artifact'],
+  ['assistant-off', 'assistant-off'],
+  ['settings-assistant', 'settings-assistant'],
 ];
 const TABLE_ROOT = new Map(TABLE);
 /** Screens of the table whose module exists. */
@@ -384,7 +388,7 @@ describe('GraphQL and Realtime screens', () => {
     // This phase's own reasons, or the user decisions shipped before M7A that main-light masks with.
     const allowed = [
       ...['native', 'M7A-D18', 'M7A-D20', 'M7A-D21', 'M7A-D23', 'M7B'],
-      ...['D57', 'D59', 'D62', 'D64', 'D63', 'D65', 'D70', 'D73', 'D39', 'M12'],
+      ...['D57', 'D59', 'D62', 'D64', 'D63', 'D65', 'D70', 'D73', 'D39', 'D67', 'M12B'],
     ];
     const ids = NEW_PAIRS.map(([id]) => id);
     const masks = pairs()
@@ -495,7 +499,7 @@ describe('gRPC and MCP screens', () => {
     // Native chrome, the editor-bar move, or the user decisions main-light masks with.
     const allowed = [
       ...['native', 'M7B-D42'],
-      ...['D57', 'D59', 'D62', 'D64', 'D63', 'D65', 'D70', 'D73', 'D39', 'M7A-D65', 'M12'],
+      ...['D57', 'D59', 'D62', 'D64', 'D63', 'D65', 'D70', 'D73', 'D39', 'M7A-D65', 'D67', 'M12B'],
     ];
     const ids = NEW_PAIRS.map(([id]) => id);
     const masks = pairs()
@@ -1046,6 +1050,175 @@ describe('Extensions screen', () => {
     expect(document.querySelector('[data-testid="auth-plugin-banner-open"]')).not.toBeNull();
     const raw = document.querySelector<HTMLInputElement>('[data-testid="auth-plugin-raw-field"] input, input[data-testid="auth-plugin-raw-field"]');
     expect(raw?.value).toBe('abc');
+  }, 60_000);
+});
+
+describe('Assistant screens', () => {
+  type Box = [number, number, number, number];
+  type Mask = { x: number; y: number; w: number; h: number; phase?: string; reason?: string };
+  type Pair = {
+    id: string;
+    screen: string;
+    theme: string;
+    lang: string;
+    artboard: string;
+    regions?: { name: string; app: Box; ref: Box }[];
+    exempt?: { name: string; app?: Box[]; ref?: Box[]; reason?: string }[];
+    masks: Mask[];
+  };
+  const pairs = (): Pair[] => JSON.parse(fs.readFileSync(`${repo}/tools/fidelity/screens.json`, 'utf8'));
+  const all = (id: string) => [...document.querySelectorAll<HTMLElement>(`[data-testid="${id}"]`)];
+  const one = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+  const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  const D67 = 'D67: no window action buttons; the Assistant opens from View menu, ⌘⇧A, palette';
+  const PANEL = ['assistant header', 'assistant conversation', 'assistant preview', 'assistant composer'];
+
+  it('AC-29.a: assistant-light and assistant-dark score the four panel regions, masking only native chrome and the M12B card', () => {
+    const got = pairs().filter((p) => p.screen === 'assistant');
+    expect(got.map(({ id, theme, lang, artboard }) => ({ id, theme, lang, artboard }))).toEqual([
+      { id: 'assistant-light', theme: 'light', lang: 'en', artboard: 'tools/fidelity/refs/Assistant.png' },
+      { id: 'assistant-dark', theme: 'dark', lang: 'en', artboard: 'tools/fidelity/refs/AssistantDark.png' },
+    ]);
+    for (const pair of got) {
+      const png = fs.readFileSync(`${repo}/${pair.artboard}`);
+      const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
+      expect([view.getUint32(16), view.getUint32(20)], pair.id).toEqual([1440, 900]);
+      const regions = pair.regions ?? [];
+      expect(regions.map((r) => r.name), pair.id).toEqual(PANEL);
+      // The panel's top edge: the mockup's 44 px is the app's --h-pane (44 px), so the header does not move.
+      const header = regions.find((r) => r.name === 'assistant header')!;
+      expect([header.app[1], header.ref[1]], pair.id).toEqual([44, 44]);
+      for (const r of regions) expect([r.app[2], r.app[3]], `${pair.id} ${r.name}`).toEqual([r.ref[2], r.ref[3]]);
+      expect([...new Set(pair.masks.map((m) => m.phase))].sort(), pair.id).toEqual(['M12B', 'native']);
+      expect(pair.masks.filter((m) => m.phase === 'native'), pair.id).toHaveLength(9);
+      for (const m of pair.masks) expect(m.reason, pair.id).toBeTruthy();
+      // The MCP server card of the mockup sits under the composer, below the panel body.
+      const card = pair.masks.filter((m) => m.phase === 'M12B');
+      expect(card.map((m) => m.reason?.includes('MCP server')), pair.id).toEqual([true]);
+      for (const e of pair.exempt ?? []) expect(e.reason, `${pair.id} ${e.name}`).toBeTruthy();
+      // Every window pixel, on either side, lies in a region or an exempt area.
+      for (const side of ['app', 'ref'] as const) {
+        const boxes = [...regions.map((r) => r[side]), ...(pair.exempt ?? []).flatMap((e) => e[side] ?? [])];
+        const covered = (x: number, y: number) => boxes.some(([bx, by, w, h]) => x >= bx && x < bx + w && y >= by && y < by + h);
+        const holes: string[] = [];
+        for (let y = 0; y < 854; y += 2) for (let x = 0; x < 1416; x += 2) if (!covered(x, y)) holes.push(`${x},${y}`);
+        expect(holes.slice(0, 5), `${pair.id} ${side}`).toEqual([]);
+      }
+    }
+  });
+
+  it('AC-29.b: the 25 toolbar masks of the Assistant button are D67, and no mask is left on phase M12', () => {
+    const masks = pairs().flatMap((p) => p.masks.map((m) => ({ pair: p.id, ...m })));
+    expect(masks.filter((m) => m.phase === 'M12')).toEqual([]);
+    const d67 = masks.filter((m) => m.reason === D67);
+    expect(d67).toHaveLength(25);
+    expect(d67.every((m) => m.phase === 'D67')).toBe(true);
+    expect(new Set(d67.map((m) => m.pair)).size).toBe(25);
+  });
+
+  it('AC-29.c: settings-light and settings-dark each add exactly one D39 mask, on the Assistant section row', () => {
+    for (const id of ['settings-light', 'settings-dark']) {
+      const pair = pairs().find((p) => p.id === id)!;
+      const d39 = pair.masks.filter((m) => m.phase === 'D39');
+      expect(d39.map((m) => m.reason), id).toEqual(['Assistant section has no mockup, D39']);
+      // The row box measured on the fixture DOM (the last sidebar row, under Data, both 30 px high).
+      expect(d39.map(({ x, y, w, h }) => [x, y, w, h]), id).toEqual([[8, 293, 197, 30]]);
+    }
+  });
+
+  it('AC-29.c: the Settings sidebar ends with the Assistant section, after Data', async () => {
+    resetPage();
+    setLang('en');
+    expect((await outcomeOf('?fixture=settings&theme=light&lang=en')).ready, 'settings').toBe(true);
+    const rows = [...document.querySelectorAll<HTMLElement>('[data-testid^="settings-section-"]')].map((r) => r.dataset.testid);
+    expect(rows.slice(-2)).toEqual(['settings-section-data', 'settings-section-assistant']);
+  }, 60_000);
+
+  it('AC-30.a: the responsive gate renders assistant, assistant-off and settings-assistant in English and Vietnamese', () => {
+    const screens = ['assistant', 'assistant-off', 'settings-assistant'];
+    const got = responsiveScreens()
+      .filter((s) => screens.includes(s.screen))
+      .map(({ id, screen, lang }) => ({ id, screen, lang }));
+    expect(got).toEqual(
+      screens.flatMap((screen) => [
+        { id: screen, screen, lang: 'en' },
+        { id: `${screen}-vi`, screen, lang: 'vi' },
+      ]),
+    );
+    expect(pairs().filter((p) => p.screen === 'assistant-off' || p.screen === 'settings-assistant')).toEqual([]);
+  });
+
+  it('assistant shows the artboard exchange: asked with the body, sent, three passing assertions and what was sent', async () => {
+    resetPage();
+    setLang('en');
+    expect((await outcomeOf('?fixture=assistant&theme=light&lang=en')).ready, 'assistant').toBe(true);
+    const { ID } = await import('./fixture-data');
+    expect(calls('ai_prepare')).toEqual([
+      {
+        ask: {
+          request_id: ID.postJson,
+          snapshot_id: ID.snapshot,
+          include_body: true,
+          include_error: false,
+          question: 'Write assertions for this response',
+          locale: 'en',
+        },
+      },
+    ]);
+    expect(calls('ai_send')).toHaveLength(1);
+    expect(text(one('assistant-provider'))).toContain('Claude · your key');
+    expect(text(one('assistant-bubble-user'))).toBe('Write assertions for this response');
+    expect(text(one('assistant-bubble-reply'))).toContain('Here are three checks based on the body you received:');
+    expect(all('assistant-artifact-row').map((r) => [text(r.children[0]), text(r.children[1]), text(r.children[2]), r.dataset.passed])).toEqual([
+      [t('assertions-target-status'), t('assertions-op-eq'), '200', 'true'],
+      ['$.json.email', t('assertions-op-matches'), '.+@.+', 'true'],
+      ['$.json.roles', t('assertions-op-contains'), '"admin"', 'true'],
+    ]);
+    const preview = one('assistant-preview') as HTMLDetailsElement | null;
+    expect(preview?.open).toBe(true);
+    expect(text(preview?.querySelector('summary'))).toBe('What was sent to Claude');
+    expect(one('assistant-preview-context')?.textContent).toBe(
+      [
+        'POST https://httpbin.org/post',
+        'Authorization: Bearer ***',
+        'X-Api-Key: ***',
+        '{"name":"Sendrook","email":"team@example.com",…}',
+        '→ 200 OK, 1.2 KB body',
+      ].join('\n'),
+    );
+    expect(one('assistant-preview-caption')?.dataset.count).toBe('2');
+    expect((one('assistant-preview-details') as HTMLDetailsElement | null)?.open).toBe(false);
+    expect((one('assistant-include-body') as HTMLInputElement | null)?.checked).toBe(true);
+    expect((one('assistant-question') as HTMLTextAreaElement | null)?.value).toBe('');
+    expect(one('assistant-footer')?.childElementCount).toBe(0);
+    expect(document.activeElement === document.body || document.activeElement === null).toBe(true);
+  }, 60_000);
+
+  it('assistant-off shows the set-up prompt with no composer', async () => {
+    resetPage();
+    setLang('en');
+    expect((await outcomeOf('?fixture=assistant-off&theme=light&lang=en')).ready, 'assistant-off').toBe(true);
+    expect(one('assistant-setup')).not.toBeNull();
+    expect(one('assistant-question')).toBeNull();
+    expect(text(one('assistant-provider'))).toContain(t('assistant-provider-off'));
+  }, 60_000);
+
+  it('settings-assistant shows the gateway with its URL, saved key, tenant header, two models and idle timeout', async () => {
+    resetPage();
+    setLang('en');
+    expect((await outcomeOf('?fixture=settings-assistant&theme=light&lang=en')).ready, 'settings-assistant').toBe(true);
+    expect(one('settings-assistant-kind')?.dataset.kind).toBe('gateway');
+    const field = (id: string) => document.querySelector<HTMLInputElement>(`[data-testid="${id}"] input, input[data-testid="${id}"]`)?.value;
+    expect(field('settings-assistant-base')).toBe('https://ai-gateway.example.com');
+    expect(one('settings-assistant-key-saved')).not.toBeNull();
+    expect(all('settings-assistant-header').map((r) => [...r.querySelectorAll('input')].map((i) => i.value))).toEqual([['X-Tenant', 'team-a']]);
+    expect(all('settings-assistant-model').map((m) => text(m))).toEqual([
+      expect.stringContaining('claude-sonnet-4-5'),
+      expect.stringContaining('claude-haiku-4-5'),
+    ]);
+    expect(field('settings-assistant-idle')).toBe('60');
+    expect(calls('ai_models')).toEqual([]);
+    expect(calls('ai_test_connection')).toEqual([]);
   }, 60_000);
 });
 

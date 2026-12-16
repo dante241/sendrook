@@ -84,8 +84,8 @@
     "y": 6,
     "w": 30,
     "h": 32,
-    "reason": "Assistant toolbar button",
-    "phase": "M12"
+    "reason": "D67: no window action buttons; the Assistant opens from View menu, \u2318\u21e7A, palette",
+    "phase": "D67"
    },
    {
     "x": 253,
@@ -1888,8 +1888,8 @@
     "y": 6,
     "w": 30,
     "h": 32,
-    "reason": "Assistant toolbar button",
-    "phase": "M12"
+    "reason": "D67: no window action buttons; the Assistant opens from View menu, \u2318\u21e7A, palette",
+    "phase": "D67"
    },
    {
     "x": 253,
@@ -3692,8 +3692,8 @@
     "y": 6,
     "w": 30,
     "h": 32,
-    "reason": "Assistant toolbar button",
-    "phase": "M12"
+    "reason": "D67: no window action buttons; the Assistant opens from View menu, \u2318\u21e7A, palette",
+    "phase": "D67"
    },
    {
     "x": 253,
@@ -5523,8 +5523,8 @@
     "y": 6,
     "w": 30,
     "h": 32,
-    "reason": "Assistant toolbar button",
-    "phase": "M12"
+    "reason": "D67: no window action buttons; the Assistant opens from View menu, \u2318\u21e7A, palette",
+    "phase": "D67"
    },
    {
     "x": 577,
@@ -7315,8 +7315,8 @@
     "y": 6,
     "w": 30,
     "h": 32,
-    "reason": "Assistant toolbar button",
-    "phase": "M12"
+    "reason": "D67: no window action buttons; the Assistant opens from View menu, \u2318\u21e7A, palette",
+    "phase": "D67"
    },
    {
     "x": 253,
@@ -9094,8 +9094,8 @@
     "y": 6,
     "w": 30,
     "h": 32,
-    "reason": "Assistant toolbar button",
-    "phase": "M12"
+    "reason": "D67: no window action buttons; the Assistant opens from View menu, \u2318\u21e7A, palette",
+    "phase": "D67"
    },
    {
     "x": 253,
@@ -10844,8 +10844,8 @@
     "y": 6,
     "w": 30,
     "h": 32,
-    "reason": "Assistant toolbar button",
-    "phase": "M12"
+    "reason": "D67: no window action buttons; the Assistant opens from View menu, \u2318\u21e7A, palette",
+    "phase": "D67"
    },
    {
     "x": 253,
@@ -11717,15 +11717,15 @@
     "y": 6,
     "w": 30,
     "h": 32,
-    "reason": "Assistant toolbar button",
-    "phase": "M12"
+    "reason": "D67: no window action buttons; the Assistant opens from View menu, \u2318\u21e7A, palette",
+    "phase": "D67"
    },
    {
     "x": 7,
     "y": 291,
     "w": 230,
     "h": 26,
-    "reason": "Clone Git Repository… / Repository row (Open Git…) not built: clone is out of scope for the git phase (Chuyển phase)",
+    "reason": "Clone Git Repository\u2026 / Repository row (Open Git\u2026) not built: clone is out of scope for the git phase (Chuy\u1ec3n phase)",
     "phase": "D48"
    },
    {
@@ -13339,7 +13339,7 @@
     "y": 202,
     "w": 117,
     "h": 23,
-    "reason": "D75 workspace popover: a search field over the recent workspaces, the gone folder listed disabled, Manage Workspaces…, no Clone; its rows and actions sit lower and the popover ends higher than the mockup's menu (app and mockup box)",
+    "reason": "D75 workspace popover: a search field over the recent workspaces, the gone folder listed disabled, Manage Workspaces\u2026, no Clone; its rows and actions sit lower and the popover ends higher than the mockup's menu (app and mockup box)",
     "phase": "D75",
     "regions": [
      "sidebar",
@@ -13352,7 +13352,7 @@
     "y": 238,
     "w": 203,
     "h": 1,
-    "reason": "D75 workspace popover: a search field over the recent workspaces, the gone folder listed disabled, Manage Workspaces…, no Clone; its rows and actions sit lower and the popover ends higher than the mockup's menu (app and mockup box)",
+    "reason": "D75 workspace popover: a search field over the recent workspaces, the gone folder listed disabled, Manage Workspaces\u2026, no Clone; its rows and actions sit lower and the popover ends higher than the mockup's menu (app and mockup box)",
     "phase": "D75",
     "regions": [
      "sidebar",
@@ -13365,7 +13365,7 @@
     "y": 250,
     "w": 159,
     "h": 7,
-    "reason": "D75 workspace popover: a search field over the recent workspaces, the gone folder listed disabled, Manage Workspaces…, no Clone; its rows and actions sit lower and the popover ends higher than the mockup's menu (app and mockup box)",
+    "reason": "D75 workspace popover: a search field over the recent workspaces, the gone folder listed disabled, Manage Workspaces\u2026, no Clone; its rows and actions sit lower and the popover ends higher than the mockup's menu (app and mockup box)",
     "phase": "D75",
     "regions": [
      "sidebar",
@@ -13378,7 +13378,7 @@
     "y": 287,
     "w": 164,
     "h": 3,
-    "reason": "D75 workspace popover: a search field over the recent workspaces, the gone folder listed disabled, Manage Workspaces…, no Clone; its rows and actions sit lower and the popover ends higher than the mockup's menu (app and mockup box)",
+    "reason": "D75 workspace popover: a search field over the recent workspaces, the gone folder listed disabled, Manage Workspaces\u2026, no Clone; its rows and actions sit lower and the popover ends higher than the mockup's menu (app and mockup box)",
     "phase": "D75",
     "regions": [
      "sidebar",
@@ -13391,7 +13391,7 @@
     "y": 323,
     "w": 134,
     "h": 11,
-    "reason": "D75 workspace popover: a search field over the recent workspaces, the gone folder listed disabled, Manage Workspaces…, no Clone; its rows and actions sit lower and the popover ends higher than the mockup's menu (app and mockup box)",
+    "reason": "D75 workspace popover: a search field over the recent workspaces, the gone folder listed disabled, Manage Workspaces\u2026, no Clone; its rows and actions sit lower and the popover ends higher than the mockup's menu (app and mockup box)",
     "phase": "D75",
     "regions": [
      "sidebar",
@@ -13404,7 +13404,7 @@
     "y": 325,
     "w": 223,
     "h": 24,
-    "reason": "D75 workspace popover: a search field over the recent workspaces, the gone folder listed disabled, Manage Workspaces…, no Clone; its rows and actions sit lower and the popover ends higher than the mockup's menu (app and mockup box)",
+    "reason": "D75 workspace popover: a search field over the recent workspaces, the gone folder listed disabled, Manage Workspaces\u2026, no Clone; its rows and actions sit lower and the popover ends higher than the mockup's menu (app and mockup box)",
     "phase": "D75",
     "regions": [
      "sidebar",
@@ -13451,7 +13451,7 @@
      470
     ],
     "reason": "sidebar down to the Protocols rows, not moved",
-    "cause": "workspace popover (D75): search field in place of the caption, the gone folder listed, no Clone Git Repository… item (M10), so its rows do not line up with the mockup's menu; no ⇧⌘N/⌘O hints; fixture workspace names and avatar colours"
+    "cause": "workspace popover (D75): search field in place of the caption, the gone folder listed, no Clone Git Repository\u2026 item (M10), so its rows do not line up with the mockup's menu; no \u21e7\u2318N/\u2318O hints; fixture workspace names and avatar colours"
    },
    {
     "name": "sidebar rows below Live prices",
@@ -13720,7 +13720,7 @@
     "y": 378,
     "w": 240,
     "h": 36,
-    "reason": "Clone Git Repository… / Repository row (Open Git…) not built: clone is out of scope for the git phase (Chuyển phase)",
+    "reason": "Clone Git Repository\u2026 / Repository row (Open Git\u2026) not built: clone is out of scope for the git phase (Chuy\u1ec3n phase)",
     "phase": "D48"
    },
    {
@@ -13826,7 +13826,7 @@
     "y": 378,
     "w": 240,
     "h": 36,
-    "reason": "Clone Git Repository… / Repository row (Open Git…) not built: clone is out of scope for the git phase (Chuyển phase)",
+    "reason": "Clone Git Repository\u2026 / Repository row (Open Git\u2026) not built: clone is out of scope for the git phase (Chuy\u1ec3n phase)",
     "phase": "D48"
    },
    {
@@ -13932,8 +13932,8 @@
     "y": 6,
     "w": 30,
     "h": 32,
-    "reason": "Assistant toolbar button",
-    "phase": "M12"
+    "reason": "D67: no window action buttons; the Assistant opens from View menu, \u2318\u21e7A, palette",
+    "phase": "D67"
    },
    {
     "x": 253,
@@ -15738,7 +15738,7 @@
     "y": 594,
     "w": 740,
     "h": 40,
-    "reason": "Clone Git Repository… / Repository row (Open Git…) not built: clone is out of scope for the git phase (Chuyển phase)",
+    "reason": "Clone Git Repository\u2026 / Repository row (Open Git\u2026) not built: clone is out of scope for the git phase (Chuy\u1ec3n phase)",
     "phase": "D48"
    },
    {
@@ -15806,7 +15806,7 @@
      236
     ],
     "reason": "44 px higher in the app: the Repository row (M10) above them is not built yet",
-    "cause": "Trust card: the mockup draws a green shield before Trusted and an ellipsis on Revoke Trust…, which acts at once in the app (no further step)"
+    "cause": "Trust card: the mockup draws a green shield before Trusted and an ellipsis on Revoke Trust\u2026, which acts at once in the app (no further step)"
    }
   ],
   "exempt": [
@@ -15985,8 +15985,8 @@
     "y": 6,
     "w": 30,
     "h": 32,
-    "reason": "Assistant toolbar button",
-    "phase": "M12"
+    "reason": "D67: no window action buttons; the Assistant opens from View menu, \u2318\u21e7A, palette",
+    "phase": "D67"
    },
    {
     "x": 672,
@@ -17848,8 +17848,8 @@
     "y": 6,
     "w": 30,
     "h": 32,
-    "reason": "Assistant toolbar button",
-    "phase": "M12"
+    "reason": "D67: no window action buttons; the Assistant opens from View menu, \u2318\u21e7A, palette",
+    "phase": "D67"
    },
    {
     "x": 253,
@@ -19691,8 +19691,8 @@
     "y": 6,
     "w": 30,
     "h": 32,
-    "reason": "Assistant toolbar button",
-    "phase": "M12"
+    "reason": "D67: no window action buttons; the Assistant opens from View menu, \u2318\u21e7A, palette",
+    "phase": "D67"
    },
    {
     "x": 253,
@@ -21602,8 +21602,8 @@
     "y": 6,
     "w": 30,
     "h": 32,
-    "reason": "Assistant toolbar button",
-    "phase": "M12"
+    "reason": "D67: no window action buttons; the Assistant opens from View menu, \u2318\u21e7A, palette",
+    "phase": "D67"
    },
    {
     "x": 253,
@@ -23283,7 +23283,7 @@
      451
     ],
     "reason": "placed on the window, not moved by D62",
-    "cause": "shortcut list comes from the app's command registry (Show as code, Undo, ⌘B, Keyboard shortcuts) where the mockup lists other commands; filter field focused"
+    "cause": "shortcut list comes from the app's command registry (Show as code, Undo, \u2318B, Keyboard shortcuts) where the mockup lists other commands; filter field focused"
    },
    {
     "name": "overlay cheatsheet footer",
@@ -23454,8 +23454,8 @@
     "y": 6,
     "w": 30,
     "h": 32,
-    "reason": "Assistant toolbar button",
-    "phase": "M12"
+    "reason": "D67: no window action buttons; the Assistant opens from View menu, \u2318\u21e7A, palette",
+    "phase": "D67"
    },
    {
     "x": 253,
@@ -25278,8 +25278,8 @@
     "y": 6,
     "w": 30,
     "h": 32,
-    "reason": "Assistant toolbar button",
-    "phase": "M12"
+    "reason": "D67: no window action buttons; the Assistant opens from View menu, \u2318\u21e7A, palette",
+    "phase": "D67"
    },
    {
     "x": 253,
@@ -28610,6 +28610,14 @@
     "h": 30,
     "reason": "D65 one selected style (accent tint, accent text, semibold) on the selected row (app and mockup box)",
     "phase": "D65"
+   },
+   {
+    "x": 8,
+    "y": 293,
+    "w": 197,
+    "h": 30,
+    "reason": "Assistant section has no mockup, D39",
+    "phase": "D39"
    }
   ]
  },
@@ -28700,6 +28708,14 @@
     "h": 30,
     "reason": "D65 one selected style (accent tint, accent text, semibold) on the selected row (app and mockup box)",
     "phase": "D65"
+   },
+   {
+    "x": 8,
+    "y": 293,
+    "w": 197,
+    "h": 30,
+    "reason": "Assistant section has no mockup, D39",
+    "phase": "D39"
    }
   ]
  },
@@ -28788,8 +28804,8 @@
     "y": 6,
     "w": 30,
     "h": 32,
-    "reason": "Assistant toolbar button",
-    "phase": "M12"
+    "reason": "D67: no window action buttons; the Assistant opens from View menu, \u2318\u21e7A, palette",
+    "phase": "D67"
    },
    {
     "x": 253,
@@ -30458,7 +30474,7 @@
      422
     ],
     "reason": "placed on the window, not moved by D62",
-    "cause": "cookie rows sorted by domain with another row selected (fixture jar), so the detail fields differ; +/− symbol icons; Done 84 px vs 70 px"
+    "cause": "cookie rows sorted by domain with another row selected (fixture jar), so the detail fields differ; +/\u2212 symbol icons; Done 84 px vs 70 px"
    }
   ],
   "exempt": [
@@ -30613,8 +30629,8 @@
     "y": 6,
     "w": 30,
     "h": 32,
-    "reason": "Assistant toolbar button",
-    "phase": "M12"
+    "reason": "D67: no window action buttons; the Assistant opens from View menu, \u2318\u21e7A, palette",
+    "phase": "D67"
    },
    {
     "x": 253,
@@ -32283,7 +32299,7 @@
      422
     ],
     "reason": "placed on the window, not moved by D62",
-    "cause": "cookie rows sorted by domain with another row selected (fixture jar), so the detail fields differ; +/− symbol icons; Done 84 px vs 70 px"
+    "cause": "cookie rows sorted by domain with another row selected (fixture jar), so the detail fields differ; +/\u2212 symbol icons; Done 84 px vs 70 px"
    }
   ],
   "exempt": [
@@ -32510,8 +32526,8 @@
     "y": 6,
     "w": 30,
     "h": 32,
-    "reason": "Assistant toolbar button",
-    "phase": "M12"
+    "reason": "D67: no window action buttons; the Assistant opens from View menu, \u2318\u21e7A, palette",
+    "phase": "D67"
    },
    {
     "x": 253,
@@ -34343,8 +34359,8 @@
     "y": 6,
     "w": 30,
     "h": 32,
-    "reason": "Assistant toolbar button",
-    "phase": "M12"
+    "reason": "D67: no window action buttons; the Assistant opens from View menu, \u2318\u21e7A, palette",
+    "phase": "D67"
    },
    {
     "x": 253,
@@ -36166,8 +36182,8 @@
     "y": 6,
     "w": 30,
     "h": 32,
-    "reason": "Assistant toolbar button",
-    "phase": "M12"
+    "reason": "D67: no window action buttons; the Assistant opens from View menu, \u2318\u21e7A, palette",
+    "phase": "D67"
    },
    {
     "x": 253,
@@ -38037,8 +38053,8 @@
     "y": 6,
     "w": 30,
     "h": 32,
-    "reason": "Assistant toolbar button",
-    "phase": "M12"
+    "reason": "D67: no window action buttons; the Assistant opens from View menu, \u2318\u21e7A, palette",
+    "phase": "D67"
    },
    {
     "x": 253,
@@ -39620,7 +39636,7 @@
     "y": 456,
     "w": 318,
     "h": 18,
-    "reason": "D6/D27: no parse while hovering; the overlay caption shows only the file name where the artboard adds \"· Postman v2.1 · 36 requests\" (app and mockup box)",
+    "reason": "D6/D27: no parse while hovering; the overlay caption shows only the file name where the artboard adds \"\u00b7 Postman v2.1 \u00b7 36 requests\" (app and mockup box)",
     "phase": "M4C-D27",
     "regions": [
      "overlay drop-import"
@@ -39962,8 +39978,8 @@
     "y": 6,
     "w": 30,
     "h": 32,
-    "reason": "Assistant toolbar button",
-    "phase": "M12"
+    "reason": "D67: no window action buttons; the Assistant opens from View menu, \u2318\u21e7A, palette",
+    "phase": "D67"
    },
    {
     "x": 253,
@@ -41937,8 +41953,8 @@
     "y": 6,
     "w": 30,
     "h": 32,
-    "reason": "Assistant toolbar button",
-    "phase": "M12"
+    "reason": "D67: no window action buttons; the Assistant opens from View menu, \u2318\u21e7A, palette",
+    "phase": "D67"
    },
    {
     "x": 253,
@@ -45042,7 +45058,7 @@
      40
     ],
     "reason": "Compare A with B pickers, left-aligned in the 40 px compare bar; 4 px higher in the app (D62 40 px toolbar) and 60 px left (the app keeps the 241 px sidebar of every workspace view, the mockup's History sidebar is 300.5 px)",
-    "cause": "AC-17.b: the picker labels show the time in the UI language's Intl format, 12-hour in English (\"Today 11:04 PM · 200\"), where the mockup writes \"23:04\"; the longer labels move the second picker and its caption"
+    "cause": "AC-17.b: the picker labels show the time in the UI language's Intl format, 12-hour in English (\"Today 11:04 PM \u00b7 200\"), where the mockup writes \"23:04\"; the longer labels move the second picker and its caption"
    },
    {
     "name": "compare bar part/layout",
@@ -45074,7 +45090,7 @@
      1107,
      221
     ],
-    "reason": "the Unified diff rows (line numbers, − / + rows on their red / green tint), from just right of the sidebar edge; 4 px higher (D62) and 60 px left (the app keeps the 241 px sidebar of every workspace view, the mockup's History sidebar is 300.5 px); boxes from the DOM: app rows at x 247.55, mockup rows at x 307.5"
+    "reason": "the Unified diff rows (line numbers, \u2212 / + rows on their red / green tint), from just right of the sidebar edge; 4 px higher (D62) and 60 px left (the app keeps the 241 px sidebar of every workspace view, the mockup's History sidebar is 300.5 px); boxes from the DOM: app rows at x 247.55, mockup rows at x 307.5"
    },
    {
     "name": "compare pane rest",
@@ -45106,7 +45122,7 @@
      547,
      28
     ],
-    "reason": "footer \"+2 −2\", left-aligned, pinned to the bottom; 60 px left"
+    "reason": "footer \"+2 \u22122\", left-aligned, pinned to the bottom; 60 px left"
    },
    {
     "name": "compare hint",
@@ -45448,7 +45464,7 @@
      40
     ],
     "reason": "Compare A with B pickers, left-aligned in the 40 px compare bar; 4 px higher in the app (D62 40 px toolbar) and 60 px left (the app keeps the 241 px sidebar of every workspace view, the mockup's History sidebar is 300.5 px)",
-    "cause": "AC-17.b: the picker labels show the time in the UI language's Intl format, 12-hour in English (\"Today 11:04 PM · 200\"), where the mockup writes \"23:04\"; the longer labels move the second picker and its caption"
+    "cause": "AC-17.b: the picker labels show the time in the UI language's Intl format, 12-hour in English (\"Today 11:04 PM \u00b7 200\"), where the mockup writes \"23:04\"; the longer labels move the second picker and its caption"
    },
    {
     "name": "compare bar part/layout",
@@ -45480,7 +45496,7 @@
      1107,
      221
     ],
-    "reason": "the Unified diff rows (line numbers, − / + rows on their red / green tint), from just right of the sidebar edge; 4 px higher (D62) and 60 px left (the app keeps the 241 px sidebar of every workspace view, the mockup's History sidebar is 300.5 px); boxes from the DOM: app rows at x 247.55, mockup rows at x 307.5"
+    "reason": "the Unified diff rows (line numbers, \u2212 / + rows on their red / green tint), from just right of the sidebar edge; 4 px higher (D62) and 60 px left (the app keeps the 241 px sidebar of every workspace view, the mockup's History sidebar is 300.5 px); boxes from the DOM: app rows at x 247.55, mockup rows at x 307.5"
    },
    {
     "name": "compare pane rest",
@@ -45512,7 +45528,7 @@
      547,
      28
     ],
-    "reason": "footer \"+2 −2\", left-aligned, pinned to the bottom; 60 px left"
+    "reason": "footer \"+2 \u22122\", left-aligned, pinned to the bottom; 60 px left"
    },
    {
     "name": "compare hint",
@@ -46111,8 +46127,8 @@
     "y": 6,
     "w": 30,
     "h": 32,
-    "reason": "Assistant toolbar button",
-    "phase": "M12"
+    "reason": "D67: no window action buttons; the Assistant opens from View menu, \u2318\u21e7A, palette",
+    "phase": "D67"
    },
    {
     "x": 253,
@@ -47954,8 +47970,8 @@
     "y": 6,
     "w": 30,
     "h": 32,
-    "reason": "Assistant toolbar button",
-    "phase": "M12"
+    "reason": "D67: no window action buttons; the Assistant opens from View menu, \u2318\u21e7A, palette",
+    "phase": "D67"
    },
    {
     "x": 253,
@@ -50135,7 +50151,7 @@
     "y": 11,
     "w": 156,
     "h": 22,
-    "reason": "D17: one `Export ▾` menu button (HTML report / JSON results) replaces the artboard's `Export HTML Report` button",
+    "reason": "D17: one `Export \u25be` menu button (HTML report / JSON results) replaces the artboard's `Export HTML Report` button",
     "phase": "D17"
    },
    {
@@ -50143,7 +50159,7 @@
     "y": 51,
     "w": 24,
     "h": 21,
-    "reason": "D54: the Save… `+` icon button at the head of `Load tests`; the artboard has no Save button",
+    "reason": "D54: the Save\u2026 `+` icon button at the head of `Load tests`; the artboard has no Save button",
     "phase": "D54"
    }
   ],
@@ -50242,7 +50258,7 @@
      1175,
      405
     ],
-    "reason": "the Monitors heading, caption, New Monitor… and the table, with the empty pane below, not moved"
+    "reason": "the Monitors heading, caption, New Monitor\u2026 and the table, with the empty pane below, not moved"
    }
   ]
  },
@@ -50331,7 +50347,7 @@
     "y": 11,
     "w": 156,
     "h": 22,
-    "reason": "D17: one `Export ▾` menu button (HTML report / JSON results) replaces the artboard's `Export HTML Report` button",
+    "reason": "D17: one `Export \u25be` menu button (HTML report / JSON results) replaces the artboard's `Export HTML Report` button",
     "phase": "D17"
    },
    {
@@ -50339,7 +50355,7 @@
     "y": 51,
     "w": 24,
     "h": 21,
-    "reason": "D54: the Save… `+` icon button at the head of `Load tests`; the artboard has no Save button",
+    "reason": "D54: the Save\u2026 `+` icon button at the head of `Load tests`; the artboard has no Save button",
     "phase": "D54"
    }
   ],
@@ -50438,7 +50454,7 @@
      1175,
      405
     ],
-    "reason": "the Monitors heading, caption, New Monitor… and the table, with the empty pane below, not moved"
+    "reason": "the Monitors heading, caption, New Monitor\u2026 and the table, with the empty pane below, not moved"
    }
   ]
  },
@@ -50559,7 +50575,7 @@
     "y": 129,
     "w": 438,
     "h": 697,
-    "reason": "response body: the app keeps ResponseViewer (its view toolbar and the whole 48-country answer, pretty-printed); the mockup draws its own 7-line compact body ending \"… 46 more\" (M7A-D18; the viewer is scored in main-light and editor-details)",
+    "reason": "response body: the app keeps ResponseViewer (its view toolbar and the whole 48-country answer, pretty-printed); the mockup draws its own 7-line compact body ending \"\u2026 46 more\" (M7A-D18; the viewer is scored in main-light and editor-details)",
     "phase": "M7A-D18"
    },
    {
@@ -51629,7 +51645,7 @@
       2
      ]
     ],
-    "reason": "second breadcrumb line: the trail goes on to `countries › Country` and wraps (M7A-D66 (a)); the mockup stops at `Continent`"
+    "reason": "second breadcrumb line: the trail goes on to `countries \u203a Country` and wraps (M7A-D66 (a)); the mockup stops at `Continent`"
    },
    {
     "name": "aside edge",
@@ -51806,7 +51822,7 @@
     "y": 129,
     "w": 438,
     "h": 697,
-    "reason": "response body: the app keeps ResponseViewer (its view toolbar and the whole 48-country answer, pretty-printed); the mockup draws its own 7-line compact body ending \"… 46 more\" (M7A-D18; the viewer is scored in main-light and editor-details)",
+    "reason": "response body: the app keeps ResponseViewer (its view toolbar and the whole 48-country answer, pretty-printed); the mockup draws its own 7-line compact body ending \"\u2026 46 more\" (M7A-D18; the viewer is scored in main-light and editor-details)",
     "phase": "M7A-D18"
    },
    {
@@ -52876,7 +52892,7 @@
       2
      ]
     ],
-    "reason": "second breadcrumb line: the trail goes on to `countries › Country` and wraps (M7A-D66 (a)); the mockup stops at `Continent`"
+    "reason": "second breadcrumb line: the trail goes on to `countries \u203a Country` and wraps (M7A-D66 (a)); the mockup stops at `Continent`"
    },
    {
     "name": "aside edge",
@@ -53940,7 +53956,7 @@
      875,
      149
     ],
-    "reason": "composer (format, Saved messages, text, Send ⌘↵), its own box (D64): 28 px higher in the app, whose composer ends at the status bar, the mockup's at the window foot"
+    "reason": "composer (format, Saved messages, text, Send \u2318\u21b5), its own box (D64): 28 px higher in the app, whose composer ends at the status bar, the mockup's at the window foot"
    },
    {
     "name": "aside message header",
@@ -55183,7 +55199,7 @@
      875,
      149
     ],
-    "reason": "composer (format, Saved messages, text, Send ⌘↵), its own box (D64): 28 px higher in the app, whose composer ends at the status bar, the mockup's at the window foot"
+    "reason": "composer (format, Saved messages, text, Send \u2318\u21b5), its own box (D64): 28 px higher in the app, whose composer ends at the status bar, the mockup's at the window foot"
    },
    {
     "name": "aside message header",
@@ -56661,7 +56677,7 @@
      455,
      49
     ],
-    "reason": "transport switch and the start of the command field, its own boxes (D64): 71 px right of the mockup's after the kind pop-up (D54 user-requested way back from every request type, 2026-12-15), 4 px higher (D62); the field is shorter in the app, so its text ends earlier in `…`"
+    "reason": "transport switch and the start of the command field, its own boxes (D64): 71 px right of the mockup's after the kind pop-up (D54 user-requested way back from every request type, 2026-12-15), 4 px higher (D62); the field is shorter in the app, so its text ends earlier in `\u2026`"
    },
    {
     "name": "request line Restart",
@@ -56955,7 +56971,7 @@
       49
      ]
     ],
-    "reason": "command field: shorter in the app (Disconnect, the status pill and the capability switch share its line, M7B-D74, M7B-D42), so the command ends in `…` there (its title holds it whole, AC-24.b) and its tail and the gap before Restart have no counterpart"
+    "reason": "command field: shorter in the app (Disconnect, the status pill and the capability switch share its line, M7B-D74, M7B-D42), so the command ends in `\u2026` there (its title holds it whole, AC-24.b) and its tail and the gap before Restart have no counterpart"
    },
    {
     "name": "Disconnect",
@@ -57889,7 +57905,7 @@
      1176,
      44
     ],
-    "reason": "file name, lint summary, Editor / Docs Preview and Sync Collection…"
+    "reason": "file name, lint summary, Editor / Docs Preview and Sync Collection\u2026"
    },
    {
     "name": "mock bar",
@@ -58101,7 +58117,7 @@
      1176,
      44
     ],
-    "reason": "file name, lint summary, Editor / Docs Preview and Sync Collection…"
+    "reason": "file name, lint summary, Editor / Docs Preview and Sync Collection\u2026"
    },
    {
     "name": "mock bar",
@@ -58387,7 +58403,7 @@
      241,
      74
     ],
-    "reason": "traffic-light row and the branch pop-up with ↑1 ↓2"
+    "reason": "traffic-light row and the branch pop-up with \u21911 \u21932"
    },
    {
     "name": "sidebar changes",
@@ -58615,7 +58631,7 @@
      241,
      74
     ],
-    "reason": "traffic-light row and the branch pop-up with ↑1 ↓2"
+    "reason": "traffic-light row and the branch pop-up with \u21911 \u21932"
    },
    {
     "name": "sidebar changes",
@@ -58835,7 +58851,7 @@
      1175,
      500
     ],
-    "reason": "the Cognito Auth toolbar (Plugin · WASM · 1.2.0 · cognito-auth.wasm, Remove, enable switch), its description, its permission request box and its Provides / Limits / Source box"
+    "reason": "the Cognito Auth toolbar (Plugin \u00b7 WASM \u00b7 1.2.0 \u00b7 cognito-auth.wasm, Remove, enable switch), its description, its permission request box and its Provides / Limits / Source box"
    },
    {
     "name": "themes gallery",
@@ -58851,7 +58867,7 @@
      1175,
      354
     ],
-    "reason": "the Themes heading and the gallery (Sendrook Default in use, Nord, Import Theme…), with the empty content below it"
+    "reason": "the Themes heading and the gallery (Sendrook Default in use, Nord, Import Theme\u2026), with the empty content below it"
    },
    {
     "name": "sidebar foot",
@@ -58867,7 +58883,7 @@
      241,
      30
     ],
-    "reason": "the sidebar foot bar with Install from File…"
+    "reason": "the sidebar foot bar with Install from File\u2026"
    }
   ]
  },
@@ -58991,7 +59007,7 @@
      1175,
      500
     ],
-    "reason": "the Cognito Auth toolbar (Plugin · WASM · 1.2.0 · cognito-auth.wasm, Remove, enable switch), its description, its permission request box and its Provides / Limits / Source box"
+    "reason": "the Cognito Auth toolbar (Plugin \u00b7 WASM \u00b7 1.2.0 \u00b7 cognito-auth.wasm, Remove, enable switch), its description, its permission request box and its Provides / Limits / Source box"
    },
    {
     "name": "themes gallery",
@@ -59007,7 +59023,7 @@
      1175,
      354
     ],
-    "reason": "the Themes heading and the gallery (Sendrook Default in use, Nord, Import Theme…), with the empty content below it"
+    "reason": "the Themes heading and the gallery (Sendrook Default in use, Nord, Import Theme\u2026), with the empty content below it"
    },
    {
     "name": "sidebar foot",
@@ -59023,7 +59039,549 @@
      241,
      30
     ],
-    "reason": "the sidebar foot bar with Install from File…"
+    "reason": "the sidebar foot bar with Install from File\u2026"
+   }
+  ]
+ },
+ {
+  "id": "assistant-light",
+  "screen": "assistant",
+  "theme": "light",
+  "lang": "en",
+  "artboard": "tools/fidelity/refs/Assistant.png",
+  "note": "reference re-rendered from source (Assistant.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 97.26 % / SSIM 0.944",
+  "regions": [
+   {
+    "name": "assistant header",
+    "app": [
+     1037,
+     44,
+     372,
+     40
+    ],
+    "ref": [
+     1037,
+     44,
+     372,
+     40
+    ],
+    "reason": "panel header (title and provider pop-up); the mockup panel top 44 px is the app --h-pane (44 px), not moved"
+   },
+   {
+    "name": "assistant conversation",
+    "app": [
+     1037,
+     84,
+     372,
+     220
+    ],
+    "ref": [
+     1037,
+     84,
+     372,
+     220
+    ],
+    "reason": "the user bubble and the reply with its assertions card and actions, not moved"
+   },
+   {
+    "name": "assistant preview",
+    "app": [
+     1037,
+     304,
+     372,
+     230
+    ],
+    "ref": [
+     1037,
+     306,
+     372,
+     230
+    ],
+    "reason": "the What was sent disclosure, 2 px higher in the app (the reply is 2 px shorter)",
+    "cause": "the app adds the closed Request details disclosure and the Show request JSON link under the caption (D11, preview = what is sent); the mockup has empty panel body there"
+   },
+   {
+    "name": "assistant composer",
+    "app": [
+     1037,
+     746,
+     372,
+     101
+    ],
+    "ref": [
+     1037,
+     634,
+     372,
+     101
+    ],
+    "reason": "composer bottom-aligned: the app panel ends with it (the MCP server card is M12B), the mockup puts the card under it; the app text field (rows=2, D11) is 16 px shorter, so the boxes share the field bottom, Include response body and Review and Send"
+   }
+  ],
+  "exempt": [
+   {
+    "name": "window behind the panel",
+    "app": [
+     [
+      0,
+      0,
+      1037,
+      854
+     ],
+     [
+      1409,
+      0,
+      7,
+      854
+     ],
+     [
+      1037,
+      0,
+      372,
+      44
+     ],
+     [
+      1037,
+      847,
+      372,
+      7
+     ]
+    ],
+    "ref": [
+     [
+      0,
+      0,
+      1037,
+      854
+     ],
+     [
+      1409,
+      0,
+      7,
+      854
+     ],
+     [
+      1037,
+      0,
+      372,
+      44
+     ],
+     [
+      1037,
+      847,
+      372,
+      7
+     ]
+    ],
+    "reason": "the main window under the panel is scored by main-light and main-dark (D62 layout, D67 toolbar); this pair scores the Assistant panel only"
+   },
+   {
+    "name": "panel body below the preview",
+    "app": [
+     [
+      1037,
+      534,
+      372,
+      212
+     ]
+    ],
+    "ref": [
+     [
+      1037,
+      536,
+      372,
+      82
+     ]
+    ],
+    "reason": "empty scrolling body: the app composer sits at the panel bottom (no MCP server card yet), the mockup one above the card"
+   },
+   {
+    "name": "preview offset",
+    "ref": [
+     [
+      1037,
+      304,
+      372,
+      2
+     ]
+    ],
+    "reason": "the mockup reply is 2 px taller, so its preview starts 2 px lower"
+   },
+   {
+    "name": "composer top",
+    "ref": [
+     [
+      1037,
+      618,
+      372,
+      16
+     ]
+    ],
+    "reason": "the mockup text field is 16 px taller than the app one (TextField multiline rows=2, D11)"
+   },
+   {
+    "name": "MCP server card",
+    "ref": [
+     [
+      1037,
+      735,
+      372,
+      112
+     ]
+    ],
+    "reason": "the MCP server card and its margins land with M12B; the app `assistant-footer` is empty"
+   }
+  ],
+  "masks": [
+   {
+    "x": 14,
+    "y": 14,
+    "w": 66,
+    "h": 26,
+    "reason": "traffic lights (native window buttons)",
+    "phase": "native"
+   },
+   {
+    "x": 0,
+    "y": 0,
+    "w": 16,
+    "h": 16,
+    "reason": "rounded window corner",
+    "phase": "native"
+   },
+   {
+    "x": 1400,
+    "y": 0,
+    "w": 16,
+    "h": 16,
+    "reason": "rounded window corner",
+    "phase": "native"
+   },
+   {
+    "x": 0,
+    "y": 838,
+    "w": 16,
+    "h": 16,
+    "reason": "rounded window corner",
+    "phase": "native"
+   },
+   {
+    "x": 1400,
+    "y": 838,
+    "w": 16,
+    "h": 16,
+    "reason": "rounded window corner",
+    "phase": "native"
+   },
+   {
+    "x": 0,
+    "y": 0,
+    "w": 1416,
+    "h": 1,
+    "reason": "window border",
+    "phase": "native"
+   },
+   {
+    "x": 0,
+    "y": 0,
+    "w": 1,
+    "h": 854,
+    "reason": "window border",
+    "phase": "native"
+   },
+   {
+    "x": 1415,
+    "y": 0,
+    "w": 1,
+    "h": 854,
+    "reason": "window border",
+    "phase": "native"
+   },
+   {
+    "x": 0,
+    "y": 853,
+    "w": 1416,
+    "h": 1,
+    "reason": "window border",
+    "phase": "native"
+   },
+   {
+    "x": 1049,
+    "y": 735,
+    "w": 348,
+    "h": 100,
+    "reason": "MCP server card (MCP server switch, Connected client, Activity\u2026): lands with M12B",
+    "phase": "M12B"
+   }
+  ]
+ },
+ {
+  "id": "assistant-dark",
+  "screen": "assistant",
+  "theme": "dark",
+  "lang": "en",
+  "artboard": "tools/fidelity/refs/AssistantDark.png",
+  "note": "reference re-rendered from source (AssistantDark.dc.html, its data-props defaults and dc-import props, headless Chrome DSF 1, SF present); original PNG vs this render 97.25 % / SSIM 0.944",
+  "regions": [
+   {
+    "name": "assistant header",
+    "app": [
+     1037,
+     44,
+     372,
+     40
+    ],
+    "ref": [
+     1037,
+     44,
+     372,
+     40
+    ],
+    "reason": "panel header (title and provider pop-up); the mockup panel top 44 px is the app --h-pane (44 px), not moved"
+   },
+   {
+    "name": "assistant conversation",
+    "app": [
+     1037,
+     84,
+     372,
+     220
+    ],
+    "ref": [
+     1037,
+     84,
+     372,
+     220
+    ],
+    "reason": "the user bubble and the reply with its assertions card and actions, not moved"
+   },
+   {
+    "name": "assistant preview",
+    "app": [
+     1037,
+     304,
+     372,
+     230
+    ],
+    "ref": [
+     1037,
+     306,
+     372,
+     230
+    ],
+    "reason": "the What was sent disclosure, 2 px higher in the app (the reply is 2 px shorter)",
+    "cause": "the app adds the closed Request details disclosure and the Show request JSON link under the caption (D11, preview = what is sent); the mockup has empty panel body there"
+   },
+   {
+    "name": "assistant composer",
+    "app": [
+     1037,
+     746,
+     372,
+     101
+    ],
+    "ref": [
+     1037,
+     634,
+     372,
+     101
+    ],
+    "reason": "composer bottom-aligned: the app panel ends with it (the MCP server card is M12B), the mockup puts the card under it; the app text field (rows=2, D11) is 16 px shorter, so the boxes share the field bottom, Include response body and Review and Send"
+   }
+  ],
+  "exempt": [
+   {
+    "name": "window behind the panel",
+    "app": [
+     [
+      0,
+      0,
+      1037,
+      854
+     ],
+     [
+      1409,
+      0,
+      7,
+      854
+     ],
+     [
+      1037,
+      0,
+      372,
+      44
+     ],
+     [
+      1037,
+      847,
+      372,
+      7
+     ]
+    ],
+    "ref": [
+     [
+      0,
+      0,
+      1037,
+      854
+     ],
+     [
+      1409,
+      0,
+      7,
+      854
+     ],
+     [
+      1037,
+      0,
+      372,
+      44
+     ],
+     [
+      1037,
+      847,
+      372,
+      7
+     ]
+    ],
+    "reason": "the main window under the panel is scored by main-light and main-dark (D62 layout, D67 toolbar); this pair scores the Assistant panel only"
+   },
+   {
+    "name": "panel body below the preview",
+    "app": [
+     [
+      1037,
+      534,
+      372,
+      212
+     ]
+    ],
+    "ref": [
+     [
+      1037,
+      536,
+      372,
+      82
+     ]
+    ],
+    "reason": "empty scrolling body: the app composer sits at the panel bottom (no MCP server card yet), the mockup one above the card"
+   },
+   {
+    "name": "preview offset",
+    "ref": [
+     [
+      1037,
+      304,
+      372,
+      2
+     ]
+    ],
+    "reason": "the mockup reply is 2 px taller, so its preview starts 2 px lower"
+   },
+   {
+    "name": "composer top",
+    "ref": [
+     [
+      1037,
+      618,
+      372,
+      16
+     ]
+    ],
+    "reason": "the mockup text field is 16 px taller than the app one (TextField multiline rows=2, D11)"
+   },
+   {
+    "name": "MCP server card",
+    "ref": [
+     [
+      1037,
+      735,
+      372,
+      112
+     ]
+    ],
+    "reason": "the MCP server card and its margins land with M12B; the app `assistant-footer` is empty"
+   }
+  ],
+  "masks": [
+   {
+    "x": 14,
+    "y": 14,
+    "w": 66,
+    "h": 26,
+    "reason": "traffic lights (native window buttons)",
+    "phase": "native"
+   },
+   {
+    "x": 0,
+    "y": 0,
+    "w": 16,
+    "h": 16,
+    "reason": "rounded window corner",
+    "phase": "native"
+   },
+   {
+    "x": 1400,
+    "y": 0,
+    "w": 16,
+    "h": 16,
+    "reason": "rounded window corner",
+    "phase": "native"
+   },
+   {
+    "x": 0,
+    "y": 838,
+    "w": 16,
+    "h": 16,
+    "reason": "rounded window corner",
+    "phase": "native"
+   },
+   {
+    "x": 1400,
+    "y": 838,
+    "w": 16,
+    "h": 16,
+    "reason": "rounded window corner",
+    "phase": "native"
+   },
+   {
+    "x": 0,
+    "y": 0,
+    "w": 1416,
+    "h": 1,
+    "reason": "window border",
+    "phase": "native"
+   },
+   {
+    "x": 0,
+    "y": 0,
+    "w": 1,
+    "h": 854,
+    "reason": "window border",
+    "phase": "native"
+   },
+   {
+    "x": 1415,
+    "y": 0,
+    "w": 1,
+    "h": 854,
+    "reason": "window border",
+    "phase": "native"
+   },
+   {
+    "x": 0,
+    "y": 853,
+    "w": 1416,
+    "h": 1,
+    "reason": "window border",
+    "phase": "native"
+   },
+   {
+    "x": 1049,
+    "y": 735,
+    "w": 348,
+    "h": 100,
+    "reason": "MCP server card (MCP server switch, Connected client, Activity\u2026): lands with M12B",
+    "phase": "M12B"
    }
   ]
  }

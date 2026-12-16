@@ -102,6 +102,12 @@ export const SCREENS = [
   { id: 'extensions-no-plugins-vi', screen: 'extensions-no-plugins', theme: 'light', lang: 'vi' },
   { id: 'auth-plugin-missing', screen: 'auth-plugin-missing', theme: 'light', lang: 'en' },
   { id: 'auth-plugin-missing-vi', screen: 'auth-plugin-missing', theme: 'light', lang: 'vi' },
+  { id: 'assistant', screen: 'assistant', theme: 'light', lang: 'en' },
+  { id: 'assistant-vi', screen: 'assistant', theme: 'light', lang: 'vi' },
+  { id: 'assistant-off', screen: 'assistant-off', theme: 'light', lang: 'en' },
+  { id: 'assistant-off-vi', screen: 'assistant-off', theme: 'light', lang: 'vi' },
+  { id: 'settings-assistant', screen: 'settings-assistant', theme: 'light', lang: 'en' },
+  { id: 'settings-assistant-vi', screen: 'settings-assistant', theme: 'light', lang: 'vi' },
 ];
 export const SIZES = [
   [1024, 700],

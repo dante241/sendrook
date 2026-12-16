@@ -89,6 +89,9 @@ export const FIXTURE_SCREENS = [
   'extensions-template',
   'extensions-no-plugins',
   'auth-plugin-missing',
+  'assistant',
+  'assistant-off',
+  'settings-assistant',
 ] as const;
 
 export type FixtureScreen = (typeof FIXTURE_SCREENS)[number];

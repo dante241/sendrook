@@ -3,11 +3,16 @@
 // response with its tests, cookies, console entries, an import preview, an engine error and the
 // `payments-api` workspace whose scripts are not trusted, the GraphQL and Realtime artboards' schema,
 // response and session log, the Grpc and McpClient artboards' services, entries and session events, the
-// MQTT session log and the SOAP operations and response, and the IPC double that serves it. A screen
-// changes what it needs through `ctx.mockIpc` and `ctx.data`.
+// MQTT session log and the SOAP operations and response, the Assistant artboard's provider, preview and
+// reply, and the IPC double that serves it. A screen changes what it needs through `ctx.mockIpc` and `ctx.data`.
 
 import { emit } from '@tauri-apps/api/event';
 import type {
+  AiArtifact_Serialize,
+  AiEvent_Serialize,
+  AiPreview,
+  AiResult_Serialize,
+  AiSettings_Serialize,
   ConsoleEntry_Serialize,
   CookieSnapshot_Serialize,
   DiffRow_Serialize,
@@ -1634,6 +1639,115 @@ export function extensionsPreviewHandlers(): FixtureHandlers {
   };
 }
 
+/** The Assistant artboard's provider: Claude with the user's key and one model. */
+export function assistantSettings(): AiSettings_Serialize {
+  return { provider: 'anthropic', anthropic: { models: ['claude-sonnet-4-5'] } };
+}
+
+/** Settings › Assistant on a gateway: bearer key saved, a tenant header, two models, the default idle timeout. */
+export function gatewaySettings(): AiSettings_Serialize {
+  return {
+    provider: 'gateway',
+    gateway: {
+      base_url: 'https://ai-gateway.example.com',
+      auth_scheme: 'bearer',
+      custom_headers: { 'X-Tenant': 'team-a' },
+      models: ['claude-sonnet-4-5', 'claude-haiku-4-5'],
+    },
+    stream_idle_timeout_sec: 60,
+  };
+}
+
+/** The question the Assistant artboard shows asked. */
+export const ASSISTANT_QUESTION = 'Write assertions for this response';
+
+/** What the Assistant artboard shows was sent: the request line, its masked credentials, the body and the outcome. */
+const ASSISTANT_CONTEXT = [
+  'POST https://httpbin.org/post',
+  'Authorization: Bearer ***',
+  'X-Api-Key: ***',
+  '{"name":"Sendrook","email":"team@example.com",…}',
+  '→ 200 OK, 1.2 KB body',
+].join('\n');
+
+/** The engine's preview of the artboard's question to Claude: two secrets masked in the context. */
+export function assistantPreview(): AiPreview {
+  const body_text = JSON.stringify({
+    model: 'claude-sonnet-4-5',
+    max_tokens: 4096,
+    system: 'You are the Sendrook API assistant.',
+    messages: [{ role: 'user', content: `${ASSISTANT_CONTEXT}\n\nQuestion: ${ASSISTANT_QUESTION}` }],
+    stream: true,
+  });
+  return {
+    preview_id: 'pv-assistant',
+    provider: 'anthropic',
+    model: 'claude-sonnet-4-5',
+    endpoint: 'https://api.anthropic.com/v1/messages',
+    headers: [
+      ['x-api-key', '***'],
+      ['anthropic-version', '2023-06-01'],
+      ['content-type', 'application/json'],
+      ['accept', 'text/event-stream'],
+    ],
+    context_text: ASSISTANT_CONTEXT,
+    body_text,
+    masked_count: 2,
+    bytes: new TextEncoder().encode(body_text).length,
+  };
+}
+
+/** The reply's opening line, as the artboard shows it above the assertions. */
+const ASSISTANT_INTRO = 'Here are three checks based on the body you received:';
+
+/** The artboard's three suggested assertions, each passing its dry run on the `Post JSON` response. */
+export function assistantResult(): AiResult_Serialize {
+  const assertions: AiArtifact_Serialize['assertions'] = [
+    { target: { kind: 'status' }, op: 'eq', expected: '200' },
+    { target: { kind: 'json_path', path: '$.json.email' }, op: 'matches', expected: '.+@.+' },
+    { target: { kind: 'json_path', path: '$.json.roles' }, op: 'contains', expected: '"admin"' },
+  ];
+  const raw = JSON.stringify(assertions);
+  const names = ['Status == 200', '$.json.email matches .+@.+', '$.json.roles contains "admin"'];
+  const artifact: AiArtifact_Serialize = {
+    kind: 'assertions',
+    raw,
+    copy_text: raw,
+    request: null,
+    assertions,
+    results: names.map((name) => ({ name, passed: true, error: null, source: 'assertion', owner: 'Post JSON', elapsed_us: 100 })),
+    script: null,
+    problems: [],
+  };
+  return {
+    text: `${ASSISTANT_INTRO}\n\n\`\`\`sendrook-assertions\n${raw}\n\`\`\``,
+    segments: [
+      { type: 'text', text: ASSISTANT_INTRO },
+      { type: 'artifact', ...artifact },
+    ],
+    warnings: [],
+  };
+}
+
+/**
+ * The assistant's commands with a saved key: `ai_prepare` answers the artboard's preview and `ai_send`
+ * plays its reply on `ai://<stream>` (the opening line, then the finished result) before it returns.
+ */
+export function assistantHandlers(): FixtureHandlers {
+  return {
+    ai_key_state: () => true,
+    ai_prepare: () => assistantPreview(),
+    ai_send: async (a: { streamId: string }) => {
+      const events: AiEvent_Serialize[] = [
+        { type: 'delta', text: ASSISTANT_INTRO },
+        { type: 'done', result: assistantResult() },
+      ];
+      for (const event of events) await emit(`ai://${a.streamId}`, event);
+      return null;
+    },
+  };
+}
+
 /**
  * IPC double serving `data`: the workspace opens on its tree and tabs, sends answer with its
  * response, and the environment, cookie and console commands read and write its copies.
@@ -1742,7 +1856,7 @@ export function fixtureIpc(data: FixtureData): FixtureHandlers {
       limits: { timeout_ms: 5000, memory_bytes: 67108864 },
       warnings: [],
     }),
-    // No assistant key; a screen that prepares or sends overrides these.
+    // No assistant key; a screen that prepares or sends overrides these (`assistantHandlers`).
     ai_key_state: () => false,
     ai_prepare: () => {
       throw { code: 'engine.internal', message: 'no assistant in this fixture', detail: {} };
