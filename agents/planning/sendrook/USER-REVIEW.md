@@ -82,3 +82,8 @@ Each item below already has a default, and the run continues with it.
 2. **AR-130.** Tighten "minimal WASI" to "no WASI". Default: the code follows the stricter rule; the rule text changes only once you confirm.
 3. **Plugin updates.** An update that does not widen the permissions keeps its approval. Default: yes.
 4. **Untrusted workspaces.** Plugin auth runs there, the same as the built-in auth types. Default: yes.
+
+## M11B (ship) — 2026-12-16
+
+1. **Don't Enable.** Declining a new plugin now turns it off and removes all its permissions. If it is switched on later, it runs with no permissions: no network, variables or secrets. The only way to give it permissions again is to reinstall it, because the Approve card shows only for new plugins. Default: keep it this way. The alternative is to add an "approve again" path to the plugin detail screen.
+2. **Manual checks in the built app:** the install menu and the file dialog filters, the native look of the Extensions window, and a real run of the token-auth example. The checklist is in `phases/M11B-wasm-plugins/M11B-VERIFICATION.md`.

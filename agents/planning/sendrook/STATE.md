@@ -3,14 +3,14 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: planned
-active_phase: "M11B"
-next_action: execute-phase
-next_phases: ["M11B","M12","M13"]
+status: executing
+active_phase: "M12"
+next_action: plan-phase
+next_phases: ["M12","M13"]
 progress:
   total_phases: 26
-  completed_phases: 23
-  percent: 88
+  completed_phases: 24
+  percent: 92
 last_updated: "2026-12-16"
 ---
 
@@ -22,26 +22,24 @@ last_updated: "2026-12-16"
 
 See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/ROADMAP.md
 **Core value:** API client local-first, mở < 1s, collection git-friendly, cùng engine Rust cho GUI và CLI/CI.
-**Current focus:** M11B-wasm-plugins — plugin WASM (UC56) + theme qua plugin; M11A shipped CONDITIONAL 2026-12-16. Chế độ `--all --auto` (user): chạy hết ROADMAP, không dừng hỏi; quyết không tự được → ba/reviewer → NEEDS-CONFIRM ở USER-REVIEW.md
+**Current focus:** M12-ai — trợ lý AI + MCP server; M11B shipped CONDITIONAL 2026-12-16. Chế độ `--all --auto` (user): chạy hết ROADMAP, không dừng hỏi; quyết không tự được → ba/reviewer → NEEDS-CONFIRM ở USER-REVIEW.md
 
 ## Current Position
 
-Phase: M11B-wasm-plugins — M0…M11A shipped (M11A CONDITIONAL 2026-12-16: AC-09.d/19.f/31.c [manual]); next: plan --auto M11B (research `phases/M11-extensibility/research/scout-wasm.md`)
-Plan: `phases/M11B-wasm-plugins/M11B-01-PLAN.md` (22 task, 38 AC, D1–D32; plan-review 4 lens → 2 vòng sửa, auto-approved); width 2·6·1·2·2·3·3·2·1·1
-Status: planned — go --auto M11B tiếp theo
-Prev: M7A plan --auto (user chạy `/feature --auto` 2026-12-13 → bỏ lệnh dừng sau M6B; M7 tách M7A-graphql-realtime → M7B-grpc-mcp, auto-decided via discuss, `phases/M7-protocols/research/discuss.md`)
-Last activity: 2026-12-16 — ship M11A (VERIFICATION, gate 37/37, mutation 29/29, 2 vòng converge)
+Phase: M12-ai — M0…M11B shipped (M11B CONDITIONAL 2026-12-16, 7 NEEDS-CONFIRM); next: plan --auto M12
+Plan: (chưa có) — M12 plan --auto
+Status: M11B shipped → M12 plan
+Last activity: 2026-12-16 — ship M11B (VERIFICATION CONDITIONAL, gate 40/40, 2 vòng converge)
 
 ## Accumulated Context
 
 ### Decisions (append, 3-5 cái gần nhất; full ở PROJECT.md — ghi CẢ lý do)
+- M11B: Don't Enable → `disabled` không grant (bật lại chạy không quyền; cấp lại = cài lại, NEEDS-CONFIRM); `wasm()` hash lại mỗi lần gọi, lệch → fail closed; log plugin che rồi mới cắt
 - M7B: crate `sendrook-grpc`/`sendrook-mcp` trên h2/http của mình (D27); che secret history một luật cho mọi loại request; MCP stdio sau trust gate, env sạch, dừng cả process group — bảo mật xuyên phase
-- M7B: khoá emit Tauri theo từng app (không static) — một listener chậm không được chặn lệnh của app khác
 - ALL: luật kiến trúc ở ARCHITECTURE.md là ràng buộc cứng; chuẩn hành vi Postman
-- M4: tách M4 cũ (≈38 AC) thành M4-import-export → M4B-history (+ `sendrook-store`, UC32 data dir) → M4C-interop (Bruno/HAR/Swagger2/OpenAPI export/kéo-thả) — auto; env/globals Postman kéo vào M4 để Demo chạy
-- M4: `sendrook-import` thuần, không phụ thuộc template; `$ref` OpenAPI tự viết; auth không map → `Auth::None` + warning; export che header nhạy cảm gõ tay `***` (đổi hành vi copy cURL M3B) — auto, M4-CONTEXT D1–D24
 
 ### Contract — phase sau CẦN BIẾT (append mỗi khi phase xong)
+- M11B: crate `sendrook-plugin` (`parse_manifest`, `embedded_manifest`, module check, `Runtime` wasmtime 51 Cranelift, `host_allowed`), model `Auth::Plugin`/`PluginManifest`/`InstalledPlugin`/`PluginCatalog`, `CURRENT_FORMAT_VERSION` 11, engine `plugins::{call, auth, functions, import, store, lifecycle}`, 7 IPC `plugin_*` + `plugins://changed`; M13 ký cần `allow-unsigned-executable-memory` + `allow-jit` (hoặc Pulley)
 - M11A: `sendrook_model::{ColorTheme*, ThemeDef, ActiveTheme, ThemeCatalog, TemplateKind, SnippetDef, TemplateInfo, TemplateList}`, `UserSettings.color_theme`, `effective_mode()`; engine `themes()/theme_install/preview/remove/export/active_theme`, `register_external_theme(id, ThemeSource::Plugin{plugin_id}, bytes)`/`unregister_external_theme`, `templates()/template_*`, `snippet_save`, `create_request_from_template`, `insert_snippet`, `subscribe_templates()`; app window `extensions` (singleton, `extensions://select`), events `themes://changed`/`templates://changed`; UI `windowLook(root).theme(active)`, `DEFAULT_COLOR_THEME`
 <!-- Những gì phase này để lại mà phase sau sẽ gọi/dùng. Symbol thật, không mô tả chung. -->
 - M0: `sendrook_engine::Engine::{new, create_workspace, open_workspace, open_request_file, execute, execute_blocking}`, `ExecutionResult::{Completed{response,sent,warnings: Vec<Diagnostic>}, Cancelled}`, `EngineError::code()`; `sendrook_http::send(&ResolvedRequest,&SendOptions,CancellationToken)`; `sendrook_workspace::{create,open,save,read_request_file,Opened,FileIndex,MANIFEST}`; model types + `Diagnostic` (i18n)
@@ -54,10 +52,12 @@ Last activity: 2026-12-16 — ship M11A (VERIFICATION, gate 37/37, mutation 29/2
 - M5B: `Engine::{run_collection, run_collection_blocking, open_run_path, send_json, send_error_json_blocking}`, `report::{run_junit, run_json, send_error_json, set_send_error, diagnostic}`, `load_run_data`, model `Run*`/`RunEvent` (specta) + `SendContext.{data, iteration}`, `pm.iterationData`; CLI `sendrook run`, `send --format json`, `--trust`. M5C cần: `RunOptions.requests`, `RunEvent` qua mpsc; tự quyết `IterationDone` khi dừng giữa iteration + bản nháp trong runner (D40)
 
 ### Files touched (per phase, để resume verify bằng code-intel)
+- M11B: crates/plugin/**, crates/{model,workspace,template,engine,import,cli}/** (plugins, auth, send, export), app/src-tauri/{src/commands/plugins.rs,tests,capabilities}, app/ui/src/lib/components/{extensions,auth,import}, examples/plugins/token-auth, docs/knowledge/modules/plugin.md
 - M11A: crates/{model,workspace,engine}/** (themes, templates, watch), app/src-tauri/{src,tests,capabilities}, app/ui/src/** (window-look, extensions, settings, sidebar/kv/body) + tests/acceptance/m11a, locales/**, tools/fidelity, docs/knowledge/modules/{themes,engine,app,ui,workspace}.md — 924a8fb3..HEAD
 - M7A/M7B: crates/{model,http,engine,grpc,mcp,import,cli,store}/**, app/src-tauri/{src,tests}, app/ui/src/lib/{components/protocols,stores}, locales/*/{protocols,grpc,mcp,errors}.ftl, docs/knowledge/{modules/grpc,mcp}.md
 
 ### Blockers/Concerns
+- M11B closed with conditions: NEEDS-CONFIRM - M11B AC-03 (NC1 Cranelift JIT size + M13 entitlement allow-unsigned-executable-memory/allow-jit or Pulley; NC2 AR-130 wording), M11B AC-08 (NC3 non-widening update keeps approval), M11B AC-22 (NC4 plugin auth runs in untrusted workspaces), M11B AC-32 (declined plugin re-granted only by reinstall), M11B AC-33 (native install menu/open dialog filters), M11B AC-36 (36.f native Extensions chrome, Switch/checkbox look), M11B AC-37 (37.c real app run of token-auth). Checklist in `phases/M11B-wasm-plugins/M11B-VERIFICATION.md`; confirm: user.
 - M11A closed with conditions: NEEDS-CONFIRM [manual] - M11A AC-09 (09.d: native title bar/vibrancy go dark with Nord in Light mode, no flash), M11A AC-19 (19.f: native Extensions window chrome), M11A AC-31 (31.c: ROADMAP demo in the real app). Checklist in `phases/M11A-themes-templates/M11A-VERIFICATION.md`; confirm: user.
 - M10 closed with conditions: NEEDS-CONFIRM [manual] - M10 AC-14 (14.e: push/pull against a real remote that needs credentials), M10 AC-26 (26.d: native menu entry and dragging the Git window), M10 AC-28 (28.e: native Git window chrome). Who: user, on a release build. Checklist in `phases/M10-git-collab/M10-VERIFICATION.md` § NEEDS-CONFIRM.
 - M9B closed with conditions: NEEDS-CONFIRM [manual] - M9B AC-32 (32.f: native API Design window chrome and native Switch effect with the mock bar). Checklist in `phases/M9B-mock-server/M9B-VERIFICATION.md` and USER-REVIEW.md.
@@ -80,17 +80,15 @@ Last activity: 2026-12-16 — ship M11A (VERIFICATION, gate 37/37, mutation 29/2
 - NEEDS-CONFIRM M4 AC-07 (07.j) import collection + env Postman thật của team · AC-09 (09.f) chạy snippet Python với server thật · AC-14 (14.g) phần nhìn dialog Import/Snippet light/dark — user, bản release (user chấp nhận đóng có điều kiện 2026-12-09)
 
 ## Log
-- 2026-12-16 M11B plan auto-approved: writer → plan-review 4 lens (NEEDS-FIX) → vòng 2 2 reviewer (NEEDS-FIX nhỏ) → sửa; phase_gate plan exit 0 (4 WARN UI không red, M10-D24)
-- 2026-12-16 M11B plan --auto: discuss (ba) → `phases/M11B-wasm-plugins/research/discuss.md` D-a…D-h, không tách (~37 AC); 4 NEEDS-CONFIRM có mặc định → USER-REVIEW
+- 2026-12-16 M11B (digest) SHIPPED CONDITIONAL `e6e333f6..315eb672`: plan auto (discuss D-a…h, 2 vòng plan-review) → go T0a/T0b/T1–T21 + TZ (re-red T1/T2/T4/T9/T10; build-dir chung → binary cũ, `cargo clean -p`) → ship 3 reviewer + 2 tester mutation → converge T22–T25; GATE 40/40; 31 PASS · 7 NC
 - 2026-12-16 ship M11A CONDITIONAL: 28 PASS + 3 NEEDS-CONFIRM [manual]; phase_gate verification CONDITIONAL; ROADMAP [x]
 - 2026-12-16 M11A go (digest): T0a/T0b/T1–T14 + T11b + TZ; red-first T2–T7 (T2/T4/T5 test sửa sau audit → block+unblock+re-red); D35 Nord, D36 runner, AC-15.c format_version không đổi; IPC arg camelCase; gate 37/37
 - 2026-12-15 M10 SHIPPED có điều kiện `c1c5700a..HEAD`: 27 PASS + 3 NEEDS-CONFIRM [manual] (AC-14.e, AC-26.d, AC-28.e); D51 literal pathspecs, D52 đọc git bỏ filter/diff/merge của config repo; bản đồ: docs/knowledge/modules/git.md, ui.md; P3 còn lại ghi ở M10-VERIFICATION.
 - 2026-11-15..16 M0 (digest): T1–T9 + converge T10–T19 (6108073..ce5f984 + converge); SHIPPED 14/14 AC, phase_gate DONE, bản đồ `docs/knowledge/` tạo mới; chi tiết ở M0-VERIFICATION.md
 
 ## Session Continuity
-- 2026-12-16 M11A SHIPPED có điều kiện `924a8fb3..HEAD`: 28 PASS + 3 NEEDS-CONFIRM [manual] (09.d, 19.f, 31.c); ship 3 reviewer + mutation → converge 1 T15–T21 + converge 2 T22–T23; chi tiết M11A-VERIFICATION.md.
 Chế độ (user, 2026-12-13/14): chạy `--all --auto` tới hết ROADMAP, không dừng hỏi; điểm không tự quyết → subagent ba/reviewer; vẫn không được → `USER-REVIEW.md` rồi chạy tiếp. Song song tối đa.
-Stopped at: M11A shipped (ROADMAP [x]). Next: `/feature plan --auto` M11B-wasm-plugins (research `phases/M11-extensibility/research/scout-wasm.md`, `discuss.md`), rồi M12-ai, M13-distribution.
+Stopped at: M11B shipped (ROADMAP [x], M12 [~]). Next: `/feature plan --auto` M12-ai (AI assistant BYO key + MCP server; reuse `sendrook-mcp` from M7B).
 Bẫy M11A: sửa test đã audit → engine_advance chặn mãi, phải block (3 lần) + `engine_unblock retry` + red lại; `engine_red` chỉ coi file trong `tests` là test (thêm vào state.json); test file dưới `app/ui/src` cũng làm fidelity stale → chụp lại sau mọi sửa; arg IPC là camelCase của bindings.
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth

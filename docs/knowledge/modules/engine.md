@@ -244,7 +244,7 @@ Store crate: [store.md](store.md). Whole flow: [../flows/history.md](../flows/hi
 - **Trash + workspace management:** `WorkspaceRegistry::trash` deletes the workspace's entries only after `bin.trash` succeeded and only when no other recent/open workspace shares its id; `WorkspaceRegistry::history_clear(path)` and `info` (`WorkspaceInfo.history: Option<HistoryStats>`, `None` when history is off) serve the Workspaces window.
 
 ## Settings, local state
-- `set_user_settings_checked(settings, expected_revision)`: `settings.stale_revision` unless current; writes the file atomically, clears the load error, bumps `revision`. `add_recent` bumps it too (file not rewritten while it fails to load).
+- `set_user_settings_checked(settings, expected_revision)`: `settings.stale_revision` unless current; keeps the current `plugins` rows (only the `plugin_*` methods change them); writes the file atomically, clears the load error, bumps `revision`. `add_recent` bumps it too (file not rewritten while it fails to load).
 - The settings revision is shared by every setting, so History limits and `set_data_dir` use the same CAS token as the rest of Settings.
 - `local.yaml`: `window_local(key)` / `set_window_local(key, state)` / `remove_window_local(key)` touch only that window's entry; a write keeps the stored window's and each tab's (matched by tab id) unknown `extra` fields when the incoming value carries none. `LocalState::migrate_legacy` moves pre-window `open_tabs`/`active_tab` to `windows["main"]` (tab id = request id). The first write after `WorkspaceRegistry::open` started a new session drops every window but `main` (`prune_windows`).
 
@@ -328,7 +328,7 @@ Model: [model.md](model.md) (`Assertion`, `AssertTarget`, `AssertOp`). Send orde
 | New import format / snippet language / collection export format | [import.md](import.md#want-to-change-x--touch); engine side only when the flow changes (`import.rs`, `export.rs`, `export_items`) |
 | New template operation | method in `templates.rs` under the open session; a write ends with `note_template_write` + `templates_changed` (never a `WorkspaceEvent`) → IPC wrapper in `commands/templates.rs` ([app.md](app.md#want-to-change-x--touch)) |
 | New colour theme key / theme behaviour | [themes.md](themes.md#want-to-change-x--touch) |
-| New plugin host fn / kind / limit / permission | [plugin.md](plugin.md#want-to-change-x--touch); read plugins only through `PluginRegistry::{installed, enabled, wasm}` and call them only through `plugins::call::call` with a host from `EngineHost::new` |
+| New plugin host fn / kind / limit / permission | [plugin.md](plugin.md#want-to-change-x--touch); read plugins only through `PluginRegistry::{installed, enabled, wasm}` and call them only through `plugins::call::call` with a host from `EngineHost::new` (send's secrets seeded; the caller then runs `host.ctx.close` and `cap_logs`); hold `PluginRegistry.ops` for any change of the installed plugins |
 
 ## Traps
 - Holding `session` across file IO blocks `reload`; sync lookups go through `paths`. Forgetting `publish` makes `item_file` stale.
