@@ -89,6 +89,7 @@ const SCREENS: [string, string][] = [
   ['auth-plugin-missing', 'auth-plugin-banner'],
   // The AI assistant: a reviewed artifact after a send; the panel while the assistant is off; its Settings section.
   ['assistant', 'assistant-artifact'],
+  ['assistant-checks', 'assistant-artifact'],
   ['assistant-off', 'assistant-off'],
   ['settings-assistant', 'settings-assistant'],
 ];
