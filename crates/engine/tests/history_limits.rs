@@ -8,8 +8,8 @@ mod support;
 use std::sync::Arc;
 use std::thread;
 
-use sendrook_engine::HistoryStore;
 use sendrook_model::{HistoryCursor, HistoryQuery, HistorySettings};
+use sendrook_storage::HistoryStore;
 use support::*;
 use tokio::sync::Notify;
 

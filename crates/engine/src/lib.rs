@@ -83,7 +83,6 @@ pub use data_dir::{DataDirFs, MoveStep};
 pub use error::{ERROR_CODES, EngineError, WARNING_CODES};
 pub use graphql::{OperationType, operation_type};
 pub use grpc::GrpcReply;
-pub use history::HistoryStore;
 pub use mcp::McpOnce;
 pub use monitor::MonitorRun;
 pub use paths::{APP_IDENTIFIER, default_data_dir};

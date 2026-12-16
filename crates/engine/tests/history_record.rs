@@ -15,7 +15,7 @@ use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use common::*;
-use sendrook_engine::{CancellationToken, Engine, EngineShared, HistoryStore, SharedOptions};
+use sendrook_engine::{CancellationToken, Engine, EngineShared, SharedOptions};
 use sendrook_model::{
     Auth, AuthPlacement, AwsSigV4Auth, Body, Diagnostic, Extra, HistoryBody, HistoryEntry,
     HistoryOutcome, HistoryPage, HistoryQuery, HistorySettings, HistoryStats, HistorySummary, Id,
@@ -23,7 +23,7 @@ use sendrook_model::{
     OAuth2Auth, OAuth2ClientAuth, OAuth2Grant, PartValue, RawLang, Request, ResponseView,
     SendContext, TextMode, Variable, Workspace,
 };
-use sendrook_storage::{History, NewEntry, StoreError, StoredBody};
+use sendrook_storage::{History, HistoryStore, NewEntry, StoreError, StoredBody};
 use tempfile::TempDir;
 
 const TOKEN: &str = "s3cr3t-abc123";

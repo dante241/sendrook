@@ -15,13 +15,13 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use common::*;
 pub use common::{Server, request};
-use sendrook_engine::{CancellationToken, Engine, HistoryStore, SharedOptions};
+use sendrook_engine::{CancellationToken, Engine, SharedOptions};
 use sendrook_model::{
     Body, HistoryBody, HistoryCursor, HistoryEntry, HistoryOutcome, HistoryPage, HistoryQuery,
     HistorySettings, HistoryStats, HistorySummary, Id, Item, RawLang, Request, ResponseView,
     SendContext, Workspace,
 };
-use sendrook_storage::{History, NewEntry, StoreError, StoredBody};
+use sendrook_storage::{History, HistoryStore, NewEntry, StoreError, StoredBody};
 use tempfile::TempDir;
 use tokio::sync::Notify;
 

@@ -17,14 +17,14 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use common::*;
-use sendrook_engine::{CancellationToken, Engine, EngineError, HistoryStore, SharedOptions};
+use sendrook_engine::{CancellationToken, Engine, EngineError, SharedOptions};
 use sendrook_model::{
     Body, Diagnostic, DiffKind, DiffPart, DiffRow, HistoryBody, HistoryChanged, HistoryClearScope,
     HistoryCursor, HistoryOutcome, HistoryQuery, HistorySettings, HistorySummary, Id, Item,
     NodeKind, RawLang, Request, RequestEdit, ResponseRef, ResponseSource, ResponseView,
     SendContext, TextMode, TransformView, TreeNode, Workspace,
 };
-use sendrook_storage::{History, NewEntry};
+use sendrook_storage::{History, HistoryStore, NewEntry};
 use tempfile::TempDir;
 
 const TOKEN: &str = "s3cr3t-abc123";

@@ -5,9 +5,9 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use sendrook_engine::{CancellationToken, HistoryStore};
+use sendrook_engine::CancellationToken;
 use sendrook_model::{HistoryQuery, HistorySummary, Id, SendContext};
-use sendrook_storage::History;
+use sendrook_storage::{History, HistoryStore};
 
 use crate::common::*;
 

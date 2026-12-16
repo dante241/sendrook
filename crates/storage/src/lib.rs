@@ -2,6 +2,7 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod history;
+mod history_store;
 mod runs;
 mod schema;
 mod secrets;
@@ -9,6 +10,7 @@ mod secrets;
 use std::path::PathBuf;
 
 pub use history::{History, NewEntry, StoredBody};
+pub use history_store::HistoryStore;
 pub use runs::{NewRun, RUN_KEEP_DAYS, RUN_KEEP_PER_GROUP};
 pub use secrets::{
     MemoryStore, OneStore, SecretError, SecretStore, SecretStores, UnavailableStore, secret_key,
