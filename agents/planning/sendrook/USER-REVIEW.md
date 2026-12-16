@@ -105,3 +105,4 @@ M12 is split into M12A-ai-assistant (UC57) and then M12B-mcp-server (UC61), beca
   - Not supported: Claude.ai subscription OAuth, because Anthropic's terms forbid it.
 - Decided by you (2026-12-16): the M12A Assistant answers in a single turn (each question is one model call, and earlier turns are not re-sent). Agent mode (several turns, tools from the MCP server, Allow/Deny before each send) becomes the new phase M12C-assistant-agent after M12B. Cloud providers move to M12D.
 - Decided by you (2026-12-16): M12D cloud providers (Bedrock/Vertex/Foundry/credential helper) are deferred to the backlog.
+- M12A (ship): a test run wrote then deleted the keychain entry `sendrook/app/ai/openai` (service `sendrook`). If you had saved a real OpenAI key in Sendrook before, enter it again in Settings › Assistant.

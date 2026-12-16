@@ -119,8 +119,8 @@ python3 -c 'import json; p = {x["id"]: x for x in json.load(open("tools/fidelity
 for i in ("assistant-light", "assistant-dark"):
     x = p[i]; r = sorted(g["name"] for g in x["regions"]); e = x.get("exempt", []); m = x.get("masks", [])
     print(i, r, len(e), "exempt", sorted({k.get("phase") for k in m}))
-    ok &= r == want and not e and all(k.get("phase") in ("native", "M12B") and k.get("reason") for k in m)
-assert ok, "four panel regions, no exempt, masks only native/M12B with a reason"'
+    ok &= r == want and all(k.get("reason") for k in e) and all(k.get("phase") in ("native", "M12B", "D46", "D49") and k.get("reason") for k in m)
+assert ok, "four panel regions, exempt areas with a reason (D50), masks only native/M12B/D46/D49 with a reason"'
 
 === settings-assistant-row-mask
 python3 -c 'import json; p = {x["id"]: x for x in json.load(open("tools/fidelity/screens.json"))}; ok = True

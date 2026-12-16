@@ -3,13 +3,13 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: executing
+status: paused
 active_phase: "M12A"
-next_action: go
-next_phases: ["M12A","M12B","M12C","M13"]
+next_action: discuss-phase
+next_phases: ["M12R","M12B","M12C","M13"]
 progress:
-  total_phases: 28
-  completed_phases: 24
+  total_phases: 29
+  completed_phases: 25
   percent: 86
 last_updated: "2026-12-16"
 ---
@@ -28,7 +28,7 @@ See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/RO
 
 Phase: M12A-ai-assistant — M0…M11B shipped; M12 tách M12A/M12B/M12C (discuss D-a auto + user D34 provider kiểu Claude Desktop)
 Plan: `phases/M12A-ai-assistant/M12A-01-PLAN.md` (19 task, 35 AC, D1–D44; plan-review 4 lens → 2 vòng sửa, auto-approved); width 3·4·3·2·3·1·1·1
-Status: executing — M12A go: T0b/T1/T8 đang chạy (worktree)
+Status: M12A shipped có điều kiện (34/35 PASS, AC-31.b manual). DỪNG theo yêu cầu user: user review app. Kế: M12R-architecture (Variant full-24, brief M12R-BRIEF.md) khi user cho tiếp
 Last activity: 2026-12-16 — ship M11B (VERIFICATION CONDITIONAL, gate 40/40, 2 vòng converge)
 
 ## Accumulated Context
@@ -57,6 +57,7 @@ Last activity: 2026-12-16 — ship M11B (VERIFICATION CONDITIONAL, gate 40/40, 2
 - M7A/M7B: crates/{model,http,engine,grpc,mcp,import,cli,store}/**, app/src-tauri/{src,tests}, app/ui/src/lib/{components/protocols,stores}, locales/*/{protocols,grpc,mcp,errors}.ftl, docs/knowledge/{modules/grpc,mcp}.md
 
 ### Blockers/Concerns
+- M12A closed with conditions: NEEDS-CONFIRM [manual] - M12A AC-31 (31.b: real provider with a real key: gateway / Anthropic / OpenAI-compatible / Ollama, ask → Open as Draft → send → Write assertions → Add to Request → Tests pass). Also manual, not blocking: AC-29.d native panel vibrancy/shadow. Checklist in `phases/M12A-ai-assistant/M12A-VERIFICATION.md`; confirm: user.
 - M11B closed with conditions: NEEDS-CONFIRM - M11B AC-03 (NC1 Cranelift JIT size + M13 entitlement allow-unsigned-executable-memory/allow-jit or Pulley; NC2 AR-130 wording), M11B AC-08 (NC3 non-widening update keeps approval), M11B AC-22 (NC4 plugin auth runs in untrusted workspaces), M11B AC-32 (declined plugin re-granted only by reinstall), M11B AC-33 (native install menu/open dialog filters), M11B AC-36 (36.f native Extensions chrome, Switch/checkbox look), M11B AC-37 (37.c real app run of token-auth). Checklist in `phases/M11B-wasm-plugins/M11B-VERIFICATION.md`; confirm: user.
 - M11A closed with conditions: NEEDS-CONFIRM [manual] - M11A AC-09 (09.d: native title bar/vibrancy go dark with Nord in Light mode, no flash), M11A AC-19 (19.f: native Extensions window chrome), M11A AC-31 (31.c: ROADMAP demo in the real app). Checklist in `phases/M11A-themes-templates/M11A-VERIFICATION.md`; confirm: user.
 - M10 closed with conditions: NEEDS-CONFIRM [manual] - M10 AC-14 (14.e: push/pull against a real remote that needs credentials), M10 AC-26 (26.d: native menu entry and dragging the Git window), M10 AC-28 (28.e: native Git window chrome). Who: user, on a release build. Checklist in `phases/M10-git-collab/M10-VERIFICATION.md` § NEEDS-CONFIRM.
@@ -80,12 +81,11 @@ Last activity: 2026-12-16 — ship M11B (VERIFICATION CONDITIONAL, gate 40/40, 2
 - NEEDS-CONFIRM M4 AC-07 (07.j) import collection + env Postman thật của team · AC-09 (09.f) chạy snippet Python với server thật · AC-14 (14.g) phần nhìn dialog Import/Snippet light/dark — user, bản release (user chấp nhận đóng có điều kiện 2026-12-09)
 
 ## Log
+- 2026-12-16 M12A ship: review 3 lens + mutation 122 (16 sống → test mới), converge T16–T19; gate xanh; đóng có điều kiện
+- 2026-12-16 M12A go xong 18/18 (red audit nhiều vòng: spec làm rõ AC-09.c ≥4, size line, mid-stream error shapes; D46–D50 fidelity); TZ xanh `3fc96452`
 - 2026-12-16 user: M12D cloud providers chưa cần → backlog (deferred)
 - 2026-12-16 user: M12A giữ 1 lượt; agent (tool-use nhiều vòng dùng tool MCP M12B + Allow/Deny) → phase mới M12C-assistant-agent sau M12B; cloud providers đổi tên M12D
 - 2026-12-16 M12A plan auto-approved: writer → plan-review 4 lens (NEEDS-FIX) → vòng 2 (NEEDS-FIX) → sửa; 19 task/35 AC; phase_gate plan exit 0
-- 2026-12-16 user: provider theo Claude Desktop 3P (gateway bearer/x-api-key + custom headers, anthropic, openai-compatible, ollama, model discovery, Test connection, idle timeout) ở M12A; Bedrock/Vertex/Foundry/credential helper → M12C-ai-cloud-providers; không OAuth subscription (ToS)
-- 2026-12-16 M12 plan --auto: 3 scout (ai, mcp-server, ui) + discuss (ba) → tách M12A-ai-assistant (~31 AC) → M12B-mcp-server (~27 AC); D67 thắng nút toolbar mockup; 8 NEEDS-CONFIRM
-- 2026-12-16 M11B (digest) SHIPPED CONDITIONAL `e6e333f6..315eb672`: plan auto (discuss D-a…h, 2 vòng plan-review) → go T0a/T0b/T1–T21 + TZ (re-red T1/T2/T4/T9/T10; build-dir chung → binary cũ, `cargo clean -p`) → ship 3 reviewer + 2 tester mutation → converge T22–T25; GATE 40/40; 31 PASS · 7 NC
 
 ## Session Continuity
 Chế độ (user, 2026-12-13/14): chạy `--all --auto` tới hết ROADMAP, không dừng hỏi; điểm không tự quyết → subagent ba/reviewer; vẫn không được → `USER-REVIEW.md` rồi chạy tiếp. Song song tối đa.

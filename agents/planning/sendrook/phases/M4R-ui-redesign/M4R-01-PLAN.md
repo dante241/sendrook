@@ -207,73 +207,73 @@
 
 Nguồn: ship vòng 0 (review security/correctness/convention + tester A–D). User duyệt chạy cả 5 task (2026-12-10).
 
-- [ ] T46: an toàn workspace ở engine — [file: crates/engine, crates/workspace] [depends: —] [UC: UC31, UC10] [AC: AC-30, D48, D52] [verify: `cargo test -p sendrook-engine -p sendrook-workspace` + clippy -D warnings]
+- [x] T46: an toàn workspace ở engine — [file: crates/engine, crates/workspace] [depends: —] [UC: UC31, UC10] [AC: AC-30, D48, D52] [verify: `cargo test -p sendrook-engine -p sendrook-workspace` + clippy -D warnings]
   - P1 `reload_on_change=false`: không bao giờ ghi lại request mà phiên không sửa (giữ bản trong bộ nhớ chỉ cho request có nháp, hoặc loại id lệch đĩa khỏi `save_with`); test: đổi A trên đĩa rồi lưu B → A trên đĩa giữ nguyên.
   - P2 git init (D52): chỉ init khi thư mục `<parent>/<name>` vừa tạo hoặc rỗng và không nằm trong work tree git (`git rev-parse --is-inside-work-tree`); thư mục có sẵn không rỗng → từ chối tạo (lỗi i18n) hoặc bỏ git + cảnh báo; chỉ `git add` file Sendrook vừa ghi; test các nhánh.
   - P2 trash: xoá secret trước khi chuyển vào Thùng rác (lỗi ⇒ không đổi gì, AC-30.k), `Locked`/`Unavailable` coi như không có gì để xoá; không xoá secret/cookie khi workspace khác (đang mở hoặc trong gần đây) có cùng `workspace.id`; kiểm `live()` lại ngay trước `bin.trash`; test.
   - P3 `set_local_env_value` tăng `vars_revision` trước `publish_vars`; đổi tên biến chuyển `env_values[env][old]` sang tên mới; test.
-- [ ] T47: quyền lệnh workspace ở app — [file: app/src-tauri] [depends: —] [UC: UC31] [AC: AC-30, AC-31] [verify: `cargo test -p sendrook-app` + clippy -D warnings]
+- [x] T47: quyền lệnh workspace ở app — [file: app/src-tauri] [depends: —] [UC: UC31] [AC: AC-30, AC-31] [verify: `cargo test -p sendrook-app` + clippy -D warnings]
   - P2 `workspaces_reveal`: chỉ nhận đường có trong danh sách gần đây (hoặc thư mục có `sendrook.yaml`), dùng `reveal_item_in_dir` (hiện trong Finder, không mở/chạy).
   - P2 `workspaces_trash`/`workspaces_move`/`workspaces_set_*`: `path` phải có trong `registry.list()`, ngược lại lỗi; test.
   - P3 capability riêng cho cửa sổ `settings` và `workspaces` chỉ gồm lệnh chúng dùng; contract test cập nhật.
   - P3 `menu.rs:258,269` `lock().unwrap()` → `unwrap_or_else(PoisonError::into_inner)`; `windows.rs:112` bỏ `expect`.
-- [ ] T48: dọn UI + test còn yếu — [file: app/ui, tools/fidelity, locales] [depends: —] [UC: UC10, UC69, UC38] [AC: AC-03, AC-05, AC-25, AC-27] [verify: `pnpm -C app/ui check && pnpm -C app/ui test && pnpm -C app/ui test:acceptance && python3 tools/fidelity/compare.py --self-test`]
+- [x] T48: dọn UI + test còn yếu — [file: app/ui, tools/fidelity, locales] [depends: —] [UC: UC10, UC69, UC38] [AC: AC-03, AC-05, AC-25, AC-27] [verify: `pnpm -C app/ui check && pnpm -C app/ui test && pnpm -C app/ui test:acceptance && python3 tools/fidelity/compare.py --self-test`]
   - "Other sources" che giá trị có tên giống credential (`*KEY*`, `*SECRET*`, `*TOKEN*`, `*PASSWORD*`, `*PASS*`, `*AUTH*`, `*CREDENTIAL*`) bằng `••••` + nút hiện như hàng secret; test.
   - `status-bar.test.ts:29` assert nhãn thật (`Settings`) hoặc testid; xoá key ftl không còn dùng (`editor-auto-tag`, `env-list-label`, `import-warnings-title`, en + vi); chú thích "toast" → "status message / error card" ở stores đã liệt kê; bỏ mã AC/plan trong `dev/screens/cookies.ts:4`, `tabbar-session.test.ts:305`, `import-report-r2.test.ts:1`; `compare.py`/`capture.js` nhận thư mục evidence qua tham số (mặc định giữ đường hiện tại), bỏ mã D/AC/M trong chú thích; icon tay ở `dev/DesignSystem.svelte` đi qua `Icon`/`AppIcon` (giữ cổng D45 cho ds-*).
   - Test acceptance AC-03 kiểm giá trị `--fg-on-accent` (D55: system blue → trắng, vàng → đen).
-- [ ] T49: advisories `cargo deny` — [file: Cargo.lock, deny.toml, Cargo.toml] [depends: —] [AC: AC-08.g] [verify: `cargo deny check` + `cargo clippy --workspace --all-targets --all-features -- -D warnings`]
+- [x] T49: advisories `cargo deny` — [file: Cargo.lock, deny.toml, Cargo.toml] [depends: —] [AC: AC-08.g] [verify: `cargo deny check` + `cargo clippy --workspace --all-targets --all-features -- -D warnings`]
   - `cargo update -p` các crate có bản vá (serde_json, url, cookie, curve25519-dalek, …); crate ngừng bảo trì/không có bản vá kéo gián tiếp → `ignore` trong `deny.toml` kèm `reason` từng dòng (crate nào kéo vào, vì sao không ảnh hưởng).
-- [ ] TZ3: cổng cuối converge 1 — [file: agents/planning/sendrook/phases/M4R-ui-redesign/evidence] [depends: T46, T47, T48, T49] [AC: AC-29, AC-33, AC-08.g] [verify: `python3 tools/fidelity/compare.py && cargo fmt --all --check && cargo clippy --workspace --all-targets --all-features -- -D warnings && cargo test --workspace --all-features && cargo deny check && pnpm -C app/ui check && pnpm -C app/ui test && pnpm -C app/ui test:acceptance && pnpm -C app/ui build`]
+- [x] TZ3: cổng cuối converge 1 — [file: agents/planning/sendrook/phases/M4R-ui-redesign/evidence] [depends: T46, T47, T48, T49] [AC: AC-29, AC-33, AC-08.g] [verify: `python3 tools/fidelity/compare.py && cargo fmt --all --check && cargo clippy --workspace --all-targets --all-features -- -D warnings && cargo test --workspace --all-features && cargo deny check && pnpm -C app/ui check && pnpm -C app/ui test && pnpm -C app/ui test:acceptance && pnpm -C app/ui build`]
   - chụp lại 37 cặp sau mọi sửa; cập nhật REPORT.md.
 
 ## Converge round 2
 
 Nguồn: re-review vòng 1 (N1–N4, đều P3). User duyệt sửa cả 4 (2026-12-10).
 
-- [ ] T50: P3 sau vòng 1 — [file: crates/engine, app/src-tauri, app/ui/src/dev, locales] [depends: —] [AC: AC-30, AC-05, AC-27] [verify: `cargo test -p sendrook-engine -p sendrook-app` + clippy -D warnings + `pnpm -C app/ui check`]
+- [x] T50: P3 sau vòng 1 — [file: crates/engine, app/src-tauri, app/ui/src/dev, locales] [depends: —] [AC: AC-30, AC-05, AC-27] [verify: `cargo test -p sendrook-engine -p sendrook-app` + clippy -D warnings + `pnpm -C app/ui check`]
   - N2 trash: coi "không có gì để xoá" chỉ khi store thật sự là file age; keychain lỗi/không tới được → trả lỗi trước khi đổi gì; test.
   - N4 test giải mã file secret tạo bằng age 0.12 (fixture nhỏ commit vào repo).
   - N1 `workspace.not_recent` thành `EngineError::WorkspaceNotRecent { path }` trong `ERROR_CODES` (test registry + i18n thấy nó).
   - N3 `dev/DesignSystem.svelte` icon folder qua `<Icon name="folder">`; ds-* vẫn đạt cổng.
-- [ ] TZ4: cổng cuối converge 2 — [depends: T50] [verify: như TZ3]
+- [x] TZ4: cổng cuối converge 2 — [depends: T50] [verify: như TZ3]
 
 ## Converge round 3
 
 Nguồn: user xem app thật (cửa sổ 1285×810) + báo cáo tương phản (`local://m4r-contrast-audit.md`). Quyết định D56–D60, AC-02.h, AC-13.b/h sửa, AC-34 mới (user 2026-12-10).
 
-- [ ] T51: trạng thái chọn + toolbar + đổi tên + Cookies + tab co giãn — [file: app/ui/src, locales] [depends: —] [AC: AC-02.h, AC-13.b/h, AC-17, AC-18, AC-15, AC-34] [verify: `pnpm -C app/ui check && pnpm -C app/ui test && pnpm -C app/ui test:acceptance` + fidelity mọi cặp vẫn đạt]
+- [x] T51: trạng thái chọn + toolbar + đổi tên + Cookies + tab co giãn — [file: app/ui/src, locales] [depends: —] [AC: AC-02.h, AC-13.b/h, AC-17, AC-18, AC-15, AC-34] [verify: `pnpm -C app/ui check && pnpm -C app/ui test && pnpm -C app/ui test:acceptance` + fidelity mọi cặp vẫn đạt]
   - D56 `--sel-mark` (sáng `--accent`, tối `--link`): gạch 2px trong pill tab mục/tab response, vạch 2px dưới nhãn tab request, viền 1px nút segmented đang chọn; test AC-02.h (≥ 3:1 so với nền liền kề, sáng + tối; biên `--sel-mark` = `--fill-2` → đỏ).
   - D57 bỏ tên + dòng phụ toolbar ở màn request (Environments, Docs, chọn nhiều item giữ); sửa test AC-13.b/h.
   - D58 ô đổi tên sidebar: nền ô nhập + chữ `--fg` + viền accent; link Cookies cuối hàng tab mục + vạch ngăn; test.
   - D59 tab request co theo nội dung dồn trái (min ~120, max ~220); hàng tab mục thiếu chỗ → tab không vừa vào menu "More ▾" (bàn phím + chuột), không cắt chữ; test.
-- [ ] T52: cổng responsive AC-34 — [file: tools/fidelity/responsive.js, tools/fidelity/README.md, agents/planning/sendrook/phases/M4R-ui-redesign/evidence/responsive] [depends: —] [AC: AC-34] [verify: `node tools/fidelity/responsive.js --self-test`]
+- [x] T52: cổng responsive AC-34 — [file: tools/fidelity/responsive.js, tools/fidelity/README.md, agents/planning/sendrook/phases/M4R-ui-redesign/evidence/responsive] [depends: —] [AC: AC-34] [verify: `node tools/fidelity/responsive.js --self-test`]
   - chụp các màn AC-34 ở 1024×700, 1285×810, 1600×1000 (headless Chrome, fixture), kiểm DOM: chữ bị cắt (scrollWidth > clientWidth mà không `text-overflow: ellipsis`), phần tử tương tác đè nhau, cuộn ngang ngoài ý muốn; báo cáo `evidence/responsive/REPORT.md` + ảnh; `--self-test` có ca cố ý hỏng.
-- [ ] T53: tiêu chí chung khi code UI (D60) — [file: .omp/rules, docs/knowledge/modules/ui.md] [depends: —] [AC: AC-02.h, AC-34] [verify: trivial]
+- [x] T53: tiêu chí chung khi code UI (D60) — [file: .omp/rules, docs/knowledge/modules/ui.md] [depends: —] [AC: AC-02.h, AC-34] [verify: trivial]
   - rule path-scoped tự nạp khi sửa `app/ui/**` và áp trong review: tương phản chữ/chỉ báo trạng thái, ô nhập lồng trong dòng, responsive 1024–1600, fixture + test responsive cho màn mới.
 - TZ4 (đã có) chạy sau T51–T53, thêm `node tools/fidelity/responsive.js`.
-- [ ] T54: logo app phương án E (D61) — [file: app/src-tauri/icons, app/ui/src/lib/ui/AppIcon.svelte, app/ui/src/lib/styles/tokens.css, tools/fidelity/screens.json] [depends: T51] [UC: UC68] [verify: `pnpm -C app/ui check && pnpm -C app/ui test` + `python3 tools/fidelity/compare.py --screens welcome,onboarding,ds-foundations,ds-components,ds-controls`]
+- [x] T54: logo app phương án E (D61) — [file: app/src-tauri/icons, app/ui/src/lib/ui/AppIcon.svelte, app/ui/src/lib/styles/tokens.css, tools/fidelity/screens.json] [depends: T51] [UC: UC68] [verify: `pnpm -C app/ui check && pnpm -C app/ui test` + `python3 tools/fidelity/compare.py --screens welcome,onboarding,ds-foundations,ds-components,ds-controls`]
   - render `docs/design/sendrook-ui/logo/sendrook-app-icon.svg` → PNG 1024 → `pnpm -C app/ui tauri icon` sinh lại bộ icon; `AppIcon.svelte` vẽ logo E bằng token `--app-icon-*`; che vùng icon ở các cặp fidelity có icon cũ (lý do D61).
 
 ## Converge round 4
 
 Nguồn: user xem app sau vòng 3 (dải toolbar trống, status bar đơn điệu). D62–D64, AC-13.a sửa, AC-14.i mới. Vượt giới hạn 3 vòng: user cho phép (D64).
 
-- [ ] T55: gộp toolbar + tab bar một hàng (D62) và màu status bar (D63) — [file: app/ui/src, locales] [depends: —] [AC: AC-13.a, AC-13.d, AC-14.i, AC-34] [verify: `pnpm -C app/ui check && pnpm -C app/ui test && pnpm -C app/ui test:acceptance` + `node tools/fidelity/responsive.js` 0 lỗi]
-- [ ] T56: `compare.py` so theo vùng có dịch cho cặp cửa sổ chính (D64); sửa nguyên nhân gốc thay vì che: fixture dev khớp artboard (URL focus, tỉ lệ split), `button.icon` toàn cục không đè kit `.btn.icon`, `main.content` position relative như mockup — [file: tools/fidelity, app/ui/src] [depends: T55] [AC: AC-33] [verify: `python3 tools/fidelity/compare.py` 37/37 + self-test vùng]
-- [ ] TZ5: cổng cuối (chụp lại 37 cặp + responsive + cổng đầy đủ) — [depends: T55, T56]
+- [x] T55: gộp toolbar + tab bar một hàng (D62) và màu status bar (D63) — [file: app/ui/src, locales] [depends: —] [AC: AC-13.a, AC-13.d, AC-14.i, AC-34] [verify: `pnpm -C app/ui check && pnpm -C app/ui test && pnpm -C app/ui test:acceptance` + `node tools/fidelity/responsive.js` 0 lỗi]
+- [x] T56: `compare.py` so theo vùng có dịch cho cặp cửa sổ chính (D64); sửa nguyên nhân gốc thay vì che: fixture dev khớp artboard (URL focus, tỉ lệ split), `button.icon` toàn cục không đè kit `.btn.icon`, `main.content` position relative như mockup — [file: tools/fidelity, app/ui/src] [depends: T55] [AC: AC-33] [verify: `python3 tools/fidelity/compare.py` 37/37 + self-test vùng]
+- [x] TZ5: cổng cuối (chụp lại 37 cặp + responsive + cổng đầy đủ) — [depends: T55, T56]
 
 ## Converge round 5
 
 Nguồn: user xem app sau vòng 4 + báo rò file tạm từ phiên ckit. D65–D69, AC-02.h và AC-13.b sửa. User cho phép vượt giới hạn vòng.
 
-- [ ] T57: kiểu chọn thống nhất (D65), bỏ xám tối (D66), bỏ cụm nút góc phải (D67), segmented hai nửa (D68), sidebar gọn (D70) — [file: app/ui/src, locales, tools/fidelity/screens.json] [AC: AC-02.h, AC-13.b, AC-14.i, AC-33, AC-34]
-- [ ] T58: rò file body tạm `sendrook-*` (D69): nguyên nhân gốc + test hồi quy đếm file trong `$TMPDIR` — [file: crates, app/src-tauri]
-- [ ] TZ6: cổng cuối (chụp lại 37 cặp + responsive + cổng đầy đủ + đếm `sendrook-*` trước/sau `cargo test`) — [depends: T57, T58]
+- [x] T57: kiểu chọn thống nhất (D65), bỏ xám tối (D66), bỏ cụm nút góc phải (D67), segmented hai nửa (D68), sidebar gọn (D70) — [file: app/ui/src, locales, tools/fidelity/screens.json] [AC: AC-02.h, AC-13.b, AC-14.i, AC-33, AC-34]
+- [x] T58: rò file body tạm `sendrook-*` (D69): nguyên nhân gốc + test hồi quy đếm file trong `$TMPDIR` — [file: crates, app/src-tauri]
+- [x] TZ6: cổng cuối (chụp lại 37 cặp + responsive + cổng đầy đủ + đếm `sendrook-*` trước/sau `cargo test`) — [depends: T57, T58]
 
 ## Converge round 6
 
 Nguồn: user xem app sau vòng 5 (cửa sổ bị cuộn, giật khi đổi request, sidebar thụt lề rộng, method nháp không cập nhật, màu method mất ở dòng chọn, muốn quản lý workspace kiểu Postman). D71–D75.
 
-- [ ] T59: khoá cuộn cửa sổ (D71), đổi request không giật (D72), thụt lề sidebar (D73), màu method nhất quán (D74) — [file: app/ui/src, locales, tools/fidelity/screens.json]
-- [ ] T60: popover workspace kiểu Postman (D75) — [file: app/ui/src, locales, tools/fidelity/screens.json] [depends: T59]
-- [ ] TZ7: cổng cuối — [depends: T59, T60]
+- [x] T59: khoá cuộn cửa sổ (D71), đổi request không giật (D72), thụt lề sidebar (D73), màu method nhất quán (D74) — [file: app/ui/src, locales, tools/fidelity/screens.json]
+- [x] T60: popover workspace kiểu Postman (D75) — [file: app/ui/src, locales, tools/fidelity/screens.json] [depends: T59]
+- [x] TZ7: cổng cuối — [depends: T59, T60]
