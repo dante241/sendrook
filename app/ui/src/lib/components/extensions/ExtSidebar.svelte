@@ -131,7 +131,7 @@
     </div>
   </div>
   <div class="foot">
-    <Button size="sm" testid="ext-install" onclick={install}>{t('extensions-install')}</Button>
+    <Button size="sm" testid="ext-install" onclick={install}><span class="install">{t('extensions-install')}</span></Button>
   </div>
 </aside>
 
@@ -181,5 +181,11 @@
     block-size: calc(var(--s1) * 7.5);
     padding: 0 calc(var(--s1) * 2.5);
     border-block-start: var(--hairline) solid var(--sep);
+  }
+  /* The artboard's foot button: small height, an 11 px label and the regular button's 16 px side padding
+     (the small button's 12 px plus this label's 4 px). */
+  .install {
+    font-size: var(--fs-small);
+    padding-inline: var(--s1);
   }
 </style>

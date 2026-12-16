@@ -38,7 +38,12 @@
     <Check checked={ticks[key]} onchange={(e) => set(key, e.currentTarget.checked)} />
     <span class="l">
       <span>{title}</span>
-      <small>{caption}{#if mono}{caption ? ' ' : ''}<span class="mono">{mono}</span>{/if}</small>
+      <!-- A caption that is only code (the network hosts) is set in mono as a whole, as the artboard does. -->
+      {#if caption}
+        <small>{caption}{#if mono}{' '}<span class="mono">{mono}</span>{/if}</small>
+      {:else}
+        <small class="mono">{mono}</small>
+      {/if}
     </span>
   </label>
 {/snippet}
@@ -69,7 +74,6 @@
 <style>
   .perm {
     flex-wrap: nowrap;
-    align-items: flex-start;
     cursor: default;
   }
   .perm .l small {
@@ -77,6 +81,6 @@
   }
   .acts {
     justify-content: flex-end;
-    gap: var(--s2);
+    gap: calc(var(--s1) * 2.5);
   }
 </style>

@@ -22,9 +22,9 @@
 </div>
 
 <style>
+  /* As the Extensions artboard draws it: a 1 px accent border inside the focus ring. */
   .box[data-attention='true'] {
-    box-shadow:
-      inset 0 0 0 var(--s05) var(--accent),
-      0 0 0 var(--ring) var(--focus);
+    border: calc(var(--s05) / 2) solid var(--accent);
+    box-shadow: 0 0 0 var(--ring) var(--focus);
   }
 </style>

@@ -1,0 +1,9 @@
+{
+  "id": "palette-light",
+  "url": "http://localhost:5191/?fixture=palette&theme=light&lang=en",
+  "viewport": {
+    "width": 1416,
+    "height": 854
+  },
+  "src_hash": "7f40e1b966cc1ce63c9aa9aadf69f3fe1695870256777a71713632d672d96496"
+}
