@@ -20,6 +20,7 @@ pub use templates::{
 pub use trash::{OsTrash, TrashBin};
 pub use watch::{WatchHandle, watch};
 
+#[cfg(any(test, feature = "fault-injection"))]
 use std::cell::Cell;
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, HashSet};
@@ -569,6 +570,7 @@ pub fn save_with(
             continue;
         }
         let path = dir.join(&old);
+        #[cfg(any(test, feature = "fault-injection"))]
         count_write(&path)?;
         match fs::remove_file(&path) {
             Ok(()) => {}
@@ -640,6 +642,7 @@ fn drop_files(
         .filter(|p| p.symlink_metadata().is_ok_and(|m| m.is_file()))
         .cloned()
         .collect();
+    #[cfg(any(test, feature = "fault-injection"))]
     for p in &paths {
         count_write(p)?;
     }
@@ -1287,6 +1290,7 @@ fn local_path(root: &Path) -> PathBuf {
     root.join(LOCAL_DIR).join(LOCAL_FILE)
 }
 
+#[cfg(any(test, feature = "fault-injection"))]
 thread_local! {
     static FAIL_AFTER: Cell<Option<usize>> = const { Cell::new(None) };
 }
@@ -1294,11 +1298,13 @@ thread_local! {
 /// Test hook: on this thread, the write after the next `n` file writes (writes,
 /// renames, deletes) and every one after it fail with `workspace.io`; `None`
 /// turns failures off.
+#[cfg(any(test, feature = "fault-injection"))]
 #[doc(hidden)]
 pub fn fail_after_writes(n: Option<usize>) {
     FAIL_AFTER.set(n);
 }
 
+#[cfg(any(test, feature = "fault-injection"))]
 fn count_write(path: &Path) -> Result<(), WorkspaceError> {
     match FAIL_AFTER.get() {
         Some(0) => Err(io_err(path, io::Error::other("injected write failure"))),
@@ -1318,6 +1324,7 @@ fn move_file(
 ) -> Result<(), WorkspaceError> {
     let (from, to) = (dir.join(from_rel), dir.join(to_rel));
     fs::create_dir_all(parent(&to)).map_err(|e| io_err(parent(&to), e))?;
+    #[cfg(any(test, feature = "fault-injection"))]
     count_write(&from)?;
     fs::rename(&from, &to).map_err(|e| io_err(&from, e))?;
     if is_meta(from_rel) {
@@ -1493,6 +1500,7 @@ fn write_atomic_with(
     path: &Path,
     fill: impl FnOnce(&mut fs::File) -> Result<(), WorkspaceError>,
 ) -> Result<(), WorkspaceError> {
+    #[cfg(any(test, feature = "fault-injection"))]
     count_write(path)?;
     let existing = fs::metadata(path).ok().map(|m| m.permissions());
     let dir = parent(path);

@@ -13,7 +13,9 @@ use sendrook_model::{
     Environment, Extra, Id, Item, KeyValue, LocalState, RequestSettings, Variable,
     WindowLocalState, Workspace,
 };
-use sendrook_workspace::{FileIndex, Opened, create, fail_after_writes, open, read_local, save};
+#[cfg(feature = "fault-injection")]
+use sendrook_workspace::{FileIndex, fail_after_writes};
+use sendrook_workspace::{Opened, create, open, read_local, save};
 
 fn var(key: &str, value: &str) -> Variable {
     Variable {
@@ -585,6 +587,7 @@ fn ac01_g_format_4_opens_read_only_and_refuses_every_var_write() {
 
 /// AC-01.h: a save cut off at any write leaves every file whole (its old or
 /// new bytes, never partial) and no file outside the old ∪ new layout (no temp file).
+#[cfg(feature = "fault-injection")]
 #[test]
 fn ac01_h_interrupted_save_keeps_files_whole() {
     let mut failed = 0;

@@ -70,6 +70,7 @@ sendrook-platform.workspace = true
 sendrook-soap = { workspace = true, features = ["fixture"] }
 sendrook-spec = { workspace = true, features = ["fixture"] }
 sendrook-test-support.workspace = true
+sendrook-workspace = { workspace = true, features = ["fault-injection"] }
 tempfile.workspace = true
 tokio = { workspace = true, features = ["full", "test-util"] }
 tokio-rustls = { workspace = true, features = ["ring"] }

@@ -2,15 +2,25 @@
 
 mod common;
 
+#[cfg(any(feature = "fault-injection", target_os = "linux"))]
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
 use common::{collection, folder_item, req_item};
-use sendrook_model::{Environment, Extra, Id, Item, Variable, Workspace};
-use sendrook_workspace::{FileIndex, create, fail_after_writes, open, save, write_atomic};
+#[cfg(any(feature = "fault-injection", target_os = "linux"))]
+use sendrook_model::Id;
+#[cfg(feature = "fault-injection")]
+use sendrook_model::{Environment, Extra, Variable};
+use sendrook_model::{Item, Workspace};
+#[cfg(feature = "fault-injection")]
+use sendrook_workspace::fail_after_writes;
+#[cfg(any(feature = "fault-injection", target_os = "linux"))]
+use sendrook_workspace::open;
+use sendrook_workspace::{FileIndex, create, save, write_atomic};
 
 /// Upper bound on injection points tried; a save of these trees writes far fewer files.
+#[cfg(feature = "fault-injection")]
 const MAX_FAULT: usize = 200;
 
 /// "Demo" → collection "Svc" → folder "Auth" → one request per name, url `/<name>`.
@@ -34,6 +44,7 @@ fn demo(dir: &Path, names: &[&str]) -> (Workspace, FileIndex) {
     (o.workspace, o.file_index)
 }
 
+#[cfg(any(feature = "fault-injection", target_os = "linux"))]
 fn auth_requests(ws: &mut Workspace) -> impl Iterator<Item = &mut sendrook_model::Request> {
     let Item::Folder(f) = &mut ws.collections[0].items[0] else {
         unreachable!()
@@ -44,10 +55,12 @@ fn auth_requests(ws: &mut Workspace) -> impl Iterator<Item = &mut sendrook_model
     })
 }
 
+#[cfg(any(feature = "fault-injection", target_os = "linux"))]
 fn urls(ws: &mut Workspace) -> BTreeMap<Id, String> {
     auth_requests(ws).map(|r| (r.id, r.url.clone())).collect()
 }
 
+#[cfg(any(feature = "fault-injection", target_os = "linux"))]
 fn walk(items: &[Item], out: &mut BTreeMap<Id, String>) {
     for item in items {
         match item {
@@ -60,6 +73,7 @@ fn walk(items: &[Item], out: &mut BTreeMap<Id, String>) {
 }
 
 /// Every request of the reopened workspace (wherever its file now lives).
+#[cfg(any(feature = "fault-injection", target_os = "linux"))]
 fn loaded_urls(dir: &Path) -> BTreeMap<Id, String> {
     let mut out = BTreeMap::new();
     for c in &open(dir).unwrap().workspace.collections {
@@ -71,6 +85,7 @@ fn loaded_urls(dir: &Path) -> BTreeMap<Id, String> {
 /// Renames requests per `renames` (by position), then saves with the n-th write
 /// failing, for every n until a save completes: after each attempt every
 /// request is still on disk with its own content.
+#[cfg(feature = "fault-injection")]
 fn renames_survive_any_fault(names: &[&str], renames: &[&str]) {
     let mut failed = 0;
     for n in 0..MAX_FAULT {
@@ -103,11 +118,13 @@ fn renames_survive_any_fault(names: &[&str], renames: &[&str]) {
     panic!("save never completed within {MAX_FAULT} writes");
 }
 
+#[cfg(feature = "fault-injection")]
 #[test]
 fn ac25_c_swap_names_with_injected_fault_keeps_both_contents() {
     renames_survive_any_fault(&["a", "b"], &["b", "a"]);
 }
 
+#[cfg(feature = "fault-injection")]
 #[test]
 fn ac25_d_rename_chain_with_fault_midway_keeps_every_file() {
     renames_survive_any_fault(&["a", "b", "c"], &["b", "c", "d"]);
@@ -117,6 +134,7 @@ fn ac25_d_rename_chain_with_fault_midway_keeps_every_file() {
 /// Environments renamed into a swap (`a`↔`b`), a chain (`c`→`d`) and a fresh
 /// name (`e`→`z`): after a save cut off at any write, every environment still
 /// loads with its own variable.
+#[cfg(feature = "fault-injection")]
 #[test]
 fn env_renames_with_injected_fault_keep_every_environment() {
     let names = ["a", "b", "c", "e"];
@@ -218,6 +236,7 @@ fn write_atomic_replaces_bytes() {
     assert_eq!(fs::read(&path).unwrap(), b"two\n");
 }
 
+#[cfg(feature = "fault-injection")]
 #[test]
 fn injected_fault_fails_the_next_write_with_io_code() {
     let dir = tempfile::tempdir().unwrap();

@@ -10,9 +10,10 @@ use common::{changed, collection, folder_item, req_item, snapshot};
 use sendrook_model::{
     Example, ExampleBody, ExampleResponse, Extra, HttpVersion, Id, Item, Request, Workspace,
 };
+#[cfg(feature = "fault-injection")]
+use sendrook_workspace::fail_after_writes;
 use sendrook_workspace::{
-    BodySource, MANIFEST, Opened, create, example_rel_paths, fail_after_writes, open, save,
-    write_example_body,
+    BodySource, MANIFEST, Opened, create, example_rel_paths, open, save, write_example_body,
 };
 
 const USERS: &str = "collections/users";
@@ -241,6 +242,7 @@ fn ac12_e_same_slug_gets_dash_2_suffix() {
     assert_eq!(v2["response"]["body"]["path"], body2.as_str());
 }
 
+#[cfg(feature = "fault-injection")]
 #[test]
 fn ac12_f_failed_body_write_leaves_no_example_files() {
     let dir = tempfile::tempdir().unwrap();
