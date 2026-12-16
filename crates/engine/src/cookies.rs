@@ -8,12 +8,13 @@
 //! never on an async worker.
 
 use std::fs;
-use std::io::{self, Write};
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use sendrook_http::CookieJar;
 use sendrook_model::{CookieRow, CookieSnapshot, Id};
+use sendrook_storage::{CookieFiles, DirCookieFiles};
 use sendrook_workspace::WorkspaceError;
 
 use crate::{Engine, EngineError, EngineEvent};
@@ -70,7 +71,7 @@ impl Open {
         if let Some(jar) = &self.jar {
             return Arc::clone(jar);
         }
-        let jar = Arc::new(load(data_dir, self.workspace_id));
+        let jar = Arc::new(stored_jar(data_dir, self.workspace_id));
         self.version = jar.version();
         self.jar = Some(Arc::clone(&jar));
         jar
@@ -105,10 +106,9 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-fn file(data_dir: &Path, workspace_id: Id) -> PathBuf {
-    data_dir
-        .join("cookies")
-        .join(format!("{workspace_id}.json"))
+/// The saved jars of the data folder in effect (`None`: nothing is kept on disk).
+fn jar_files(data_dir: Option<&Path>) -> Option<DirCookieFiles> {
+    data_dir.map(|d| DirCookieFiles::new(d.to_path_buf()))
 }
 
 /// Deletes the saved jar of `workspace_id`, returning its path and bytes so it can be
@@ -117,21 +117,13 @@ pub(crate) fn take_saved(
     data_dir: Option<&Path>,
     workspace_id: Id,
 ) -> io::Result<Option<(PathBuf, Vec<u8>)>> {
-    let Some(dir) = data_dir else { return Ok(None) };
-    let path = file(dir, workspace_id);
-    let bytes = match fs::read(&path) {
-        Ok(bytes) => bytes,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
-        Err(e) => return Err(e),
-    };
-    fs::remove_file(&path)?;
-    Ok(Some((path, bytes)))
+    jar_files(data_dir).map_or(Ok(None), |files| files.take(workspace_id))
 }
 
 /// The saved jar of `workspace_id`; an absent or unreadable file gives an empty jar.
-fn load(data_dir: Option<&Path>, workspace_id: Id) -> CookieJar {
-    data_dir
-        .and_then(|d| fs::read_to_string(file(d, workspace_id)).ok())
+fn stored_jar(data_dir: Option<&Path>, workspace_id: Id) -> CookieJar {
+    jar_files(data_dir)
+        .and_then(|files| files.load(workspace_id))
         .and_then(|text| CookieJar::from_json(&text).ok())
         .unwrap_or_default()
 }
@@ -139,40 +131,17 @@ fn load(data_dir: Option<&Path>, workspace_id: Id) -> CookieJar {
 /// Writes `change` unless a newer revision of the same workspace is already saved.
 /// Does file IO: blocking pool or a sync caller only.
 fn persist(saved: &Mutex<Option<(Id, u64)>>, data_dir: Option<&Path>, change: &Change) {
-    let Some(dir) = data_dir else { return };
+    let Some(files) = jar_files(data_dir) else {
+        return;
+    };
     let mut last = lock(saved);
     if last.is_some_and(|(id, rev)| id == change.workspace_id && rev >= change.revision) {
         return;
     }
     // A failed save keeps the jar in memory; the next change retries.
-    if save(dir, change.workspace_id, &change.json).is_ok() {
+    if files.save(change.workspace_id, &change.json).is_ok() {
         *last = Some((change.workspace_id, change.revision));
     }
-}
-
-/// Replaces the jar file through a 0600 temp file in the same directory.
-fn save(data_dir: &Path, workspace_id: Id, json: &str) -> io::Result<()> {
-    let path = file(data_dir, workspace_id);
-    let dir = data_dir.join("cookies");
-    fs::create_dir_all(&dir)?;
-    let tmp = dir.join(format!(".{workspace_id}.json.tmp"));
-    let mut options = fs::OpenOptions::new();
-    options.write(true).create(true).truncate(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.mode(0o600);
-    }
-    let mut f = options.open(&tmp)?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        f.set_permissions(fs::Permissions::from_mode(0o600))?;
-    }
-    f.write_all(json.as_bytes())?;
-    f.sync_all()?;
-    drop(f);
-    fs::rename(&tmp, &path)
 }
 
 /// The jar sends of `engine` use; `None` = no cookies sent or stored.
@@ -187,7 +156,7 @@ pub(crate) async fn jar(engine: &Engine) -> Option<Arc<CookieJar>> {
     };
     let data_dir = engine.shared.data_dir.clone();
     let loaded = engine
-        .blocking(move || load(data_dir.as_deref(), workspace_id))
+        .blocking(move || stored_jar(data_dir.as_deref(), workspace_id))
         .await
         .unwrap_or_default();
     let mut slot = lock(&engine.cookies.open);
