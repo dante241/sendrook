@@ -3,9 +3,9 @@
 #![cfg_attr(test, allow(clippy::disallowed_methods))]
 
 pub mod ai;
-mod assertions;
+pub mod assertions;
 mod auth;
-mod chain;
+pub mod chain;
 pub mod chart;
 mod config;
 mod console;
@@ -22,9 +22,9 @@ mod graphql;
 mod grpc;
 pub mod headers;
 mod history;
-mod history_mask;
+pub mod history_mask;
 mod import;
-mod leaks;
+pub mod leaks;
 mod mcp;
 mod network;
 mod oauth2;
@@ -765,6 +765,15 @@ impl Engine {
             .spawn_blocking(f)
             .await
             .map_err(|e| EngineError::Internal(e.to_string()))
+    }
+
+    /// The value saved under the store key `key` (see `sendrook_storage::secret_key`) in
+    /// the secret store of the open workspace, read on the blocking pool;
+    /// `engine.no_workspace` without one, `secret.*` when the store cannot be read.
+    pub async fn workspace_secret(&self, key: &str) -> Result<Option<String>, EngineError> {
+        let store = self.secret_store(&self.session().await?.root);
+        let key = key.to_owned();
+        Ok(self.blocking(move || store.get(&key)).await??)
     }
 
     /// The runtime the engine's async work runs on, for sync wrappers outside the engine.

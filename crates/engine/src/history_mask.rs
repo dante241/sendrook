@@ -21,7 +21,7 @@ use crate::sensitive::QUERY;
 /// raw body, a saved text message or publish, an MQTT will payload, a gRPC message or
 /// MCP call arguments, the userinfo password and query of a WSDL URL); `{{…}}`
 /// templates hold no value and stay. True when anything was masked.
-pub(crate) fn mask_template(request: &mut Request) -> bool {
+pub fn mask_template(request: &mut Request) -> bool {
     let mut hit = false;
     for row in &mut request.headers {
         if is_secret_header(&row.key) {
@@ -211,7 +211,7 @@ fn mask_url_query(url: &mut String) -> bool {
 /// case) replaced by [`MASK`], keeping the rest byte for byte; a value cut by the end
 /// of `text` is masked to the end. With `keep_templates` a value holding `{{` stays.
 /// `None` when nothing was masked.
-pub(crate) fn mask_json(text: &[u8], keep_templates: bool) -> Option<Vec<u8>> {
+pub fn mask_json(text: &[u8], keep_templates: bool) -> Option<Vec<u8>> {
     let len = text.len();
     let mut out = Vec::new();
     let (mut copied, mut i) = (0, 0);

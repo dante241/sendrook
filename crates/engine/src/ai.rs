@@ -28,7 +28,7 @@ use tokio::sync::mpsc;
 
 use crate::console_redact::MASK;
 use crate::drafts::Unsaved;
-use crate::{CancellationToken, Engine, EngineError, network};
+use crate::{CancellationToken, Engine, EngineError};
 use sendrook_storage::secret_key;
 use wire::{AiChunk, NdjsonSplitter};
 
@@ -297,16 +297,16 @@ impl Engine {
         &self,
         provider: AiProvider,
     ) -> Result<Option<String>, EngineError> {
-        let (store, key) = {
+        let key = {
             let s = self.session().await?;
-            let key = secret_key(&s.workspace.id, &SecretScope::Ai { provider }, "api_key");
-            (self.secret_store(&s.root), key)
+            secret_key(&s.workspace.id, &SecretScope::Ai { provider }, "api_key")
         };
         if !provider.needs_key() {
             return Ok(None);
         }
-        match self.blocking(move || store.get(&key)).await? {
+        match self.workspace_secret(&key).await {
             Ok(Some(value)) if !value.is_empty() => Ok(Some(value)),
+            Err(e @ (EngineError::NoWorkspace | EngineError::Internal(_))) => Err(e),
             _ => Err(EngineError::AiKeyMissing {
                 provider: provider.as_str().to_owned(),
             }),
@@ -320,7 +320,7 @@ impl Engine {
         user: &UserSettings,
         endpoint: &str,
     ) -> Result<SendOptions, EngineError> {
-        let mut opts = network::send_options(self, user).await?;
+        let mut opts = self.send_options_for(user).await?;
         opts.cookies = None;
         if url::Url::parse(endpoint).is_ok_and(|u| is_loopback(&u)) {
             opts.proxy = Some(Arc::new(Direct));

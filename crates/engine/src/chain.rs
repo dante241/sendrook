@@ -15,7 +15,7 @@ use crate::vars::{SendFiles, ancestry_of, effective_env, send_inputs};
 use crate::{EngineError, Session};
 
 /// Larger bodies are not cached.
-pub(crate) const BODY_LIMIT: usize = 8 * 1024 * 1024;
+pub const BODY_LIMIT: usize = 8 * 1024 * 1024;
 /// Total cached body bytes; least recently used entries go first.
 const TOTAL_LIMIT: usize = 64 * 1024 * 1024;
 

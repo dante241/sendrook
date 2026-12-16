@@ -691,4 +691,10 @@ impl Engine {
     pub fn close_response(&self, tab: &str) {
         self.responses.remove(tab);
     }
+
+    /// The current or previous response snapshot `id` of any tab;
+    /// [`EngineError::SnapshotMissing`] once it is gone.
+    pub fn response_snapshot(&self, id: Id) -> Result<Arc<ResponseSnapshot>, EngineError> {
+        self.responses.snapshot(id)
+    }
 }

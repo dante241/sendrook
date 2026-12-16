@@ -28,6 +28,14 @@ struct Built {
     client_certs: Vec<ResolvedClientCert>,
 }
 
+impl Engine {
+    /// The [`SendOptions`] of a send under `user` settings. `SharedOptions.network`,
+    /// when set, replaces `user.network` and `user.ca_cert_path` entirely.
+    pub async fn send_options_for(&self, user: &UserSettings) -> Result<SendOptions, EngineError> {
+        send_options(self, user).await
+    }
+}
+
 /// The [`SendOptions`] of a send under `user` settings. `SharedOptions.network`, when
 /// set, replaces `user.network` and `user.ca_cert_path` entirely.
 pub(crate) async fn send_options(

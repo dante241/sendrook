@@ -6,7 +6,7 @@ use sendrook_model::{SentHeader, SentRequest};
 use crate::sensitive::{HEADERS, QUERY};
 
 /// What every hidden value is replaced with.
-pub(crate) const MASK: &str = "***";
+pub const MASK: &str = "***";
 
 /// Shorter known values are not hunted in free text: masking every `1` of a
 /// preview because a cookie was `s=1` would hide more than it protects. Values this
@@ -79,7 +79,7 @@ impl Secrets {
     }
 
     /// Byte length of the longest secret (0 without any).
-    pub(crate) fn longest(&self) -> usize {
+    pub fn longest(&self) -> usize {
         self.hunted.first().map_or(0, String::len)
     }
 
@@ -118,7 +118,7 @@ impl Secrets {
     }
 
     /// `bytes` with every known secret replaced by [`MASK`]; `None` when none occurs.
-    pub(crate) fn scrub_bytes(&self, bytes: &[u8]) -> Option<Vec<u8>> {
+    pub fn scrub_bytes(&self, bytes: &[u8]) -> Option<Vec<u8>> {
         let mut out: Option<Vec<u8>> = None;
         for s in &self.hunted {
             let text = out.as_deref().unwrap_or(bytes);
@@ -220,7 +220,7 @@ pub(crate) fn learn_headers(headers: &[(String, String)], secrets: &mut Secrets)
 /// `headers` with sensitive values masked (names, order and duplicates kept) and the
 /// rest scrubbed of known secrets; learns the masked values first. True when anything
 /// was hidden.
-pub(crate) fn headers(
+pub fn headers(
     headers: &[(String, String)],
     secrets: &mut Secrets,
 ) -> (Vec<(String, String)>, bool) {

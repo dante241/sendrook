@@ -22,7 +22,7 @@ const MIN_CHARS: usize = 8;
 const BODY_CAP: usize = 1 << 20;
 
 /// `(kind, pattern)` of the value shapes reported wherever they appear.
-pub(crate) const PATTERNS: [(&str, &str); 7] = [
+pub const PATTERNS: [(&str, &str); 7] = [
     ("aws_access_key", r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"),
     (
         "jwt",

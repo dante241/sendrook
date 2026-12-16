@@ -38,7 +38,7 @@ pub(crate) async fn finish(engine: &Engine, result: &mut AiResult, snapshot_id: 
 /// resolves no variables. Rows are never Schema / OpenAPI here (the check refuses
 /// them), so no file is read.
 async fn dry_run(engine: &Engine, id: Id, rows: &[Assertion]) -> Vec<Option<TestResult>> {
-    let Ok(snapshot) = engine.responses.snapshot(id) else {
+    let Ok(snapshot) = engine.response_snapshot(id) else {
         return vec![];
     };
     let Ok(Ok(head)) = engine.blocking(head_of(Arc::clone(&snapshot))).await else {

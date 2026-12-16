@@ -52,7 +52,7 @@ pub(crate) async fn build(engine: &Engine, ask: &AiAsk) -> Result<(String, u32),
         write_request(&mut out, &request);
     }
     if let Some(id) = ask.snapshot_id {
-        let snapshot = engine.responses.snapshot(id)?;
+        let snapshot = engine.response_snapshot(id)?;
         let mut secrets = Secrets::of(&snapshot.secrets);
         let (head, _) = headers(&snapshot.headers, &mut secrets);
         write_response(&mut out, &snapshot, &head);

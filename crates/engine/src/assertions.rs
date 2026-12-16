@@ -18,7 +18,7 @@ use crate::console_redact::Secrets;
 use crate::vars::Ancestry;
 
 /// Compiled size cap of a `matches` pattern.
-pub(crate) const REGEX_SIZE_LIMIT: usize = 1 << 20;
+pub const REGEX_SIZE_LIMIT: usize = 1 << 20;
 
 /// Header names of [`probe`] rows: `<prefix><row index>`.
 const PROBE_PREFIX: &str = "x-sendrook-assertion-";
@@ -37,7 +37,7 @@ fn checked(rows: &[Assertion]) -> impl Iterator<Item = (usize, &Assertion)> {
 /// Outcomes of the enabled Schema / OpenAPI rows of a request, in row order, with
 /// their elapsed microseconds; `body` is the response body as JSON when it was parsed.
 #[derive(Default)]
-pub(crate) struct Files {
+pub struct Files {
     pub outcomes: Vec<(Outcome, u64)>,
     pub body: Option<Result<Value, Diagnostic>>,
 }
@@ -100,7 +100,7 @@ pub(crate) fn owner(anc: &Ancestry, request: &str) -> String {
 }
 
 /// Masks the known secrets of a test result: its name, error and reason.
-pub(crate) fn mask_test(test: &mut TestResult, known: &Secrets) {
+pub fn mask_test(test: &mut TestResult, known: &Secrets) {
     known.scrub_in_place(&mut test.name);
     if let Some(e) = &mut test.error {
         known.scrub_in_place(e);
@@ -116,7 +116,7 @@ pub(crate) fn mask_test(test: &mut TestResult, known: &Secrets) {
 /// Test results of the enabled `rows` against `response`; `expected(i)` is the
 /// interpolated Expected of row `i`, `head` the body (`None` past the body limit),
 /// `files` the outcomes of the Schema / OpenAPI rows.
-pub(crate) fn evaluate(
+pub fn evaluate(
     rows: &[Assertion],
     expected: impl Fn(usize) -> String,
     response: &Response,
@@ -255,7 +255,7 @@ fn compare_text(actual: &str, op: &AssertOp, expected: &str) -> Outcome {
     }
 }
 
-pub(crate) type Outcome = Result<(), Diagnostic>;
+pub type Outcome = Result<(), Diagnostic>;
 
 fn compare_values(
     actual: &Value,
