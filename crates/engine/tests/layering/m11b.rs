@@ -222,7 +222,9 @@ fn ac03_d_workspace_declares_wasmtime_wasmparser_wat_and_the_plugin_crate() {
     let wasmparser = workspace_dependency("wasmparser");
     assert!(wasmparser.contains("\"0.263\""), "{wasmparser}");
     let wat = workspace_dependency("wat");
-    assert!(wat.contains("\"1.263\""), "{wat}");
+    // `~1.263`, not caret: wat 1.264 pulls a second wasmparser 0.264; the tilde keeps
+    // one wasmparser 0.263 shared with wasmtime 51.
+    assert!(wat.contains("\"~1.263\""), "{wat}");
     let plugin = workspace_dependency("sendrook-plugin");
     for part in ["path = \"crates/plugin\"", "version = \"0.1.0\""] {
         assert!(plugin.contains(part), "{plugin} lacks {part}");

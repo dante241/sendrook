@@ -52,9 +52,11 @@ fn auth_unsupported(warnings: &[sendrook_model::Diagnostic]) -> bool {
 async fn ac25_a_exports_drop_plugin_auth_with_a_warning() {
     let w = workspace_w().await;
     let e = w.engine();
+    // HAR export takes a container (a single request gives `export.not_a_container`),
+    // so every export uses `Shop`, the collection that holds `Get me`.
     for (what, id, format) in [
         ("postman", w.shop, ExportFormat::Postman),
-        ("har", w.get_me, ExportFormat::Har),
+        ("har", w.shop, ExportFormat::Har),
         ("openapi", w.shop, ExportFormat::Openapi3),
     ] {
         let out = must(e.export_items(id, format).await);
@@ -64,6 +66,15 @@ async fn ac25_a_exports_drop_plugin_auth_with_a_warning() {
             out.warnings
         );
         assert!(!out.text.contains("k-secret-1"), "{what} holds the key");
+        if what == "har" {
+            // The entry of `Get me` (its `Accept` header) is in the HAR, and the
+            // warning is that request's.
+            assert!(out.text.contains("\"Accept\""), "{}", out.text);
+            let location = (out.warnings.iter())
+                .find(|d| d.code == "export.auth_unsupported")
+                .and_then(|d| d.args.get("location"));
+            assert_eq!(location.map(String::as_str), Some("Shop / Get me"));
+        }
     }
     let curl = must(
         e.export_snippet(w.get_me, SnippetLang::Curl, EnvironmentSelection::Id(w.dev))
