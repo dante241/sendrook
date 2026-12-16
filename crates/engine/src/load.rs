@@ -8,25 +8,22 @@ mod spec;
 use std::collections::VecDeque;
 use std::future::{Future, poll_fn};
 use std::pin::Pin;
+use std::sync::Arc;
 use std::task::Poll;
 
+use sendrook_http::CookieJar;
 use sendrook_model::{
-    Diagnostic, Id, LoadConfig, LoadEvent, LoadOptions, LoadPlan, LoadReport, LoadTargetRequest,
-    RunOptions, RunTarget, SendContext,
+    Diagnostic, Id, LoadConfig, LoadEvent, LoadOptions, LoadPlan, LoadReport, RunOptions,
+    RunTarget, SendContext,
 };
 use tokio::runtime::Handle;
 use tokio::sync::mpsc;
 use tokio::time::{Duration, Instant};
 use url::{Host, Url};
 
-use crate::chain;
-use crate::console_redact::{self, Secrets};
-use crate::drafts::current;
-use crate::run::{Node, diagnostic, environment, prompts, select, sendable, stops_run, unix_ms};
-use crate::scripts::Blocks;
-use crate::send::{ExecutionResult, Ran, ScopeScripts, SendScope};
-use crate::vars::{SendFiles, ancestry_of};
-use crate::{CancellationToken, Engine, EngineError, Session, chart, cookies};
+use crate::console_redact::Secrets;
+use crate::run::{LoadPrepared, diagnostic, stops_run, unix_ms};
+use crate::{CancellationToken, Engine, EngineError, ExecutionResult, chart};
 
 pub use metrics::{LoadSummary, Metrics, Sample, evaluate_thresholds, nearest_rank};
 pub use parse::{parse_duration, parse_error_rate};
@@ -100,35 +97,6 @@ fn remote_host(url: &str) -> Option<String> {
     }
 }
 
-/// The requests a send of each of `nodes` goes out with: its `response(…)`
-/// dependencies that would be sent, then itself, each once.
-fn sent_ids(s: &Session, nodes: &[Node], ctx: &SendContext, files: &SendFiles) -> Vec<Id> {
-    let mut ids = Vec::new();
-    for n in nodes {
-        // A chain that cannot be planned fails at its send.
-        let deps = chain::plan(s, n.id, ctx, files)
-            .map(|p| p.sends)
-            .unwrap_or_default();
-        for id in deps.into_iter().map(|(d, _)| d).chain([n.id]) {
-            if !ids.contains(&id) {
-                ids.push(id);
-            }
-        }
-    }
-    ids
-}
-
-/// Whether requests `ids` (or their collection and folders) hold any script.
-fn has_scripts(s: &Session, ids: &[Id]) -> Result<bool, EngineError> {
-    for &id in ids {
-        let anc = ancestry_of(s, id).ok_or(EngineError::NotFound(id))?;
-        if Blocks::of(&anc, &current(s, id)?.request).count() > 0 {
-            return Ok(true);
-        }
-    }
-    Ok(false)
-}
-
 /// Progress is best effort: a receiver that went away does not stop the load.
 async fn emit(progress: &mpsc::Sender<LoadEvent>, event: LoadEvent) {
     let _ = progress.send(event).await;
@@ -181,8 +149,8 @@ struct Driver<'a> {
     rate: Option<u64>,
     /// When VU `i` starts, in ms from the start (ascending).
     starts: Vec<u64>,
-    /// One scope per VU: no console, its own jar, no scripts.
-    scopes: Vec<SendScope>,
+    /// One cookie jar per VU, held in memory only.
+    jars: Vec<Arc<CookieJar>>,
 }
 
 impl<'a> Driver<'a> {
@@ -199,14 +167,7 @@ impl<'a> Driver<'a> {
                 .map(|i| config.ramp_up_ms * i / vus)
                 .filter(|&t| t < config.duration_ms)
                 .collect(),
-            scopes: (0..vus)
-                .map(|_| SendScope {
-                    console: false,
-                    jar: Some(cookies::fresh_jar()),
-                    scripts: ScopeScripts::Skip,
-                    ..SendScope::default()
-                })
-                .collect(),
+            jars: (0..vus).map(|_| engine.fresh_jar()).collect(),
         }
     }
 
@@ -220,19 +181,16 @@ impl<'a> Driver<'a> {
         k * 1000 < self.duration_ms * rate && k * 1_000_000 / rate <= now_us
     }
 
-    /// The send of `id` by VU `vu`, on its scope, cancelled with `cancel`.
+    /// The send of `id` by VU `vu`, on its jar, cancelled with `cancel`.
     fn launch(&self, vu: usize, id: Id, cancel: &CancellationToken) -> Send1<'_> {
-        let (ctx, token, scope) = (self.ctx.clone(), cancel.child_token(), &self.scopes[vu]);
-        let engine = self.engine;
+        let (token, jar) = (cancel.child_token(), Arc::clone(&self.jars[vu]));
+        let (engine, ctx) = (self.engine, self.ctx);
         Box::pin(async move {
-            let mut ran = Ran::default();
-            let result = engine
-                .run_scoped(id, ctx, token, None, scope, &mut ran)
-                .await;
+            let (result, secrets) = engine.send_isolated(id, ctx, token, jar).await;
             Done {
                 vu,
                 result,
-                secrets: ran.secrets,
+                secrets,
             }
         })
     }
@@ -252,7 +210,7 @@ impl<'a> Driver<'a> {
             cancelled: false,
             elapsed_ms: 0,
         };
-        let mut next_request = vec![0usize; self.scopes.len()];
+        let mut next_request = vec![0usize; self.jars.len()];
         let mut idle: VecDeque<usize> = VecDeque::new();
         let (mut joined, mut permit, mut ticked) = (0usize, 0u64, 0u64);
         let (mut stopping, mut stopped_by_error) = (false, false);
@@ -429,26 +387,20 @@ impl Engine {
             folders: options.folders.clone(),
             ..RunOptions::default()
         };
-        let files = self.send_files().await?;
-        let mut skipped = Vec::new();
-        let (info, nodes, sent, environment, scripted) = {
-            let s = self.session().await?;
-            let (info, all) = select(&s, target, &run_options)?;
-            skipped.extend(all.iter().filter_map(Node::kind_skipped));
-            let nodes = sendable(&all);
-            let environment = environment(&s, &run_options)?;
-            let missing = prompts(&s, &nodes, &options.context, &files);
-            if !missing.is_empty() {
-                return Err(EngineError::PromptRequired(missing));
-            }
-            let sent = sent_ids(&s, &nodes, &options.context, &files);
-            let scripted = has_scripts(&s, &sent)?;
-            (info, nodes, sent, environment, scripted)
-        };
+        let LoadPrepared {
+            info,
+            requests,
+            environment,
+            sent,
+            scripted,
+            skipped,
+        } = self
+            .load_prepare(target, &run_options, &options.context)
+            .await?;
         let (mut hosts, mut filled): (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());
         for id in sent {
             // Errors other than those stopping the load show at the send.
-            let (url, values) = match self.preview_url(id, &options.context, &files).await {
+            let (url, values) = match self.preview_url(id, &options.context).await {
                 Ok(previewed) => previewed,
                 Err(e) if stops_run(&e) => return Err(e),
                 Err(_) => continue,
@@ -484,14 +436,6 @@ impl Engine {
             warnings.push(Diagnostic::new("load.scripts_skipped", message));
         }
         warnings.extend(skipped);
-        let requests = (nodes.into_iter())
-            .map(|n| LoadTargetRequest {
-                id: n.id,
-                name: n.name,
-                method: n.method,
-                url: console_redact::url(&n.url, &mut Secrets::default()).0,
-            })
-            .collect();
         let plan = LoadPlan {
             target: info,
             requests,

@@ -173,11 +173,6 @@ pub(crate) async fn jar(engine: &Engine) -> Option<Arc<CookieJar>> {
     Some(jar)
 }
 
-/// An empty jar held in memory only: never loaded, saved nor announced.
-pub(crate) fn fresh_jar() -> Arc<CookieJar> {
-    Arc::new(CookieJar::default())
-}
-
 /// Runs right after the transport returns (success or failure): persists `jar`
 /// and announces a change.
 pub(crate) async fn after_send(engine: &Engine, jar: Option<&Arc<CookieJar>>) {
@@ -244,6 +239,11 @@ impl Engine {
             self.announce(revision);
         }
         Ok(snapshot)
+    }
+
+    /// An empty jar held in memory only: never loaded, saved nor announced.
+    pub fn fresh_jar(&self) -> Arc<CookieJar> {
+        Arc::new(CookieJar::default())
     }
 
     /// Every cookie of the jar.

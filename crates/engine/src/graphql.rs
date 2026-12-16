@@ -288,7 +288,7 @@ impl Engine {
             }
             effective_env(&s.workspace, &ctx, &files)
         };
-        let (url, _) = self.preview_url(id, &ctx, &files).await?;
+        let (url, _) = self.preview_url_in(id, &ctx, &files).await?;
         let key = (id, url, env);
         if !refresh && let Some(info) = self.graphql_schemas.lock().get(&key) {
             return Ok(info.clone());

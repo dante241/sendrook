@@ -390,6 +390,28 @@ impl Engine {
         self.run_scoped(id, ctx, cancel, tab, &scope, ran).await
     }
 
+    /// Sends `id` and its dependencies on `jar` alone, without console entries nor
+    /// scripts (assertion rows still run); with the secret values the send of `id` read.
+    pub async fn send_isolated(
+        &self,
+        id: Id,
+        ctx: &SendContext,
+        cancel: CancellationToken,
+        jar: Arc<CookieJar>,
+    ) -> (Result<ExecutionResult, EngineError>, Vec<String>) {
+        let scope = SendScope {
+            console: false,
+            jar: Some(jar),
+            scripts: ScopeScripts::Skip,
+            ..SendScope::default()
+        };
+        let mut ran = Ran::default();
+        let result = self
+            .run_scoped(id, ctx.clone(), cancel, None, &scope, &mut ran)
+            .await;
+        (result, ran.secrets)
+    }
+
     /// The one execution path (`execute`, `send_for_tab`, runs, load tests): sends the
     /// dependencies the `response(…)` refs of `id` ask for (each once, same context and
     /// scope, child cancel token), then `id` itself, recording each send in the console
@@ -1442,7 +1464,7 @@ impl Engine {
 
     /// Deletes the body files of a response nobody keeps (a dependency's, a run item's,
     /// one already copied into a JSON result): nobody else owns them.
-    pub(crate) async fn discard(&self, response: Response) {
+    pub async fn discard(&self, response: Response) {
         let files: Vec<PathBuf> = [Some(response.body), response.wire_body]
             .into_iter()
             .flatten()
@@ -1526,7 +1548,17 @@ impl Engine {
     /// The URL a send of `id` with `ctx` would go to, interpolated without sending and
     /// without strict checks (dynamic tokens stay literal), and the secret values it
     /// read for that.
-    pub(crate) async fn preview_url(
+    pub async fn preview_url(
+        &self,
+        id: Id,
+        ctx: &SendContext,
+    ) -> Result<(String, Vec<String>), EngineError> {
+        let files = self.send_files().await?;
+        self.preview_url_in(id, ctx, &files).await
+    }
+
+    /// [`Self::preview_url`] with the send files already read.
+    pub(crate) async fn preview_url_in(
         &self,
         id: Id,
         ctx: &SendContext,

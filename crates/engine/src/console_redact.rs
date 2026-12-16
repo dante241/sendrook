@@ -16,7 +16,7 @@ const MIN_SECRET: usize = 3;
 
 /// Secret values of one console entry.
 #[derive(Debug, Default, Clone)]
-pub(crate) struct Secrets {
+pub struct Secrets {
     /// Hunted in free text, longest first.
     hunted: Vec<String>,
     /// Inserted values too short to hunt, masked only as a whole value.
@@ -84,7 +84,7 @@ impl Secrets {
     }
 
     /// `text` with every known secret replaced by [`MASK`]; `None` when none occurs.
-    pub(crate) fn scrub(&self, text: &str) -> Option<String> {
+    pub fn scrub(&self, text: &str) -> Option<String> {
         if !self.hunted.iter().any(|s| text.contains(s.as_str())) {
             return None;
         }
@@ -109,7 +109,7 @@ impl Secrets {
     }
 
     /// The secrets of `values`, each inserted by one send (see [`Secrets::add_value`]).
-    pub(crate) fn of(values: &[String]) -> Self {
+    pub fn of(values: &[String]) -> Self {
         let mut secrets = Secrets::default();
         for v in values {
             secrets.add_value(v);
@@ -249,7 +249,7 @@ pub(crate) fn headers(
 
 /// `url` without user info and with sensitive query values masked; learns the hidden
 /// values. True when anything was hidden.
-pub(crate) fn url(url: &str, secrets: &mut Secrets) -> (String, bool) {
+pub fn url(url: &str, secrets: &mut Secrets) -> (String, bool) {
     let mut redacted = false;
     let (rest, fragment) = match url.split_once('#') {
         Some((r, f)) => (r, Some(f)),

@@ -6,9 +6,10 @@ use std::sync::PoisonError;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use sendrook_model::{
-    Diagnostic, EnvironmentSelection, Id, Item, IterationInfo, PromptField, RunEvent, RunHeader,
-    RunItem, RunIteration, RunOptions, RunOutcome, RunPlan, RunPlanItem, RunReport, RunTarget,
-    RunTargetInfo, RunTargetKind, RunTotals, SendContext, UntrustedScripts, Variables, Workspace,
+    Diagnostic, EnvironmentSelection, Id, Item, IterationInfo, LoadTargetRequest, PromptField,
+    RunEvent, RunHeader, RunItem, RunIteration, RunOptions, RunOutcome, RunPlan, RunPlanItem,
+    RunReport, RunTarget, RunTargetInfo, RunTargetKind, RunTotals, SendContext, UntrustedScripts,
+    Variables, Workspace,
 };
 use sendrook_workspace::MANIFEST;
 use tokio::runtime::Handle;
@@ -126,7 +127,52 @@ struct Plan {
     requests: Vec<Node>,
 }
 
-pub(crate) fn diagnostic(error: &EngineError, secrets: &Secrets) -> Diagnostic {
+/// What a load test of a target sends, decided before the first send.
+pub struct LoadPrepared {
+    pub info: RunTargetInfo,
+    /// The sendable requests of the target, in run order, URLs redacted.
+    pub requests: Vec<LoadTargetRequest>,
+    pub environment: Option<String>,
+    /// The requests a send of each request goes out with: its `response(…)`
+    /// dependencies, then itself, each once.
+    pub sent: Vec<Id>,
+    /// Whether any of `sent` (or its collection and folders) holds a script.
+    pub scripted: bool,
+    /// The requests of the target whose kind a run skips.
+    pub skipped: Vec<Diagnostic>,
+}
+
+/// The requests a send of each of `nodes` goes out with: its `response(…)`
+/// dependencies that would be sent, then itself, each once.
+fn sent_ids(s: &Session, nodes: &[Node], ctx: &SendContext, files: &SendFiles) -> Vec<Id> {
+    let mut ids = Vec::new();
+    for n in nodes {
+        // A chain that cannot be planned fails at its send.
+        let deps = chain::plan(s, n.id, ctx, files)
+            .map(|p| p.sends)
+            .unwrap_or_default();
+        for id in deps.into_iter().map(|(d, _)| d).chain([n.id]) {
+            if !ids.contains(&id) {
+                ids.push(id);
+            }
+        }
+    }
+    ids
+}
+
+/// Whether requests `ids` (or their collection and folders) hold any script.
+fn has_scripts(s: &Session, ids: &[Id]) -> Result<bool, EngineError> {
+    for &id in ids {
+        let anc = ancestry_of(s, id).ok_or(EngineError::NotFound(id))?;
+        if Blocks::of(&anc, &current(s, id)?.request).count() > 0 {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// `error` as a diagnostic, its message and args with `secrets` masked.
+pub fn diagnostic(error: &EngineError, secrets: &Secrets) -> Diagnostic {
     let mut d = Diagnostic {
         code: error.code().into(),
         args: error.args(),
@@ -152,7 +198,7 @@ fn is_test_script_error(d: &Diagnostic) -> bool {
 }
 
 /// Errors after which no later send of the run can succeed either.
-pub(crate) fn stops_run(e: &EngineError) -> bool {
+pub fn stops_run(e: &EngineError) -> bool {
     matches!(
         e,
         EngineError::Strict { .. }
@@ -188,7 +234,8 @@ fn add(totals: &mut RunTotals, item: &RunItem) {
     }
 }
 
-pub(crate) fn unix_ms() -> u64 {
+/// Milliseconds since the Unix epoch; 0 before it.
+pub fn unix_ms() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
@@ -452,6 +499,45 @@ impl Engine {
             })
             .collect::<Result<_, EngineError>>()?;
         Ok(RunPlan { target_path, items })
+    }
+
+    /// The checks of a load test of `target` that read the workspace, nothing sent:
+    /// target and environment, prompts; then what it sends.
+    pub async fn load_prepare(
+        &self,
+        target: RunTarget,
+        opts: &RunOptions,
+        ctx: &SendContext,
+    ) -> Result<LoadPrepared, EngineError> {
+        let files = self.send_files().await?;
+        let s = self.session().await?;
+        let (info, all) = select(&s, target, opts)?;
+        let skipped = all.iter().filter_map(Node::kind_skipped).collect();
+        let nodes = sendable(&all);
+        let environment = environment(&s, opts)?;
+        let missing = prompts(&s, &nodes, ctx, &files);
+        if !missing.is_empty() {
+            return Err(EngineError::PromptRequired(missing));
+        }
+        let sent = sent_ids(&s, &nodes, ctx, &files);
+        let scripted = has_scripts(&s, &sent)?;
+        drop(s);
+        let requests = (nodes.into_iter())
+            .map(|n| LoadTargetRequest {
+                id: n.id,
+                name: n.name,
+                method: n.method,
+                url: url(&n.url, &mut Secrets::default()).0,
+            })
+            .collect();
+        Ok(LoadPrepared {
+            info,
+            requests,
+            environment,
+            sent,
+            scripted,
+            skipped,
+        })
     }
 
     /// The file of request `id`, or the folder holding the meta file of collection or
