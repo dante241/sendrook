@@ -431,15 +431,7 @@ impl Engine {
             let s = self.session().await?;
             let request = current(&s, id)?.request;
             let kind = request.kind;
-            if matches!(
-                kind,
-                RequestKind::Websocket
-                    | RequestKind::Sse
-                    | RequestKind::Grpc
-                    | RequestKind::Mcp
-                    | RequestKind::Socketio
-                    | RequestKind::Mqtt
-            ) {
+            if !kind.capabilities().one_shot_send {
                 return Err(EngineError::SendKindUnsupported { kind });
             }
             if is_subscription(&request) {
@@ -1689,10 +1681,7 @@ fn scoped_work(
     scope: &SendScope,
 ) -> Result<Option<Working>, EngineError> {
     let kind = current(session, id)?.request.kind;
-    let live = matches!(
-        kind,
-        RequestKind::Websocket | RequestKind::Sse | RequestKind::Socketio | RequestKind::Mqtt
-    );
+    let live = kind.capabilities().live_session;
     let grpc = kind == RequestKind::Grpc;
     let mcp = kind == RequestKind::Mcp;
     let rescoped = scope.body.is_some() || scope.get.is_some() || !scope.auth;

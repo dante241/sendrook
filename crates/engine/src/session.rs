@@ -898,10 +898,12 @@ impl Run {
 
     /// Why a send is refused while the session cannot take it.
     fn refused(&self) -> EngineError {
-        match self.kind {
-            RequestKind::Sse => EngineError::SessionReceiveOnly,
-            _ if !self.dialect.is_plain() => EngineError::SessionCmdUnsupported { cmd: "send" },
-            _ => EngineError::SessionNotOpen,
+        if self.kind.capabilities().receive_only {
+            EngineError::SessionReceiveOnly
+        } else if !self.dialect.is_plain() {
+            EngineError::SessionCmdUnsupported { cmd: "send" }
+        } else {
+            EngineError::SessionNotOpen
         }
     }
 
@@ -1120,9 +1122,10 @@ impl Run {
     ) -> Result<Connected, (Option<u16>, Option<String>, CloseBy)> {
         loop {
             let attempt = self.attempts.fetch_add(1, Ordering::Relaxed) + 1;
-            let delay_ms = match self.kind {
-                RequestKind::Sse => self.retry_ms.load(Ordering::Relaxed),
-                _ => 1000 * BACKOFF_S[(attempt as usize - 1).min(BACKOFF_S.len() - 1)],
+            let delay_ms = if self.kind.capabilities().server_retry {
+                self.retry_ms.load(Ordering::Relaxed)
+            } else {
+                1000 * BACKOFF_S[(attempt as usize - 1).min(BACKOFF_S.len() - 1)]
             };
             self.emit(SessionEvent::Reconnecting { attempt, delay_ms })
                 .await;
@@ -1577,7 +1580,7 @@ impl Engine {
                 .and_then(|s| s.reconnect)
                 .unwrap_or(true),
             RequestKind::Graphql => false,
-            _ => (realtime.reconnect).unwrap_or(kind == RequestKind::Sse),
+            _ => (realtime.reconnect).unwrap_or(kind.capabilities().reconnect_default),
         };
         let stop = cancel.child_token();
         let (cmds, inbox) = mpsc::channel(16);
@@ -1620,7 +1623,7 @@ impl Engine {
             stop,
             reconnect,
             ping: (realtime.ping_interval_s)
-                .filter(|s| *s > 0 && kind == RequestKind::Websocket)
+                .filter(|s| *s > 0 && kind.capabilities().ws_ping)
                 .map(|s| Duration::from_secs(s.into())),
             entry: Mutex::new(None),
             retry_ms: AtomicU64::new(SSE_DEFAULT_RETRY_MS),
