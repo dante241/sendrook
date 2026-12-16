@@ -103,3 +103,4 @@ M12 is split into M12A-ai-assistant (UC57) and then M12B-mcp-server (UC61), beca
   - M12A covers: gateway (bearer/x-api-key, custom headers), Claude API, OpenAI-compatible, Ollama, model discovery, Test connection and the stream idle timeout.
   - M12C-ai-cloud-providers covers: Bedrock, Vertex, Foundry and the credential helper.
   - Not supported: Claude.ai subscription OAuth, because Anthropic's terms forbid it.
+- Decided by you (2026-12-16): the M12A Assistant answers in a single turn (each question is one model call, and earlier turns are not re-sent). Agent mode (several turns, tools from the MCP server, Allow/Deny before each send) becomes the new phase M12C-assistant-agent after M12B. Cloud providers move to M12D.
