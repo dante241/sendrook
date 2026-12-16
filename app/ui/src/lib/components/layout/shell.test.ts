@@ -146,15 +146,21 @@ describe('toolbar', () => {
     await find('snippet-copy');
   });
 
-  it('has no Assistant button and no window action buttons', async () => {
+  it('ac22_a has no Assistant control in the toolbar and no window action buttons', async () => {
     await bootWorkspace();
     await openRequest(ID.list, true);
     const toolbar = await find('toolbar');
-    const ids = Array.from(document.querySelectorAll('[data-testid]')).map((e) => e.getAttribute('data-testid')!);
+    const ids = Array.from(toolbar.querySelectorAll('[data-testid]')).map((e) => e.getAttribute('data-testid')!);
     expect(ids.filter((id) => /assistant/i.test(id))).toEqual([]);
-    const names = Array.from(toolbar.querySelectorAll('button')).map((b) => b.getAttribute('aria-label') ?? '');
+    const controls = Array.from(toolbar.querySelectorAll('button, [role="button"], select, input, a'));
+    const names = controls.map((c) => `${c.getAttribute('aria-label') ?? ''} ${c.getAttribute('title') ?? ''}`);
     expect(names.filter((n) => /assistant/i.test(n))).toEqual([]);
     expect(toolbar.querySelector('[role="toolbar"]')).toBeNull();
+    expect(toolbar.querySelector('.glass-grp')).toBeNull();
+    const space = toolbar.querySelector<HTMLElement>(':scope > .sp')!;
+    expect(space).not.toBeNull();
+    // `before`: this file's document-order helper.
+    expect(Array.from(toolbar.querySelectorAll('button')).filter((b) => before(space, b))).toEqual([]);
   });
 
   it('with no tab open there is no title, the pane shows its empty state and nothing logs an error', async () => {

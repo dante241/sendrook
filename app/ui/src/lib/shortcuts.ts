@@ -47,6 +47,7 @@ const DEFAULTS: Partial<Record<CommandId, ShortcutBinding[]>> = {
   'git-open': [bind('g', 'KeyG', { ctrl: true, shift: true })],
   // ⌘Y as in Safari; off macOS Ctrl+Y is Redo, so Ctrl+H.
   'toggle-history': isMac() ? [mod('y', 'KeyY')] : [mod('h', 'KeyH')],
+  'toggle-assistant': [mod('a', 'KeyA', { shift: true })],
   ...Object.fromEntries(digits.map((n) => [`tab-${n}`, [mod(String(n), `Digit${n}`)]])),
 };
 

@@ -1,0 +1,45 @@
+<script lang="ts">
+  // A native disclosure (`details` / `summary`): the summary line toggles the content under it.
+  // `open` follows the user's toggling and can be bound.
+  import type { Snippet } from 'svelte';
+
+  interface Props {
+    /** Summary line, already translated. */
+    summary: string;
+    open?: boolean;
+    testid?: string;
+    children: Snippet;
+  }
+
+  let { summary, open = $bindable(false), testid, children }: Props = $props();
+</script>
+
+<details class="disclosure" bind:open data-testid={testid}>
+  <summary>{summary}</summary>
+  <div class="content">{@render children()}</div>
+</details>
+
+<style>
+  .disclosure {
+    border-radius: var(--r-md);
+    background: var(--fill-2);
+    padding: var(--s2) calc(var(--s1) * 2.5);
+  }
+  summary {
+    cursor: default;
+    font-size: var(--fs-note);
+    font-weight: var(--fw-semibold);
+    overflow-wrap: anywhere;
+  }
+  summary:focus-visible {
+    outline: none;
+    border-radius: var(--r-xs);
+    box-shadow: 0 0 0 3px var(--focus);
+  }
+  .content {
+    margin-block-start: var(--s15);
+    display: flex;
+    flex-direction: column;
+    gap: var(--s15);
+  }
+</style>

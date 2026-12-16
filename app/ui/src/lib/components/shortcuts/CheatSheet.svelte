@@ -71,6 +71,7 @@
       'toggle-inspector',
       'toggle-environments',
       'toggle-history',
+      'toggle-assistant',
       'expand-all',
       'collapse-all',
       'theme-light',

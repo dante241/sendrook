@@ -102,6 +102,7 @@ const EXPECTED_IDS = [
   'template-save',
   'snippet-save-body',
   'snippet-insert',
+  'toggle-assistant',
 ];
 
 /** Every IPC command invoked since the last `trackIpc()`. */
@@ -710,5 +711,6 @@ const _typed: CommandId[] = [
   'template-save',
   'snippet-save-body',
   'snippet-insert',
+  'toggle-assistant',
 ];
 void _typed;

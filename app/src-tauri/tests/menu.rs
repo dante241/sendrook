@@ -39,6 +39,7 @@ const COMMAND_IDS: &[&str] = &[
     "toggle-console",
     "toggle-environments",
     "toggle-history",
+    "toggle-assistant",
     "palette",
     "new-request",
     "new-workspace",
@@ -275,6 +276,41 @@ fn ac17_d_request_menu_has_run_folder_with_shift_mod_r() {
     assert!(!vi_label.contains('—'), "{vi_label:?}");
 }
 
+/// View › Assistant (item id `toggle-assistant`) shows the ⇧⌘A the UI sends through
+/// `menu_set_bindings`, labelled from `menu.ftl` in both languages.
+#[test]
+fn ac22_b_view_menu_has_assistant() {
+    let app = TestApp::new("en");
+    app.set_bindings(json!([
+        { "command": "toggle-assistant", "accelerator": "CmdOrCtrl+Shift+A" },
+    ]));
+    let m = app.menu();
+    let view = &m.menus[3];
+    assert_eq!(view.title, ftl_value("en", "menu-view"));
+    let item = view
+        .items
+        .iter()
+        .find(|e| matches!(e, MenuEntry::Command { id, .. } if id == "toggle-assistant"))
+        .expect("View menu has toggle-assistant");
+    assert_eq!(label(item), Some("Assistant"));
+    assert_eq!(
+        accelerator(&m, "toggle-assistant").as_deref(),
+        Some("CmdOrCtrl+Shift+A")
+    );
+    app.set_language("vi");
+    let vi = app.menu();
+    let vi_label = vi.menus[3]
+        .items
+        .iter()
+        .find(|e| matches!(e, MenuEntry::Command { id, .. } if id == "toggle-assistant"))
+        .and_then(label)
+        .expect("vi View menu has toggle-assistant")
+        .to_owned();
+    assert_eq!(vi_label, ftl_value("vi", "menu-view-assistant"));
+    assert_ne!(vi_label, "Assistant");
+    assert!(!vi_label.contains('—'), "{vi_label:?}");
+}
+
 #[test]
 fn ac12_a_menu_bar_has_the_seven_menus_in_order() {
     let app = TestApp::new("en");
@@ -331,6 +367,7 @@ fn ac12_a_each_menu_has_its_items_in_order() {
             "toggle-console",
             "toggle-environments",
             "toggle-history",
+            "toggle-assistant",
         ],
         vec![
             "send",

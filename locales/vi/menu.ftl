@@ -24,6 +24,7 @@ menu-view-stack-panes = Xếp chồng khung
 menu-view-console = Console
 menu-view-environments = Environment
 menu-view-history = Lịch sử
+menu-view-assistant = Trợ lý
 menu-request = Request
 menu-request-send = Gửi
 menu-request-duplicate = Nhân bản
