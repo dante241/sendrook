@@ -17,9 +17,12 @@ use std::collections::VecDeque;
 use std::sync::Mutex;
 use std::time::Instant;
 
-use sendrook_model::{AiAsk, AiEvent, AiPreview, AiSettings, Id, Request, RequestDraft};
+use sendrook_model::{
+    AiAsk, AiEvent, AiPreview, AiProvider, AiSettings, Id, Request, RequestDraft,
+};
 use tokio::sync::mpsc;
 
+use crate::console_redact::MASK;
 use crate::{CancellationToken, Engine, EngineError};
 
 /// Bytes of a response body a question may include.
@@ -65,6 +68,61 @@ impl Default for AiLimits {
     }
 }
 
+/// The default model of `provider`: the first configured one (`ai.model_missing`
+/// when there is none or it is blank).
+pub(crate) fn check_model(
+    settings: &AiSettings,
+    provider: AiProvider,
+) -> Result<String, EngineError> {
+    match settings.models(provider).first().map(|m| m.trim()) {
+        Some(model) if !model.is_empty() => Ok(model.to_owned()),
+        _ => Err(EngineError::AiModelMissing {
+            provider: provider.as_str().to_owned(),
+        }),
+    }
+}
+
+/// The chat endpoint of `provider` once its base URL and custom headers pass, in this
+/// order: `ai.endpoint_missing` (a gateway without base), `ai.endpoint_invalid` (not an
+/// `http`/`https` URL), `ai.endpoint_insecure` (a key over plain `http` to a host other
+/// than loopback), `ai.header_invalid` (gateway custom headers, in key order).
+pub(crate) fn check_endpoint(
+    settings: &AiSettings,
+    provider: AiProvider,
+) -> Result<String, EngineError> {
+    let base = settings.base_url(provider);
+    if provider == AiProvider::Gateway && base.is_none() {
+        return Err(EngineError::AiEndpointMissing {
+            provider: provider.as_str().to_owned(),
+        });
+    }
+    let endpoint = wire::endpoint(provider, base);
+    let shown = || base.unwrap_or(&endpoint).to_owned();
+    let url = url::Url::parse(&endpoint)
+        .ok()
+        .filter(|u| matches!(u.scheme(), "http" | "https"))
+        .ok_or_else(|| EngineError::AiEndpointInvalid { url: shown() })?;
+    if provider.needs_key() && url.scheme() == "http" && !is_loopback(&url) {
+        return Err(EngineError::AiEndpointInsecure { url: shown() });
+    }
+    if provider == AiProvider::Gateway {
+        for name in settings.gateway.custom_headers.keys() {
+            wire::check_header_name(name)?;
+        }
+    }
+    Ok(endpoint)
+}
+
+/// `127.0.0.0/8`, `::1` or `localhost`.
+fn is_loopback(url: &url::Url) -> bool {
+    match url.host() {
+        Some(url::Host::Ipv4(ip)) => ip.is_loopback(),
+        Some(url::Host::Ipv6(ip)) => ip.is_loopback(),
+        Some(url::Host::Domain(name)) => name.eq_ignore_ascii_case("localhost"),
+        None => false,
+    }
+}
+
 /// A prepared preview with the settings it was prepared from.
 #[expect(dead_code, reason = "skeleton: stored by prepare, taken by send")]
 pub(crate) struct StoredPreview {
@@ -79,7 +137,6 @@ pub(crate) struct StoredPreview {
 /// Assistant state of an engine: the previews not sent yet.
 #[derive(Default)]
 pub struct AiState {
-    #[expect(dead_code, reason = "skeleton: filled by prepare, drained by send")]
     pub(crate) previews: Mutex<VecDeque<StoredPreview>>,
 }
 
@@ -87,7 +144,51 @@ impl Engine {
     /// Checks the settings and the question, builds the masked context and stores
     /// the preview of exactly what [`Engine::ai_send`] transmits; no network IO.
     pub async fn ai_prepare(&self, ask: AiAsk) -> Result<AiPreview, EngineError> {
-        todo!()
+        let settings = self.user_settings_snapshot().settings.ai;
+        let provider = settings.provider.ok_or(EngineError::AiDisabled)?;
+        let model = check_model(&settings, provider)?;
+        if ask.question.trim().is_empty() {
+            return Err(EngineError::AiQuestionEmpty);
+        }
+        let endpoint = check_endpoint(&settings, provider)?;
+        let (context_text, masked_count) = context::build(self, &ask).await?;
+        let body_text = wire::body(
+            provider,
+            &model,
+            &prompt::system(&ask.locale),
+            &prompt::user(&context_text, &ask.question),
+            AI_MAX_TOKENS,
+        );
+        let key = provider.needs_key().then_some(MASK);
+        let headers = wire::headers(
+            provider,
+            key,
+            settings.gateway.auth_scheme,
+            &settings.gateway.custom_headers,
+        );
+        let preview = AiPreview {
+            preview_id: Id::new().to_string(),
+            provider,
+            model,
+            endpoint,
+            headers,
+            context_text,
+            bytes: body_text.len() as u64,
+            body_text,
+            masked_count,
+        };
+        let stored = StoredPreview {
+            preview: preview.clone(),
+            snapshot_id: ask.snapshot_id,
+            settings,
+            at: Instant::now(),
+        };
+        let mut previews = self.ai.previews.lock().unwrap_or_else(|e| e.into_inner());
+        previews.push_back(stored);
+        while previews.len() > AI_PREVIEWS_MAX {
+            previews.pop_front();
+        }
+        Ok(preview)
     }
 
     /// Sends the stored preview `preview_id` and streams the reply into `events`;

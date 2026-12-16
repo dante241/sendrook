@@ -140,8 +140,10 @@ pub struct ResponseSnapshot {
     /// saved from it masks them.
     pub(crate) secrets: Vec<String>,
     /// Test results of the send that produced this response (scripts and assertions).
-    #[expect(dead_code, reason = "set by the send and read by the assistant later")]
     pub(crate) tests: Vec<TestResult>,
+    /// Body bytes as received (before any content decoding); the decoded length
+    /// unless a send says otherwise.
+    pub(crate) received: u64,
     /// Where the files of `body` and `wire` are registered; `None` when `body` is a
     /// file the snapshot only reads (an example's body in the workspace): it is never
     /// deleted.
@@ -266,6 +268,7 @@ impl ResponseSnapshot {
             wire,
             secrets: Vec::new(),
             tests: Vec::new(),
+            received: 0,
             files,
             raw: Mutex::new(None),
             pretty: Mutex::new(None),
@@ -279,6 +282,7 @@ impl ResponseSnapshot {
             ResponseBody::Memory(bytes) => bytes.len() as u64,
             ResponseBody::File(path) => std::fs::metadata(path)?.len(),
         };
+        snapshot.received = snapshot.len;
         snapshot.is_text = match &snapshot.mime {
             Some(m) => is_text_mime(m),
             None => sniff_text(&snapshot.read_body(0, 1024)?),
@@ -555,6 +559,8 @@ impl Engine {
             ExecutionResult::Cancelled => return Ok(None),
         };
         let wire_len = response.wire_body.is_some().then_some(response.size.wire);
+        let received = response.size.wire;
+        let kept_tests = tests.clone();
         let (status, reason, headers) = (
             response.status,
             response.reason.clone(),
@@ -569,6 +575,8 @@ impl Engine {
                     ResponseSnapshot::new(id, status, reason, version, headers, body, wire, &files);
                 snapshot.map(|mut s| {
                     s.secrets = secrets;
+                    s.tests = kept_tests;
+                    s.received = received;
                     s
                 })
             })
