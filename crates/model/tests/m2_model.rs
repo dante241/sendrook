@@ -487,9 +487,13 @@ const PLUGIN_RUST_DEPS: [&str; 5] = [
     "tracing",
 ];
 
-/// Added by the architecture restructure: the test fixtures crate and the crate that
-/// spawns child processes.
-const M12R_RUST_DEPS: [&str; 2] = ["sendrook-test-support", "sendrook-process"];
+/// Added by the architecture restructure: the test fixtures crate, the crate that
+/// spawns child processes and the OS seams crate.
+const M12R_RUST_DEPS: [&str; 3] = [
+    "sendrook-test-support",
+    "sendrook-process",
+    "sendrook-platform",
+];
 
 #[test]
 fn ac30_d_dep_parser_handles_toml_forms() {

@@ -17,6 +17,7 @@ path = "src/main.rs"
 [dependencies]
 sendrook-engine.workspace = true
 sendrook-model = { workspace = true, features = ["specta", "gen"] }
+sendrook-platform.workspace = true
 anyhow.workspace = true
 base64.workspace = true
 serde.workspace = true

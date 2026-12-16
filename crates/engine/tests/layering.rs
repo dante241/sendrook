@@ -196,12 +196,16 @@ fn allowed() -> BTreeMap<&'static str, BTreeSet<&'static str>> {
             ]),
         ),
         (
+            "sendrook-platform",
+            BTreeSet::from(["sendrook-model", "sendrook-process"]),
+        ),
+        (
             "sendrook-cli",
             BTreeSet::from(["sendrook-engine", "sendrook-model"]),
         ),
         (
             "sendrook-app",
-            BTreeSet::from(["sendrook-engine", "sendrook-model"]),
+            BTreeSet::from(["sendrook-engine", "sendrook-model", "sendrook-platform"]),
         ),
         (
             "sendrook-test-support",

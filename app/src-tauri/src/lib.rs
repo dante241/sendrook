@@ -4,7 +4,6 @@ pub mod appearance;
 mod commands;
 pub mod menu;
 pub mod monitors;
-mod shell_path;
 mod startup;
 pub mod windows;
 
@@ -21,6 +20,7 @@ use sendrook_model::{
     SessionEvent, SettingsSnapshot, SpecChanged, TabDetached, TemplatesChanged, ThemeCatalog,
     UntrustedScripts, UserSettings, WorkspaceEvent,
 };
+use sendrook_platform::shell::ShellPath;
 use tauri::{AppHandle, Manager, Runtime};
 use tokio::sync::broadcast;
 use tokio::sync::broadcast::error::RecvError;
@@ -438,7 +438,7 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
 /// the system colors watch start at setup (they need the main thread). A failure to
 /// start the engine fails the app's setup.
 pub fn build_app<R: Runtime>(builder: tauri::Builder<R>, options: AppOptions) -> tauri::Builder<R> {
-    build_app_with(builder, options, None)
+    build_app_with(builder, options, None, ShellPath::new())
 }
 
 /// [`build_app`] whose engines put the files their saves drop into `trash`.
@@ -446,8 +446,9 @@ fn build_app_with<R: Runtime>(
     builder: tauri::Builder<R>,
     options: AppOptions,
     trash: Option<Arc<dyn TrashBin>>,
+    shell: Arc<ShellPath>,
 ) -> tauri::Builder<R> {
-    let state = match app_state(options, trash) {
+    let state = match app_state(options, trash, shell) {
         Ok(state) => state,
         Err(e) => return builder.setup(move |_| Err(e.into())),
     };
@@ -503,7 +504,11 @@ fn build_app_with<R: Runtime>(
         })
 }
 
-fn app_state(options: AppOptions, trash: Option<Arc<dyn TrashBin>>) -> anyhow::Result<AppState> {
+fn app_state(
+    options: AppOptions,
+    trash: Option<Arc<dyn TrashBin>>,
+    shell: Arc<ShellPath>,
+) -> anyhow::Result<AppState> {
     std::fs::create_dir_all(&options.data_dir)?;
     let settings_path = options.data_dir.join("settings.json");
     startup::mark_started();
@@ -511,7 +516,7 @@ fn app_state(options: AppOptions, trash: Option<Arc<dyn TrashBin>>) -> anyhow::R
         settings_path: Some(settings_path.clone()),
         transform_worker: options.transform_worker,
         data_dir: Some(options.data_dir.clone()),
-        command_path_fn: Some(Arc::new(shell_path::command_path)),
+        command_path_fn: Some(Arc::new(move || shell.get())),
         ..SharedOptions::default()
     })?;
     let data_dir = shared.data_dir().unwrap_or(options.data_dir);
@@ -557,7 +562,8 @@ fn forward<R: Runtime, T: serde::Serialize + Clone + Send + 'static>(
 /// background from the start.
 pub fn run() -> anyhow::Result<()> {
     startup::mark_started();
-    shell_path::prefetch();
+    let shell = ShellPath::new();
+    shell.prefetch();
     let context = tauri::generate_context!();
     let data_dir = sendrook_engine::default_data_dir(&context.config().identifier)
         .ok_or_else(|| anyhow::anyhow!("cannot locate the user data directory"))?;
@@ -566,7 +572,7 @@ pub fn run() -> anyhow::Result<()> {
         transform_worker: None,
     };
     let trash: Arc<dyn TrashBin> = Arc::new(OsTrash::new());
-    build_app_with(tauri::Builder::default(), options, Some(trash))
+    build_app_with(tauri::Builder::default(), options, Some(trash), shell)
         .build(context)?
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {

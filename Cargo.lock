@@ -7086,6 +7086,7 @@ dependencies = [
  "sendrook-grpc",
  "sendrook-mcp",
  "sendrook-model",
+ "sendrook-platform",
  "sendrook-soap",
  "sendrook-test-support",
  "serde",
@@ -7341,6 +7342,14 @@ dependencies = [
  "specta",
  "thiserror 2.0.21",
  "ulid",
+]
+
+[[package]]
+name = "sendrook-platform"
+version = "0.1.0"
+dependencies = [
+ "sendrook-process",
+ "tempfile",
 ]
 
 [[package]]
