@@ -112,7 +112,10 @@ fn layered_workspace(dir: &Path, ws_timeout: Option<u64>, url: &str) -> (Id, Id)
 
 /// Engine whose user layer sets `timeout_ms: 30000`.
 fn engine_with_user_timeout() -> Engine {
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     engine
         .set_user_settings_checked(
             UserSettings {

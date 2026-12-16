@@ -43,9 +43,9 @@ impl Fx {
 
 fn options(tmp: &TempDir, store: Arc<dyn SecretStore>) -> SharedOptions {
     SharedOptions {
-        secret_store: Some(store),
+        secret_store: std::sync::Arc::new(sendrook_storage::OneStore(store)),
         settings_path: Some(tmp.path().join("cfg").join("settings.json")),
-        ..SharedOptions::default()
+        ..SharedOptions::new(sendrook_test_support::memory_stores())
     }
 }
 

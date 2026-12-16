@@ -20,8 +20,8 @@ pub fn engine(settings: &Path) -> Engine {
     Engine::with_shared(
         EngineShared::new(SharedOptions {
             settings_path: Some(settings.to_path_buf()),
-            secret_store: Some(store),
-            ..SharedOptions::default()
+            secret_store: std::sync::Arc::new(sendrook_storage::OneStore(store)),
+            ..SharedOptions::new(sendrook_test_support::memory_stores())
         })
         .unwrap(),
     )

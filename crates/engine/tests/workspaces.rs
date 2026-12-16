@@ -11,13 +11,12 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use sendrook_engine::{
-    Engine, EngineError, EngineShared, FallbackStore, SharedOptions, WorkspaceRegistry,
-};
+use sendrook_engine::{Engine, EngineError, EngineShared, SharedOptions, WorkspaceRegistry};
 use sendrook_model::{
     Auth, Body, Collection, EnvColor, Environment, Extra, Folder, Id, Item, Request, RequestEdit,
     RequestSettings, SecretScope, SettingsTarget, Variable, Workspace,
 };
+use sendrook_platform::secrets::FallbackStore;
 use sendrook_storage::{MemoryStore, SecretError, SecretStore, UnavailableStore, secret_key};
 use sendrook_workspace::{FileIndex, TrashBin};
 use tempfile::TempDir;
@@ -265,10 +264,10 @@ impl World {
         )
         .unwrap();
         let shared = EngineShared::new(SharedOptions {
-            secret_store: Some(store.clone()),
+            secret_store: std::sync::Arc::new(sendrook_storage::OneStore(store.clone())),
             settings_path: Some(data.path().join("settings.json")),
             data_dir: Some(data.path().to_path_buf()),
-            ..SharedOptions::default()
+            ..SharedOptions::new(sendrook_test_support::memory_stores())
         })
         .unwrap();
         let with_bin =

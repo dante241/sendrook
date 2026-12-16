@@ -70,6 +70,7 @@ use sendrook_model::{
     Item, NetworkSettings, NodeKind, TreeNode, Workspace, WorkspaceEvent, WorkspaceSnapshot,
     WorkspaceTemplate, WorkspaceTree,
 };
+use sendrook_storage::SecretStores;
 use sendrook_workspace::{FileIndex, Opened};
 use tokio::runtime::{Handle, Runtime};
 use tokio::sync::{MappedMutexGuard, Mutex, MutexGuard, broadcast};
@@ -87,11 +88,9 @@ pub use mcp::McpOnce;
 pub use monitor::MonitorRun;
 pub use paths::{APP_IDENTIFIER, default_data_dir};
 pub use run_data::load_run_data;
-pub use secrets::{AgeFileStore, FallbackStore, KeyringStore};
 pub use send::ExecutionResult;
 pub use sendrook_i18n as i18n;
 pub use sendrook_plugin::Limits as PluginLimits;
-pub use sendrook_storage::{MemoryStore, SecretError, SecretStore, UnavailableStore};
 pub use sendrook_workspace::{OsTrash, TrashBin};
 pub use session::SessionHandle;
 pub use sessions::WorkspaceRegistry;
@@ -120,9 +119,8 @@ pub struct SharedOptions {
     /// Values of dynamic variables; `None` = uuid v4, `SystemTime` seconds and
     /// `fastrand` 0..=1000.
     pub dynamic_values: Option<DynamicSource>,
-    /// Where secret values live; `None` = [`FallbackStore`] (OS keychain, else
-    /// `.sendrook/secrets.age`).
-    pub secret_store: Option<Arc<dyn SecretStore>>,
+    /// Where secret values live, per workspace root.
+    pub secret_store: Arc<dyn SecretStores>,
     /// Default app data directory (persistent cookies, `history.sqlite`); the
     /// `data_dir` user setting overrides it when usable. `None` = cookies in memory
     /// only and no history.
@@ -160,24 +158,14 @@ pub struct SharedOptions {
 }
 
 impl SharedOptions {
-    /// Folder of the settings file (the theme store lives under it); `None` when the
-    /// settings stay in memory.
-    pub fn settings_dir(&self) -> Option<PathBuf> {
-        self.settings_path
-            .as_deref()
-            .and_then(Path::parent)
-            .map(Path::to_path_buf)
-    }
-}
-
-impl Default for SharedOptions {
-    fn default() -> Self {
+    /// Options with `secret_stores` and every other knob at its default.
+    pub fn new(secret_stores: Arc<dyn SecretStores>) -> SharedOptions {
         SharedOptions {
             settings_path: None,
             transform_worker: None,
             transform_deadline: Duration::from_secs(30),
             dynamic_values: None,
-            secret_store: None,
+            secret_store: secret_stores,
             data_dir: None,
             data_dir_fs: None,
             auth_clock: None,
@@ -193,6 +181,15 @@ impl Default for SharedOptions {
             plugin_limits: PluginLimits::default(),
             ai_limits: AiLimits::default(),
         }
+    }
+
+    /// Folder of the settings file (the theme store lives under it); `None` when the
+    /// settings stay in memory.
+    pub fn settings_dir(&self) -> Option<PathBuf> {
+        self.settings_path
+            .as_deref()
+            .and_then(Path::parent)
+            .map(Path::to_path_buf)
     }
 }
 
@@ -480,11 +477,9 @@ impl Drop for OwnedRuntime {
 }
 
 impl Engine {
-    /// An engine with its own [`EngineShared`] (settings in memory only), for the CLI.
-    pub fn new() -> Result<Engine, EngineError> {
-        Ok(Engine::with_shared(EngineShared::new(
-            SharedOptions::default(),
-        )?))
+    /// An engine with its own [`EngineShared`] over `options`.
+    pub fn new(options: SharedOptions) -> Result<Engine, EngineError> {
+        Ok(Engine::with_shared(EngineShared::new(options)?))
     }
 
     /// An engine (no session yet) over `shared`.

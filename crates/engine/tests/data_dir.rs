@@ -743,10 +743,12 @@ async fn a_missing_data_dir_setting_falls_back_with_a_warning() {
 #[test]
 fn without_a_data_folder_there_is_no_effective_folder() {
     let options = SharedOptions {
-        secret_store: Some(secrets() as Arc<dyn sendrook_storage::SecretStore>),
+        secret_store: std::sync::Arc::new(sendrook_storage::OneStore(
+            secrets() as Arc<dyn sendrook_storage::SecretStore>
+        )),
         data_dir: None,
         settings_path: None,
-        ..SharedOptions::default()
+        ..SharedOptions::new(sendrook_test_support::memory_stores())
     };
     let shared: Arc<EngineShared> = EngineShared::new(options).unwrap();
     assert_eq!(shared.data_dir(), None);

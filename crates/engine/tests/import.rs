@@ -483,8 +483,10 @@ async fn ac_07_f_edge_locked_store_fails_and_writes_nothing() {
     let fx = open(
         &workspace(vec![]),
         SharedOptions {
-            secret_store: Some(Arc::new(LockedStore) as Arc<dyn SecretStore>),
-            ..SharedOptions::default()
+            secret_store: std::sync::Arc::new(sendrook_storage::OneStore(
+                Arc::new(LockedStore) as Arc<dyn SecretStore>
+            )),
+            ..SharedOptions::new(sendrook_test_support::memory_stores())
         },
     )
     .await;

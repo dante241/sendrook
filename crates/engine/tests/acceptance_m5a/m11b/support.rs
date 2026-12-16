@@ -191,9 +191,11 @@ impl M {
         let options = SharedOptions {
             settings_path: Some(base.join("cfg/settings.json")),
             data_dir: Some(base.join("data")),
-            secret_store: Some(Arc::clone(&secrets) as Arc<dyn SecretStore>),
+            secret_store: std::sync::Arc::new(sendrook_storage::OneStore(
+                Arc::clone(&secrets) as Arc<dyn SecretStore>
+            )),
             plugin_limits: limits,
-            ..SharedOptions::default()
+            ..SharedOptions::new(sendrook_test_support::memory_stores())
         };
         let bin = Arc::new(RecordingBin {
             dir: base.join("trash"),
@@ -328,8 +330,7 @@ fn engine(options: &SharedOptions, bin: &Arc<RecordingBin>) -> Engine {
 pub fn storeless() -> Engine {
     let options = SharedOptions {
         settings_path: None,
-        secret_store: Some(Arc::new(MemoryStore::default()) as Arc<dyn SecretStore>),
-        ..SharedOptions::default()
+        ..SharedOptions::new(sendrook_test_support::memory_stores())
     };
     Engine::with_shared(EngineShared::new(options).unwrap())
 }

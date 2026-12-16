@@ -221,7 +221,10 @@ struct Ws {
 impl Ws {
     fn new() -> Ws {
         let dir = tempfile::tempdir().unwrap();
-        let engine = Engine::new().unwrap();
+        let engine = Engine::new(sendrook_engine::SharedOptions::new(
+            sendrook_test_support::memory_stores(),
+        ))
+        .unwrap();
         block_on(engine.create_workspace(dir.path(), "Vars", WorkspaceTemplate::Empty)).unwrap();
         let (collection, _) =
             block_on(engine.create_item(ParentRef::Workspace, NewItem::Collection, "Api", None))

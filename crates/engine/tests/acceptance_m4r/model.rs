@@ -82,7 +82,10 @@ async fn ac10_b_unknown_color_is_a_parse_error_with_file_and_line() {
 
     // A file that does not parse is a `workspace.parse` diagnostic and the file is
     // skipped; the rest of the workspace still opens (AC-01.j).
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     let snap = engine.open_workspace(dir.path()).await.unwrap();
 
     let err = snap

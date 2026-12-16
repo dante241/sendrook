@@ -4,12 +4,10 @@
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::sync::Arc;
 
 use sendrook_engine::themes::{normalized_json, parse_theme};
 use sendrook_engine::{Engine, EngineError, EngineShared, SharedOptions};
 use sendrook_model::{Diagnostic, SettingsSnapshot, Theme, ThemeSource, ThemeSwatch};
-use sendrook_storage::{MemoryStore, SecretStore};
 
 use crate::templates_support::{F1, F2, F3, F4, M};
 
@@ -142,8 +140,7 @@ async fn ac05_d_no_settings_path_has_no_store() {
     let m = M::new();
     let options = SharedOptions {
         settings_path: None,
-        secret_store: Some(Arc::new(MemoryStore::default()) as Arc<dyn SecretStore>),
-        ..SharedOptions::default()
+        ..SharedOptions::new(sendrook_test_support::memory_stores())
     };
     let engine = Engine::with_shared(EngineShared::new(options).unwrap());
     assert_eq!(ids(&engine).await, [DEFAULT, NORD]);

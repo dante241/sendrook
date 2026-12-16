@@ -126,7 +126,10 @@ async fn open(dir: &Path, requests: &[Request]) -> Engine {
     };
     let mut index = sendrook_workspace::FileIndex::default();
     sendrook_workspace::save(&ws, dir, &mut index).unwrap();
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     engine.open_workspace(dir).await.unwrap();
     engine
 }

@@ -16,7 +16,7 @@ use sendrook_model::{
     LoadThresholdKind, LoadThresholds, RunTarget, SendContext, UntrustedScripts, Variables,
 };
 
-use super::{Format, MANIFEST, cancel_on_ctrlc, cli_engine, print_warnings, var_parser};
+use super::{Format, cancel_on_ctrlc, cli_engine, print_warnings, var_parser};
 use crate::run::{REPORTS_DIR, out_line, report_write_failed, report_written};
 
 /// Events buffered between the load driver and the printer.
@@ -134,7 +134,7 @@ fn prepare(args: &LoadArgs) -> Result<(Engine, LoadOptions, RunTarget), EngineEr
     };
     // The secret store goes by the workspace holding a file; inside `path` finds a
     // workspace root given as `path` itself.
-    let (engine, unlock) = cli_engine(&args.path.join(MANIFEST), Vec::new())?;
+    let (engine, unlock) = cli_engine(Vec::new())?;
     let target = engine.open_run_path(&args.path)?;
     if let Some(passphrase) = unlock {
         engine.secret_unlock_blocking(passphrase)?;

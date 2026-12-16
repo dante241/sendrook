@@ -28,8 +28,8 @@ const AWS: &str = "AKIAIOSFODNN7EXAMPLE";
 fn engine_on(store: Arc<dyn SecretStore>) -> Engine {
     Engine::with_shared(
         EngineShared::new(SharedOptions {
-            secret_store: Some(store),
-            ..SharedOptions::default()
+            secret_store: std::sync::Arc::new(sendrook_storage::OneStore(store)),
+            ..SharedOptions::new(sendrook_test_support::memory_stores())
         })
         .unwrap(),
     )

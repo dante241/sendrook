@@ -14,9 +14,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use sendrook_engine::{
-    CancellationToken, Engine, EngineShared, MemoryStore, SecretStore, SharedOptions, mpsc,
-};
+use sendrook_engine::{CancellationToken, Engine, EngineShared, SharedOptions, mpsc};
 use sendrook_grpc::fixture::{Fixture, FixtureOptions, Reflection};
 use sendrook_model::{
     Extra, GrpcServices, Id, McpCall, McpCallKind, McpCallResult, McpSpec, McpTransport, Request,
@@ -230,10 +228,9 @@ fn engine_mcp_call(root: &Path, request: Id, call: McpCall) -> McpCallResult {
     let rt = tokio::runtime::Runtime::new().unwrap();
     rt.block_on(async {
         let shared = EngineShared::new(SharedOptions {
-            secret_store: Some(Arc::new(MemoryStore::default()) as Arc<dyn SecretStore>),
             settings_path: Some(data.path().join("settings.json")),
             data_dir: Some(data.path().to_path_buf()),
-            ..SharedOptions::default()
+            ..SharedOptions::new(sendrook_test_support::memory_stores())
         })
         .unwrap();
         let engine = Engine::with_shared(shared);

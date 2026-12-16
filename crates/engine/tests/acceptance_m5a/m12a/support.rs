@@ -125,9 +125,11 @@ impl E {
         let options = SharedOptions {
             settings_path: Some(base.join("cfg/settings.json")),
             data_dir: Some(base.join("data")),
-            secret_store: Some(store.unwrap_or_else(|| Arc::clone(&mem) as Arc<dyn SecretStore>)),
+            secret_store: std::sync::Arc::new(sendrook_storage::OneStore(
+                store.unwrap_or_else(|| Arc::clone(&mem) as Arc<dyn SecretStore>),
+            )),
             ai_limits: limits,
-            ..SharedOptions::default()
+            ..SharedOptions::new(sendrook_test_support::memory_stores())
         };
         let engine = Engine::with_shared(EngineShared::new(options).unwrap());
         E {

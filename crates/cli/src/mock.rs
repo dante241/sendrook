@@ -112,7 +112,7 @@ fn prepare(args: &MockArgs) -> Result<(Engine, MockDef), Diagnostic> {
         .ok_or_else(|| report::diagnostic(&EngineError::NoWorkspace))?
         .to_path_buf();
     let engine_err = |e: EngineError| report::diagnostic(&e);
-    let (engine, _) = cli_engine(&root.join(MANIFEST), Vec::new()).map_err(engine_err)?;
+    let (engine, _) = cli_engine(Vec::new()).map_err(engine_err)?;
     let tree = block_on(engine.open_workspace(&root))
         .map_err(engine_err)?
         .tree;

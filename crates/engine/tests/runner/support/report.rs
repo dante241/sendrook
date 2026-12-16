@@ -284,10 +284,12 @@ pub async fn report_api() -> ReportApi {
     let store = Arc::new(MemoryStore::default());
     let engine = Engine::with_shared(
         EngineShared::new(SharedOptions {
-            secret_store: Some(store as Arc<dyn SecretStore>),
+            secret_store: std::sync::Arc::new(sendrook_storage::OneStore(
+                store as Arc<dyn SecretStore>,
+            )),
             settings_path: Some(data.path().join("settings.json")),
             data_dir: Some(data.path().to_path_buf()),
-            ..SharedOptions::default()
+            ..SharedOptions::new(sendrook_test_support::memory_stores())
         })
         .unwrap(),
     );

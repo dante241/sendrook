@@ -153,10 +153,10 @@ impl Fx {
         let data = tempfile::tempdir().unwrap();
         let store: Arc<dyn SecretStore> = Arc::new(MemoryStore::default());
         let shared = EngineShared::new(SharedOptions {
-            secret_store: Some(store),
+            secret_store: std::sync::Arc::new(sendrook_storage::OneStore(store)),
             settings_path: Some(data.path().join("settings.json")),
             data_dir: Some(data.path().to_path_buf()),
-            ..SharedOptions::default()
+            ..SharedOptions::new(sendrook_test_support::memory_stores())
         })
         .unwrap();
         let mut engine = Engine::with_shared(shared.clone());

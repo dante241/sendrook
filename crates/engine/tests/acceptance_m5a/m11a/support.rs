@@ -19,7 +19,6 @@ use sendrook_model::{
     Id, KeyValue, NewItem, ParentRef, Request, RequestEdit, RequestKind, SettingsSnapshot,
     SnippetDef, TreeNode, UserSettings, WorkspaceTemplate, to_yaml,
 };
-use sendrook_storage::{MemoryStore, SecretStore};
 use tempfile::TempDir;
 use tokio::sync::broadcast::Receiver;
 use tokio::sync::broadcast::error::{RecvError, TryRecvError};
@@ -77,8 +76,7 @@ impl M {
         }
         let options = SharedOptions {
             settings_path: Some(base.join("cfg/settings.json")),
-            secret_store: Some(Arc::new(MemoryStore::default()) as Arc<dyn SecretStore>),
-            ..SharedOptions::default()
+            ..SharedOptions::new(sendrook_test_support::memory_stores())
         };
         let bin = Arc::new(RecordingBin {
             dir: base.join("trash"),
@@ -143,8 +141,7 @@ fn engine(options: &SharedOptions, bin: &Arc<RecordingBin>) -> Engine {
 pub fn storeless() -> Engine {
     let options = SharedOptions {
         settings_path: None,
-        secret_store: Some(Arc::new(MemoryStore::default()) as Arc<dyn SecretStore>),
-        ..SharedOptions::default()
+        ..SharedOptions::new(sendrook_test_support::memory_stores())
     };
     Engine::with_shared(EngineShared::new(options).unwrap())
 }

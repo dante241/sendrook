@@ -205,7 +205,9 @@ impl SecretStore for SpyStore {
 
 pub fn spy_opts(spy: &Arc<SpyStore>) -> SharedOptions {
     SharedOptions {
-        secret_store: Some(spy.clone() as Arc<dyn SecretStore>),
-        ..SharedOptions::default()
+        secret_store: std::sync::Arc::new(sendrook_storage::OneStore(
+            spy.clone() as Arc<dyn SecretStore>
+        )),
+        ..SharedOptions::new(sendrook_test_support::memory_stores())
     }
 }

@@ -23,9 +23,7 @@ use std::thread;
 use std::time::Duration;
 
 use assert_cmd::Command;
-use sendrook_engine::{
-    CancellationToken, Engine, EngineShared, MemoryStore, SecretStore, SharedOptions,
-};
+use sendrook_engine::{CancellationToken, Engine, EngineShared, SharedOptions};
 use sendrook_model::{
     Auth, BearerAuth, Environment, EnvironmentSelection, Extra, Id, KeyValue, PluginAuth,
     PluginGrants, Request, RequestKind, SendContext, Variable, to_yaml,
@@ -227,8 +225,7 @@ impl Fx {
     fn engine(&self) -> Engine {
         let options = SharedOptions {
             settings_path: Some(self.base.join("cfg/settings.json")),
-            secret_store: Some(Arc::new(MemoryStore::default()) as Arc<dyn SecretStore>),
-            ..SharedOptions::default()
+            ..SharedOptions::new(sendrook_test_support::memory_stores())
         };
         Engine::with_shared(EngineShared::new(options).unwrap())
     }

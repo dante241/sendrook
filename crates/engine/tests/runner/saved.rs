@@ -53,7 +53,7 @@ async fn fx() -> Fx {
     let file = tmp.path().join("settings.json");
     let shared = EngineShared::new(SharedOptions {
         settings_path: Some(file.clone()),
-        ..SharedOptions::default()
+        ..SharedOptions::new(sendrook_test_support::memory_stores())
     })
     .unwrap();
     let w = open(&shared, tmp.path(), "W").await;

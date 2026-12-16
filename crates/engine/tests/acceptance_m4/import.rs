@@ -329,8 +329,10 @@ async fn ac07_f_locked_store_fails_before_writing() {
     let fx = open(
         &ws,
         SharedOptions {
-            secret_store: Some(Arc::new(LockedStore) as Arc<dyn SecretStore>),
-            ..SharedOptions::default()
+            secret_store: std::sync::Arc::new(sendrook_storage::OneStore(
+                Arc::new(LockedStore) as Arc<dyn SecretStore>
+            )),
+            ..SharedOptions::new(sendrook_test_support::memory_stores())
         },
     )
     .await;

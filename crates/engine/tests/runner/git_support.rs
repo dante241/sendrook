@@ -102,7 +102,7 @@ pub async fn scenario_g() -> G {
     let (w, r, t) = (base.join("w"), base.join("remote.git"), base.join("t"));
     let shared = EngineShared::new(SharedOptions {
         git_env: git_env(),
-        ..SharedOptions::default()
+        ..SharedOptions::new(sendrook_test_support::memory_stores())
     })
     .unwrap();
     let engine = Engine::with_shared(shared);

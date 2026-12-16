@@ -543,7 +543,8 @@ mod engine_level {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn a_new_session_keeps_only_the_main_window_entry_and_removal_is_idempotent() {
-        let shared = EngineShared::new(SharedOptions::default()).unwrap();
+        let shared =
+            EngineShared::new(SharedOptions::new(sendrook_test_support::memory_stores())).unwrap();
         let reg = WorkspaceRegistry::new(shared);
         let dir = tempfile::tempdir().unwrap();
         let e = reg

@@ -393,7 +393,7 @@ async fn ac10_f_workspace_without_repository_is_ok_with_no_repo() {
     let w = tmp.path().canonicalize().unwrap().join("w");
     let shared = EngineShared::new(SharedOptions {
         git_env: git_env(),
-        ..SharedOptions::default()
+        ..SharedOptions::new(sendrook_test_support::memory_stores())
     })
     .unwrap();
     let engine = Engine::with_shared(shared);
@@ -434,7 +434,7 @@ async fn ac10_f_missing_program_is_unavailable_but_repo_is_read() {
     let shared = EngineShared::new(SharedOptions {
         git_program: Some(missing),
         git_env: git_env(),
-        ..SharedOptions::default()
+        ..SharedOptions::new(sendrook_test_support::memory_stores())
     })
     .unwrap();
     let engine = Engine::with_shared(shared);

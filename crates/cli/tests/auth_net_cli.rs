@@ -20,14 +20,14 @@ use std::time::Duration;
 
 use assert_cmd::Command;
 use rustls::pki_types::{PrivateKeyDer, PrivatePkcs8KeyDer};
-use sendrook_engine::{
-    AgeFileStore, CancellationToken, Engine, EngineShared, MemoryStore, SecretStore, SharedOptions,
-};
+use sendrook_engine::{CancellationToken, Engine, EngineShared, SharedOptions};
 use sendrook_model::{
     Auth, AuthPlacement, BasicAuth, Environment, Extra, Id, KeyValue, NewItem, OAuth2Auth,
     OAuth2ClientAuth, OAuth2Grant, ParentRef, RequestEdit, SendContext, Variable,
     WorkspaceTemplate,
 };
+use sendrook_platform::secrets::AgeFileStore;
+use sendrook_storage::{MemoryStore, SecretStore};
 
 // ---------------------------------------------------------------- helpers
 
@@ -464,9 +464,9 @@ impl Fx {
         let dir = tempfile::tempdir().unwrap();
         let store: Arc<dyn SecretStore> = Arc::new(MemoryStore::default());
         let shared = EngineShared::new(SharedOptions {
-            secret_store: Some(store),
+            secret_store: std::sync::Arc::new(sendrook_storage::OneStore(store)),
             data_dir: None,
-            ..SharedOptions::default()
+            ..SharedOptions::new(sendrook_test_support::memory_stores())
         })
         .unwrap();
         let engine = Engine::with_shared(shared);

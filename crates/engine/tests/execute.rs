@@ -250,7 +250,10 @@ fn open_nested(
         )],
     );
     write_workspace(dir, &ws);
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     let opened = open(&engine, dir);
     assert_eq!(opened.tree.name, ws.name);
     engine
@@ -433,7 +436,10 @@ fn defaults_cap_redirects_at_ten() {
         )],
     );
     write_workspace(dir.path(), &ws);
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     open(&engine, dir.path());
 
     let (response, _) =
@@ -487,7 +493,10 @@ fn standalone_request_file_resolves_relative_paths_against_its_directory() {
     fs::write(&file, to_yaml(&req).unwrap()).unwrap();
 
     // cwd is the crate dir, so a cwd-relative resolution would miss `data/a.bin`.
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     let id = engine.open_request_file(&file).unwrap();
     assert_eq!(id, req.id);
     let (response, _) =
@@ -511,7 +520,10 @@ fn request_file_inside_workspace_uses_workspace_settings() {
     write_workspace(dir.path(), &ws);
     let file = find_request_file(dir.path(), req.id).expect("saved request file");
 
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     let id = engine.open_request_file(&file).unwrap();
     assert_eq!(id, req.id);
     let code =
@@ -554,13 +566,22 @@ fn success_returns_response_and_sent_headers() {
 #[test]
 fn create_workspace_then_open_workspace() {
     let dir = tempfile::tempdir().unwrap();
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     let created = engine
         .create_workspace_blocking(dir.path(), "demo")
         .unwrap();
     assert_eq!(created.tree.name, "demo");
     assert!(dir.path().join("sendrook.yaml").is_file());
-    let opened = open(&Engine::new().unwrap(), dir.path());
+    let opened = open(
+        &Engine::new(sendrook_engine::SharedOptions::new(
+            sendrook_test_support::memory_stores(),
+        ))
+        .unwrap(),
+        dir.path(),
+    );
     assert_eq!(opened.tree, created.tree);
 }
 
@@ -584,7 +605,10 @@ fn copy_of_workspace_request_file_sends_the_copy() {
     let copy_path = original.with_file_name("zz-copy.req.yaml");
     fs::write(&copy_path, to_yaml(&copy).unwrap()).unwrap();
 
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     let id = engine.open_request_file(&copy_path).unwrap();
     assert_eq!(id, req.id);
     let (response, _) =
@@ -604,7 +628,10 @@ fn request_file_outside_collections_uses_default_settings() {
     let file = dir.path().join("loose.req.yaml");
     fs::write(&file, to_yaml(&req).unwrap()).unwrap();
 
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     let id = engine.open_request_file(&file).unwrap();
     assert_eq!(id, req.id);
     let (response, _) =
@@ -634,7 +661,10 @@ fn request_file_through_symlinked_collection_uses_workspace_settings() {
     fs::rename(&col_dir, &moved).unwrap();
     std::os::unix::fs::symlink(&moved, &col_dir).unwrap();
 
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     let id = engine.open_request_file(&file).unwrap();
     assert_eq!(id, req.id);
     let code =

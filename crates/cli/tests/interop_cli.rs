@@ -128,7 +128,10 @@ fn find_node<'a>(nodes: &'a [TreeNode], name: &str) -> Option<&'a TreeNode> {
 /// A new empty workspace.
 fn empty_workspace() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     block_on(engine.create_workspace(dir.path(), "Target", WorkspaceTemplate::Empty)).unwrap();
     dir
 }
@@ -136,7 +139,10 @@ fn empty_workspace() -> tempfile::TempDir {
 /// The import batch of `file` as the engine computes it, in a throwaway workspace.
 fn preview_of(file: &Path) -> ImportBatch {
     let dir = empty_workspace();
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     block_on(engine.open_workspace(dir.path())).unwrap();
     block_on(engine.import_preview_paths(vec![file.to_path_buf()])).unwrap()
 }
@@ -214,7 +220,10 @@ struct Shop {
 
 fn shop() -> Shop {
     let dir = tempfile::tempdir().unwrap();
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     block_on(engine.create_workspace(dir.path(), "Shop", WorkspaceTemplate::Empty)).unwrap();
     let batch = block_on(engine.import_preview_paths(vec![shop_file()])).unwrap();
     let keys = batch
@@ -260,7 +269,10 @@ fn shop() -> Shop {
 /// `export_snippet` of the request in `file` with `env` (`--env` resolution as
 /// `send`: by name or id, else the active environment), from a fresh engine.
 fn engine_snippet(file: &Path, lang: SnippetLang, env: Option<&str>) -> sendrook_model::Snippet {
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     let id = engine.open_item_path(file).unwrap();
     let env = match env {
         Some(name) => EnvironmentSelection::Id(engine.find_environment_blocking(name).unwrap()),
@@ -271,7 +283,10 @@ fn engine_snippet(file: &Path, lang: SnippetLang, env: Option<&str>) -> sendrook
 
 /// `export_items(Postman)` of the collection or folder in `dir`, from a fresh engine.
 fn engine_postman(dir: &Path) -> sendrook_model::Exported {
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     let id = engine.open_item_path(dir).unwrap();
     block_on(engine.export_items(id, ExportFormat::Postman)).unwrap()
 }
@@ -290,7 +305,10 @@ fn ac_13_a_import_writes_collection_into_workspace() {
     let ws = empty_workspace();
     let out = run(&["import", s(&shop_file()), "--workspace", s(ws.path())]);
     assert_exit(&out, 0);
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     let snap = block_on(engine.open_workspace(ws.path())).unwrap();
     assert!(
         snap.tree.nodes.iter().any(|n| n.name == "Shop API"),

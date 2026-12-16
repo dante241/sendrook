@@ -151,9 +151,12 @@ fn ac23_a_layering_matrix() {
         // OS seams the composition roots wire in; spawns only through the process crate.
         (
             "sendrook-platform",
-            set(&["sendrook-model", "sendrook-process"]),
+            set(&["sendrook-model", "sendrook-storage", "sendrook-process"]),
         ),
-        ("sendrook-cli", set(&["sendrook-engine", "sendrook-model"])),
+        (
+            "sendrook-cli",
+            set(&["sendrook-engine", "sendrook-model", "sendrook-platform"]),
+        ),
         (
             "sendrook-app",
             set(&["sendrook-engine", "sendrook-model", "sendrook-platform"]),

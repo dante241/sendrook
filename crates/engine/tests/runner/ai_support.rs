@@ -1,14 +1,11 @@
 //! Machine E and workspace W of the assistant runner tests, over `sendrook_test_support::ai`.
 
-use std::sync::Arc;
-
 use sendrook_engine::{AiLimits, CancellationToken, Engine, EngineShared, SharedOptions};
 use sendrook_model::{
     AiAsk, AiAuthScheme, AiEndpoint, AiGateway, AiProvider, Auth, BearerAuth, Body, Extra, Id,
     KeyValue, NewItem, ParentRef, RawLang, RequestEdit, RequestKind, ResponseView, SecretScope,
     SendContext, Variable, WorkspaceTemplate,
 };
-use sendrook_storage::MemoryStore;
 use tempfile::TempDir;
 
 /// Value of the secret `token` of environment `Dev`.
@@ -42,14 +39,13 @@ pub async fn machine() -> Machine {
     let tmp = tempfile::tempdir().unwrap();
     let options = SharedOptions {
         settings_path: Some(tmp.path().join("cfg").join("settings.json")),
-        secret_store: Some(Arc::new(MemoryStore::default())),
         ai_limits: AiLimits {
             head_ms: 300,
             total_ms: 3000,
             reply_bytes: 1024,
             preview_ttl_ms: 60_000,
         },
-        ..SharedOptions::default()
+        ..SharedOptions::new(sendrook_test_support::memory_stores())
     };
     let engine = Engine::with_shared(EngineShared::new(options).unwrap());
     let snapshot = engine.user_settings_snapshot();

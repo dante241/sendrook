@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use regex::Regex;
 
-use super::super::{allowed, cargo_metadata, package};
+use super::super::{allowed, cargo_metadata};
 use super::common::{code, read, repo_root, rust_files};
 
 /// Comment-stripped production sources under `dir` (relative to the repo root),
@@ -44,14 +44,6 @@ fn normal_users_of(meta: &serde_json::Value, dep: &str) -> BTreeSet<String> {
         })
         .filter_map(|p| p["name"].as_str().map(str::to_owned))
         .collect()
-}
-
-fn any_dep(meta: &serde_json::Value, pkg: &str, dep: &str) -> bool {
-    package(meta, pkg)["dependencies"]
-        .as_array()
-        .expect("dependencies array")
-        .iter()
-        .any(|d| d["name"] == dep)
 }
 
 /// The secret ports are defined in sendrook-storage with the contract
@@ -202,8 +194,8 @@ fn moved_secret_ports_test_support_builds_memory_stores() {
     );
 }
 
-/// Storage still depends on the model only, and the CLI gets the ports through
-/// the engine instead of depending on storage.
+/// Storage still depends on the model only, and the CLI has no normal dependency
+/// on storage (its tests may use it).
 #[test]
 fn moved_secret_ports_cli_adds_no_storage_dep() {
     assert_eq!(
@@ -213,7 +205,7 @@ fn moved_secret_ports_cli_adds_no_storage_dep() {
     );
     let meta = cargo_metadata(true);
     assert!(
-        !any_dep(&meta, "sendrook-cli", "sendrook-storage"),
-        "sendrook-cli must not depend on sendrook-storage"
+        !normal_users_of(&meta, "sendrook-storage").contains("sendrook-cli"),
+        "sendrook-cli must not have a normal dependency on sendrook-storage"
     );
 }

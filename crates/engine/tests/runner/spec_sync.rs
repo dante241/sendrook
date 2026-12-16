@@ -24,7 +24,6 @@ use sendrook_model::{
     SyncReport, TreeNode, Variable, Workspace, WorkspaceEvent, WorkspaceTemplate,
 };
 use sendrook_spec::fixture::{PETS_SWAGGER2, PETS_V1, PETS_V2};
-use sendrook_storage::{MemoryStore, SecretStore};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 use tokio::sync::broadcast::Receiver;
@@ -63,10 +62,9 @@ struct Fx {
 
 fn engine(data: &Path, bin: &Arc<Bin>) -> Engine {
     let options = SharedOptions {
-        secret_store: Some(Arc::new(MemoryStore::default()) as Arc<dyn SecretStore>),
         settings_path: Some(data.join("settings.json")),
         data_dir: Some(data.to_path_buf()),
-        ..SharedOptions::default()
+        ..SharedOptions::new(sendrook_test_support::memory_stores())
     };
     Engine::with_shared(EngineShared::new(options).unwrap())
         .with_trash(bin.clone() as Arc<dyn TrashBin>)

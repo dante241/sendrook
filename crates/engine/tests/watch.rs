@@ -27,7 +27,10 @@ const QUIET: Duration = Duration::from_millis(2500);
 /// Workspace at `root` with collection "Users" holding requests `names`
 /// (written by a separate engine, so the watched session starts from disk).
 async fn workspace_with(root: &Path, names: &[&str]) -> Vec<Id> {
-    let setup = Engine::new().unwrap();
+    let setup = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     setup
         .create_workspace(root, "ws", WorkspaceTemplate::Empty)
         .await
@@ -49,7 +52,10 @@ async fn workspace_with(root: &Path, names: &[&str]) -> Vec<Id> {
 
 /// Opens `root` in a fresh engine and subscribes to its events.
 async fn open(root: &Path) -> (Engine, Receiver<WorkspaceEvent>) {
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     engine.open_workspace(root).await.unwrap();
     let rx: Receiver<WorkspaceEvent> = engine.subscribe();
     // Let the platform watcher settle before touching files.

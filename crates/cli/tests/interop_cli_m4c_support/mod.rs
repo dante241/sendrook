@@ -17,8 +17,9 @@ use std::task::{Context, Poll, Wake};
 use std::time::Duration;
 
 use assert_cmd::Command;
-use sendrook_engine::{Engine, EngineShared, MemoryStore, SecretStore, SharedOptions};
+use sendrook_engine::{Engine, EngineShared, SharedOptions};
 use sendrook_model::{Id, TreeNode, WorkspaceTemplate};
+use sendrook_storage::{MemoryStore, SecretStore};
 
 /// Postman v2.1 collection `CV API`: folder `Users` → `List users`, `Get user`.
 pub const CV_API_POSTMAN: &str = r#"{
@@ -110,8 +111,8 @@ pub fn block_on<F: Future>(f: F) -> F::Output {
 pub fn engine() -> Engine {
     let store = Arc::new(MemoryStore::default()) as Arc<dyn SecretStore>;
     let options = SharedOptions {
-        secret_store: Some(store),
-        ..SharedOptions::default()
+        secret_store: std::sync::Arc::new(sendrook_storage::OneStore(store)),
+        ..SharedOptions::new(sendrook_test_support::memory_stores())
     };
     Engine::with_shared(EngineShared::new(options).unwrap())
 }

@@ -120,7 +120,10 @@ fn opening_5000_requests_is_within_the_load_budget() {
     let Some(budget) = budget() else { return };
     let dir = tempfile::tempdir().unwrap();
     save_large_workspace(dir.path());
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     let rt = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()

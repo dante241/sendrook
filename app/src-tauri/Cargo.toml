@@ -49,6 +49,7 @@ rcgen.workspace = true
 sendrook-grpc = { workspace = true, features = ["fixture"] }
 sendrook-mcp = { workspace = true, features = ["fixture"] }
 sendrook-soap = { workspace = true, features = ["fixture"] }
+sendrook-storage.workspace = true
 sendrook-test-support.workspace = true
 tauri = { workspace = true, features = ["test"] }
 tempfile.workspace = true

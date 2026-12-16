@@ -123,7 +123,10 @@ fn open(root: &Path) -> WorkspaceSnapshot {
             self.0.unpark();
         }
     }
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     let waker = Arc::new(Unpark(thread::current())).into();
     let mut cx = Context::from_waker(&waker);
     let mut opening = pin!(engine.open_workspace(root));

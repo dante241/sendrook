@@ -63,8 +63,8 @@ async fn world() -> World {
     let store = Arc::new(MemoryStore::default());
     let engine = Engine::with_shared(
         EngineShared::new(SharedOptions {
-            secret_store: Some(store.clone()),
-            ..SharedOptions::default()
+            secret_store: std::sync::Arc::new(sendrook_storage::OneStore(store.clone())),
+            ..SharedOptions::new(sendrook_test_support::memory_stores())
         })
         .unwrap(),
     );

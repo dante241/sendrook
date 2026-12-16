@@ -343,7 +343,10 @@ fn ac21_c_init_creates_workspace_that_reopens() {
         .assert()
         .success();
     assert!(ws.join("sendrook.yaml").is_file());
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     let snap = block_on(engine.open_workspace(&ws)).unwrap();
     assert_eq!(snap.tree.name, "Cli");
 }

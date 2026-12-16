@@ -13,14 +13,18 @@ use tokio::sync::broadcast::error::TryRecvError;
 use tokio::time::{Instant, sleep, timeout};
 
 fn registry() -> (WorkspaceRegistry, Arc<EngineShared>) {
-    let shared = EngineShared::new(SharedOptions::default()).unwrap();
+    let shared =
+        EngineShared::new(SharedOptions::new(sendrook_test_support::memory_stores())).unwrap();
     (WorkspaceRegistry::new(shared.clone()), shared)
 }
 
 /// A saved workspace at `root` with one request; returns the request id.
 /// Written by a throwaway engine so later opens load it from disk.
 async fn workspace_at(root: &Path) -> Id {
-    let setup = Engine::new().unwrap();
+    let setup = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     setup
         .create_workspace(root, "ws", sendrook_model::WorkspaceTemplate::Empty)
         .await
@@ -263,7 +267,13 @@ async fn ac25_f_dropping_every_handle_ends_the_session_and_its_watcher() {
 
 #[test]
 fn ac25_g_cli_engines_each_have_their_own_shared_state() {
-    let a = Engine::new().unwrap();
-    let b = Engine::new().unwrap();
+    let a = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
+    let b = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     assert!(!Arc::ptr_eq(a.shared(), b.shared()));
 }

@@ -120,7 +120,10 @@ fn open_ws(
     };
     let mut index = sendrook_workspace::FileIndex::default();
     sendrook_workspace::save(&ws, dir, &mut index).unwrap();
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()

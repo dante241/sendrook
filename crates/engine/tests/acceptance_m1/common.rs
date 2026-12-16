@@ -25,7 +25,10 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 // ---------------------------------------------------------------- model builders
 
 pub fn engine() -> Engine {
-    Engine::new().unwrap()
+    Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap()
 }
 
 pub fn request(name: &str, method: &str, url: &str) -> Request {

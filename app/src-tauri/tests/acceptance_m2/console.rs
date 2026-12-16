@@ -775,7 +775,10 @@ mod engine_level {
     #[tokio::test(flavor = "multi_thread")]
     async fn sends_through_execute_and_tabs_are_both_recorded_and_debug_output_is_redacted() {
         let base = serve(route);
-        let e = Engine::new().unwrap();
+        let e = Engine::new(sendrook_engine::SharedOptions::new(
+            sendrook_test_support::memory_stores(),
+        ))
+        .unwrap();
         let dir = tempfile::tempdir().unwrap();
         e.create_workspace(dir.path(), "Engine", WorkspaceTemplate::Empty)
             .await

@@ -275,9 +275,9 @@ async fn bare(dir: &Path, limits: AiLimits, store: Arc<dyn SecretStore>) -> Engi
     let options = SharedOptions {
         settings_path: Some(dir.join("cfg").join("settings.json")),
         data_dir: Some(dir.join("data")),
-        secret_store: Some(store),
+        secret_store: std::sync::Arc::new(sendrook_storage::OneStore(store)),
         ai_limits: limits,
-        ..SharedOptions::default()
+        ..SharedOptions::new(sendrook_test_support::memory_stores())
     };
     let engine = Engine::with_shared(EngineShared::new(options).unwrap());
     engine

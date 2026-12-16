@@ -95,7 +95,10 @@ fn snapshot(dir: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
 
 fn empty_workspace() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     block_on(engine.create_workspace(dir.path(), "Target", WorkspaceTemplate::Empty)).unwrap();
     dir
 }
@@ -131,7 +134,10 @@ fn engine_commit(engine: &Engine, file: &Path) -> ImportReport {
 /// the report of each commit.
 fn engine_reports(files: &[&Path]) -> Vec<ImportReport> {
     let ws = empty_workspace();
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     block_on(engine.open_workspace(ws.path())).unwrap();
     files
         .iter()
@@ -142,7 +148,10 @@ fn engine_reports(files: &[&Path]) -> Vec<ImportReport> {
 /// The preview warnings of `file` in a workspace that already holds `before`.
 fn engine_preview_warnings(before: &[&Path], file: &Path) -> Vec<Diagnostic> {
     let ws = empty_workspace();
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     block_on(engine.open_workspace(ws.path())).unwrap();
     for f in before {
         engine_commit(&engine, f);

@@ -46,10 +46,12 @@ async fn fx(specs: &[(&str, &str)]) -> Fx {
     let root = tmp.path().canonicalize().unwrap().join("mock-api");
     let store = Arc::new(MemoryStore::default());
     let options = SharedOptions {
-        secret_store: Some(store as Arc<dyn SecretStore>),
+        secret_store: std::sync::Arc::new(sendrook_storage::OneStore(
+            store as Arc<dyn SecretStore>,
+        )),
         settings_path: Some(data.path().join("settings.json")),
         data_dir: Some(data.path().to_path_buf()),
-        ..SharedOptions::default()
+        ..SharedOptions::new(sendrook_test_support::memory_stores())
     };
     let engine = Engine::with_shared(EngineShared::new(options).unwrap());
     engine

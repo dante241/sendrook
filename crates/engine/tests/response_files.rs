@@ -98,7 +98,8 @@ async fn engine_with_request(
 async fn quitting_deletes_the_spilled_bodies_every_engine_still_keeps() {
     temp_dir();
     let base = serve();
-    let shared = EngineShared::new(SharedOptions::default()).unwrap();
+    let shared =
+        EngineShared::new(SharedOptions::new(sendrook_test_support::memory_stores())).unwrap();
     let (dir_a, dir_b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let (a, req_a) = engine_with_request(&shared, dir_a.path(), &base).await;
     let (b, req_b) = engine_with_request(&shared, dir_b.path(), &base).await;

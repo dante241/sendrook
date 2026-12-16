@@ -68,7 +68,11 @@ fn moved_platform_app_reaches_process_only_through_platform() {
     let allowed = allowed();
     assert_eq!(
         allowed.get("sendrook-platform"),
-        Some(&BTreeSet::from(["sendrook-model", "sendrook-process"])),
+        Some(&BTreeSet::from([
+            "sendrook-model",
+            "sendrook-storage",
+            "sendrook-process"
+        ])),
         "allowed()[\"sendrook-platform\"]"
     );
     assert!(
@@ -105,7 +109,7 @@ fn moved_platform_is_an_l6a_row_of_the_architecture_table() {
         .collect();
     assert_eq!(
         deps,
-        BTreeSet::from(["sendrook-model", "sendrook-process"]),
+        BTreeSet::from(["sendrook-model", "sendrook-storage", "sendrook-process"]),
         "allowed dependencies of sendrook-platform: {row}"
     );
 }

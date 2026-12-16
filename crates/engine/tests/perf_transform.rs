@@ -88,7 +88,7 @@ async fn ctx() -> Ctx {
     let engine = Engine::with_shared(
         EngineShared::new(SharedOptions {
             transform_worker: Some(env!("CARGO_BIN_EXE_sendrook-transform-worker").into()),
-            ..Default::default()
+            ..SharedOptions::new(sendrook_test_support::memory_stores())
         })
         .unwrap(),
     );

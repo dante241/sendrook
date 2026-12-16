@@ -114,8 +114,8 @@ async fn reopened(mut w: W, store: Option<Arc<dyn SecretStore>>) -> W {
     let data = w.m.base.join("data");
     fs::create_dir_all(&data).unwrap();
     w.m.options.data_dir = Some(data);
-    if store.is_some() {
-        w.m.options.secret_store = store;
+    if let Some(store) = store {
+        w.m.options.secret_store = Arc::new(sendrook_storage::OneStore(store));
     }
     w.m.engine = w.m.restart();
     w.m.engine.open_workspace(&w.root).await.unwrap();
@@ -456,7 +456,7 @@ async fn ac18_a_variable_set_by_plugin_reaches_the_next_send() {
 async fn ac18_b_no_file_or_keychain_write_and_value_masked() {
     let w = workspace_w().await;
     let store = Arc::new(Counting {
-        inner: w.m.options.secret_store.clone().unwrap(),
+        inner: sendrook_storage::SecretStores::for_root(&*w.m.options.secret_store, &w.root),
         writes: AtomicUsize::new(0),
     });
     let w = reopened(w, Some(Arc::clone(&store) as Arc<dyn SecretStore>)).await;

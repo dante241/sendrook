@@ -231,7 +231,7 @@ pub fn engine_with(program: Option<PathBuf>, env: Vec<(String, String)>) -> Engi
     let shared = EngineShared::new(SharedOptions {
         git_program: program,
         git_env: env,
-        ..SharedOptions::default()
+        ..SharedOptions::new(sendrook_test_support::memory_stores())
     })
     .unwrap();
     Engine::with_shared(shared)

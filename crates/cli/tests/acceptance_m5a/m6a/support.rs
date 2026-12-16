@@ -22,11 +22,12 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use assert_cmd::Command;
-use sendrook_engine::{AgeFileStore, SecretStore};
 use sendrook_model::{
     AssertOp, AssertTarget, Assertion, Auth, BearerAuth, Body, Environment, Extra, Id, KeyValue,
     Request, RequestSettings, Scripts, Variable, to_yaml,
 };
+use sendrook_platform::secrets::AgeFileStore;
+use sendrook_storage::SecretStore;
 use tempfile::TempDir;
 
 pub use crate::support::stderr;

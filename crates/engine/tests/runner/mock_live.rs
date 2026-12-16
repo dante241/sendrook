@@ -11,7 +11,6 @@
 //! - AC-14.a/b/c/d: `mock_update` without restart, its `Changed` event and its errors
 //! - AC-15.a/b/c/d/e: hits, `Traffic` order, the 200-entry ring, masked query, `Changed`
 
-use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use sendrook_engine::{Engine, EngineError, EngineShared, SharedOptions};
@@ -20,7 +19,6 @@ use sendrook_model::{
     WorkspaceTemplate,
 };
 use sendrook_spec::fixture::MOCK_USERS;
-use sendrook_storage::{MemoryStore, SecretStore};
 use tempfile::TempDir;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
@@ -49,10 +47,9 @@ async fn fx() -> Fx {
     let data = tempfile::tempdir().unwrap();
     let root = tmp.path().canonicalize().unwrap().join("mock-api");
     let options = SharedOptions {
-        secret_store: Some(Arc::new(MemoryStore::default()) as Arc<dyn SecretStore>),
         settings_path: Some(data.path().join("settings.json")),
         data_dir: Some(data.path().to_path_buf()),
-        ..SharedOptions::default()
+        ..SharedOptions::new(sendrook_test_support::memory_stores())
     };
     let engine = Engine::with_shared(EngineShared::new(options).unwrap());
     engine

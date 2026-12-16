@@ -266,14 +266,16 @@ pub fn key_pos(text: &str, key: &str) -> usize {
 // ---------------------------------------------------------------- engine
 
 pub fn engine() -> Engine {
-    Engine::with_shared(EngineShared::new(SharedOptions::default()).unwrap())
+    Engine::with_shared(
+        EngineShared::new(SharedOptions::new(sendrook_test_support::memory_stores())).unwrap(),
+    )
 }
 
 pub fn engine_with(source: DynamicSource) -> Engine {
     Engine::with_shared(
         EngineShared::new(SharedOptions {
             dynamic_values: Some(source),
-            ..SharedOptions::default()
+            ..SharedOptions::new(sendrook_test_support::memory_stores())
         })
         .unwrap(),
     )

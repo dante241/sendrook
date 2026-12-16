@@ -702,7 +702,7 @@ mod deadline {
             EngineShared::new(SharedOptions {
                 transform_worker: Some(crate::worker_exe()),
                 transform_deadline: deadline,
-                ..Default::default()
+                ..SharedOptions::new(sendrook_test_support::memory_stores())
             })
             .unwrap(),
         )

@@ -12,7 +12,7 @@ fn engine_with_settings_file(path: &Path) -> Engine {
     Engine::with_shared(
         EngineShared::new(SharedOptions {
             settings_path: Some(path.to_path_buf()),
-            ..SharedOptions::default()
+            ..SharedOptions::new(sendrook_test_support::memory_stores())
         })
         .unwrap(),
     )
@@ -107,7 +107,7 @@ fn ac04_c_revision_is_shared_by_engines_over_one_shared_state() {
     let dir = tempfile::tempdir().unwrap();
     let shared = EngineShared::new(SharedOptions {
         settings_path: Some(dir.path().join("settings.json")),
-        ..SharedOptions::default()
+        ..SharedOptions::new(sendrook_test_support::memory_stores())
     })
     .unwrap();
     let a = Engine::with_shared(shared.clone());

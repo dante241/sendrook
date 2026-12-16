@@ -89,7 +89,9 @@ async fn ac06_data_column_named_like_a_secret_skips_the_locked_store() {
     t.trust().await;
     let engine = Engine::with_shared(
         EngineShared::new(SharedOptions {
-            secret_store: Some(Arc::new(LockedStore) as Arc<dyn SecretStore>),
+            secret_store: std::sync::Arc::new(sendrook_storage::OneStore(
+                Arc::new(LockedStore) as Arc<dyn SecretStore>
+            )),
             ..team_options(&t.store, t.data.path(), Limits::default())
         })
         .unwrap(),

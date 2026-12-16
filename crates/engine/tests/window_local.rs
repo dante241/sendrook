@@ -56,7 +56,10 @@ fn tabs(ids: &[Id], active: usize) -> WindowLocalState {
 /// An empty workspace at `<dir>/ws` opened in a CLI engine.
 async fn opened(dir: &Path) -> (Engine, PathBuf) {
     let root = dir.join("ws");
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     engine
         .create_workspace(&root, "ws", WorkspaceTemplate::Empty)
         .await
@@ -303,7 +306,9 @@ async fn ac29_g_local_yaml_writes_are_deterministic() {
 }
 
 fn registry() -> WorkspaceRegistry {
-    WorkspaceRegistry::new(EngineShared::new(SharedOptions::default()).unwrap())
+    WorkspaceRegistry::new(
+        EngineShared::new(SharedOptions::new(sendrook_test_support::memory_stores())).unwrap(),
+    )
 }
 
 /// Workspace at `<dir>/ws` (closed again) whose `local.yaml` has a `main` window,

@@ -37,7 +37,9 @@ fn serve() -> String {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn body_diff_counts_changed_headers_like_a_headers_diff() {
-    let e = Engine::with_shared(EngineShared::new(SharedOptions::default()).unwrap());
+    let e = Engine::with_shared(
+        EngineShared::new(SharedOptions::new(sendrook_test_support::memory_stores())).unwrap(),
+    );
     let dir = tempfile::tempdir().unwrap();
     e.create_workspace(dir.path(), "W", WorkspaceTemplate::Empty)
         .await

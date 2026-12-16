@@ -28,7 +28,7 @@ fn serve() -> String {
 async fn send(data_dir: Option<PathBuf>) -> (Engine, Id, ResponseView, tempfile::TempDir) {
     let opts = SharedOptions {
         data_dir,
-        ..SharedOptions::default()
+        ..SharedOptions::new(sendrook_test_support::memory_stores())
     };
     let e = Engine::with_shared(EngineShared::new(opts).unwrap());
     let dir = tempfile::tempdir().unwrap();

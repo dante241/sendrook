@@ -116,7 +116,7 @@ fn engine(data_dir: Option<&Path>) -> Engine {
     Engine::with_shared(
         EngineShared::new(SharedOptions {
             data_dir: data_dir.map(Path::to_path_buf),
-            ..SharedOptions::default()
+            ..SharedOptions::new(sendrook_test_support::memory_stores())
         })
         .unwrap(),
     )
@@ -622,7 +622,7 @@ async fn ac15_g_without_data_dir_the_jar_stays_in_memory() {
         EngineShared::new(SharedOptions {
             settings_path: Some(home.path().join("settings.json")),
             data_dir: None,
-            ..SharedOptions::default()
+            ..SharedOptions::new(sendrook_test_support::memory_stores())
         })
         .unwrap(),
     );

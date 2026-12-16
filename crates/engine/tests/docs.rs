@@ -35,7 +35,10 @@ struct Ws {
 impl Ws {
     async fn new() -> Ws {
         let dir = tempfile::tempdir().unwrap();
-        let engine = Engine::new().unwrap();
+        let engine = Engine::new(sendrook_engine::SharedOptions::new(
+            sendrook_test_support::memory_stores(),
+        ))
+        .unwrap();
         engine
             .create_workspace(dir.path(), "ws", WorkspaceTemplate::Empty)
             .await
@@ -186,7 +189,10 @@ async fn open(dir: &Path, collections: Vec<Collection>, examples: Vec<Example>) 
         let ExampleBody::File { path } = &saved.response.body;
         fs::write(dir.join(path), b"{}").unwrap();
     }
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     engine.open_workspace(dir).await.unwrap();
     engine
 }

@@ -21,7 +21,6 @@
 //!   neither the key nor `ping`)
 
 use std::collections::BTreeMap;
-use std::sync::Arc;
 
 use sendrook_engine::{
     ANTHROPIC_VERSION, AiLimits, CancellationToken, Engine, EngineError, EngineShared,
@@ -32,7 +31,6 @@ use sendrook_model::{
     RequestEdit, RequestKind, SecretScope, SendContext, SettingsSnapshot, UserSettings,
     WorkspaceTemplate,
 };
-use sendrook_storage::MemoryStore;
 use sendrook_test_support::ai::{
     Captured, EchoServer, FakeFormat, FakeProvider, FakeScript, Recorder, closed_port,
 };
@@ -385,14 +383,13 @@ async fn ac34_b_test_connection_records_no_history_or_console() {
     let options = SharedOptions {
         settings_path: Some(dir.path().join("cfg").join("settings.json")),
         data_dir: Some(dir.path().join("data")),
-        secret_store: Some(Arc::new(MemoryStore::default())),
         ai_limits: AiLimits {
             head_ms: 300,
             total_ms: 3000,
             reply_bytes: 1024,
             preview_ttl_ms: 60_000,
         },
-        ..SharedOptions::default()
+        ..SharedOptions::new(sendrook_test_support::memory_stores())
     };
     let engine = Engine::with_shared(EngineShared::new(options).unwrap());
     engine

@@ -24,7 +24,6 @@ sendrook-spec.workspace = true
 sendrook-git.workspace = true
 sendrook-plugin.workspace = true
 sendrook-process.workspace = true
-age.workspace = true
 base64.workspace = true
 boon.workspace = true
 bytes.workspace = true
@@ -32,7 +31,6 @@ chrono.workspace = true
 croner.workspace = true
 csv.workspace = true
 dotenvy.workspace = true
-keyring-core.workspace = true
 fastrand.workspace = true
 futures-util.workspace = true
 http-body-util.workspace = true
@@ -60,15 +58,6 @@ uuid.workspace = true
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true
 
-[target.'cfg(target_os = "macos")'.dependencies]
-apple-native-keyring-store.workspace = true
-
-[target.'cfg(windows)'.dependencies]
-windows-native-keyring-store.workspace = true
-
-[target.'cfg(target_os = "linux")'.dependencies]
-zbus-secret-service-keyring-store.workspace = true
-
 [dev-dependencies]
 flate2.workspace = true
 hyper = { workspace = true, features = ["server", "http1", "http2"] }
@@ -77,6 +66,7 @@ rcgen.workspace = true
 rustls = { workspace = true, features = ["ring"] }
 sendrook-grpc = { workspace = true, features = ["fixture"] }
 sendrook-mcp = { workspace = true, features = ["fixture"] }
+sendrook-platform.workspace = true
 sendrook-soap = { workspace = true, features = ["fixture"] }
 sendrook-spec = { workspace = true, features = ["fixture"] }
 sendrook-test-support.workspace = true

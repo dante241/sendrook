@@ -247,7 +247,7 @@ mod tests {
 
     use sendrook_model::{Id, MockDef, MockEvent, MockKnobs, MockSource, WorkspaceTemplate};
 
-    use crate::{Engine, EngineError, EngineShared, MemoryStore, SecretStore, SharedOptions};
+    use crate::{Engine, EngineError, EngineShared, SharedOptions};
 
     const SPEC: &str = "openapi: 3.0.3\ninfo: {title: T, version: '1'}\npaths: {}\n";
 
@@ -257,10 +257,9 @@ mod tests {
         let (tmp, data) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
         let root = tmp.path().canonicalize().unwrap().join("ws");
         let options = SharedOptions {
-            secret_store: Some(Arc::new(MemoryStore::default()) as Arc<dyn SecretStore>),
             settings_path: Some(data.path().join("settings.json")),
             data_dir: Some(data.path().to_path_buf()),
-            ..SharedOptions::default()
+            ..SharedOptions::new(sendrook_test_support::memory_stores())
         };
         let engine = Engine::with_shared(EngineShared::new(options).unwrap());
         (engine.create_workspace(&root, "ws", WorkspaceTemplate::Empty))

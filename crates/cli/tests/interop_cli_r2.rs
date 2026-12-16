@@ -76,7 +76,10 @@ fn cli_import(file: &Path, ws: &Path) -> Output {
 
 fn empty_workspace() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     block_on(engine.create_workspace(dir.path(), "Target", WorkspaceTemplate::Empty)).unwrap();
     dir
 }
@@ -85,7 +88,10 @@ fn empty_workspace() -> tempfile::TempDir {
 /// fresh workspace.
 fn engine_import(file: &Path) -> (Vec<Diagnostic>, ImportReport) {
     let ws = empty_workspace();
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     block_on(engine.open_workspace(ws.path())).unwrap();
     let batch = block_on(engine.import_preview_paths(vec![file.to_path_buf()])).unwrap();
     let mut warnings = batch.warnings.clone();

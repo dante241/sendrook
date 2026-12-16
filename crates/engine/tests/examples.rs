@@ -110,7 +110,10 @@ struct Ws {
 impl Ws {
     async fn new(url: &str) -> Ws {
         let dir = tempfile::tempdir().unwrap();
-        let engine = Engine::new().unwrap();
+        let engine = Engine::new(sendrook_engine::SharedOptions::new(
+            sendrook_test_support::memory_stores(),
+        ))
+        .unwrap();
         engine
             .create_workspace(dir.path(), "ws", WorkspaceTemplate::Empty)
             .await

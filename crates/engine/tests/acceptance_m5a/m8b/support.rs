@@ -372,10 +372,12 @@ pub fn written(edit: impl FnOnce(&mut Workspace, &Ids)) -> (TempDir, PathBuf, Id
 
 pub fn options(store: &Arc<MemoryStore>, data: &Path) -> SharedOptions {
     SharedOptions {
-        secret_store: Some(store.clone() as Arc<dyn SecretStore>),
+        secret_store: std::sync::Arc::new(sendrook_storage::OneStore(
+            store.clone() as Arc<dyn SecretStore>
+        )),
         settings_path: Some(data.join("settings.json")),
         data_dir: Some(data.to_path_buf()),
-        ..SharedOptions::default()
+        ..SharedOptions::new(sendrook_test_support::memory_stores())
     }
 }
 

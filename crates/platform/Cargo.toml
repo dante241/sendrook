@@ -9,6 +9,19 @@ repository.workspace = true
 
 [dependencies]
 sendrook-process.workspace = true
+sendrook-storage.workspace = true
+age.workspace = true
+keyring-core.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+apple-native-keyring-store.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-native-keyring-store.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus-secret-service-keyring-store.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

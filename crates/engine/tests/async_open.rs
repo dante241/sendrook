@@ -109,7 +109,10 @@ fn current_thread() -> tokio::runtime::Runtime {
 fn ac_21_a_open_large_workspace_does_not_block_current_thread_runtime() {
     let dir = tempfile::tempdir().unwrap();
     save_large_workspace(dir.path());
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
 
     let rt = current_thread();
     let (snapshot, ticks, elapsed) = rt.block_on(async {
@@ -150,7 +153,10 @@ fn ac_21_a_open_large_workspace_does_not_block_current_thread_runtime() {
 #[test]
 fn ac_21_d_create_workspace_blocking_inside_runtime_is_refused() {
     let dir = tempfile::tempdir().unwrap();
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
 
     let rt = current_thread();
     let err = rt
@@ -162,7 +168,10 @@ fn ac_21_d_create_workspace_blocking_inside_runtime_is_refused() {
 #[test]
 fn create_workspace_blocking_outside_runtime_creates_reopenable_workspace() {
     let dir = tempfile::tempdir().unwrap();
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
 
     let created: WorkspaceSnapshot = engine.create_workspace_blocking(dir.path(), "cli").unwrap();
     assert_eq!(created.tree.name, "cli");
@@ -176,7 +185,10 @@ fn create_workspace_blocking_outside_runtime_creates_reopenable_workspace() {
 #[test]
 fn create_workspace_is_async_and_takes_a_template() {
     let dir = tempfile::tempdir().unwrap();
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
 
     let created = current_thread()
         .block_on(engine.create_workspace(dir.path(), "async", WorkspaceTemplate::Empty))
@@ -187,7 +199,10 @@ fn create_workspace_is_async_and_takes_a_template() {
 #[test]
 fn workspace_relative_path_is_async_and_returns_a_string() {
     let dir = tempfile::tempdir().unwrap();
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
 
     current_thread().block_on(async {
         engine

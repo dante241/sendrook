@@ -163,7 +163,10 @@ fn ac13_c_default_limits() {
         memory_bytes: 67_108_864,
     };
     assert_eq!(PluginLimits::default(), want);
-    assert_eq!(SharedOptions::default().plugin_limits, want);
+    assert_eq!(
+        SharedOptions::new(sendrook_test_support::memory_stores()).plugin_limits,
+        want
+    );
 }
 
 #[tokio::test]

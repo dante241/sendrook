@@ -167,7 +167,7 @@ async fn ctx_with(deadline: Duration, worker: PathBuf) -> Ctx {
         EngineShared::new(SharedOptions {
             transform_worker: Some(worker),
             transform_deadline: deadline,
-            ..Default::default()
+            ..SharedOptions::new(sendrook_test_support::memory_stores())
         })
         .unwrap(),
     );

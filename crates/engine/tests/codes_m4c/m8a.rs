@@ -81,7 +81,10 @@ fn code_and_kind(r: Result<impl std::fmt::Debug, EngineError>) -> (String, Optio
 #[tokio::test]
 async fn ac16_a_engine_send_refuses_socketio() {
     let dir = tempfile::tempdir().unwrap();
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     let root = dir.path().join("ws");
     engine
         .create_workspace(&root, "ws", WorkspaceTemplate::Empty)
@@ -147,7 +150,10 @@ fn snapshot(dir: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
 async fn ac02_e_newer_manifest_read_only_and_engine_save_refused() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().join("ws");
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     engine
         .create_workspace(&root, "ws", WorkspaceTemplate::Empty)
         .await
@@ -181,7 +187,10 @@ async fn ac02_e_newer_manifest_read_only_and_engine_save_refused() {
     fs::write(&manifest, &text).unwrap();
     let before = snapshot(&root);
 
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     let snap = engine.open_workspace(&root).await.unwrap();
     assert!(snap.tree.read_only);
     let codes: Vec<&str> = snap.warnings.iter().map(|w| w.code.as_str()).collect();

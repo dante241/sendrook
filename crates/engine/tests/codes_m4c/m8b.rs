@@ -98,7 +98,10 @@ fn code_and_kind(r: Result<impl std::fmt::Debug, EngineError>) -> (String, Optio
 #[tokio::test]
 async fn ac16_b_engine_send_refuses_mqtt() {
     let dir = tempfile::tempdir().unwrap();
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     let root = dir.path().join("ws");
     engine
         .create_workspace(&root, "ws", WorkspaceTemplate::Empty)

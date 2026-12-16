@@ -16,14 +16,15 @@ use clap::{Arg, ArgAction, CommandFactory, FromArgMatches, Parser, Subcommand, V
 use sendrook_engine::i18n::Translator;
 use sendrook_engine::report;
 use sendrook_engine::{
-    CancellationToken, Engine, EngineError, EngineShared, ExecutionResult, FallbackStore,
-    KeyringStore, SecretStore, SharedOptions, UnavailableStore, read_env_file,
+    CancellationToken, Engine, EngineError, EngineShared, ExecutionResult, SharedOptions,
+    read_env_file,
 };
 use sendrook_model::{
     Diagnostic, EnvironmentSelection, ExportFormat, HttpVersion, Id, ImportFormat, ImportItem,
     ImportItemKind, ImportSource, NetworkSettings, ParentRef, ProxyMode, RequestKind, Response,
     ResponseBody, SendContext, SnippetLang, TestResult, Timing, UntrustedScripts, Variables,
 };
+use sendrook_platform::secrets::{PlatformSecretStores, keychain, stores_for_mode};
 
 mod load;
 mod mock;
@@ -383,12 +384,8 @@ fn block_on<F: Future>(f: F) -> F::Output {
 /// others are still imported. Warnings go to stderr: the batch's before committing,
 /// then those only the commit found.
 fn import(t: &Translator, args: ImportArgs) -> Result<(), Failure> {
-    let (secret_store, unlock) = secret_options(&args.workspace.join(MANIFEST));
-    let shared = EngineShared::new(SharedOptions {
-        secret_store,
-        ..SharedOptions::default()
-    })
-    .map_err(Failure::Engine)?;
+    let (options, unlock) = secret_options();
+    let shared = EngineShared::new(options).map_err(Failure::Engine)?;
     let engine = Engine::with_shared(shared);
     block_on(engine.open_workspace(&args.workspace)).map_err(Failure::Engine)?;
     if let Some(passphrase) = unlock {
@@ -478,7 +475,8 @@ fn format_id(format: ImportFormat) -> &'static str {
 /// Exports the item at `args.path`: a request as a code snippet, a collection or
 /// folder as a Postman collection, HAR or OpenAPI 3 document; to `-o` or stdout.
 fn export(t: &Translator, args: ExportArgs) -> Result<(), Failure> {
-    let engine = Engine::new().map_err(Failure::Engine)?;
+    let engine = Engine::new(SharedOptions::new(Arc::new(PlatformSecretStores::new())))
+        .map_err(Failure::Engine)?;
     let id = engine.open_item_path(&args.path).map_err(Failure::Engine)?;
     let Some(lang) = SnippetLang::ALL.into_iter().find(|l| l.id() == args.format) else {
         // A collection format (the parser admits nothing else).
@@ -527,7 +525,7 @@ fn init(dir: &Path, name: Option<String>) -> Result<(), Failure> {
     let name = name.unwrap_or_else(|| default_name(dir));
     EngineShared::new(SharedOptions {
         settings_path: settings_path(),
-        ..SharedOptions::default()
+        ..SharedOptions::new(Arc::new(PlatformSecretStores::new()))
     })
     .and_then(|shared| Engine::with_shared(shared).create_workspace_blocking(dir, &name))
     .map_err(Failure::Engine)?;
@@ -575,15 +573,11 @@ fn cancel_on_ctrlc() -> CancellationToken {
     cancel
 }
 
-/// The engine of a `send` or `run` of `path` (script variable writes stay in memory),
-/// and the passphrase to unlock secrets with once the workspace is open.
-fn cli_engine(
-    path: &Path,
-    ca_cert_paths: Vec<String>,
-) -> Result<(Engine, Option<String>), EngineError> {
-    let (secret_store, unlock) = secret_options(path);
+/// The engine of a `send` or `run` (script variable writes stay in memory), and the
+/// passphrase to unlock secrets with once the workspace is open.
+fn cli_engine(ca_cert_paths: Vec<String>) -> Result<(Engine, Option<String>), EngineError> {
+    let (options, unlock) = secret_options();
     let shared = EngineShared::new(SharedOptions {
-        secret_store,
         settings_path: settings_path(),
         data_dir: None,
         script_writes_in_memory: true,
@@ -592,7 +586,7 @@ fn cli_engine(
             ca_cert_paths,
             ..NetworkSettings::default()
         }),
-        ..SharedOptions::default()
+        ..options
     })?;
     Ok((Engine::with_shared(shared), unlock))
 }
@@ -600,8 +594,8 @@ fn cli_engine(
 fn send(t: &Translator, args: SendArgs) -> Result<(), Failure> {
     let cancel = cancel_on_ctrlc();
     let json = args.format == Format::Json;
-    let (engine, unlock) = cli_engine(&args.file, args.cacert.clone())
-        .map_err(|e| send_failed(json, None, Failure::Engine(e)))?;
+    let (engine, unlock) =
+        cli_engine(args.cacert.clone()).map_err(|e| send_failed(json, None, Failure::Engine(e)))?;
     let id = engine
         .open_request_file(&args.file)
         .map_err(|e| send_failed(json, None, Failure::Engine(e)))?;
@@ -752,48 +746,20 @@ fn save_cookie_jar(engine: &Engine, jar: Option<&Path>) -> Result<(), Failure> {
     Ok(())
 }
 
-/// The secret store `SENDROOK_SECRET_STORE` and `SENDROOK_SECRETS_PASSPHRASE` pick for
-/// the workspace holding `file` (see [`secret_store`]), and the passphrase that opens
-/// the age file once the workspace is open: the store in `file` mode, the keychain
-/// fallback in `os` mode.
-fn secret_options(file: &Path) -> (Option<Arc<dyn SecretStore>>, Option<String>) {
+/// Engine options over the secret stores `SENDROOK_SECRET_STORE` and
+/// `SENDROOK_SECRETS_PASSPHRASE` pick (see [`stores_for_mode`]), and the passphrase
+/// that opens the age file once the workspace is open: the store in `file` mode, the
+/// keychain fallback in `os` mode.
+fn secret_options() -> (SharedOptions, Option<String>) {
     let mode = env::var("SENDROOK_SECRET_STORE").unwrap_or_default();
     let passphrase = env::var("SENDROOK_SECRETS_PASSPHRASE")
         .ok()
         .filter(|p| !p.is_empty());
-    let store = secret_store(&mode, passphrase.as_deref(), file, keychain);
-    (store, passphrase.filter(|_| mode != "none"))
-}
-
-/// Secret store of a send or import in `mode` (`SENDROOK_SECRET_STORE`); `None` = the engine
-/// default (OS keychain, else the age file the passphrase unlocks). Without a
-/// passphrase nothing can unlock the age file, so a missing keychain (`os()`
-/// unavailable) reads as unavailable, never as locked.
-fn secret_store(
-    mode: &str,
-    passphrase: Option<&str>,
-    file: &Path,
-    os: impl FnOnce() -> Arc<dyn SecretStore>,
-) -> Option<Arc<dyn SecretStore>> {
-    match (mode, passphrase) {
-        ("none", _) | ("file", None) => Some(Arc::new(UnavailableStore)),
-        ("file", Some(_)) => Some(Arc::new(FallbackStore::new(
-            Arc::new(UnavailableStore),
-            workspace_root(file).join(".sendrook").join("secrets.age"),
-        ))),
-        // `os` or unset: the keychain alone without a passphrase, else the
-        // engine default (unlocked by the passphrase).
-        (_, None) => Some(os()),
-        _ => None,
-    }
-}
-
-/// The OS keychain, or a store that is never available when there is none.
-fn keychain() -> Arc<dyn SecretStore> {
-    match KeyringStore::new() {
-        Ok(k) => Arc::new(k),
-        Err(_) => Arc::new(UnavailableStore),
-    }
+    let stores = stores_for_mode(&mode, passphrase.clone(), Arc::new(keychain));
+    (
+        SharedOptions::new(stores),
+        passphrase.filter(|_| mode != "none"),
+    )
 }
 
 /// Writes `contents` to `path` readable by the owner only (0600 on unix): a temp
@@ -823,17 +789,6 @@ fn write_private(path: &Path, contents: &str) -> io::Result<()> {
     f.sync_all()?;
     drop(f);
     fs::rename(&tmp, path)
-}
-
-/// Root of the workspace holding request `file`: the nearest directory upwards
-/// with a manifest, else the file's directory.
-fn workspace_root(file: &Path) -> PathBuf {
-    let file = file.canonicalize().unwrap_or_else(|_| file.to_path_buf());
-    let dir = file.parent().unwrap_or(Path::new("/"));
-    dir.ancestors()
-        .find(|d| d.join(MANIFEST).is_file())
-        .unwrap_or(dir)
-        .to_path_buf()
 }
 
 /// One translated line per warning on stderr (code + args, never values).
@@ -990,24 +945,6 @@ mod tests {
         std::fs::write(&path, b"hello").unwrap();
         assert!(write_response(&spilled(&path), true, &mut Broken).is_err());
         assert!(!path.exists());
-    }
-
-    #[test]
-    fn ac03_os_mode_without_keychain_or_passphrase_reads_unavailable_not_locked() {
-        let file = Path::new("req.yaml");
-        for mode in ["os", ""] {
-            let store = secret_store(mode, None, file, || Arc::new(UnavailableStore))
-                .expect("a store without a passphrase");
-            assert_eq!(
-                store.get("k"),
-                Err(sendrook_engine::SecretError::Unavailable),
-                "mode {mode:?}"
-            );
-        }
-        assert!(
-            secret_store("os", Some("pw"), file, || unreachable!()).is_none(),
-            "with a passphrase the engine default (keychain, else unlocked age file)"
-        );
     }
 
     #[cfg(unix)]

@@ -17,10 +17,11 @@ use std::task::{Context, Poll, Wake};
 use std::time::Duration;
 
 use assert_cmd::Command;
-use sendrook_engine::{Engine, EngineShared, MemoryStore, SecretStore, SharedOptions};
+use sendrook_engine::{Engine, EngineShared, SharedOptions};
 use sendrook_model::{
     EnvironmentSelection, ExportFormat, Id, SnippetLang, TreeNode, Variable, WorkspaceTemplate,
 };
+use sendrook_storage::{MemoryStore, SecretStore};
 
 // ---------------------------------------------------------------- helpers
 
@@ -175,8 +176,8 @@ fn engine() -> Engine {
     let store = Arc::new(MemoryStore::default()) as Arc<dyn SecretStore>;
     Engine::with_shared(
         EngineShared::new(SharedOptions {
-            secret_store: Some(store),
-            ..SharedOptions::default()
+            secret_store: std::sync::Arc::new(sendrook_storage::OneStore(store)),
+            ..SharedOptions::new(sendrook_test_support::memory_stores())
         })
         .unwrap(),
     )

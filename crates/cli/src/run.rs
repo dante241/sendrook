@@ -16,7 +16,7 @@ use sendrook_model::{
     SendContext, UntrustedScripts, Variables,
 };
 
-use super::{CLI_IO, Format, MANIFEST, cancel_on_ctrlc, cli_engine, print_warnings, test_line};
+use super::{CLI_IO, Format, cancel_on_ctrlc, cli_engine, print_warnings, test_line};
 
 /// Folder, under the working directory, of report files without an export path.
 pub(crate) const REPORTS_DIR: &str = "sendrook-reports";
@@ -132,7 +132,7 @@ pub fn run(t: &Translator, args: RunArgs) -> ExitCode {
 fn prepare(args: &RunArgs) -> Result<(Engine, RunOptions, RunTarget), EngineError> {
     // The secret store goes by the workspace holding a file; inside `path` finds a
     // workspace root given as `path` itself.
-    let (engine, unlock) = cli_engine(&args.path.join(MANIFEST), Vec::new())?;
+    let (engine, unlock) = cli_engine(Vec::new())?;
     let target = engine.open_run_path(&args.path)?;
     if let Some(passphrase) = unlock {
         engine.secret_unlock_blocking(passphrase)?;

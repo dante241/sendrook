@@ -52,7 +52,7 @@ fn auth_engine() -> Engine {
         EngineShared::new(SharedOptions {
             auth_clock: Some(Arc::new(now) as AuthClock),
             auth_entropy: Some(Arc::new(|n: usize| vec![0xab_u8; n]) as AuthEntropy),
-            ..SharedOptions::default()
+            ..SharedOptions::new(sendrook_test_support::memory_stores())
         })
         .unwrap(),
     )

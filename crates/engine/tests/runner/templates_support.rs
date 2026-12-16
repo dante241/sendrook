@@ -14,7 +14,6 @@ use sendrook_model::{
     Auth, BasicAuth, BearerAuth, Example, ExampleBody, ExampleResponse, HttpVersion, Id, KeyValue,
     NewItem, ParentRef, Request, RequestEdit, RequestKind, SnippetDef, WorkspaceTemplate, to_yaml,
 };
-use sendrook_storage::{MemoryStore, SecretStore};
 use tempfile::TempDir;
 
 /// A trash bin moving every path into `<tmp>/trash/`, recording the paths.
@@ -54,8 +53,7 @@ impl M {
         }
         let options = SharedOptions {
             settings_path: Some(base.join("cfg/settings.json")),
-            secret_store: Some(Arc::new(MemoryStore::default()) as Arc<dyn SecretStore>),
-            ..SharedOptions::default()
+            ..SharedOptions::new(sendrook_test_support::memory_stores())
         };
         let bin = Arc::new(RecordingBin {
             dir: base.join("trash"),

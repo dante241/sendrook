@@ -277,10 +277,12 @@ impl Ops {
 pub async fn engine_without_data(ops: &Ops) -> (TempDir, Engine) {
     let settings = tempfile::tempdir().unwrap();
     let shared = EngineShared::new(SharedOptions {
-        secret_store: Some(ops.store.clone() as Arc<dyn SecretStore>),
+        secret_store: std::sync::Arc::new(sendrook_storage::OneStore(
+            ops.store.clone() as Arc<dyn SecretStore>
+        )),
         settings_path: Some(settings.path().join("settings.json")),
         data_dir: None,
-        ..SharedOptions::default()
+        ..SharedOptions::new(sendrook_test_support::memory_stores())
     })
     .unwrap();
     let engine = Engine::with_shared(shared);

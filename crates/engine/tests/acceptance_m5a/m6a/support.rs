@@ -316,7 +316,9 @@ impl Lx {
     pub async fn locked_engine(&self) -> Engine {
         let engine = Engine::with_shared(
             EngineShared::new(SharedOptions {
-                secret_store: Some(Arc::new(LockedStore) as Arc<dyn SecretStore>),
+                secret_store: std::sync::Arc::new(sendrook_storage::OneStore(
+                    Arc::new(LockedStore) as Arc<dyn SecretStore>,
+                )),
                 ..team_options(&self.store, self.data.path(), Limits::default())
             })
             .unwrap(),

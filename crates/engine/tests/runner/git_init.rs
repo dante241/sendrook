@@ -26,7 +26,7 @@ async fn workspace_with(
     let shared = EngineShared::new(SharedOptions {
         git_program: program,
         git_env: env,
-        ..SharedOptions::default()
+        ..SharedOptions::new(sendrook_test_support::memory_stores())
     })
     .unwrap();
     let engine = Engine::with_shared(shared);

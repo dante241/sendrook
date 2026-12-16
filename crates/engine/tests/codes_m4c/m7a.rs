@@ -42,7 +42,10 @@ async fn users_auth(engine: &Engine, root: &Path) -> (Id, Id) {
 #[tokio::test]
 async fn ac03_g_create_request_per_kind() {
     let dir = tempfile::tempdir().unwrap();
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     let (users, _) = users_auth(&engine, dir.path()).await;
     let create = |name, kind| engine.create_request(ParentRef::Collection(users), name, None, kind);
 
@@ -90,7 +93,10 @@ async fn ac03_g_create_request_per_kind() {
 #[tokio::test]
 async fn ac01_g_tree_request_kind_on_requests_only() {
     let dir = tempfile::tempdir().unwrap();
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     let (users, auth) = users_auth(&engine, dir.path()).await;
     let (plain, _) = engine
         .create_item(ParentRef::Folder(auth), NewItem::Request, "Plain", None)

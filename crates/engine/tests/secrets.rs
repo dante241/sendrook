@@ -17,11 +17,12 @@ use common::{
     collection, environment, err_code, err_of, files, find_file, folder, kv, text, var, workspace,
     yaml,
 };
-use sendrook_engine::{AgeFileStore, Engine, EngineShared, FallbackStore, SharedOptions};
+use sendrook_engine::{Engine, EngineShared, SharedOptions};
 use sendrook_model::{
     Auth, BasicAuth, BearerAuth, Environment, Extra, Id, Item, RequestEdit, SecretScope, Variable,
     WorkspaceEvent,
 };
+use sendrook_platform::secrets::{AgeFileStore, FallbackStore};
 use sendrook_storage::{MemoryStore, SecretError, SecretStore, UnavailableStore, secret_key};
 use tempfile::TempDir;
 use tokio::sync::broadcast::Receiver;
@@ -41,8 +42,8 @@ fn secret_row(key: &str) -> Variable {
 fn engine_on(store: Arc<dyn SecretStore>) -> Engine {
     Engine::with_shared(
         EngineShared::new(SharedOptions {
-            secret_store: Some(store),
-            ..SharedOptions::default()
+            secret_store: std::sync::Arc::new(sendrook_storage::OneStore(store)),
+            ..SharedOptions::new(sendrook_test_support::memory_stores())
         })
         .unwrap(),
     )
@@ -69,8 +70,8 @@ async fn world_on(store: Arc<dyn SecretStore>) -> World {
 /// The world saved in `dir`, with the engine store built from the root path.
 async fn world_at(dir: TempDir, store: impl FnOnce(&Path) -> Arc<dyn SecretStore>) -> World {
     world_opts(dir, |root| SharedOptions {
-        secret_store: Some(store(root)),
-        ..SharedOptions::default()
+        secret_store: std::sync::Arc::new(sendrook_storage::OneStore(store(root))),
+        ..SharedOptions::new(sendrook_test_support::memory_stores())
     })
     .await
 }
@@ -439,10 +440,10 @@ async fn ac03_a_secret_set_without_store_is_store_unavailable() {
     let data_dir = data.path().to_path_buf();
     let dir = tempfile::tempdir().unwrap();
     let w = world_opts(dir, |_| SharedOptions {
-        secret_store: Some(Arc::new(UnavailableStore)),
+        secret_store: std::sync::Arc::new(sendrook_storage::OneStore(Arc::new(UnavailableStore))),
         settings_path: Some(data_dir.join("settings.yaml")),
         data_dir: Some(data_dir.clone()),
-        ..SharedOptions::default()
+        ..SharedOptions::new(sendrook_test_support::memory_stores())
     })
     .await;
     let rev = w.revision().await;

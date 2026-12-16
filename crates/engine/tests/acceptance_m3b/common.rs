@@ -107,10 +107,12 @@ pub fn hex(bytes: &[u8]) -> String {
 /// Options with the injected store, a fixed clock at [`T0`] and fixed entropy.
 pub fn opts(store: &Arc<MemoryStore>) -> SharedOptions {
     SharedOptions {
-        secret_store: Some(store.clone() as Arc<dyn SecretStore>),
+        secret_store: std::sync::Arc::new(sendrook_storage::OneStore(
+            store.clone() as Arc<dyn SecretStore>
+        )),
         auth_clock: Some(Clock::at(T0).auth()),
         auth_entropy: Some(fixed_entropy()),
-        ..SharedOptions::default()
+        ..SharedOptions::new(sendrook_test_support::memory_stores())
     }
 }
 

@@ -20,6 +20,7 @@ use sendrook_model::{
     SessionEvent, SettingsSnapshot, SpecChanged, TabDetached, TemplatesChanged, ThemeCatalog,
     UntrustedScripts, UserSettings, WorkspaceEvent,
 };
+use sendrook_platform::secrets::PlatformSecretStores;
 use sendrook_platform::shell::ShellPath;
 use tauri::{AppHandle, Manager, Runtime};
 use tokio::sync::broadcast;
@@ -517,7 +518,7 @@ fn app_state(
         transform_worker: options.transform_worker,
         data_dir: Some(options.data_dir.clone()),
         command_path_fn: Some(Arc::new(move || shell.get())),
-        ..SharedOptions::default()
+        ..SharedOptions::new(Arc::new(PlatformSecretStores::new()))
     })?;
     let data_dir = shared.data_dir().unwrap_or(options.data_dir);
     let state = AppState {

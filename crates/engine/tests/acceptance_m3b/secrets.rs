@@ -7,11 +7,12 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use proptest::prelude::*;
-use sendrook_engine::{AgeFileStore, FallbackStore, SharedOptions};
+use sendrook_engine::SharedOptions;
 use sendrook_model::{
     Auth, Body, EnvironmentSelection, Extra, Id, Item, Request, RequestEdit, ResponseRef,
     SecretScope, SendContext, SnippetLang, Workspace, WorkspaceEvent,
 };
+use sendrook_platform::secrets::{AgeFileStore, FallbackStore};
 use sendrook_storage::{SecretError, SecretStore, UnavailableStore, secret_key};
 use tokio::sync::broadcast::Receiver;
 
@@ -578,8 +579,10 @@ fn bearer_req(base: &str) -> Request {
 
 fn unavailable_opts() -> SharedOptions {
     SharedOptions {
-        secret_store: Some(Arc::new(UnavailableStore) as Arc<dyn SecretStore>),
-        ..SharedOptions::default()
+        secret_store: std::sync::Arc::new(sendrook_storage::OneStore(
+            Arc::new(UnavailableStore) as Arc<dyn SecretStore>
+        )),
+        ..SharedOptions::new(sendrook_test_support::memory_stores())
     }
 }
 
@@ -676,8 +679,10 @@ async fn ac03_d_fallback_store_locked_then_unlocked() {
 
     let fallback = FallbackStore::new(Arc::new(UnavailableStore), age.clone());
     let engine = engine_opts(SharedOptions {
-        secret_store: Some(Arc::new(fallback) as Arc<dyn SecretStore>),
-        ..SharedOptions::default()
+        secret_store: std::sync::Arc::new(sendrook_storage::OneStore(
+            Arc::new(fallback) as Arc<dyn SecretStore>
+        )),
+        ..SharedOptions::new(sendrook_test_support::memory_stores())
     });
     engine.open_workspace(dir.path()).await.unwrap();
     engine

@@ -634,7 +634,9 @@ async fn ac08_d_a_missing_store_folder_is_a_warning_and_keeps_the_row() {
 
 /// An engine without a settings path.
 fn storeless() -> Engine {
-    Engine::with_shared(EngineShared::new(SharedOptions::default()).unwrap())
+    Engine::with_shared(
+        EngineShared::new(SharedOptions::new(sendrook_test_support::memory_stores())).unwrap(),
+    )
 }
 
 #[tokio::test(flavor = "multi_thread")]

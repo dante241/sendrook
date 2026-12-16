@@ -53,10 +53,12 @@ pub struct Fx {
 pub fn shared(data: &Path) -> Arc<EngineShared> {
     let store = Arc::new(MemoryStore::default());
     let options = SharedOptions {
-        secret_store: Some(store as Arc<dyn SecretStore>),
+        secret_store: std::sync::Arc::new(sendrook_storage::OneStore(
+            store as Arc<dyn SecretStore>,
+        )),
         settings_path: Some(data.join("settings.json")),
         data_dir: Some(data.to_path_buf()),
-        ..SharedOptions::default()
+        ..SharedOptions::new(sendrook_test_support::memory_stores())
     };
     EngineShared::new(options).unwrap()
 }

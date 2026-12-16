@@ -116,7 +116,10 @@ const AUTH: &str = "collections/users/auth";
 #[tokio::test]
 async fn ac_01_a_create_item_writes_request_file_with_returned_id() {
     let dir = tempfile::tempdir().unwrap();
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     let (users, _) = users_auth(&engine, dir.path()).await;
 
     let (id, tree): (Id, WorkspaceTree) = engine
@@ -143,7 +146,10 @@ async fn ac_01_a_create_item_writes_request_file_with_returned_id() {
 #[tokio::test]
 async fn ac_01_b_rename_item_renames_file_and_keeps_id() {
     let dir = tempfile::tempdir().unwrap();
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     let (users, _) = users_auth(&engine, dir.path()).await;
     let id = new_request(&engine, ParentRef::Collection(users), "Login").await;
 
@@ -159,7 +165,10 @@ async fn ac_01_b_rename_item_renames_file_and_keeps_id() {
 #[tokio::test]
 async fn ac_01_c_duplicate_item_gets_new_id_and_same_content() {
     let dir = tempfile::tempdir().unwrap();
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     let (users, _) = users_auth(&engine, dir.path()).await;
     let id = new_request(&engine, ParentRef::Collection(users), "Sign in").await;
     engine
@@ -203,7 +212,10 @@ async fn signed_in_and_copy(engine: &Engine, root: &Path) -> (Id, Id, Id, Id) {
 #[tokio::test]
 async fn ac_01_d_e_move_into_folder_changes_only_item_and_parent_metas() {
     let dir = tempfile::tempdir().unwrap();
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     let (_, auth, id, dup) = signed_in_and_copy(&engine, dir.path()).await;
     let before = files(dir.path());
 
@@ -245,7 +257,10 @@ async fn ac_01_d_e_move_into_folder_changes_only_item_and_parent_metas() {
 #[tokio::test]
 async fn ac_01_f_move_folder_into_its_descendant_is_invalid_and_writes_nothing() {
     let dir = tempfile::tempdir().unwrap();
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     let (_, auth) = users_auth(&engine, dir.path()).await;
     let (inner, _) = engine
         .create_item(ParentRef::Folder(auth), NewItem::Folder, "Inner", None)
@@ -265,7 +280,10 @@ async fn ac_01_f_move_folder_into_its_descendant_is_invalid_and_writes_nothing()
 #[tokio::test]
 async fn ac_01_g_move_request_under_workspace_is_invalid() {
     let dir = tempfile::tempdir().unwrap();
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     let (users, _) = users_auth(&engine, dir.path()).await;
     let id = new_request(&engine, ParentRef::Collection(users), "Login").await;
     let before = files(dir.path());
@@ -282,7 +300,10 @@ async fn ac_01_g_move_request_under_workspace_is_invalid() {
 #[tokio::test]
 async fn ac_01_h_reorder_within_folder_changes_only_folder_meta() {
     let dir = tempfile::tempdir().unwrap();
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     let (_, auth) = users_auth(&engine, dir.path()).await;
     new_request(&engine, ParentRef::Folder(auth), "First").await;
     let second = new_request(&engine, ParentRef::Folder(auth), "Second").await;
@@ -305,7 +326,10 @@ async fn ac_01_h_reorder_within_folder_changes_only_folder_meta() {
 #[tokio::test]
 async fn ac_01_i_move_several_ids_inserts_them_in_order_at_index() {
     let dir = tempfile::tempdir().unwrap();
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     let (users, auth, _, dup) = signed_in_and_copy(&engine, dir.path()).await;
     engine
         .move_items(&[dup], ParentRef::Folder(auth), 0)
@@ -337,7 +361,10 @@ async fn ac_01_i_move_several_ids_inserts_them_in_order_at_index() {
 #[tokio::test]
 async fn ac_02_a_b_delete_then_restore_brings_back_ids_files_and_order() {
     let dir = tempfile::tempdir().unwrap();
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     let (users, auth) = users_auth(&engine, dir.path()).await;
     let a = new_request(&engine, ParentRef::Collection(users), "A").await;
     let keep = new_request(&engine, ParentRef::Collection(users), "Keep").await;
@@ -375,7 +402,10 @@ async fn ac_02_a_b_delete_then_restore_brings_back_ids_files_and_order() {
 #[tokio::test]
 async fn ac_02_d_restore_after_21_later_deletes_is_expired() {
     let dir = tempfile::tempdir().unwrap();
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     let (users, _) = users_auth(&engine, dir.path()).await;
     let mut ids = vec![];
     for n in 0..22 {
@@ -394,7 +424,10 @@ async fn ac_02_d_restore_after_21_later_deletes_is_expired() {
 #[tokio::test]
 async fn ac_02_e_restore_after_opening_another_workspace_is_expired() {
     let (one, two) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     engine
         .create_workspace(two.path(), "two", WorkspaceTemplate::Empty)
         .await
@@ -414,7 +447,10 @@ async fn ac_02_e_restore_after_opening_another_workspace_is_expired() {
 #[tokio::test]
 async fn ac_16_a_demo_template_has_requests_and_empty_has_no_collection() {
     let (demo, empty) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
 
     let snapshot = engine
         .create_workspace(demo.path(), "Demo", WorkspaceTemplate::Demo)
@@ -477,7 +513,10 @@ fn gitignore(dir: &Path) -> Vec<String> {
 #[tokio::test]
 async fn gitignore_on_adds_the_general_entries_off_keeps_only_the_secret_ones() {
     let (on, off) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     let options = |gitignore| sendrook_engine::CreateOptions {
         git: false,
         gitignore,
@@ -531,7 +570,10 @@ async fn git_on_makes_a_repository_with_the_workspace_files_committed() {
         "this test needs the git command line (git --version failed)"
     );
     let dir = tempfile::tempdir().unwrap();
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     let options = sendrook_engine::CreateOptions {
         git: true,
         gitignore: true,
@@ -577,7 +619,10 @@ async fn git_on_makes_a_repository_with_the_workspace_files_committed() {
 async fn git_on_leaves_a_folder_that_already_held_files_without_a_repository() {
     let dir = tempfile::tempdir().unwrap();
     fs::write(dir.path().join("notes.txt"), "the user's own file").unwrap();
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     let options = sendrook_engine::CreateOptions {
         git: true,
         gitignore: true,
@@ -598,7 +643,10 @@ async fn git_on_leaves_a_folder_that_already_held_files_without_a_repository() {
 #[tokio::test]
 async fn ac_16_d_opening_a_non_workspace_directory_is_not_found() {
     let dir = tempfile::tempdir().unwrap();
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
 
     let err = engine.open_workspace(dir.path()).await.unwrap_err();
 
@@ -608,7 +656,10 @@ async fn ac_16_d_opening_a_non_workspace_directory_is_not_found() {
 #[tokio::test]
 async fn ac_16_e_newer_format_opens_read_only_and_refuses_mutations() {
     let dir = tempfile::tempdir().unwrap();
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     let (users, auth) = users_auth(&engine, dir.path()).await;
     let id = new_request(&engine, ParentRef::Collection(users), "Login").await;
     let manifest = dir.path().join("sendrook.yaml");
@@ -682,7 +733,10 @@ async fn ac_16_e_newer_format_opens_read_only_and_refuses_mutations() {
 #[tokio::test]
 async fn ac_25_a_unknown_keys_survive_edit_through_json_and_save() {
     let dir = tempfile::tempdir().unwrap();
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     let (users, _) = users_auth(&engine, dir.path()).await;
     let id = new_request(&engine, ParentRef::Collection(users), "Echo").await;
     let file = engine.item_file(id).unwrap();
@@ -721,7 +775,10 @@ async fn ac_25_a_unknown_keys_survive_edit_through_json_and_save() {
 #[tokio::test]
 async fn ac_25_b_save_request_writes_only_that_request() {
     let dir = tempfile::tempdir().unwrap();
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     let (users, _) = users_auth(&engine, dir.path()).await;
     let a = new_request(&engine, ParentRef::Collection(users), "A").await;
     let b = new_request(&engine, ParentRef::Collection(users), "B").await;
@@ -753,7 +810,10 @@ async fn ac_25_b_save_request_writes_only_that_request() {
 async fn file_size_of_a_body_file_resolves_like_a_send() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path().join("ws");
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     engine
         .create_workspace(&root, "ws", WorkspaceTemplate::Empty)
         .await
@@ -784,7 +844,10 @@ async fn file_size_of_a_body_file_resolves_like_a_send() {
 #[tokio::test]
 async fn an_item_operation_keeps_a_change_made_outside_the_app_not_reloaded_yet() {
     let dir = tempfile::tempdir().unwrap();
-    let engine = Engine::new().unwrap();
+    let engine = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     let (users, _) = users_auth(&engine, dir.path()).await;
     let a = new_request(&engine, ParentRef::Collection(users), "A").await;
     let b = new_request(&engine, ParentRef::Collection(users), "B").await;

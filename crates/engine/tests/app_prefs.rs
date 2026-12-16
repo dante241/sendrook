@@ -80,7 +80,7 @@ fn startup_workspace_is_the_newest_recent_that_exists_unless_welcome_is_on() {
         let shared = EngineShared::new(SharedOptions {
             settings_path: Some(settings.clone()),
             data_dir: Some(data.path().to_path_buf()),
-            ..SharedOptions::default()
+            ..SharedOptions::new(sendrook_test_support::memory_stores())
         })
         .unwrap();
         WorkspaceRegistry::new(shared).startup_workspace()
@@ -199,8 +199,8 @@ async fn unresolved_snippet_keeps_every_template_and_no_secret() {
         .unwrap();
     let engine = Engine::with_shared(
         EngineShared::new(SharedOptions {
-            secret_store: Some(store),
-            ..SharedOptions::default()
+            secret_store: std::sync::Arc::new(sendrook_storage::OneStore(store)),
+            ..SharedOptions::new(sendrook_test_support::memory_stores())
         })
         .unwrap(),
     );
@@ -426,7 +426,7 @@ async fn the_workspace_choice_wins_over_the_user_setting_and_is_stored_locally()
     let shared = EngineShared::new(SharedOptions {
         settings_path: Some(data.path().join("settings.json")),
         data_dir: Some(data.path().to_path_buf()),
-        ..SharedOptions::default()
+        ..SharedOptions::new(sendrook_test_support::memory_stores())
     })
     .unwrap();
     let registry = WorkspaceRegistry::new(shared);
@@ -483,7 +483,7 @@ async fn reload_off_keeps_loaded_requests_still_adds_new_files_and_is_stored_loc
     let shared = EngineShared::new(SharedOptions {
         settings_path: Some(data.path().join("settings.json")),
         data_dir: Some(data.path().to_path_buf()),
-        ..SharedOptions::default()
+        ..SharedOptions::new(sendrook_test_support::memory_stores())
     })
     .unwrap();
     let registry = WorkspaceRegistry::new(shared);
@@ -551,7 +551,7 @@ async fn reload_off_never_writes_back_a_request_the_session_did_not_change() {
     let shared = EngineShared::new(SharedOptions {
         settings_path: Some(data.path().join("settings.json")),
         data_dir: Some(data.path().to_path_buf()),
-        ..SharedOptions::default()
+        ..SharedOptions::new(sendrook_test_support::memory_stores())
     })
     .unwrap();
     let registry = WorkspaceRegistry::new(shared);

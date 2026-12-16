@@ -177,7 +177,10 @@ async fn workspace(e: &Engine, name: &str) -> (tempfile::TempDir, Id) {
 }
 
 async fn fx() -> Fx {
-    let e = Engine::new().unwrap();
+    let e = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     let (dir, req) = workspace(&e, "Console").await;
     Fx {
         e,
@@ -416,7 +419,7 @@ async fn ac18_h_the_console_is_never_written_to_disk_and_a_new_engine_starts_emp
     let data = tempfile::tempdir().unwrap();
     let options = || SharedOptions {
         settings_path: Some(data.path().join("settings.json")),
-        ..SharedOptions::default()
+        ..SharedOptions::new(sendrook_test_support::memory_stores())
     };
     let base = serve();
     let e = Engine::with_shared(EngineShared::new(options()).unwrap());
@@ -475,7 +478,8 @@ async fn ac18_i_entries_start_running_and_finish_exactly_once() {
 #[tokio::test(flavor = "multi_thread")]
 async fn ac18_j_engines_sharing_one_engine_shared_share_one_console() {
     let base = serve();
-    let shared = EngineShared::new(SharedOptions::default()).unwrap();
+    let shared =
+        EngineShared::new(SharedOptions::new(sendrook_test_support::memory_stores())).unwrap();
     let a = Engine::with_shared(shared.clone());
     let b = Engine::with_shared(shared);
     let (_da, ra) = workspace(&a, "Alpha").await;

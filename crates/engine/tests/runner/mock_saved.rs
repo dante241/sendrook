@@ -21,7 +21,6 @@ use std::sync::Arc;
 use sendrook_engine::{Engine, EngineError, EngineShared, SharedOptions};
 use sendrook_model::{Id, MockSource, SavedMock, UserSettings, WorkspaceTemplate};
 use sendrook_spec::fixture::{MOCK_USERS, PETS_V1};
-use sendrook_storage::{MemoryStore, SecretStore};
 use tempfile::TempDir;
 use tokio::net::TcpStream;
 
@@ -89,10 +88,9 @@ async fn fx() -> Fx {
     let file = base.join("settings.json");
     fs::write(&file, format!(r#"{{"{UNKNOWN_KEY}": {{"kept": true}}}}"#)).unwrap();
     let shared = EngineShared::new(SharedOptions {
-        secret_store: Some(Arc::new(MemoryStore::default()) as Arc<dyn SecretStore>),
         settings_path: Some(file.clone()),
         data_dir: Some(base.join("data")),
-        ..SharedOptions::default()
+        ..SharedOptions::new(sendrook_test_support::memory_stores())
     })
     .unwrap();
     let a = open(&shared, &base, "A").await;

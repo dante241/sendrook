@@ -21,7 +21,6 @@ use sendrook_model::{
     PluginAuth, PluginGrants, PluginInfo, RequestEdit, SecretScope, SendContext, Variable,
     WorkspaceTemplate,
 };
-use sendrook_storage::{MemoryStore, SecretStore};
 use sendrook_test_support::plugin_wasm;
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -53,12 +52,11 @@ impl M {
         }
         let options = SharedOptions {
             settings_path: Some(base.join("cfg/settings.json")),
-            secret_store: Some(Arc::new(MemoryStore::default()) as Arc<dyn SecretStore>),
             plugin_limits: PluginLimits {
                 timeout_ms: 200,
                 memory_bytes: 67_108_864,
             },
-            ..SharedOptions::default()
+            ..SharedOptions::new(sendrook_test_support::memory_stores())
         };
         let bin = Arc::new(RecordingBin {
             dir: base.join("trash"),

@@ -2179,7 +2179,10 @@ mod tests {
     async fn prepare_interpolates_dialect_specs_and_keeps_their_secrets() {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().join("ws");
-        let engine = Engine::new().unwrap();
+        let engine = Engine::new(crate::SharedOptions::new(
+            sendrook_test_support::memory_stores(),
+        ))
+        .unwrap();
         (engine.create_workspace(&root, "ws", WorkspaceTemplate::Empty))
             .await
             .unwrap();
@@ -2266,7 +2269,10 @@ mod tests {
     async fn prepare_scope_get_replaces_url_and_auth_false_drops_auth() {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().join("ws");
-        let engine = Engine::new().unwrap();
+        let engine = Engine::new(crate::SharedOptions::new(
+            sendrook_test_support::memory_stores(),
+        ))
+        .unwrap();
         (engine.create_workspace(&root, "ws", WorkspaceTemplate::Empty))
             .await
             .unwrap();

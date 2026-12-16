@@ -198,11 +198,11 @@ fn allowed() -> BTreeMap<&'static str, BTreeSet<&'static str>> {
         ),
         (
             "sendrook-platform",
-            BTreeSet::from(["sendrook-model", "sendrook-process"]),
+            BTreeSet::from(["sendrook-model", "sendrook-storage", "sendrook-process"]),
         ),
         (
             "sendrook-cli",
-            BTreeSet::from(["sendrook-engine", "sendrook-model"]),
+            BTreeSet::from(["sendrook-engine", "sendrook-model", "sendrook-platform"]),
         ),
         (
             "sendrook-app",
@@ -634,7 +634,11 @@ fn ac01b_only_the_engine_uses_store() {
         .collect();
     assert_eq!(
         users,
-        BTreeSet::from(["sendrook-engine", "sendrook-test-support"])
+        BTreeSet::from([
+            "sendrook-engine",
+            "sendrook-platform",
+            "sendrook-test-support"
+        ])
     );
 
     let meta = cargo_metadata(true);

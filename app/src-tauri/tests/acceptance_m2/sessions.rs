@@ -9,7 +9,9 @@ use sendrook_model::{Id, NewItem, ParentRef, RequestEdit};
 use tokio::sync::broadcast::error::TryRecvError;
 
 fn registry() -> WorkspaceRegistry {
-    WorkspaceRegistry::new(EngineShared::new(SharedOptions::default()).unwrap())
+    WorkspaceRegistry::new(
+        EngineShared::new(SharedOptions::new(sendrook_test_support::memory_stores())).unwrap(),
+    )
 }
 
 /// A workspace on disk with one request; returns (dir, request id).
@@ -186,8 +188,14 @@ async fn dropping_every_handle_ends_the_session_and_its_watcher() {
 
 #[test]
 fn standalone_engines_keep_their_own_shared_state() {
-    let a = Engine::new().unwrap();
-    let b = Engine::new().unwrap();
+    let a = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
+    let b = Engine::new(sendrook_engine::SharedOptions::new(
+        sendrook_test_support::memory_stores(),
+    ))
+    .unwrap();
     assert!(!Arc::ptr_eq(a.shared(), b.shared()));
     let reg = registry();
     let rt = tokio::runtime::Runtime::new().unwrap();
