@@ -1,9 +1,9 @@
-//! Cron and interval schedules: validation and the next fire time, through `sendrook_engine::schedule`.
+//! Cron and interval schedules: validation and the next fire time, through `sendrook_monitor`.
 
 use chrono::{FixedOffset, TimeZone, Utc};
 use sendrook_engine::EngineError;
-use sendrook_engine::schedule::{MAX_INTERVAL_MINUTES, next_fire_in, validate};
 use sendrook_model::Schedule;
+use sendrook_monitor::{MAX_INTERVAL_MINUTES, next_fire_in, validate};
 
 /// Unix ms of `day`-01-2026 `h:m` in `tz`.
 fn at<Tz: TimeZone>(tz: &Tz, day: u32, h: u32, m: u32) -> u64 {

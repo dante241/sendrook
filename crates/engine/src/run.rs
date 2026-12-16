@@ -713,6 +713,21 @@ pub(crate) fn environment(
     .transpose()
 }
 
+impl Engine {
+    /// Names from the collection down to the target, joined with ` › `.
+    pub fn target_label(&self, target: &RunTarget) -> Result<String, EngineError> {
+        let slot = self.session_slot_sync()?;
+        let session = slot.as_ref().ok_or(EngineError::NoWorkspace)?;
+        label_in(&session.workspace, target)
+    }
+
+    /// [`Engine::target_label`] once the open session is free.
+    pub async fn session_target_label(&self, target: &RunTarget) -> Result<String, EngineError> {
+        let session = self.session().await?;
+        label_in(&session.workspace, target)
+    }
+}
+
 /// Label of `target` in `ws`: the workspace name, or the names from the collection down.
 pub(crate) fn label_in(ws: &Workspace, target: &RunTarget) -> Result<String, EngineError> {
     fn walk<'a>(items: &'a [Item], id: Id, names: &mut Vec<&'a str>) -> bool {

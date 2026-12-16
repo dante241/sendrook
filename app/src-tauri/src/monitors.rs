@@ -9,9 +9,9 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use sendrook_engine::i18n::Translator;
-use sendrook_engine::schedule::next_fire;
-use sendrook_engine::{CancellationToken, Engine, EngineError, MonitorRun};
+use sendrook_engine::{CancellationToken, Engine, EngineError};
 use sendrook_model::{Id, Monitor, MonitorFailed, MonitorRan};
+use sendrook_monitor::{MonitorEngine, MonitorRun, next_fire};
 use tauri::{AppHandle, Manager, Runtime};
 use tokio::sync::Notify;
 

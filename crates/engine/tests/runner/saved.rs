@@ -19,6 +19,7 @@ use sendrook_engine::{Engine, EngineError, EngineShared, SharedOptions};
 use sendrook_model::{
     Id, LoadSpec, Monitor, RunTarget, SavedLoadTest, Schedule, UserSettings, WorkspaceTemplate,
 };
+use sendrook_monitor::MonitorEngine;
 use tempfile::TempDir;
 
 /// An engine with workspace `name` open, over the shared settings.

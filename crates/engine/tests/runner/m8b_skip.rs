@@ -13,6 +13,7 @@ use sendrook_model::{
     RequestKind, RunOptions, RunRecordReport, RunReport, RunTarget, SavedPublish, Schedule,
     SnippetLang, SoapSpec, SoapVersion,
 };
+use sendrook_monitor::MonitorEngine;
 use sendrook_test_support::mqtt::{self, MqttFixture, MqttOptions};
 use sendrook_test_support::soap::{self, SoapFixture, SoapOptions};
 

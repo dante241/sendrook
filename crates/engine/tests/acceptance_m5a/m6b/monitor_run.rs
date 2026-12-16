@@ -5,6 +5,7 @@ use sendrook_model::{
     Diagnostic, Id, Monitor, RunKind, RunQuery, RunRecordOutcome, RunRecordReport, RunSource,
     RunTarget,
 };
+use sendrook_monitor::MonitorEngine;
 
 use super::support::*;
 

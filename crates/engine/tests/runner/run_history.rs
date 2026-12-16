@@ -14,6 +14,7 @@ use sendrook_model::{
     Diagnostic, Id, LoadReport, RunKind, RunQuery, RunRecordOutcome, RunRecordReport, RunSource,
     WorkspaceTemplate,
 };
+use sendrook_monitor::MonitorEngine;
 
 use crate::support::ops::*;
 use crate::support::reports::spike;

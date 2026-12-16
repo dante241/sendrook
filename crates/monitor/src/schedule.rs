@@ -2,9 +2,8 @@
 
 use croner::Cron;
 use croner::parser::{CronParser, Seconds, Year};
+use sendrook_engine::EngineError;
 use sendrook_model::Schedule;
-
-use crate::EngineError;
 
 /// Longest interval schedule, one day.
 pub const MAX_INTERVAL_MINUTES: u32 = 1440;

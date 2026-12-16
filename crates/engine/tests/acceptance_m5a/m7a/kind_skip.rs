@@ -5,6 +5,7 @@ use sendrook_model::{
     AssertOp, AssertTarget, Assertion, Diagnostic, Extra, LoadConfig, LoadOptions, LoadThresholds,
     Monitor, RunOptions, RunReport, RunTarget, Schedule, Scripts, SendContext,
 };
+use sendrook_monitor::MonitorEngine;
 
 use super::support::*;
 

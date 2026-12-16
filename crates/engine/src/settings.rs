@@ -1,5 +1,11 @@
 //! Settings layers (user → workspace → … → request), the user settings with their
-//! revision, and per-checkout local state.
+//! revision, per-checkout local state, and the scope of entries saved in user settings
+//! (load tests, mocks, monitors).
+//!
+//! Saved entries are scoped like workspace trust to the engine's workspace id and root:
+//! a copy of the workspace at another root neither sees nor changes them. An entry whose
+//! root is gone from disk belongs to any root of its workspace id, and saving it moves it
+//! to the saving root.
 
 use std::fs;
 use std::io;
@@ -8,13 +14,17 @@ use std::sync::atomic::Ordering;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use sendrook_model::{
-    FileChangePolicy, HistoryLimitError, Id, Item, LocalState, RequestSettings, SettingsExplain,
-    SettingsLevel, SettingsSnapshot, SettingsTarget, UserSettings, WindowLocalState, explain,
+    FileChangePolicy, HistoryLimitError, Id, Item, LocalState, Monitor, RequestSettings,
+    SavedLoadTest, SavedMock, SettingsExplain, SettingsLevel, SettingsSnapshot, SettingsTarget,
+    UserSettings, WindowLocalState, explain,
 };
 use sendrook_workspace::WorkspaceError;
 
 use crate::ops::node_fields;
-use crate::{Engine, EngineError, EngineShared, Session};
+use crate::{Engine, EngineError, EngineShared, Session, path_str};
+
+/// Workspace id and root an entry belongs to.
+pub type Scope = (Id, String);
 
 /// The user settings of the process, the revision of their last accepted change and
 /// why the settings file did not load (defaults are in use then).
@@ -409,4 +419,119 @@ fn keep_unknown_fields(state: &mut WindowLocalState, mut stored: WindowLocalStat
 pub(crate) fn save_user_settings(path: &Path, s: &UserSettings) -> Result<(), EngineError> {
     let bytes = serde_json::to_vec_pretty(s).map_err(|e| EngineError::Internal(e.to_string()))?;
     Ok(sendrook_workspace::write_atomic(path, &bytes)?)
+}
+
+impl Engine {
+    /// Id and root of the open workspace.
+    pub async fn workspace_of(&self) -> Result<Scope, EngineError> {
+        let s = self.session().await?;
+        Ok((s.workspace.id, path_str(&s.root)))
+    }
+
+    /// Id and root of the open workspace without waiting on the session; `None` before
+    /// any session.
+    pub fn saved_scope(&self) -> Option<Scope> {
+        let paths = self.paths.read().unwrap_or_else(PoisonError::into_inner);
+        let root = path_str(&paths.as_ref()?.0);
+        Some((self.cookies.workspace_id()?, root))
+    }
+
+    /// Applies `edit` to the latest settings and writes them; on `Err` nothing is written.
+    /// A change made by someone else in between is picked up and `edit` runs again.
+    pub fn edit_settings(
+        &self,
+        mut edit: impl FnMut(&mut UserSettings) -> Result<(), EngineError>,
+    ) -> Result<(), EngineError> {
+        loop {
+            let snapshot = self.user_settings_snapshot();
+            let mut settings = snapshot.settings;
+            edit(&mut settings)?;
+            match self.set_user_settings_checked(settings, snapshot.revision) {
+                Err(EngineError::StaleRevision) => continue,
+                other => return other.map(drop),
+            }
+        }
+    }
+}
+
+/// `saved.name_required` when `name` is blank.
+pub fn require_name(name: &str) -> Result<(), EngineError> {
+    if name.trim().is_empty() {
+        return Err(EngineError::SavedNameRequired);
+    }
+    Ok(())
+}
+
+/// `saved.not_found` for entry `id`.
+pub fn not_found(id: Id) -> EngineError {
+    EngineError::SavedNotFound { id: id.to_string() }
+}
+
+/// An entry kept per workspace id and root.
+pub trait Scoped: Clone {
+    fn id_mut(&mut self) -> &mut Id;
+    /// Id, workspace id and root.
+    fn key(&self) -> (Id, Id, &str);
+}
+
+impl Scoped for SavedLoadTest {
+    fn id_mut(&mut self) -> &mut Id {
+        &mut self.id
+    }
+    fn key(&self) -> (Id, Id, &str) {
+        (self.id, self.workspace_id, &self.root)
+    }
+}
+
+impl Scoped for SavedMock {
+    fn id_mut(&mut self) -> &mut Id {
+        &mut self.id
+    }
+    fn key(&self) -> (Id, Id, &str) {
+        (self.id, self.workspace_id, &self.root)
+    }
+}
+
+impl Scoped for Monitor {
+    fn id_mut(&mut self) -> &mut Id {
+        &mut self.id
+    }
+    fn key(&self) -> (Id, Id, &str) {
+        (self.id, self.workspace_id, &self.root)
+    }
+}
+
+/// Whether `t` has `scope`'s workspace id and either its root or a root that is gone.
+pub fn in_scope(t: &impl Scoped, (ws, root): &Scope) -> bool {
+    let (_, t_ws, t_root) = t.key();
+    t_ws == *ws && (t_root == root || !Path::new(t_root).exists())
+}
+
+/// Whether `t` is entry `id` of `scope`.
+pub fn is(t: &impl Scoped, id: Id, scope: &Scope) -> bool {
+    t.key().0 == id && in_scope(t, scope)
+}
+
+/// Replaces the entry of `item`'s scope with its id in place, else appends it. An id an
+/// entry of another scope holds is given up for a new one, so an id names one entry and
+/// a save never rewrites another workspace's entry. Returns the entry as stored.
+pub fn upsert<T: Scoped>(list: &mut Vec<T>, mut item: T) -> T {
+    let (id, ws, root) = item.key();
+    let scope = (ws, root.to_owned());
+    if let Some(slot) = list.iter_mut().find(|t| is(*t, id, &scope)) {
+        *slot = item.clone();
+        return item;
+    }
+    if list.iter().any(|t| t.key().0 == id) {
+        *item.id_mut() = Id::new();
+    }
+    list.push(item.clone());
+    item
+}
+
+/// Removes entry `id` of `scope`; `saved.not_found` when there is none.
+pub fn remove<T: Scoped>(list: &mut Vec<T>, id: Id, scope: &Scope) -> Result<(), EngineError> {
+    let at = list.iter().position(|t| is(t, id, scope));
+    list.remove(at.ok_or_else(|| not_found(id))?);
+    Ok(())
 }

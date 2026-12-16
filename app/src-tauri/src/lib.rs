@@ -20,6 +20,7 @@ use sendrook_model::{
     SessionEvent, SettingsSnapshot, SpecChanged, TabDetached, TemplatesChanged, ThemeCatalog,
     UntrustedScripts, UserSettings, WorkspaceEvent,
 };
+use sendrook_monitor::MonitorEngine;
 use sendrook_platform::secrets::PlatformSecretStores;
 use sendrook_platform::shell::ShellPath;
 use tauri::{AppHandle, Manager, Runtime};

@@ -1,0 +1,14 @@
+[package]
+name = "sendrook-monitor"
+description = "Sendrook monitors: schedules, saved monitors and recorded monitor runs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+sendrook-engine.workspace = true
+sendrook-model.workspace = true
+chrono.workspace = true
+croner.workspace = true

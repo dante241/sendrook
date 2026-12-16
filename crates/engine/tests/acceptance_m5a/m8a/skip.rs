@@ -6,6 +6,7 @@ use sendrook_model::{
     Diagnostic, Id, LoadConfig, LoadOptions, LoadThresholds, Monitor, RequestEdit, RunOptions,
     RunReport, RunTarget, Schedule, SendContext,
 };
+use sendrook_monitor::MonitorEngine;
 
 use super::support::*;
 

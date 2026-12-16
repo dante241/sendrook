@@ -7,6 +7,7 @@ use sendrook_model::{
     ErrorInfo, Id, LoadTestOpen, LoadTestSection, Monitor, MonitorStatus, RunQuery, RunRecord,
     RunRecordSummary,
 };
+use sendrook_monitor::MonitorEngine;
 use tauri::{AppHandle, Runtime, State, WebviewWindow};
 
 use crate::monitors::{Scheduler, now_ms};

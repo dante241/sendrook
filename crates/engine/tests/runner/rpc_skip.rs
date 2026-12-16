@@ -8,6 +8,7 @@ use sendrook_model::{
     Diagnostic, Id, LoadConfig, LoadOptions, LoadThresholds, Monitor, RunOptions, RunRecordReport,
     RunReport, RunTarget, Schedule,
 };
+use sendrook_monitor::MonitorEngine;
 
 use crate::grpc_services::rpc_fx::*;
 use crate::support::ops::now_ms;

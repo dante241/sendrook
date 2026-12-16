@@ -14,6 +14,7 @@ use sendrook_model::{
     RequestKind, RunOptions, RunRecordReport, RunReport, RunTarget, SavedEmit, Schedule,
     SendContext, SnippetLang, SocketioSpec,
 };
+use sendrook_monitor::MonitorEngine;
 use sendrook_test_support::sio::{self, SioFixture, SioOptions};
 use serde_json::Value;
 

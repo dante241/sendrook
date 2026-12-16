@@ -14,6 +14,7 @@ use sendrook_engine::{Engine, EngineShared};
 use sendrook_model::{
     Id, Item, Monitor, RunKind, RunRecordOutcome, RunRecordReport, RunSource, RunTarget,
 };
+use sendrook_monitor::MonitorEngine;
 use sendrook_script::Limits;
 
 use crate::support::data_scope::{hits_on, query_of, save_workspace, team_options};

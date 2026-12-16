@@ -28,7 +28,6 @@ base64.workspace = true
 boon.workspace = true
 bytes.workspace = true
 chrono.workspace = true
-croner.workspace = true
 csv.workspace = true
 dotenvy.workspace = true
 fastrand.workspace = true
@@ -66,6 +65,7 @@ rcgen.workspace = true
 rustls = { workspace = true, features = ["ring"] }
 sendrook-grpc = { workspace = true, features = ["fixture"] }
 sendrook-mcp = { workspace = true, features = ["fixture"] }
+sendrook-monitor.workspace = true
 sendrook-platform.workspace = true
 sendrook-soap = { workspace = true, features = ["fixture"] }
 sendrook-spec = { workspace = true, features = ["fixture"] }

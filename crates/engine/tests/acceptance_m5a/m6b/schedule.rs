@@ -1,7 +1,7 @@
 //! `schedule::validate` / `next_fire_in` in UTC+7 (AC-03.a–e).
 
-use sendrook_engine::schedule;
 use sendrook_model::Schedule;
+use sendrook_monitor as schedule;
 
 use super::support::*;
 

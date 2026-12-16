@@ -9,6 +9,7 @@ use sendrook_model::{
     Diagnostic, EnvironmentSelection, ExportFormat, Id, LoadConfig, LoadOptions, LoadThresholds,
     Monitor, RunOptions, RunReport, RunTarget, Schedule, SendContext, SnippetLang,
 };
+use sendrook_monitor::MonitorEngine;
 
 use super::support::*;
 

@@ -2,6 +2,7 @@
 //! the IPC events and scheduler reload (AC-05.b, f) are in `sendrook-app` `m6b::`.
 
 use sendrook_model::{Id, Schedule};
+use sendrook_monitor::MonitorEngine;
 
 use super::support::*;
 

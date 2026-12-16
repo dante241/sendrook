@@ -7086,6 +7086,7 @@ dependencies = [
  "sendrook-grpc",
  "sendrook-mcp",
  "sendrook-model",
+ "sendrook-monitor",
  "sendrook-platform",
  "sendrook-soap",
  "sendrook-storage",
@@ -7152,7 +7153,6 @@ dependencies = [
  "boon",
  "bytes",
  "chrono",
- "croner",
  "csv",
  "dotenvy",
  "fastrand",
@@ -7180,6 +7180,7 @@ dependencies = [
  "sendrook-import",
  "sendrook-mcp",
  "sendrook-model",
+ "sendrook-monitor",
  "sendrook-platform",
  "sendrook-plugin",
  "sendrook-process",
@@ -7341,6 +7342,16 @@ dependencies = [
  "specta",
  "thiserror 2.0.21",
  "ulid",
+]
+
+[[package]]
+name = "sendrook-monitor"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "croner",
+ "sendrook-engine",
+ "sendrook-model",
 ]
 
 [[package]]

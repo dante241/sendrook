@@ -210,8 +210,17 @@ fn allowed() -> BTreeMap<&'static str, BTreeSet<&'static str>> {
             BTreeSet::from(["sendrook-engine", "sendrook-model", "sendrook-platform"]),
         ),
         (
+            "sendrook-monitor",
+            BTreeSet::from(["sendrook-engine", "sendrook-model"]),
+        ),
+        (
             "sendrook-app",
-            BTreeSet::from(["sendrook-engine", "sendrook-model", "sendrook-platform"]),
+            BTreeSet::from([
+                "sendrook-engine",
+                "sendrook-model",
+                "sendrook-monitor",
+                "sendrook-platform",
+            ]),
         ),
         (
             "sendrook-test-support",
