@@ -2,6 +2,7 @@
 //! plain threads since a QuickJS runtime is not `Send`.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+pub mod check;
 mod console;
 mod pm;
 mod pool;
@@ -9,6 +10,7 @@ mod runtime;
 
 use sendrook_model::{ConsoleScriptLog, Diagnostic, ErrorInfo, KeyValue, TestResult, Variables};
 
+pub use check::{CHECK_LIMIT, check};
 pub use pool::Pool;
 pub use runtime::run;
 

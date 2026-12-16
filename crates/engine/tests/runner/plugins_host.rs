@@ -28,12 +28,12 @@
 //! | AC-37.b | `ac37_b_token_hides_in_the_plugin_request_entry` |
 
 use std::collections::BTreeMap;
-use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, Once};
 
+use sendrook_engine::fixture::trace;
 use sendrook_engine::{CancellationToken, ExecutionResult, SecretError, SecretStore};
 use sendrook_model::{
     Auth, ConsoleEntry, ConsoleFilter, ConsoleScriptLog, Diagnostic, HistoryEntry, HistoryQuery,
@@ -246,54 +246,6 @@ impl SecretStore for Counting {
     fn in_workspace_only(&self) -> bool {
         self.inner.in_workspace_only()
     }
-}
-
-// ---------------------------------------------------------------- tracing capture
-
-/// Everything every `tracing` span and event of this test binary recorded.
-static TRACED: Mutex<String> = Mutex::new(String::new());
-
-struct Fields<'a>(&'a mut String);
-
-impl tracing::field::Visit for Fields<'_> {
-    fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn std::fmt::Debug) {
-        let _ = write!(self.0, " {}={value:?}", field.name());
-    }
-}
-
-/// A global subscriber writing every field into `TRACED`.
-struct Capture;
-
-impl tracing::Subscriber for Capture {
-    fn enabled(&self, _: &tracing::Metadata<'_>) -> bool {
-        true
-    }
-
-    fn new_span(&self, span: &tracing::span::Attributes<'_>) -> tracing::span::Id {
-        span.record(&mut Fields(&mut TRACED.lock().unwrap()));
-        tracing::span::Id::from_u64(1)
-    }
-
-    fn record(&self, _: &tracing::span::Id, values: &tracing::span::Record<'_>) {
-        values.record(&mut Fields(&mut TRACED.lock().unwrap()));
-    }
-
-    fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
-
-    fn event(&self, event: &tracing::Event<'_>) {
-        event.record(&mut Fields(&mut TRACED.lock().unwrap()));
-    }
-
-    fn enter(&self, _: &tracing::span::Id) {}
-
-    fn exit(&self, _: &tracing::span::Id) {}
-}
-
-/// Installs `Capture` once; returns the length of `TRACED` now.
-fn trace_mark() -> usize {
-    static INSTALL: Once = Once::new();
-    INSTALL.call_once(|| tracing::subscriber::set_global_default(Capture).unwrap());
-    TRACED.lock().unwrap().len()
 }
 
 // ---------------------------------------------------------------- tests
@@ -633,11 +585,11 @@ async fn ac19_c_tracing_holds_no_secret() {
     let w = workspace_w().await;
     w.m.install("auth_const", "auth_const", &[]).await;
     w.m.install("auth_vars", "auth_vars", &[]).await;
-    let mark = trace_mark();
+    let mark = trace::mark();
     w.send(w.get_me).await;
     get_me_uses(&w, "auth-vars", "vars").await;
     w.send(w.get_me).await;
-    let traced = TRACED.lock().unwrap()[mark..].to_owned();
+    let traced = trace::since(mark);
     // AC-19.c: the `tracing` log of the sends holds no `s3cret`, `c-1`, `k-secret-1`.
     for secret in ["s3cret", "c-1", "k-secret-1"] {
         assert!(!traced.contains(secret), "tracing holds {secret}");

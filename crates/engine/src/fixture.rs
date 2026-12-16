@@ -14,11 +14,13 @@
     clippy::result_large_err
 )]
 
+pub mod ai;
 pub mod graphql_ws;
 pub mod mqtt;
 pub mod plugins;
 pub mod sio;
 pub mod soap;
+pub mod trace;
 
 pub use plugins::plugin_wasm;
 

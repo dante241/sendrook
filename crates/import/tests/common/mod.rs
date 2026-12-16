@@ -32,7 +32,10 @@ pub fn renumber(mut imported: Imported) -> Imported {
             SecretScope::Environment { id }
             | SecretScope::Collection { id }
             | SecretScope::Folder { id } => *id = ids.id(*id),
-            SecretScope::Globals | SecretScope::ClientCert { .. } | SecretScope::Proxy { .. } => {}
+            SecretScope::Globals
+            | SecretScope::ClientCert { .. }
+            | SecretScope::Proxy { .. }
+            | SecretScope::Ai { .. } => {}
         }
     }
     imported

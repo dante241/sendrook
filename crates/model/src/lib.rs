@@ -1,6 +1,7 @@
 //! Sendrook data model (pure, no IO).
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+mod ai;
 mod assertions;
 mod auth;
 mod color_theme;
@@ -39,6 +40,10 @@ pub mod bulk;
 pub mod cookie;
 pub mod url;
 
+pub use ai::{
+    AiArtifact, AiArtifactKind, AiAsk, AiAuthScheme, AiConnection, AiEndpoint, AiEvent, AiGateway,
+    AiModels, AiPreview, AiProvider, AiResult, AiSegment, AiSettings,
+};
 pub use assertions::{AssertOp, AssertTarget, Assertion};
 pub use auth::{
     ApiKeyAuth, Auth, AuthPlacement, AwsSigV4Auth, BasicAuth, BearerAuth, DigestAlgorithm,

@@ -1,6 +1,7 @@
 //! Sendrook engine: the single request pipeline used by GUI and CLI.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+pub mod ai;
 mod assertions;
 mod auth;
 mod chain;
@@ -74,6 +75,10 @@ use sendrook_workspace::{FileIndex, Opened};
 use tokio::runtime::{Handle, Runtime};
 use tokio::sync::{MappedMutexGuard, Mutex, MutexGuard, broadcast};
 
+pub use ai::{
+    AI_ARTIFACTS_MAX, AI_ASSERTIONS_MAX, AI_BODY_LIMIT, AI_ERROR_BODY_LIMIT, AI_MAX_TOKENS,
+    AI_MESSAGE_LIMIT, AI_NDJSON_LINE_LIMIT, AI_PREVIEWS_MAX, ANTHROPIC_VERSION, AiLimits,
+};
 pub use data_dir::{DataDirFs, MoveStep};
 pub use error::{ERROR_CODES, EngineError, WARNING_CODES};
 pub use graphql::{OperationType, operation_type};
@@ -153,6 +158,8 @@ pub struct SharedOptions {
     pub git_env: Vec<(String, String)>,
     /// Wall time (less the time spent in host requests) and memory of each plugin call.
     pub plugin_limits: PluginLimits,
+    /// Time and size limits of assistant sends.
+    pub ai_limits: AiLimits,
 }
 
 impl SharedOptions {
@@ -187,6 +194,7 @@ impl Default for SharedOptions {
             git_program: None,
             git_env: vec![],
             plugin_limits: PluginLimits::default(),
+            ai_limits: AiLimits::default(),
         }
     }
 }
@@ -369,6 +377,8 @@ pub struct Engine {
     mocks: Arc<mock::MockState>,
     /// Source control status, its subscribers and the Git operations running.
     git: Arc<git::GitState>,
+    /// Assistant previews waiting to be sent.
+    ai: Arc<ai::AiState>,
 }
 
 /// The open workspace (or a synthetic one wrapping a standalone request file).
@@ -510,6 +520,7 @@ impl Engine {
             template_events: broadcast::channel(16).0,
             template_seen: Arc::default(),
             mocks: Arc::default(),
+            ai: Arc::default(),
         }
     }
 
@@ -540,6 +551,7 @@ impl Engine {
             template_seen: Arc::clone(&self.template_seen),
             mocks: Arc::clone(&self.mocks),
             git: Arc::clone(&self.git),
+            ai: Arc::clone(&self.ai),
         }
     }
 

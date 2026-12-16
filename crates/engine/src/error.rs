@@ -480,6 +480,47 @@ pub enum EngineError {
     PluginTrap { plugin: String, reason: String },
     #[error("Plugin {plugin} sent more than {max} requests in one call.")]
     PluginNetworkLimit { plugin: String, max: u64 },
+    #[error("The assistant is off. Choose a provider in Settings.")]
+    AiDisabled,
+    #[error("No API key is saved for {provider}.")]
+    AiKeyMissing { provider: String },
+    #[error("Enter a model name for {provider} in Settings.")]
+    AiModelMissing { provider: String },
+    #[error("Type a question first.")]
+    AiQuestionEmpty,
+    #[error("Enter a base URL for {provider} in Settings.")]
+    AiEndpointMissing { provider: String },
+    #[error("The header {name} cannot be a custom header; credentials go in the API key field.")]
+    AiHeaderInvalid { name: String },
+    #[error("The idle timeout must be between 1 and 3600 seconds, not {secs}.")]
+    AiTimeoutInvalid { secs: String },
+    #[error("The base URL {url} is not valid.")]
+    AiEndpointInvalid { url: String },
+    #[error("An API key is only sent over HTTPS; {url} uses plain HTTP.")]
+    AiEndpointInsecure { url: String },
+    #[error("The provider rejected the API key.")]
+    AiKeyInvalid,
+    #[error("The provider has no model named {model}.")]
+    AiModelNotFound { model: String },
+    /// `retry_after` = seconds from the provider, `"0"` when it gave none.
+    #[error("The provider is rate limiting requests (retry after {retry_after} s).")]
+    AiRateLimited { retry_after: String },
+    #[error("The provider answered {status}: {message}")]
+    AiProviderError { status: String, message: String },
+    #[error("Could not reach {endpoint} ({cause}).")]
+    AiUnreachable { endpoint: String, cause: String },
+    #[error("The provider did not answer in time ({phase}, {secs} s).")]
+    AiTimeout { phase: String, secs: String },
+    #[error("This preview is out of date. Review it again.")]
+    AiPreviewExpired,
+    #[error("The assistant is already answering in this window.")]
+    AiBusy,
+    /// Raised as a warning `Diagnostic` on an artifact, or as an error by `open_unsaved`.
+    #[error("The suggested {kind} could not be used ({reason}).")]
+    AiInvalidOutput { kind: String, reason: String },
+    /// Raised as a warning `Diagnostic` of a model list.
+    #[error("Could not list models from {provider} ({cause}). You can still type model names.")]
+    AiModelsUnavailable { provider: String, cause: String },
 }
 
 /// The `kind` arg of a refused or skipped GraphQL subscription (not a `RequestKind`).
@@ -508,7 +549,8 @@ fn language_name(language: FilterLanguage) -> &'static str {
     }
 }
 
-/// Every code `EngineError::code` can return (excluding the placeholder).
+/// Every code `EngineError::code` can return (excluding the placeholder and the
+/// codes listed in [`WARNING_CODES`]).
 pub const ERROR_CODES: &[&str] = &[
     "http.invalid_url",
     "http.invalid_request",
@@ -812,6 +854,23 @@ pub const ERROR_CODES: &[&str] = &[
     "plugin.cancelled",
     "plugin.trap",
     "plugin.network_limit",
+    "ai.disabled",
+    "ai.key_missing",
+    "ai.model_missing",
+    "ai.question_empty",
+    "ai.endpoint_missing",
+    "ai.header_invalid",
+    "ai.timeout_invalid",
+    "ai.endpoint_invalid",
+    "ai.endpoint_insecure",
+    "ai.key_invalid",
+    "ai.model_not_found",
+    "ai.rate_limited",
+    "ai.provider_error",
+    "ai.unreachable",
+    "ai.timeout",
+    "ai.preview_expired",
+    "ai.busy",
 ];
 
 /// Every `Diagnostic` code (warnings) produced by the model, workspace, import and engine.
@@ -950,6 +1009,9 @@ pub const WARNING_CODES: &[&str] = &[
     "plugin.function_unknown",
     "plugin.changed",
     "plugin.missing",
+    "ai.invalid_output",
+    "ai.reply_truncated",
+    "ai.models_unavailable",
 ];
 
 impl EngineError {
@@ -1169,6 +1231,25 @@ impl EngineError {
             Self::PluginCancelled { .. } => "plugin.cancelled",
             Self::PluginTrap { .. } => "plugin.trap",
             Self::PluginNetworkLimit { .. } => "plugin.network_limit",
+            Self::AiDisabled => "ai.disabled",
+            Self::AiKeyMissing { .. } => "ai.key_missing",
+            Self::AiModelMissing { .. } => "ai.model_missing",
+            Self::AiQuestionEmpty => "ai.question_empty",
+            Self::AiEndpointMissing { .. } => "ai.endpoint_missing",
+            Self::AiHeaderInvalid { .. } => "ai.header_invalid",
+            Self::AiTimeoutInvalid { .. } => "ai.timeout_invalid",
+            Self::AiEndpointInvalid { .. } => "ai.endpoint_invalid",
+            Self::AiEndpointInsecure { .. } => "ai.endpoint_insecure",
+            Self::AiKeyInvalid => "ai.key_invalid",
+            Self::AiModelNotFound { .. } => "ai.model_not_found",
+            Self::AiRateLimited { .. } => "ai.rate_limited",
+            Self::AiProviderError { .. } => "ai.provider_error",
+            Self::AiUnreachable { .. } => "ai.unreachable",
+            Self::AiTimeout { .. } => "ai.timeout",
+            Self::AiPreviewExpired => "ai.preview_expired",
+            Self::AiBusy => "ai.busy",
+            Self::AiInvalidOutput { .. } => "ai.invalid_output",
+            Self::AiModelsUnavailable { .. } => "ai.models_unavailable",
         }
     }
 
@@ -1252,6 +1333,31 @@ impl EngineError {
             }
             Self::PluginMemory { plugin, max } | Self::PluginNetworkLimit { plugin, max } => {
                 vec![("plugin", plugin.clone()), ("max", max.to_string())]
+            }
+            Self::AiKeyMissing { provider }
+            | Self::AiModelMissing { provider }
+            | Self::AiEndpointMissing { provider } => vec![("provider", provider.clone())],
+            Self::AiHeaderInvalid { name } => vec![("name", name.clone())],
+            Self::AiTimeoutInvalid { secs } => vec![("secs", secs.clone())],
+            Self::AiEndpointInvalid { url } | Self::AiEndpointInsecure { url } => {
+                vec![("url", url.clone())]
+            }
+            Self::AiModelNotFound { model } => vec![("model", model.clone())],
+            Self::AiRateLimited { retry_after } => vec![("retry_after", retry_after.clone())],
+            Self::AiProviderError { status, message } => {
+                vec![("status", status.clone()), ("message", message.clone())]
+            }
+            Self::AiUnreachable { endpoint, cause } => {
+                vec![("endpoint", endpoint.clone()), ("cause", cause.clone())]
+            }
+            Self::AiTimeout { phase, secs } => {
+                vec![("phase", phase.clone()), ("secs", secs.clone())]
+            }
+            Self::AiInvalidOutput { kind, reason } => {
+                vec![("kind", kind.clone()), ("reason", reason.clone())]
+            }
+            Self::AiModelsUnavailable { provider, cause } => {
+                vec![("provider", provider.clone()), ("cause", cause.clone())]
             }
             Self::Runtime(e) => vec![("message", e.to_string())],
             Self::Internal(message) => vec![("message", message.clone())],
@@ -1538,6 +1644,11 @@ impl EngineError {
             | Self::ColorThemeNoVariant
             | Self::ColorThemeNoStore
             | Self::PluginNoStore
+            | Self::AiDisabled
+            | Self::AiQuestionEmpty
+            | Self::AiKeyInvalid
+            | Self::AiPreviewExpired
+            | Self::AiBusy
             | Self::HistoryIo(_) => vec![],
         };
         pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()

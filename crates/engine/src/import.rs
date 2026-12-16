@@ -582,7 +582,9 @@ impl PendingSource {
                     SecretScope::Globals => globals,
                     SecretScope::Environment { id } => env_ids.contains(id),
                     SecretScope::Collection { id } | SecretScope::Folder { id } => ids.contains(id),
-                    SecretScope::ClientCert { .. } | SecretScope::Proxy { .. } => true,
+                    SecretScope::ClientCert { .. }
+                    | SecretScope::Proxy { .. }
+                    | SecretScope::Ai { .. } => true,
                 })
                 .cloned(),
         );

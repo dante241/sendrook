@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use sendrook_model::cookie::parse_set_cookie;
 use sendrook_model::{
     BodyInfo, HttpVersion, Id, ResponseBody, ResponseSource, ResponseView, SearchHit, SearchQuery,
-    SendContext, TextMode, TextPage,
+    SendContext, TestResult, TextMode, TextPage,
 };
 use sendrook_workspace::WorkspaceError;
 
@@ -139,6 +139,9 @@ pub struct ResponseSnapshot {
     /// Values the send of this response hid (secrets, auth values): an example
     /// saved from it masks them.
     pub(crate) secrets: Vec<String>,
+    /// Test results of the send that produced this response (scripts and assertions).
+    #[expect(dead_code, reason = "set by the send and read by the assistant later")]
+    pub(crate) tests: Vec<TestResult>,
     /// Where the files of `body` and `wire` are registered; `None` when `body` is a
     /// file the snapshot only reads (an example's body in the workspace): it is never
     /// deleted.
@@ -262,6 +265,7 @@ impl ResponseSnapshot {
             body,
             wire,
             secrets: Vec::new(),
+            tests: Vec::new(),
             files,
             raw: Mutex::new(None),
             pretty: Mutex::new(None),

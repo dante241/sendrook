@@ -517,3 +517,26 @@ plugin-permission_denied = Plugin { $plugin } không được phép dùng { $per
 plugin-function_unknown = Không plugin nào đang bật cung cấp hàm template { $name }.
 plugin-changed = Plugin { $plugin } đã đổi trên đĩa; hãy xem lại quyền của nó.
 plugin-missing = File của plugin { $plugin } bị thiếu hoặc hỏng.
+ai-disabled = Trợ lý đang tắt. Hãy chọn nhà cung cấp trong Cài đặt.
+ai-key_missing = Chưa lưu API key cho { $provider }.
+ai-model_missing = Hãy nhập tên model cho { $provider } trong Cài đặt.
+ai-question_empty = Hãy nhập câu hỏi trước.
+ai-endpoint_missing = Hãy nhập base URL cho { $provider } trong Cài đặt.
+ai-header_invalid = Header { $name } không dùng được làm header tuỳ chỉnh; thông tin xác thực đặt ở ô API key.
+ai-timeout_invalid = Thời gian chờ phải từ 1 đến 3600 giây, không phải { $secs }.
+ai-endpoint_invalid = Base URL { $url } không hợp lệ.
+ai-endpoint_insecure = API key chỉ được gửi qua HTTPS; { $url } dùng HTTP thường.
+ai-key_invalid = Nhà cung cấp từ chối API key.
+ai-model_not_found = Nhà cung cấp không có model tên { $model }.
+ai-rate_limited = { $retry_after ->
+        [0] Nhà cung cấp đang giới hạn tần suất. Hãy thử lại sau.
+       *[other] Nhà cung cấp đang giới hạn tần suất. Hãy thử lại sau { $retry_after } giây.
+    }
+ai-provider_error = Nhà cung cấp trả về { $status }: { $message }
+ai-unreachable = Không kết nối được tới { $endpoint } ({ $cause }).
+ai-timeout = Nhà cung cấp không trả lời kịp ({ $phase }, { $secs } giây).
+ai-preview_expired = Bản xem trước này đã cũ. Hãy xem lại.
+ai-busy = Trợ lý đang trả lời trong cửa sổ này.
+ai-invalid_output = Không dùng được { $kind } được gợi ý ({ $reason }).
+ai-reply_truncated = Câu trả lời bị cắt ở giới hạn kích thước.
+ai-models_unavailable = Không lấy được danh sách model từ { $provider } ({ $cause }). Bạn vẫn có thể gõ tên model.

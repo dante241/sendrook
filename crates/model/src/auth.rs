@@ -4,7 +4,7 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Extra, HeaderOrigin, Id, PluginAuth};
+use crate::{AiProvider, Extra, HeaderOrigin, Id, PluginAuth};
 
 fn is_false(b: &bool) -> bool {
     !*b
@@ -333,6 +333,7 @@ pub enum SecretScope {
     Folder { id: Id },
     ClientCert { host: String },
     Proxy { host: String },
+    Ai { provider: AiProvider },
 }
 
 /// OAuth2 token state shown to the user; never the token itself.

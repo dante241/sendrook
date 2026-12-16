@@ -12,6 +12,7 @@
 mod m8b_ipc;
 mod support;
 
+mod ai_ipc;
 mod cancel;
 mod dialect_ipc;
 mod export;

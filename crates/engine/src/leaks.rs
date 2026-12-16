@@ -22,7 +22,7 @@ const MIN_CHARS: usize = 8;
 const BODY_CAP: usize = 1 << 20;
 
 /// `(kind, pattern)` of the value shapes reported wherever they appear.
-const PATTERNS: [(&str, &str); 7] = [
+pub(crate) const PATTERNS: [(&str, &str); 7] = [
     ("aws_access_key", r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"),
     (
         "jwt",
@@ -466,7 +466,7 @@ fn rows_mut<'a>(
                 }
             })
             .ok_or(EngineError::NotFound(*id)),
-        SecretScope::ClientCert { .. } | SecretScope::Proxy { .. } => {
+        SecretScope::ClientCert { .. } | SecretScope::Proxy { .. } | SecretScope::Ai { .. } => {
             Err(EngineError::SecretNotSecret {
                 key: name.to_owned(),
             })

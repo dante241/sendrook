@@ -541,3 +541,26 @@ plugin-permission_denied = Plugin { $plugin } was not allowed to use { $permissi
 plugin-function_unknown = No enabled plugin provides the template function { $name }.
 plugin-changed = Plugin { $plugin } changed on disk; review its permissions again.
 plugin-missing = The files of plugin { $plugin } are missing or damaged.
+ai-disabled = The assistant is off. Choose a provider in Settings.
+ai-key_missing = No API key is saved for { $provider }.
+ai-model_missing = Enter a model name for { $provider } in Settings.
+ai-question_empty = Type a question first.
+ai-endpoint_missing = Enter a base URL for { $provider } in Settings.
+ai-header_invalid = The header { $name } cannot be a custom header; credentials go in the API key field.
+ai-timeout_invalid = The idle timeout must be between 1 and 3600 seconds, not { $secs }.
+ai-endpoint_invalid = The base URL { $url } is not valid.
+ai-endpoint_insecure = An API key is only sent over HTTPS; { $url } uses plain HTTP.
+ai-key_invalid = The provider rejected the API key.
+ai-model_not_found = The provider has no model named { $model }.
+ai-rate_limited = { $retry_after ->
+        [0] The provider is rate limiting requests. Try again later.
+       *[other] The provider is rate limiting requests. Try again in { $retry_after } s.
+    }
+ai-provider_error = The provider answered { $status }: { $message }
+ai-unreachable = Could not reach { $endpoint } ({ $cause }).
+ai-timeout = The provider did not answer in time ({ $phase }, { $secs } s).
+ai-preview_expired = This preview is out of date. Review it again.
+ai-busy = The assistant is already answering in this window.
+ai-invalid_output = The suggested { $kind } could not be used ({ $reason }).
+ai-reply_truncated = The reply was cut at the size limit.
+ai-models_unavailable = Could not list models from { $provider } ({ $cause }). You can still type model names.

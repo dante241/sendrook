@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    Extra, HistorySettings, InstalledPlugin, Monitor, NetworkSettings, PendingDataDir,
+    AiSettings, Extra, HistorySettings, InstalledPlugin, Monitor, NetworkSettings, PendingDataDir,
     RequestSettings, SavedLoadTest, SavedMock, TrustedWorkspace, is_false,
 };
 
@@ -67,6 +67,9 @@ pub struct UserSettings {
     /// Installed WASM plugins.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub plugins: Vec<InstalledPlugin>,
+    /// The assistant; off by default.
+    #[serde(default, skip_serializing_if = "AiSettings::is_default")]
+    pub ai: AiSettings,
     #[serde(flatten)]
     pub extra: Extra,
 }
@@ -100,6 +103,7 @@ impl Default for UserSettings {
             monitors: Vec::new(),
             mock_servers: Vec::new(),
             plugins: Vec::new(),
+            ai: AiSettings::default(),
             extra: Extra::new(),
         }
     }

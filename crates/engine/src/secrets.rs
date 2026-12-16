@@ -10,7 +10,7 @@ use std::{fs, io};
 use age::DecryptError;
 use age::secrecy::SecretString;
 use keyring_core::{CredentialStore, Error as KeyringError};
-use sendrook_model::{Id, Item, SecretScope, Variable, Workspace};
+use sendrook_model::{AiProvider, Id, Item, SecretScope, Variable, Workspace};
 use tokio::runtime::Handle;
 
 use crate::{Engine, EngineError, Session, config};
@@ -360,7 +360,8 @@ fn default_store(root: &Path) -> Arc<dyn SecretStore> {
 
 /// Store key of variable `var_key` in `scope` of workspace `workspace_id`:
 /// `sendrook/<ws>/<env|collection|folder id or globals>/<key>`; machine secrets
-/// (client certificate, proxy) are per host: `sendrook/app/<kind>/<host>`.
+/// (client certificate, proxy) are per host: `sendrook/app/<kind>/<host>`; an
+/// assistant API key is per provider: `sendrook/app/ai/<provider>`.
 pub fn secret_key(workspace_id: &Id, scope: &SecretScope, var_key: &str) -> String {
     match scope {
         SecretScope::Globals => format!("sendrook/{workspace_id}/globals/{var_key}"),
@@ -369,6 +370,7 @@ pub fn secret_key(workspace_id: &Id, scope: &SecretScope, var_key: &str) -> Stri
         | SecretScope::Folder { id } => format!("sendrook/{workspace_id}/{id}/{var_key}"),
         SecretScope::ClientCert { host } => format!("sendrook/app/client_cert/{host}"),
         SecretScope::Proxy { host } => format!("sendrook/app/proxy/{host}"),
+        SecretScope::Ai { provider } => format!("sendrook/app/ai/{}", provider.as_str()),
     }
 }
 
@@ -427,7 +429,7 @@ fn checked_key(s: &Session, scope: &SecretScope, key: &str) -> Result<String, En
         SecretScope::Collection { id } | SecretScope::Folder { id } => {
             config::container_vars(ws, *id).ok_or(EngineError::NotFound(*id))?
         }
-        SecretScope::ClientCert { .. } | SecretScope::Proxy { .. } => {
+        SecretScope::ClientCert { .. } | SecretScope::Proxy { .. } | SecretScope::Ai { .. } => {
             return Ok(secret_key(&ws.id, scope, key));
         }
     };
@@ -479,6 +481,21 @@ impl Engine {
             (self.secret_store(&s.root), checked_key(&s, &scope, &key)?)
         };
         Ok(self.blocking(move || store.get(&store_key)).await??)
+    }
+
+    /// Whether a non-empty API key is saved for `provider`; never the key itself.
+    /// Ollama takes no key (`false`); a store that cannot be read counts as no key.
+    pub async fn ai_key_state(&self, provider: AiProvider) -> Result<bool, EngineError> {
+        let (store, key) = {
+            let s = self.session().await?;
+            let key = secret_key(&s.workspace.id, &SecretScope::Ai { provider }, "api_key");
+            (self.secret_store(&s.root), key)
+        };
+        if !provider.needs_key() {
+            return Ok(false);
+        }
+        let value = self.blocking(move || store.get(&key)).await?;
+        Ok(matches!(value, Ok(Some(v)) if !v.is_empty()))
     }
 
     /// Opens the age file store of the workspace with `passphrase`.

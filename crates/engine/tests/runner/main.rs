@@ -23,7 +23,18 @@ mod soap_send;
 #[cfg(feature = "fixture")]
 mod soap_wsdl;
 mod support;
-
+#[cfg(feature = "fixture")]
+mod ai_artifacts;
+#[cfg(feature = "fixture")]
+mod ai_context;
+#[cfg(feature = "fixture")]
+mod ai_keys;
+#[cfg(feature = "fixture")]
+mod ai_models;
+#[cfg(feature = "fixture")]
+mod ai_send;
+#[cfg(feature = "fixture")]
+mod ai_support;
 mod chart_axis;
 mod data_scope;
 #[cfg(feature = "fixture")]
