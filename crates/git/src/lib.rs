@@ -4,6 +4,7 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod cli;
+mod ports;
 mod read;
 mod repo;
 mod status;
@@ -11,6 +12,7 @@ mod status;
 mod testkit;
 
 pub use cli::{Cli, FIXED_ENV, REMOVED_ENV};
+pub use ports::{GitCommand, GitEnv, GitSpawner};
 pub use read::ConflictBlobs;
 pub use repo::Repo;
 

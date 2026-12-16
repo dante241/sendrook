@@ -2,9 +2,56 @@
 //! environment: no global or system config, identity `Ada <ada@example.test>`.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Child, Command, ExitStatus};
+use std::sync::Arc;
 
-use crate::Cli;
+use sendrook_process::{EnvOp, Group, Io, Spec};
+
+use crate::{Cli, GitCommand, GitEnv, GitSpawner};
+
+/// Starts the commands of [`Cli`] with the process crate, as the engine does.
+struct ProcessSpawner;
+
+fn spec(cmd: GitCommand<'_>) -> Spec {
+    let streams = if cmd.piped { Io::Piped } else { Io::Null };
+    let mut spec = Spec::new(cmd.program);
+    spec.args = cmd.args.into_iter().map(ToOwned::to_owned).collect();
+    spec.cwd = cmd.dir.map(Path::to_owned);
+    spec.env = cmd
+        .env
+        .into_iter()
+        .map(|op| match op {
+            GitEnv::Set(k, v) => EnvOp::Set(k.to_owned(), v.to_owned()),
+            GitEnv::Remove(k) => EnvOp::Remove(k.to_owned()),
+        })
+        .collect();
+    spec.stdin = Io::Null;
+    spec.stdout = streams;
+    spec.stderr = streams;
+    if cmd.detach {
+        spec.group = Group::NewSession;
+    }
+    spec
+}
+
+impl GitSpawner for ProcessSpawner {
+    fn spawn(&self, cmd: GitCommand<'_>) -> std::io::Result<Child> {
+        sendrook_process::spawn(&spec(cmd))
+    }
+
+    fn status(&self, cmd: GitCommand<'_>) -> std::io::Result<ExitStatus> {
+        sendrook_process::status(&spec(cmd))
+    }
+
+    fn kill_tree(&self, child: &mut Child) {
+        sendrook_process::kill_tree(child);
+    }
+}
+
+/// The spawner of the tests' [`Cli`]s.
+pub fn spawner() -> Arc<dyn GitSpawner> {
+    Arc::new(ProcessSpawner)
+}
 
 /// The isolated Git environment of the tests.
 pub fn env() -> Vec<(String, String)> {
@@ -77,5 +124,5 @@ pub fn bare_remote(repo: &Path) -> (tempfile::TempDir, PathBuf) {
 
 /// The `git` command line with [`env`].
 pub fn cli() -> Cli {
-    Cli::new("git".into(), None, env())
+    Cli::new("git".into(), None, env(), spawner())
 }

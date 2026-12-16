@@ -17,9 +17,9 @@ use std::process::Output;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError, Weak};
 
-use sendrook_git::{Cli, FIXED_ENV, REMOVED_ENV, Repo};
+use sendrook_git::{Cli, FIXED_ENV, GitCommand, GitEnv, GitSpawner, REMOVED_ENV, Repo};
 use sendrook_model::{Diagnostic, GitStatus, Id};
-use sendrook_process::{EnvOp, Io, Spec};
+use sendrook_process::{EnvOp, Group, Io, Spec};
 use tokio::sync::broadcast;
 
 use crate::{Engine, EngineError, EngineShared, Paths};
@@ -147,7 +147,53 @@ pub(crate) fn program(shared: &EngineShared) -> PathBuf {
 pub(crate) fn cli(shared: &EngineShared) -> Cli {
     let path = shared.command_path();
     let program = program_in(shared, path.as_deref());
-    Cli::new(program, path, shared.options.git_env.clone())
+    Cli::new(
+        program,
+        path,
+        shared.options.git_env.clone(),
+        Arc::new(ProcessGitSpawner),
+    )
+}
+
+/// Starts the `git` command line of [`Cli`] with the process crate.
+struct ProcessGitSpawner;
+
+impl ProcessGitSpawner {
+    fn spec(cmd: GitCommand<'_>) -> Spec {
+        let streams = if cmd.piped { Io::Piped } else { Io::Null };
+        let mut spec = Spec::new(cmd.program);
+        spec.args = cmd.args.into_iter().map(OsStr::to_owned).collect();
+        spec.cwd = cmd.dir.map(Path::to_owned);
+        spec.env = cmd
+            .env
+            .into_iter()
+            .map(|op| match op {
+                GitEnv::Set(k, v) => EnvOp::Set(k.to_owned(), v.to_owned()),
+                GitEnv::Remove(k) => EnvOp::Remove(k.to_owned()),
+            })
+            .collect();
+        spec.stdin = Io::Null;
+        spec.stdout = streams;
+        spec.stderr = streams;
+        if cmd.detach {
+            spec.group = Group::NewSession;
+        }
+        spec
+    }
+}
+
+impl GitSpawner for ProcessGitSpawner {
+    fn spawn(&self, cmd: GitCommand<'_>) -> std::io::Result<std::process::Child> {
+        sendrook_process::spawn(&Self::spec(cmd))
+    }
+
+    fn status(&self, cmd: GitCommand<'_>) -> std::io::Result<std::process::ExitStatus> {
+        sendrook_process::status(&Self::spec(cmd))
+    }
+
+    fn kill_tree(&self, child: &mut std::process::Child) {
+        sendrook_process::kill_tree(child);
+    }
 }
 
 /// [`program`] looked up in `path`.

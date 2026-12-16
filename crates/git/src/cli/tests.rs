@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use sendrook_model::GitSide;
 
-use crate::testkit::{bare_remote, cli, env, git, repo};
+use crate::testkit::{bare_remote, cli, env, git, repo, spawner};
 use crate::{Cli, GitError};
 
 fn no_cancel() -> AtomicBool {
@@ -121,6 +121,7 @@ fn ac07_a_every_command_gets_the_fixed_env_without_ssh_askpass_and_null_stdin() 
         program,
         Some("/opt/sendrook-test/bin:/usr/bin:/bin".to_owned()),
         vec![("SENDROOK_INJECTED".to_owned(), "yes".to_owned())],
+        spawner(),
     );
     let out = cli
         .run(tmp.path(), "fetch", &["fetch"], &no_cancel())
@@ -185,6 +186,7 @@ fn ac07_a_inherited_repository_variables_do_not_reach_git() {
         program,
         None,
         vec![("GIT_NAMESPACE".to_owned(), "injected".to_owned())],
+        spawner(),
     );
     let out = cli
         .run(tmp.path(), "fetch", &["fetch"], &no_cancel())
@@ -252,6 +254,7 @@ fn ac07_a_injected_env_is_set_and_path_defaults_to_the_process_path() {
         program,
         None,
         vec![("SENDROOK_EXTRA".to_owned(), "1".to_owned())],
+        spawner(),
     );
     let out = cli
         .run(tmp.path(), "fetch", &["fetch"], &no_cancel())
@@ -274,7 +277,7 @@ fn ac07_a_run_passes_args_and_runs_in_dir() {
     );
     let work = tmp.path().join("work");
     std::fs::create_dir(&work).unwrap();
-    let out = Cli::new(program, None, vec![])
+    let out = Cli::new(program, None, vec![], spawner())
         .run(&work, "fetch", &["fetch", "--prune", "a b"], &no_cancel())
         .unwrap();
     let got = lines(&out);
@@ -295,7 +298,7 @@ fn ac07_a_run_passes_args_and_runs_in_dir() {
 #[test]
 fn ac07_b_missing_program_is_not_installed() {
     let tmp = tempfile::tempdir().unwrap();
-    let cli = Cli::new(tmp.path().join("no-such-git"), None, env());
+    let cli = Cli::new(tmp.path().join("no-such-git"), None, env(), spawner());
     let err = cli
         .run(tmp.path(), "fetch", &["fetch"], &no_cancel())
         .unwrap_err();
@@ -396,7 +399,7 @@ fn ac07_d_commit_without_identity_is_identity_missing() {
         .into_iter()
         .filter(|(k, _)| !k.starts_with("GIT_AUTHOR_") && !k.starts_with("GIT_COMMITTER_"))
         .collect();
-    let err = Cli::new("git".into(), None, anonymous)
+    let err = Cli::new("git".into(), None, anonymous, spawner())
         .commit(&dir, "m")
         .unwrap_err();
     assert_eq!(err, GitError::IdentityMissing);
@@ -450,7 +453,7 @@ fn ac07_e_message_is_stderr_trimmed_to_at_most_400_chars() {
         "fake-git",
         &format!("echo out-text\necho '  {long}  ' >&2\nexit 1\n"),
     );
-    let err = Cli::new(program, None, vec![])
+    let err = Cli::new(program, None, vec![], spawner())
         .run(tmp.path(), "push", &["push"], &no_cancel())
         .unwrap_err();
     let GitError::CommandFailed { step, message } = err else {
@@ -476,7 +479,7 @@ fn ac07_e_message_falls_back_to_trimmed_stdout_when_stderr_is_empty() {
         "fake-git",
         "printf '\\n  stdout says why  \\n'\nprintf '  \\n' >&2\nexit 3\n",
     );
-    let err = Cli::new(program, None, vec![])
+    let err = Cli::new(program, None, vec![], spawner())
         .run(tmp.path(), "pull", &["pull"], &no_cancel())
         .unwrap_err();
     assert_eq!(
@@ -539,7 +542,7 @@ fn ac07_e_stderr_texts_are_classified_case_by_case() {
                 stderr.replace('"', "\\\"")
             ),
         );
-        let err = Cli::new(program, None, vec![])
+        let err = Cli::new(program, None, vec![], spawner())
             .run(tmp.path(), "fetch", &["fetch"], &no_cancel())
             .unwrap_err();
         assert_eq!(err.code(), code, "{stderr:?} -> {err:?}");
@@ -600,6 +603,7 @@ fn ac07_f_cancel_kills_the_whole_process_group_of_the_command() {
             "PID_FILE".to_owned(),
             pid_file.to_string_lossy().into_owned(),
         )],
+        spawner(),
     );
     let cancel = std::sync::Arc::new(AtomicBool::new(false));
     let watcher = {
@@ -658,7 +662,7 @@ fn ac07_f_cancel_returns_within_1s_even_when_a_grandchild_holds_the_pipes() {
     let cancel = std::sync::Arc::new(AtomicBool::new(false));
     cancel_after(&cancel, Duration::from_millis(300));
     let started = Instant::now();
-    let err = Cli::new(program, None, vec![])
+    let err = Cli::new(program, None, vec![], spawner())
         .run(tmp.path(), "fetch", &["fetch"], &cancel)
         .unwrap_err();
     assert_eq!(err, GitError::Cancelled);

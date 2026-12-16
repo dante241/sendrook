@@ -431,7 +431,12 @@ fn ac07_a_every_command_gets_the_fixed_environment_and_null_stdin() {
         "fake-git",
         "env\nprintf 'STDIN=<%s>\\n' \"$(head -c 16)\"\n",
     );
-    let cli = Cli::new(program, None, vec![("EXTRA_VAR".into(), "1".into())]);
+    let cli = Cli::new(
+        program,
+        None,
+        vec![("EXTRA_VAR".into(), "1".into())],
+        spawner(),
+    );
     let out = cli.run(tmp.path(), "fetch", &["fetch"], &never()).unwrap();
     let lines: Vec<&str> = out.lines().collect();
     for want in [
@@ -454,7 +459,7 @@ fn ac07_a_every_command_gets_the_fixed_environment_and_null_stdin() {
 #[test]
 fn ac07_b_missing_program_is_not_installed() {
     let tmp = tempfile::tempdir().unwrap();
-    let missing = Cli::new(missing_program(), None, git_env());
+    let missing = Cli::new(missing_program(), None, git_env(), spawner());
     assert!(!missing.available());
     let e = missing
         .run(tmp.path(), "status", &["status"], &never())
@@ -499,7 +504,7 @@ fn ac07_d_no_upstream_nothing_to_commit_identity_missing() {
     assert_eq!(e.code(), "git.nothing_to_commit");
 
     write(&dir, "a.req.yaml", "a\n");
-    let anon = Cli::new("git".into(), None, no_identity_env());
+    let anon = Cli::new("git".into(), None, no_identity_env(), spawner());
     anon.stage(&dir, &["a.req.yaml".into()]).unwrap();
     let e = anon.commit(&dir, "who").unwrap_err();
     assert_eq!(e, GitError::IdentityMissing);
@@ -563,6 +568,7 @@ fn ac07_f_cancel_stops_a_hanging_fetch_and_its_process_group() {
             "CHILD_PIDFILE".into(),
             pidfile.to_string_lossy().into_owned(),
         )],
+        spawner(),
     );
     let cancel = std::sync::Arc::new(AtomicBool::new(false));
     let flag = cancel.clone();

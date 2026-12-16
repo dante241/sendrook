@@ -1,8 +1,9 @@
 //! Changes to the repository, made by running the `git` command line.
 
+use std::ffi::OsStr;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::JoinHandle;
 use std::time::Duration;
@@ -10,6 +11,7 @@ use std::time::Duration;
 use sendrook_model::GitSide;
 
 use crate::GitError;
+use crate::ports::{GitCommand, GitEnv, GitSpawner};
 
 /// Environment every `git` process gets: no prompts, no optional locks, English
 /// messages (errors are classified by their text), no askpass helper (an empty
@@ -64,12 +66,24 @@ const NOTHING: &[&str] = &[
 ];
 
 /// The `git` command line: `program` run with `PATH` = `path` (the process `PATH`
-/// when `None`), [`FIXED_ENV`] without the inherited [`REMOVED_ENV`], and then `env`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// when `None`), [`FIXED_ENV`] without the inherited [`REMOVED_ENV`], and then `env`;
+/// started through `spawner`.
+#[derive(Clone)]
 pub struct Cli {
     program: PathBuf,
     path: Option<String>,
     env: Vec<(String, String)>,
+    spawner: Arc<dyn GitSpawner>,
+}
+
+impl std::fmt::Debug for Cli {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Cli")
+            .field("program", &self.program)
+            .field("path", &self.path)
+            .field("env", &self.env)
+            .finish_non_exhaustive()
+    }
 }
 
 /// A finished command.
@@ -80,33 +94,55 @@ struct Output {
 }
 
 impl Cli {
-    pub fn new(program: PathBuf, path: Option<String>, env: Vec<(String, String)>) -> Cli {
-        Cli { program, path, env }
+    pub fn new(
+        program: PathBuf,
+        path: Option<String>,
+        env: Vec<(String, String)>,
+        spawner: Arc<dyn GitSpawner>,
+    ) -> Cli {
+        Cli {
+            program,
+            path,
+            env,
+            spawner,
+        }
     }
 
     /// Whether `git --version` runs and succeeds.
     pub fn available(&self) -> bool {
-        self.command()
-            .arg("--version")
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()
-            .is_ok_and(|s| s.success())
+        let mut cmd = self.command();
+        cmd.args.push("--version".as_ref());
+        self.spawner.status(cmd).is_ok_and(|s| s.success())
     }
 
-    /// `program` with its environment set and stdin closed.
-    fn command(&self) -> Command {
-        let mut cmd = Command::new(&self.program);
-        if let Some(path) = &self.path {
-            cmd.env("PATH", path);
+    /// `program` with its environment set, stdin closed, stdout and stderr null.
+    fn command(&self) -> GitCommand<'_> {
+        let path = self
+            .path
+            .as_deref()
+            .map(|path| GitEnv::Set("PATH".as_ref(), path.as_ref()));
+        let env = path
+            .into_iter()
+            .chain(REMOVED_ENV.iter().map(|var| GitEnv::Remove(var.as_ref())))
+            .chain(
+                FIXED_ENV
+                    .iter()
+                    .map(|(k, v)| GitEnv::Set(k.as_ref(), v.as_ref())),
+            )
+            .chain(
+                self.env
+                    .iter()
+                    .map(|(k, v)| GitEnv::Set(k.as_ref(), v.as_ref())),
+            )
+            .collect();
+        GitCommand {
+            program: &self.program,
+            args: Vec::new(),
+            dir: None,
+            env,
+            piped: false,
+            detach: false,
         }
-        for var in REMOVED_ENV {
-            cmd.env_remove(var);
-        }
-        cmd.envs(FIXED_ENV.iter().copied())
-            .envs(self.env.iter().map(|(k, v)| (k, v)))
-            .stdin(Stdio::null());
-        cmd
     }
 
     /// `git <args>` in `dir`: its stdout. A failure is classified from its output;
@@ -155,12 +191,11 @@ impl Cli {
             return Err(GitError::Cancelled);
         }
         let mut cmd = self.command();
-        cmd.args(args)
-            .current_dir(dir)
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
-        detach(&mut cmd);
-        let mut child = cmd.spawn().map_err(|e| match e.kind() {
+        cmd.args.extend(args.iter().map(OsStr::new));
+        cmd.dir = Some(dir);
+        cmd.piped = true;
+        cmd.detach = true;
+        let mut child = self.spawner.spawn(cmd).map_err(|e| match e.kind() {
             std::io::ErrorKind::NotFound => GitError::NotInstalled,
             _ => GitError::CommandFailed {
                 step: "spawn",
@@ -173,14 +208,14 @@ impl Cli {
             if cancel.load(Ordering::SeqCst) {
                 // The pipe readers are left behind: a process outside the group may
                 // still hold the pipes open.
-                kill(&mut child);
+                self.spawner.kill_tree(&mut child);
                 return Err(GitError::Cancelled);
             }
             match child.try_wait() {
                 Ok(Some(status)) => break status,
                 Ok(None) => std::thread::sleep(POLL),
                 Err(e) => {
-                    kill(&mut child);
+                    self.spawner.kill_tree(&mut child);
                     return Err(GitError::CommandFailed {
                         step: "wait",
                         message: e.to_string(),
@@ -343,48 +378,6 @@ fn collect(reader: Option<JoinHandle<Vec<u8>>>) -> String {
         .and_then(|r| r.join().ok())
         .map(|buf| String::from_utf8_lossy(&buf).into_owned())
         .unwrap_or_default()
-}
-
-/// Runs the command in a session of its own: no controlling terminal, and its whole
-/// process group can be killed.
-#[cfg(unix)]
-fn detach(cmd: &mut Command) {
-    use std::os::unix::process::CommandExt;
-    // SAFETY: `setsid` is async-signal-safe and touches no memory of the parent.
-    unsafe {
-        cmd.pre_exec(|| {
-            if libc::setsid() == -1 {
-                return Err(std::io::Error::last_os_error());
-            }
-            Ok(())
-        });
-    }
-}
-
-/// Runs the command without a console window.
-#[cfg(windows)]
-fn detach(cmd: &mut Command) {
-    use std::os::windows::process::CommandExt;
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    cmd.creation_flags(CREATE_NO_WINDOW);
-}
-
-/// Kills the command's whole process group and reaps it.
-#[cfg(unix)]
-fn kill(child: &mut Child) {
-    if let Ok(pid) = i32::try_from(child.id()) {
-        // SAFETY: the child leads its own process group (`setsid`), so `-pid` names
-        // only the command and its descendants.
-        unsafe { libc::kill(-pid, libc::SIGKILL) };
-    }
-    let _ = child.wait();
-}
-
-/// Kills `git.exe`; its helpers end once their pipes close.
-#[cfg(windows)]
-fn kill(child: &mut Child) {
-    let _ = child.kill();
-    let _ = child.wait();
 }
 
 #[cfg(test)]

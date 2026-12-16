@@ -12,15 +12,17 @@ use std::future::Future;
 use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::{Child, Command, ExitStatus, Output};
+use std::sync::Arc;
 use std::time::Duration;
 
 use sendrook_engine::{Engine, EngineError, EngineShared, SharedOptions};
-use sendrook_git::Cli;
+use sendrook_git::{Cli, GitCommand, GitEnv, GitSpawner};
 use sendrook_model::{
     GitFile, GitMark, GitStatus, GitSyncKind, Id, KeyValue, NewItem, ParentRef, RequestEdit,
     TreeNode, WorkspaceTemplate,
 };
+use sendrook_process::{EnvOp, Group, Io, Spec};
 use tempfile::TempDir;
 use tokio::sync::broadcast::Receiver;
 use tokio::sync::broadcast::error::RecvError;
@@ -174,9 +176,53 @@ pub fn clone_of(r: &Path) -> (TempDir, PathBuf) {
     (tmp, t)
 }
 
+/// Starts the commands of a test [`Cli`] with the process crate, as the engine does.
+struct ProcessSpawner;
+
+fn spec(cmd: GitCommand<'_>) -> Spec {
+    let streams = if cmd.piped { Io::Piped } else { Io::Null };
+    let mut spec = Spec::new(cmd.program);
+    spec.args = cmd.args.into_iter().map(ToOwned::to_owned).collect();
+    spec.cwd = cmd.dir.map(Path::to_owned);
+    spec.env = cmd
+        .env
+        .into_iter()
+        .map(|op| match op {
+            GitEnv::Set(k, v) => EnvOp::Set(k.to_owned(), v.to_owned()),
+            GitEnv::Remove(k) => EnvOp::Remove(k.to_owned()),
+        })
+        .collect();
+    spec.stdin = Io::Null;
+    spec.stdout = streams;
+    spec.stderr = streams;
+    if cmd.detach {
+        spec.group = Group::NewSession;
+    }
+    spec
+}
+
+impl GitSpawner for ProcessSpawner {
+    fn spawn(&self, cmd: GitCommand<'_>) -> std::io::Result<Child> {
+        sendrook_process::spawn(&spec(cmd))
+    }
+
+    fn status(&self, cmd: GitCommand<'_>) -> std::io::Result<ExitStatus> {
+        sendrook_process::status(&spec(cmd))
+    }
+
+    fn kill_tree(&self, child: &mut Child) {
+        sendrook_process::kill_tree(child);
+    }
+}
+
+/// The spawner of the tests' [`Cli`]s.
+pub fn spawner() -> Arc<dyn GitSpawner> {
+    Arc::new(ProcessSpawner)
+}
+
 /// `Cli` running `git` from `PATH` with [`git_env`].
 pub fn cli() -> Cli {
-    Cli::new("git".into(), None, git_env())
+    Cli::new("git".into(), None, git_env(), spawner())
 }
 
 // ---------------------------------------------------------------- engine
