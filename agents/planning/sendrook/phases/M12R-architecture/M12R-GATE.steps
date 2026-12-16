@@ -1,0 +1,136 @@
+M12R acceptance + quality gate, run with:
+  python3 ~/.omp/skills/feature/scripts/gate_run.py agents/planning/sendrook/phases/M12R-architecture/M12R-GATE.steps
+One check per step; every step runs whatever the others did. M12R_BASE = HEAD when the plan was written
+(db3f0b800c60d06b33af80b21316fb5de82dd794; update it in every step below if the branch is rebased before T1).
+Disk preflight (orchestrator, before running this file): target/ is ~72 GB with ~22 GB free; prune old
+build artifacts (cargo sweep / rm target/release) so test-release has room. msrv needs `rustup toolchain install 1.98`;
+it builds into its own target/msrv (a 1.98 build cannot reuse stable artifacts) and deletes it on exit, pass or fail.
+
+=== accept-compile
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-engine --features acceptance --test layering --test acceptance_m5a --no-run
+
+=== accept-layering
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-engine --test layering --no-fail-fast
+
+=== accept-engine-m12r
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m12r::
+
+=== accept-m8b
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m8b::
+
+=== accept-process
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-process --no-fail-fast
+
+=== accept-pure-no-tokio
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-engine --features acceptance --test acceptance_m1 --no-fail-fast layering::
+
+=== i18n-codes
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-engine --test i18n_codes --no-fail-fast
+
+=== ac01-doc-at-root
+test -f ARCHITECTURE.md
+test ! -e agents/planning/sendrook/ARCHITECTURE.md
+
+=== ac01-new-rules
+n=$(rg -c '^\| AR-0[678] \|' ARCHITECTURE.md)
+echo "AR-06/07/08 rows: $n (want 3)"
+test "$n" -eq 3
+
+=== ac01-rules-text
+rg -qF 'Phụ thuộc chỉ đi vào trong. Các crate L3 không phụ thuộc lẫn nhau, cũng không phụ thuộc engine hay storage.' ARCHITECTURE.md
+rg -qF 'app và cli được phụ thuộc engine, các crate L5 chúng dùng, và `platform`. Không còn giới hạn "chỉ engine".' ARCHITECTURE.md
+rg -qF 'Các port `SecretStore`, `HistoryStore`, `DataDirFs` nằm ở `storage`. Keychain theo từng OS và age fallback nằm ở crate `platform`. Engine không còn default secret store; app và cli tự dựng rồi truyền vào.' ARCHITECTURE.md
+rg -qF '## Seam platform' ARCHITECTURE.md
+rg -qF '## Crate → được phép phụ thuộc' ARCHITECTURE.md
+
+=== ac01-no-old-links
+hits=$(rg -n 'agents/planning/sendrook/ARCHITECTURE\.md' README.md CHANGELOG.md agents/DECISIONS.md agents/planning/sendrook/PROJECT.md agents/planning/sendrook/ROADMAP.md agents/planning/sendrook/REQUIREMENTS.md agents/planning/sendrook/STATE.md docs .omp || true)
+hits=$(rg -v 'PROJECT\.md:[0-9]+:\| 20[0-9]{2}-' <<<"$hits" || true)
+echo "${hits:-no live links to the old path}"
+test -z "$hits"
+
+=== ac01-no-interim-sentence
+! rg -n 'while it is not there yet' .omp/rules/architecture-index.md .omp/skills/sendrook-architecture/SKILL.md
+
+=== ac01-index-and-ttsr-scopes
+out=$(omp ttsr list)
+n=$(rg -c '^  rust-(pure-crates|infra-crates|protocol-crates|engine|feature-crates|composition-root|crate-manifest) ' <<<"$out" || true)
+echo "layer rules loaded: ${n:-0} (want 7)"
+test "${n:-0}" -eq 7
+missing=""
+for c in process storage platform test-support monitor report load mock ai proto-mqtt; do
+  test -d "crates/$c" || missing="$missing $c(dir)"
+  rg -qF "\`crates/$c/" .omp/rules/architecture-index.md || missing="$missing $c(index)"
+  case "$c" in proto-*) scope='(crates/proto-*/' ;; *) scope="(crates/$c/" ;; esac
+  rg -qF "$scope" <<<"$out" || missing="$missing $c(scope)"
+done
+if rg -qF 'crates/store/' .omp/rules/architecture-index.md; then missing="$missing store(index)"; fi
+if rg -qF '(crates/store/' <<<"$out"; then missing="$missing store(scope)"; fi
+echo "missing: ${missing:-none}"
+test -z "$missing"
+
+=== msrv
+export CARGO_TARGET_DIR="$PWD/target/msrv"
+unset CARGO_BUILD_BUILD_DIR
+trap 'rm -rf "$PWD/target/msrv"' EXIT
+cargo +1.98 check --workspace --all-targets
+
+=== fmt
+cargo fmt --all --check
+
+=== clippy
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo clippy --workspace --all-targets --all-features -- -D warnings
+
+=== test-workspace
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+rm -rf target/debug/build/sendrook-* target/build-dir/debug/build/sendrook-*
+cargo test --workspace --all-features --no-fail-fast --exclude sendrook-i18n
+
+=== test-i18n
+unset CARGO_BUILD_BUILD_DIR
+export CARGO_TARGET_DIR="$PWD/target"
+touch crates/i18n/build.rs
+cargo test -p sendrook-i18n --no-fail-fast
+
+=== deny
+cargo deny check licenses bans
+
+=== test-release
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test --release --workspace --all-features --no-fail-fast --exclude sendrook-i18n
+
+=== ui-check
+pnpm -C app/ui check
+
+=== ui-test
+pnpm -C app/ui test
+
+=== ui-acceptance
+pnpm -C app/ui test:acceptance
+
+=== ui-build
+pnpm -C app/ui build
+
+=== bindings-unchanged
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+UPDATE_BINDINGS=1 cargo test -p sendrook-app --test bindings
+git diff --exit-code db3f0b800c60d06b33af80b21316fb5de82dd794 -- app/ui/src/lib/bindings.ts
+
+=== no-phase-codes-in-comments
+added=$(git diff -M30% -U0 db3f0b800c60d06b33af80b21316fb5de82dd794 -- crates app/src-tauri/src | rg '^\+[^+].*(//|/\*).*\b(M[0-9]+[A-Z]?|AC-[0-9]+)\b' || true)
+echo "${added:-no phase codes in added comments}"
+test -z "$added"
+
+=== no-new-test-binaries
+test -z "$(git diff --name-only --diff-filter=A db3f0b800c60d06b33af80b21316fb5de82dd794 -- ':(glob)crates/*/tests/*.rs' ':(glob)crates/*/tests/*/main.rs' ':(glob)app/src-tauri/tests/*.rs' ':(glob)app/src-tauri/tests/*/main.rs')"
+
+=== no-test-targets
+! git diff -U0 db3f0b800c60d06b33af80b21316fb5de82dd794 -- ':(glob)**/Cargo.toml' | rg -q '^\+\[\[test\]'

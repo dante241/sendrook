@@ -3,10 +3,10 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: paused
-active_phase: "M12A"
-next_action: discuss-phase
-next_phases: ["M12R","M12B","M12C","M13"]
+status: executing
+active_phase: "M12R"
+next_action: execute-phase
+next_phases: ["M12B","M12C","M13"]
 progress:
   total_phases: 29
   completed_phases: 25
@@ -28,7 +28,7 @@ See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/RO
 
 Phase: M12A-ai-assistant — M0…M11B shipped; M12 tách M12A/M12B/M12C (discuss D-a auto + user D34 provider kiểu Claude Desktop)
 Plan: `phases/M12A-ai-assistant/M12A-01-PLAN.md` (19 task, 35 AC, D1–D44; plan-review 4 lens → 2 vòng sửa, auto-approved); width 3·4·3·2·3·1·1·1
-Status: M12A shipped có điều kiện (34/35 PASS, AC-31.b manual). DỪNG theo yêu cầu user: user review app. Kế: M12R-architecture (Variant full-24, brief M12R-BRIEF.md) khi user cho tiếp
+Status: M12R planned (35 task T0,T1–T33,TZ chuỗi thẳng, D1–D32; plan-review 4 lens + vòng 2, auto-approved) → go (engine plan nạp 2026-12-16). User: chạy tiếp tự động qua đêm
 Last activity: 2026-12-16 — ship M11B (VERIFICATION CONDITIONAL, gate 40/40, 2 vòng converge)
 
 ## Accumulated Context
@@ -81,6 +81,7 @@ Last activity: 2026-12-16 — ship M11B (VERIFICATION CONDITIONAL, gate 40/40, 2
 - NEEDS-CONFIRM M4 AC-07 (07.j) import collection + env Postman thật của team · AC-09 (09.f) chạy snippet Python với server thật · AC-14 (14.g) phần nhìn dialog Import/Snippet light/dark — user, bản release (user chấp nhận đóng có điều kiện 2026-12-09)
 
 ## Log
+- 2026-12-16 M12R plan auto-approved: 3 scout → writer → plan-review 4 lens (NEEDS-FIX) → sửa → vòng 2 (NEEDS-FIX: storage filter, AC-05 SCC → D32) → sửa; phase_gate plan exit 0; engine_plan nạp
 - 2026-12-16 M12A ship: review 3 lens + mutation 122 (16 sống → test mới), converge T16–T19; gate xanh; đóng có điều kiện
 - 2026-12-16 M12A go xong 18/18 (red audit nhiều vòng: spec làm rõ AC-09.c ≥4, size line, mid-stream error shapes; D46–D50 fidelity); TZ xanh `3fc96452`
 - 2026-12-16 user: M12D cloud providers chưa cần → backlog (deferred)

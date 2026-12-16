@@ -106,3 +106,44 @@ M12 is split into M12A-ai-assistant (UC57) and then M12B-mcp-server (UC61), beca
 - Decided by you (2026-12-16): the M12A Assistant answers in a single turn (each question is one model call, and earlier turns are not re-sent). Agent mode (several turns, tools from the MCP server, Allow/Deny before each send) becomes the new phase M12C-assistant-agent after M12B. Cloud providers move to M12D.
 - Decided by you (2026-12-16): M12D cloud providers (Bedrock/Vertex/Foundry/credential helper) are deferred to the backlog.
 - M12A (ship): a test run wrote then deleted the keychain entry `sendrook/app/ai/openai` (service `sendrook`). If you had saved a real OpenAI key in Sendrook before, enter it again in Settings › Assistant.
+
+## M12R-architecture — NEEDS-CONFIRM (auto-decided)
+
+These were decided without you during `/feature plan --auto` (2026-12-16). The run continues with them; details in `phases/M12R-architecture/M12R-CONTEXT.md` › Decisions.
+
+1. **D3: what "engine no longer has these modules" means (brief AC-2).**
+   - Brief rule: AC-2 says engine no longer has the modules `cookies`, `history`, `secrets` (keychain part), `data_dir`, `saved`, `fixture`, `ai`, `mock`, `load`, `monitor`, `schedule`, `report`.
+   - Chosen: engine loses the *implementation* (fixture, keychain/age stores, cookie file I/O, data-dir mover, SQLite history store, ai, mock, load, monitor, schedule, report formatters, saved). These stay in engine under their current names, because send and live sessions call them on every request: the cookie runtime (`jar`, `after_send`, `fresh_jar`), the history recorder (`HistoryState`, `Sending`/`Seen`/`Ended`/`Recorded`, `history/api.rs`), `history_mask`, and the `Engine` secret methods.
+   - How to revert: one extra task renames what stays (for example `cookie_jar.rs`, `recorder.rs`) so the literal module names disappear. No behaviour change.
+2. **D5: global state.**
+   - Brief rule: no mutable `static` anywhere in production code (rule 5).
+   - Chosen: the TLS config cache, the undo id counter and the monotonic id generator become fields of the engine's shared state. One exception is kept: `SPAWN_LOCK` in `sendrook-process`, which stops two child processes from inheriting each other's pipes. That risk is process-wide, so a lock per engine would bring back the leak and make parallel tests flaky. The workspace test hook `FAIL_AFTER` only compiles in tests (feature `fault-injection`). The app's start-time values (`STARTED`, `STARTUP_MS` in `startup.rs`) stay: they are written once at launch and are not a lock, counter or map.
+   - How to revert: remove the single entry from `ALLOWED_STATICS` in `crates/engine/tests/layering/statics.rs` and make the lock a field passed to every spawn (accepting the fd-leak risk), or add entries there to allow more statics.
+3. **D14: who opens the history database and cookie files.**
+   - Brief rule: only app and cli build adapters (rule 4).
+   - Chosen: the SQLite history and the cookie files live in the data folder, which you can move while the app runs, so the engine still opens them (now through `sendrook-storage` functions). The keychain and the age fallback live in `sendrook-platform`; app and cli call platform to build the secret stores and the protocol registry, then pass them in. App builds the AI service.
+   - How to revert: add a `DataStores` port to `SharedOptions` that app and cli fill in.
+4. **D17: how app and cli call monitor, load, mock and AI.**
+   - Brief rule: services get their dependencies as `Arc<dyn Port>`, and an optional feature such as AI is `Option<Arc<dyn Port>>` (rule 4); every new crate follows the crate template.
+   - Chosen: monitor and load methods become extension traits on `Engine` with the same names; mock becomes a `Mocks` service; AI becomes an `AiService` that the app holds as the concrete type `Option<Arc<AiService>>`, not behind a trait, because its five methods are async and take the engine. Tauri commands and the TypeScript types do not change. The app path with AI turned off (`None`) has no test, because today the app always has it.
+   - How to revert: one task declares a trait `Assistant` in `app/src-tauri/src/ports.rs` with the five methods (`ai_prepare`, `ai_send`, `ai_models`, `ai_test_connection`, `ai_key_state`) returning boxed futures, implements it for `AiService`, and changes the app state to `Option<Arc<dyn Assistant>>`. No IPC change.
+5. **D4: where the age fallback store lives.**
+   - Brief rule: slice S3 put the age file store in `storage`; your decision 3 says "keychain per OS and age fallback live in crate `platform`".
+   - Chosen: your decision 3 wins. `storage` keeps only the ports plus the in-memory and "unavailable" stores; the keychain store, the age file store and the fallback that combines them move to `platform`. Engine tests that use the age store get `platform` as a test-only dependency.
+   - How to revert: move `AgeFileStore`/`FallbackStore` and the `age` dependency back to `storage` and edit the AR-80 sentence in `ARCHITECTURE.md`.
+6. **D9: error types of the moved feature crates.**
+   - Brief rule: each library crate has its own error enum (AR-70).
+   - Chosen: monitor, report, load, mock and AI keep their error variants inside the engine's error type, so every error code the UI sees stays byte-for-byte the same (AR-62).
+   - How to revert: give each crate its own `error.rs` and a conversion into the engine error that keeps the same codes (one task per crate).
+7. **D18: the shared part of saved monitors/load tests/mocks.**
+   - Brief rule: move each feature's code out of the engine.
+   - Chosen: the shared helpers of `saved.rs` (`Scope`, `saved_scope`, `edit_settings`, `workspace_of`) become public in the engine's `settings.rs`; the monitor, load and mock parts move with their crates and `saved.rs` is deleted. The load and mock report formatters move with load and mock.
+   - How to revert: put the shared helpers behind a small port in the engine instead of making them public.
+8. **D25: the crate template for new crates.**
+   - Brief rule: every new crate follows the template (own `thiserror` error type, a `ports.rs`).
+   - Chosen: exceptions per crate. `process` returns `io::Error` and has no ports; `platform` and `test-support` only wire things together or serve tests; the five feature crates keep errors in the engine (see 6); `proto-mqtt` uses the shared `ProtocolError` from `model`; `storage` keeps its own error types with codes; `git` and the engine get a `ports.rs`.
+   - How to revert: add an `error.rs` with a conversion into the engine error (same codes) to each crate, one task per crate.
+9. **D32: what "no cycles between engine modules" means (brief AC-5).**
+   - Brief rule: AC-5 wants no module cycles in the engine around `history`, `send`, `assertions` and `monitor`.
+   - Chosen: the phase removes the four named back-edges (`assertions → send`, `history → send`, `history ↔ monitor`, with monitor leaving the engine), keeps `session`'s outgoing edges from growing, and pins the size of the largest group of modules that depend on each other in a circle. That size (25 modules after the cuts, down from 26) may only shrink. A simulation of the planned cuts showed that one big group of 25 modules still remains. Breaking it up means redesigning code, not just moving it: `drafts` and `send::find`, `vars` and `assertions`, `examples`/`response`/`auth` using `send::percent_encode`, and `send` feeding the history recorder. That work is listed in the ROADMAP Backlog (task T32).
+   - How to revert: a second-wave task cuts those four edge groups, checks the result with the scanner in `crates/engine/tests/layering/cycles.rs`, then tightens the test back to "no cycle group that contains history, send or assertions".

@@ -1,0 +1,49 @@
+M12R per-slice verify-gate (AC-07, D19), run by the orchestrator after T2, T7, T16, T18, T26 and T30:
+  python3 ~/.omp/skills/feature/scripts/gate_run.py agents/planning/sendrook/phases/M12R-architecture/M12R-SLICE.steps
+One check per step. The ui steps matter when the slice changed bindings.ts; they run every time anyway.
+
+=== fmt
+cargo fmt --all --check
+
+=== clippy
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo clippy --workspace --all-targets --all-features -- -D warnings
+
+=== test-workspace
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test --workspace --all-features --no-fail-fast --exclude sendrook-i18n
+
+=== test-i18n
+unset CARGO_BUILD_BUILD_DIR
+export CARGO_TARGET_DIR="$PWD/target"
+touch crates/i18n/build.rs
+cargo test -p sendrook-i18n --no-fail-fast
+
+=== deny
+cargo deny check licenses bans
+
+=== bindings-unchanged
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+UPDATE_BINDINGS=1 cargo test -p sendrook-app --test bindings
+git diff --exit-code db3f0b800c60d06b33af80b21316fb5de82dd794 -- app/ui/src/lib/bindings.ts
+
+=== ttsr-scopes
+out=$(omp ttsr list)
+n=$(rg -c '^  rust-(pure-crates|infra-crates|protocol-crates|engine|feature-crates|composition-root|crate-manifest) ' <<<"$out" || true)
+echo "layer rules loaded: ${n:-0} (want 7)"
+test "${n:-0}" -eq 7
+missing=""
+for d in crates/*/; do
+  c=$(basename "$d")
+  rg -qF "\`crates/$c/" .omp/rules/architecture-index.md || missing="$missing $c(index)"
+  case "$c" in proto-*) scope='(crates/proto-*/' ;; *) scope="(crates/$c/" ;; esac
+  rg -qF "$scope" <<<"$out" || missing="$missing $c(scope)"
+done
+echo "crates without index row or rule scope: ${missing:-none}"
+test -z "$missing"
+
+=== ui-check
+pnpm -C app/ui check
+
+=== ui-test
+pnpm -C app/ui test
