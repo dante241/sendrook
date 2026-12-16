@@ -1,9 +1,5 @@
 //! The assistant: checks of the provider settings, the store of previews (exactly
 //! what a send transmits) and the reply stream.
-#![expect(
-    unused_variables,
-    reason = "skeleton: the `ai/models.rs` bodies come with their task"
-)]
 
 pub mod output;
 pub mod prompt;
