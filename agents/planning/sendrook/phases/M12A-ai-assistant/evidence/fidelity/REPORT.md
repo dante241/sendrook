@@ -2,7 +2,7 @@
 
 Written by `python3 tools/fidelity/compare.py`; captures by `tools/fidelity/capture.js`.
 Gate per pair: ≥ 98 % of unmasked window pixels within 16/255 on every channel and mean grey SSIM over 16 px blocks ≥ 0.95. Masks list reason and phase; heatmaps in `diff/` hatch masked areas. A pair with regions (D64) is gated on the union of its aligned regions (app box against ref box); its row shows the union. A region under the same thresholds is a WARN, listed with its cause below the table, not a failure.
-Source hash `03626e9ac7f5fceb` (app/ui/src + locales).
+Source hash `c6a2662723cc5859` (app/ui/src + locales).
 
 **20 / 62 pairs pass.**
 
@@ -68,7 +68,7 @@ Source hash `03626e9ac7f5fceb` (app/ui/src + locales).
 | git-dark | GitDark | 98.94 | 0.981 | PASS · 4 WARN | [app](app/git-dark.png) · [diff](diff/git-dark.png) | native window chrome ×9; D65 one selected style (accent tint, accent text, semibold) on the selected conflict row, with the selection ring of the contrast rule (app and mockup box) (D65); D65 one selected style (accent tint, accent text, semibold) on the selected Mine segment of the url field (app and mockup box) (D65); D65 one selected style (accent tint, accent text, semibold) on the selected Mine segment of the headers.Idempotency-Key field (app and mockup box) (D65); D65 one selected style (accent tint, accent text, semibold) on the selected Theirs segment of the settings.timeout field (app and mockup box) (D65) |
 | extensions-light | Extensions | 99.14 | 0.981 | PASS | [app](app/extensions-light.png) · [diff](diff/extensions-light.png) | native window chrome ×9; D65 one selected style (accent tint, accent text, semibold) on the selected Cognito Auth plugin row, with the selection ring of the contrast rule (the mockup fills it with solid accent and white text) (D65) |
 | extensions-dark | ExtensionsDark | 99.15 | 0.983 | PASS | [app](app/extensions-dark.png) · [diff](diff/extensions-dark.png) | native window chrome ×9; D65 one selected style (accent tint, accent text, semibold) on the selected Cognito Auth plugin row, with the selection ring of the contrast rule (the mockup fills it with solid accent and white text) (D65) |
-| assistant-light | Assistant | 99.17 | 0.958 | PASS · 1 WARN | [app](app/assistant-light.png) · [diff](diff/assistant-light.png) | native window chrome ×10; MCP server card (MCP server switch, Connected client, Activity…): lands with M12B (M12B); disabled while the question is empty (AC-24.e) vs enabled in the artboard, D46 (D46); field border 3:1 contrast token (--field-border) vs artboard .20, D49 (D49) |
+| assistant-light | Assistant | 99.17 | 0.959 | PASS · 1 WARN | [app](app/assistant-light.png) · [diff](diff/assistant-light.png) | native window chrome ×10; MCP server card (MCP server switch, Connected client, Activity…): lands with M12B (M12B); disabled while the question is empty (AC-24.e) vs enabled in the artboard, D46 (D46); field border 3:1 contrast token (--field-border) vs artboard .20, D49 (D49) |
 | assistant-dark | AssistantDark | 98.95 | 0.956 | PASS · 1 WARN | [app](app/assistant-dark.png) · [diff](diff/assistant-dark.png) | native window chrome ×10; MCP server card (MCP server switch, Connected client, Activity…): lands with M12B (M12B); disabled while the question is empty (AC-24.e) vs enabled in the artboard, D46 (D46) |
 
 ## WARN regions
@@ -326,9 +326,9 @@ Exempt — Live prices, Sensors, Notifications and CurrencyConverter rows (app 0
 | region | app box | ref box | pixel % | SSIM | result | why a region |
 |---|---|---|---|---|---|---|
 | assistant header | 1037,44,372,40 | 1037,44,372,40 | 99.99 | 0.996 | PASS | panel header (title and provider pop-up); the mockup panel top 44 px is the app --h-pane (44 px), not moved |
-| assistant conversation | 1037,84,372,220 | 1037,84,372,220 | 99.18 | 0.955 | PASS | the user bubble and the reply with its assertions card and actions, not moved |
+| assistant conversation | 1037,84,372,220 | 1037,84,372,220 | 99.18 | 0.956 | PASS | the user bubble and the reply with its assertions card and actions, not moved |
 | assistant preview | 1037,304,372,194 | 1037,304,372,194 | 99.21 | 0.939 | WARN | the What was sent disclosure, not moved; the box down to the app disclosure's bottom (the mockup's ends 22 px higher, over empty panel body) |
-| assistant composer | 1037,730,372,112 | 1037,618,372,112 | 98.82 | 0.991 | PASS | composer (its top hairline, the question field, Include response body and Review and Send) bottom-aligned: the app panel ends with it (the MCP server card is M12B), the mockup puts the card under it |
+| assistant composer | 1037,730,372,112 | 1037,618,372,112 | 98.82 | 0.992 | PASS | composer (its top hairline, the question field, Include response body and Review and Send) bottom-aligned: the app panel ends with it (the MCP server card is M12B), the mockup puts the card under it |
 
 Exempt — window behind the panel (app 0,0,1037,854 + 1409,0,7,854 + 1037,0,372,44 + 1037,847,372,7; ref 0,0,1037,854 + 1409,0,7,854 + 1037,0,372,44 + 1037,847,372,7): the main window under the panel is scored by main-light and main-dark (D62 layout, D67 toolbar); this pair scores the Assistant panel only
 
@@ -341,7 +341,7 @@ Exempt — MCP server card (app 1037,842,372,5; ref 1037,730,372,117): the MCP s
 | region | app box | ref box | pixel % | SSIM | result | why a region |
 |---|---|---|---|---|---|---|
 | assistant header | 1037,44,372,40 | 1037,44,372,40 | 99.99 | 0.996 | PASS | panel header (title and provider pop-up); the mockup panel top 44 px is the app --h-pane (44 px), not moved |
-| assistant conversation | 1037,84,372,220 | 1037,84,372,220 | 98.64 | 0.953 | PASS | the user bubble and the reply with its assertions card and actions, not moved |
+| assistant conversation | 1037,84,372,220 | 1037,84,372,220 | 98.64 | 0.955 | PASS | the user bubble and the reply with its assertions card and actions, not moved |
 | assistant preview | 1037,304,372,194 | 1037,304,372,194 | 99.22 | 0.933 | WARN | the What was sent disclosure, not moved; the box down to the app disclosure's bottom (the mockup's ends 22 px higher, over empty panel body) |
 | assistant composer | 1037,730,372,112 | 1037,618,372,112 | 98.77 | 0.992 | PASS | composer (its top hairline, the question field, Include response body and Review and Send) bottom-aligned: the app panel ends with it (the MCP server card is M12B), the mockup puts the card under it |
 

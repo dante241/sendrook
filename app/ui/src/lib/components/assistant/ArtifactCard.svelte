@@ -91,19 +91,17 @@
     <Card><pre class="code raw" data-selectable>{artifact.raw}</pre></Card>
   {:else if artifact.kind === 'assertions'}
     <Card>
-      <Table>
+      <Table hover={false}>
         <colgroup>
           <col class="third" />
           <col class="third" />
           <col />
-          <col class="verdict" />
         </colgroup>
         <thead class="visually-hidden">
           <tr>
             <th>{t('assistant-col-target')}</th>
             <th>{t('assistant-col-op')}</th>
             <th>{t('assistant-col-expected')}</th>
-            <th></th>
           </tr>
         </thead>
         <tbody>
@@ -112,13 +110,21 @@
             <tr data-testid="assistant-artifact-row" data-passed={result ? String(result.passed) : undefined}>
               <td class={[a.target.kind !== 'status' && a.target.kind !== 'response_time' && 'mono']}>{targetText(a)}</td>
               <td class="mono">{opText(a)}</td>
-              <td class="mono expected">{a.expected}</td>
-              <td class="verdict">
-                {#if result}
-                  <StatusPill tone={result.passed ? 'ok' : 'err'}
-                    >{result.passed ? t('assistant-check-pass') : t('assistant-check-fail')}</StatusPill
-                  >
-                {/if}
+              <td>
+                <span class="expected">
+                  <span class="mono value" data-testid="assistant-artifact-expected" title={a.expected}>{a.expected}</span>
+                  {#if result}
+                    <span class="verdict">
+                      <StatusPill tone={result.passed ? 'ok' : 'err'}
+                        >{result.passed ? t('assistant-check-pass') : t('assistant-check-fail')}</StatusPill
+                      >
+                    </span>
+                  {:else}
+                    <span class="unchecked" data-testid="assistant-artifact-unchecked" title={t('assistant-check-none')}
+                      >{t('assistant-check-none')}</span
+                    >
+                  {/if}
+                </span>
               </td>
             </tr>
           {/each}
@@ -149,19 +155,33 @@
     flex-direction: column;
     gap: var(--s2);
   }
-  /* Target, check and expected keep equal thirds; the pass/fail pill takes the end of the last third. */
+  /* Target, check and expected keep equal thirds. The verdict ends the last third at its own width, so the
+     longest Pass / Fail label of any language ("Không đạt") is never cut: the expected value gives way and
+     ends in an ellipsis. A row the dry run did not evaluate says so in muted text, which also gives way. */
   .third {
     inline-size: calc(100% / 3);
   }
-  col.verdict {
-    inline-size: calc(var(--s1) * 12);
+  .expected {
+    display: flex;
+    align-items: center;
+    gap: var(--s05);
   }
-  td.expected {
-    padding-inline-end: 0;
+  .value {
+    flex: 1 1 0;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
-  td.verdict {
-    padding-inline-start: 0;
-    text-align: end;
+  .verdict {
+    flex: none;
+    display: flex;
+  }
+  .unchecked {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--fg-2);
+    font-size: var(--fs-small);
   }
   .raw {
     margin: 0;

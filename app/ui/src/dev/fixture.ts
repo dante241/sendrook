@@ -90,6 +90,7 @@ export const FIXTURE_SCREENS = [
   'extensions-no-plugins',
   'auth-plugin-missing',
   'assistant',
+  'assistant-checks',
   'assistant-off',
   'settings-assistant',
 ] as const;

@@ -55,6 +55,20 @@ export const exchange = writable<Exchange | null>(null);
 /** Stops listening to the stream in flight. */
 let unlisten: (() => void) | null = null;
 
+/**
+ * The send in flight: `invoked` once `ai_send` was called (before that the engine has no stream to
+ * cancel), `stopped` once Stop was asked, `settled` once `ai_send` returned.
+ */
+let inFlight: { streamId: string; invoked: boolean; stopped: boolean; settled: boolean } | null = null;
+
+/**
+ * How long the listener waits for the stream's last event after `ai_send` returned: the command's reply
+ * and the window's events travel separate paths, so the reply can arrive first.
+ */
+export const LAST_EVENT_GRACE_MS = 2000;
+/** How often Stop asks again while the engine has not yet registered a stream that `ai_send` started. */
+const CANCEL_RETRY_MS = 50;
+
 /** Applies `change` when `streamId` (or, without one, `ask`) is still the exchange on show. */
 function patch(match: (e: Exchange) => boolean, change: Partial<Exchange>): void {
   exchange.update((e) => (e && match(e) ? { ...e, ...change } : e));
@@ -88,35 +102,80 @@ function onEvent(streamId: string, event: AiEvent_Serialize): void {
 
 /**
  * Sends the reviewed preview. The `ai://<stream>` listener is registered before `ai_send` is called, so no
- * event is missed; `ai_send` resolves after the stream's last event, or fails before anything was sent.
+ * event is missed, and it stays until the stream's last event (done, failed or cancelled) arrives, even when
+ * `ai_send` returns first. `ai_send` fails only before anything was sent; with no event heard, the turn ends
+ * failed. Stop asked before `ai_send` was called sends nothing.
  */
 export async function send(): Promise<void> {
   const current = get(exchange);
   if (current?.phase !== 'review' || !current.preview) return;
   const streamId = crypto.randomUUID();
   exchange.set({ ...current, phase: 'streaming', streamId });
+  const flight = { streamId, invoked: false, stopped: false, settled: false };
+  inFlight = flight;
   const mine = (e: Exchange) => e.streamId === streamId && e.phase === 'streaming';
+  let heard = false;
+  let grace: ReturnType<typeof setTimeout> | null = null;
+  let released = false;
+  const release = () => {
+    if (released) return;
+    released = true;
+    if (grace) clearTimeout(grace);
+    stopListening();
+    if (unlisten === release) unlisten = null;
+    if (inFlight === flight) inFlight = null;
+  };
   unlisten?.();
-  const stop = await listenWindow<AiEvent_Serialize>(`ai://${streamId}`, (event) => onEvent(streamId, event));
-  unlisten = stop;
+  const stopListening = await listenWindow<AiEvent_Serialize>(`ai://${streamId}`, (event) => {
+    heard = true;
+    onEvent(streamId, event);
+    if (event.type !== 'delta') release();
+  });
+  unlisten = release;
+  if (flight.stopped || !get(exchange) || !mine(get(exchange)!)) {
+    patch(mine, { phase: 'cancelled' });
+    release();
+    return;
+  }
+  flight.invoked = true;
+  let failure: ErrorInfo | null = null;
   try {
     await ipc.call('ai_send', { previewId: current.preview.preview_id, streamId });
-    // The command ends after the stream's last event; a stream that ended without one keeps its text.
-    patch(mine, { phase: 'cancelled' });
   } catch (e) {
-    patch(mine, { phase: 'failed', error: errorInfo(e) });
-  } finally {
-    stop();
-    if (unlisten === stop) unlisten = null;
+    failure = errorInfo(e);
   }
+  flight.settled = true;
+  const streaming = get(exchange);
+  if (!streaming || !mine(streaming)) return;
+  if (failure && !heard) {
+    patch(mine, { phase: 'failed', error: failure });
+    release();
+    return;
+  }
+  // The last event is still on its way; a stream that never sends one keeps its text.
+  grace = setTimeout(() => {
+    patch(mine, failure ? { phase: 'failed', error: failure } : { phase: 'cancelled' });
+    release();
+  }, LAST_EVENT_GRACE_MS);
 }
 
-/** Stops the stream in flight; the text received so far stays. */
+/**
+ * Stops the stream in flight; the text received so far stays. Asked before `ai_send` was called, the send
+ * does not happen; asked before the engine registered the stream, it asks again until the stream is
+ * registered or `ai_send` has returned.
+ */
 export async function stop(): Promise<void> {
   const current = get(exchange);
   if (current?.phase !== 'streaming' || !current.streamId) return;
+  const flight = inFlight?.streamId === current.streamId ? inFlight : null;
+  if (flight) {
+    flight.stopped = true;
+    if (!flight.invoked) return;
+  }
   try {
-    await ipc.call('ai_cancel', { streamId: current.streamId });
+    while (!(await ipc.call('ai_cancel', { streamId: current.streamId })) && flight && !flight.settled) {
+      await new Promise((resolve) => setTimeout(resolve, CANCEL_RETRY_MS));
+    }
   } catch (e) {
     notify.error(errorInfo(e));
   }
@@ -126,6 +185,7 @@ export async function stop(): Promise<void> {
 export function resetAssistant(): void {
   unlisten?.();
   unlisten = null;
+  inFlight = null;
   assistantOpen.set(false);
   explainTarget.set(null);
   exchange.set(null);

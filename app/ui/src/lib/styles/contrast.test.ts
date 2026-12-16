@@ -573,6 +573,24 @@ describe('runner results', () => {
   });
 });
 
+describe('assistant panel', () => {
+  // On the panel surface (--bg-sidebar): the preview box (--fill-1) with its text, captions, detail labels
+  // and the Show request JSON link; code blocks (--fill-2); the reply warning and error lines; the
+  // assertions card (--card) with its plain and striped (--bg-toolbar) rows carrying the target, the
+  // Pass / Fail verdicts and the muted "Not evaluated". The card's rows are read-only and do not tint under
+  // the pointer: the hover tint would take --ok (light) and --err (dark) under 4.5:1.
+  const panelPairs = (): Pair[] => [
+    ...pairs(['--fg', '--fg-2', '--link'], ['--fill-1 over --bg-sidebar']),
+    ['--fg', '--fill-2 over --bg-sidebar'],
+    ...pairs(['--warn', '--err'], ['--bg-sidebar']),
+    ...pairs(['--fg', '--fg-2', '--ok', '--err'], ['--card over --bg-sidebar', '--bg-toolbar']),
+  ];
+
+  it.each(byState(ALL_STATES))('panel text reaches 4.5:1 on its boxes, code blocks and the assertions card in %s', (_, s) => {
+    expect(failures(panelPairs(), s, 4.5)).toEqual([]);
+  });
+});
+
 describe('built-in Nord theme', () => {
   // The engine's built-in theme file; its dark colours are applied over the dark token block.
   const nordSheet = () => {

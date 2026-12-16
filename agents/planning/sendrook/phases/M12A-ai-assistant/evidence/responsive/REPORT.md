@@ -3,7 +3,7 @@
 `node tools/fidelity/responsive.js`, headless Chrome at device scale factor 1, 2026-12-16.
 Checks (rules in `tools/fidelity/responsive.js`, `pageChecks`): text cut without an ellipsis (`clip`),
 overlapping controls (`overlap`), unintended horizontal scroll (`hscroll`).
-Source hash (`compare.py --hash`, app/ui/src + locales): src_hash `03626e9ac7f5fceb0ae066d3fc3734292d5096329dd2dff6070b36f51dbbda10`
+Source hash (`compare.py --hash`, app/ui/src + locales): src_hash `c6a2662723cc5859118e23e0f5f56f3d1d03b870106472b86f240150e8e50c6b`
 
 **PASS**
 
@@ -234,6 +234,12 @@ Source hash (`compare.py --hash`, app/ui/src + locales): src_hash `03626e9ac7f5f
 | assistant-vi | 1024×700 | 0 | [assistant-vi-1024x700.png](assistant-vi-1024x700.png) |
 | assistant-vi | 1285×810 | 0 | [assistant-vi-1285x810.png](assistant-vi-1285x810.png) |
 | assistant-vi | 1600×1000 | 0 | [assistant-vi-1600x1000.png](assistant-vi-1600x1000.png) |
+| assistant-checks | 1024×700 | 0 | [assistant-checks-1024x700.png](assistant-checks-1024x700.png) |
+| assistant-checks | 1285×810 | 0 | [assistant-checks-1285x810.png](assistant-checks-1285x810.png) |
+| assistant-checks | 1600×1000 | 0 | [assistant-checks-1600x1000.png](assistant-checks-1600x1000.png) |
+| assistant-checks-vi | 1024×700 | 0 | [assistant-checks-vi-1024x700.png](assistant-checks-vi-1024x700.png) |
+| assistant-checks-vi | 1285×810 | 0 | [assistant-checks-vi-1285x810.png](assistant-checks-vi-1285x810.png) |
+| assistant-checks-vi | 1600×1000 | 0 | [assistant-checks-vi-1600x1000.png](assistant-checks-vi-1600x1000.png) |
 | assistant-off | 1024×700 | 0 | [assistant-off-1024x700.png](assistant-off-1024x700.png) |
 | assistant-off | 1285×810 | 0 | [assistant-off-1285x810.png](assistant-off-1285x810.png) |
 | assistant-off | 1600×1000 | 0 | [assistant-off-1600x1000.png](assistant-off-1600x1000.png) |

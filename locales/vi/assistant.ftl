@@ -34,6 +34,7 @@ assistant-setup = Thiết lập trong Cài đặt…
 assistant-explain-question = Giải thích lỗi này
 assistant-check-pass = Đạt
 assistant-check-fail = Không đạt
+assistant-check-none = Chưa đánh giá
 assistant-col-target = Đối tượng
 assistant-col-op = Phép kiểm
 assistant-col-expected = Giá trị mong đợi

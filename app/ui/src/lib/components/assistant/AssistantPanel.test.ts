@@ -1,12 +1,14 @@
 // The Assistant panel on its own over the IPC double: Send registers the `ai://<stream>` listener before it
-// calls `ai_send`, the reply and its segments are text (markup in them never becomes elements), and
-// unmounting the panel mid-stream cancels the stream while the store keeps the text received so far.
+// calls `ai_send`, the reply and its segments are text (markup in them never becomes elements), the
+// result's warnings show translated, and unmounting the panel cancels the stream (before it was sent: nothing
+// is sent) while the store keeps the text received so far.
 
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { get } from 'svelte/store';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { userSettings } from '../../../../tests/acceptance/harness';
 import { calls, emitEvent, listenerTargets, mockCommands } from '../../../test/ipc-mock';
+import { setLang } from '../../i18n';
 import { exchange, resetAssistant } from '../../stores/assistant';
 import { settings } from '../../stores/settings';
 import AssistantPanel from './AssistantPanel.svelte';
@@ -93,6 +95,31 @@ describe('AssistantPanel', () => {
     expect(reply.querySelector('img, script')).toBeNull();
     expect((window as unknown as Json).__pwned).toBeUndefined();
     await waitFor(() => expect(one('assistant-review')).not.toBeNull());
+  });
+
+  it('shows the reply_truncated warning of the result, translated', async () => {
+    setLang('en');
+    const stream = await mount();
+    const warnings = [{ code: 'ai.reply_truncated', message: 'reply truncated' }];
+    await emitEvent(`ai://${stream}`, { type: 'done', result: { text: 'Hel', segments: [{ type: 'text', text: 'Hel' }], warnings } });
+    const warning = await waitFor(() => one('assistant-warning')!);
+    expect(warning.dataset.code).toBe('ai.reply_truncated');
+    expect(warning.textContent).toBe('The reply was cut at the size limit.');
+    setLang('vi');
+    await waitFor(() => expect(one('assistant-warning')!.textContent).toBe('Câu trả lời bị cắt ở giới hạn kích thước.'));
+    setLang('en');
+  });
+
+  it('unmounting right after Send, before the stream is listened to, sends nothing', async () => {
+    render(AssistantPanel, { props: { subject: () => null } });
+    const field = await waitFor(() => one('assistant-question') as HTMLTextAreaElement);
+    await fireEvent.input(field, { target: { value: 'Why?' } });
+    await fireEvent.click(one('assistant-review')!);
+    const sendButton = await waitFor(() => one('assistant-send')!);
+    sendButton.click();
+    cleanup();
+    await waitFor(() => expect(get(exchange)?.phase).toBe('cancelled'));
+    expect(calls('ai_send')).toEqual([]);
   });
 
   it('unmounting mid-stream cancels it and keeps the text received so far', async () => {

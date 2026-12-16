@@ -104,6 +104,8 @@ export const SCREENS = [
   { id: 'auth-plugin-missing-vi', screen: 'auth-plugin-missing', theme: 'light', lang: 'vi' },
   { id: 'assistant', screen: 'assistant', theme: 'light', lang: 'en' },
   { id: 'assistant-vi', screen: 'assistant', theme: 'light', lang: 'vi' },
+  { id: 'assistant-checks', screen: 'assistant-checks', theme: 'light', lang: 'en' },
+  { id: 'assistant-checks-vi', screen: 'assistant-checks', theme: 'light', lang: 'vi' },
   { id: 'assistant-off', screen: 'assistant-off', theme: 'light', lang: 'en' },
   { id: 'assistant-off-vi', screen: 'assistant-off', theme: 'light', lang: 'vi' },
   { id: 'settings-assistant', screen: 'settings-assistant', theme: 'light', lang: 'en' },

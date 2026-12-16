@@ -37,6 +37,7 @@ assistant-setup = Set Up in Settings…
 assistant-explain-question = Explain this error
 assistant-check-pass = Pass
 assistant-check-fail = Fail
+assistant-check-none = Not evaluated
 assistant-col-target = Target
 assistant-col-op = Check
 assistant-col-expected = Expected

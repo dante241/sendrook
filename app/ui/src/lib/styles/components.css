@@ -1008,6 +1008,13 @@ textarea.input {
 .tbl tbody tr:hover td {
   background: var(--fill-1);
 }
+/* Read-only rows (`hover={false}`) keep their stripe under the pointer. */
+.tbl.still tbody tr:hover td {
+  background: none;
+}
+.tbl.still tbody tr:nth-child(even):hover td {
+  background: var(--bg-toolbar);
+}
 /* Rows split over several tbody groups: the caller marks every other shown row `.alt`. */
 .tbl.marked tr:nth-child(even) td {
   background: none;

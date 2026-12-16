@@ -119,6 +119,7 @@ const TABLE: [string, string][] = [
   ['extensions-no-plugins', 'ext-gallery'],
   ['auth-plugin-missing', 'auth-plugin-banner'],
   ['assistant', 'assistant-artifact'],
+  ['assistant-checks', 'assistant-artifact'],
   ['assistant-off', 'assistant-off'],
   ['settings-assistant', 'settings-assistant'],
 ];
@@ -1181,7 +1182,7 @@ describe('Assistant screens', () => {
     expect(text(one('assistant-provider'))).toContain('Claude · your key');
     expect(text(one('assistant-bubble-user'))).toBe('Write assertions for this response');
     expect(text(one('assistant-bubble-reply'))).toContain('Here are three checks based on the body you received:');
-    expect(all('assistant-artifact-row').map((r) => [text(r.children[0]), text(r.children[1]), text(r.children[2]), r.dataset.passed])).toEqual([
+    expect(all('assistant-artifact-row').map((r) => [text(r.children[0]), text(r.children[1]), text(r.children[2].querySelector('[data-testid="assistant-artifact-expected"]')), r.dataset.passed])).toEqual([
       [t('assertions-target-status'), t('assertions-op-eq'), '200', 'true'],
       ['$.json.email', t('assertions-op-matches'), '.+@.+', 'true'],
       ['$.json.roles', t('assertions-op-contains'), '"admin"', 'true'],

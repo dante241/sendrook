@@ -1730,17 +1730,37 @@ export function assistantResult(): AiResult_Serialize {
 }
 
 /**
- * The assistant's commands with a saved key: `ai_prepare` answers the artboard's preview and `ai_send`
- * plays its reply on `ai://<stream>` (the opening line, then the finished result) before it returns.
+ * The artboard's reply with every verdict the card draws: the status check passes, the email check fails and
+ * a response time check the dry run does not evaluate; the reply was cut at the size limit.
  */
-export function assistantHandlers(): FixtureHandlers {
+export function assistantChecksResult(): AiResult_Serialize {
+  const result = assistantResult();
+  const [intro, artifact] = result.segments as [AiResult_Serialize['segments'][number], AiArtifact_Serialize & { type: 'artifact' }];
+  const fail = { ...artifact.results[1]!, passed: false, error: 'expected $.json.email to match .+@.+' };
+  const checks: AiArtifact_Serialize = {
+    ...artifact,
+    assertions: [artifact.assertions[0]!, artifact.assertions[1]!, { target: { kind: 'response_time' }, op: 'lt', expected: '500' }],
+    results: [artifact.results[0]!, fail, null],
+  };
+  return {
+    ...result,
+    segments: [intro, { ...checks, type: 'artifact' }],
+    warnings: [{ code: 'ai.reply_truncated', message: 'reply truncated at the size limit' }],
+  };
+}
+
+/**
+ * The assistant's commands with a saved key: `ai_prepare` answers the artboard's preview and `ai_send`
+ * plays its reply on `ai://<stream>` (the opening line, then the finished `result`) before it returns.
+ */
+export function assistantHandlers(result: AiResult_Serialize = assistantResult()): FixtureHandlers {
   return {
     ai_key_state: () => true,
     ai_prepare: () => assistantPreview(),
     ai_send: async (a: { streamId: string }) => {
       const events: AiEvent_Serialize[] = [
         { type: 'delta', text: ASSISTANT_INTRO },
-        { type: 'done', result: assistantResult() },
+        { type: 'done', result },
       ];
       for (const event of events) await emit(`ai://${a.streamId}`, event);
       return null;

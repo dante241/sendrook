@@ -207,6 +207,9 @@
         {/if}
       </div>
     {/if}
+    {#each ex.result?.warnings ?? [] as warning, i (i)}
+      <p class="warning" role="status" data-testid="assistant-warning" data-code={warning.code}>{tCode(warning.code, warning.args)}</p>
+    {/each}
     {#if ex.error}
       <p class="error" role="alert" data-testid="assistant-error" data-code={ex.error.code}>
         {tCode(ex.error.code, { message: ex.error.message, ...ex.error.detail })}
@@ -334,6 +337,10 @@
   .error {
     margin: 0;
     color: var(--err);
+  }
+  .warning {
+    margin: 0;
+    color: var(--warn);
   }
   .details {
     display: grid;

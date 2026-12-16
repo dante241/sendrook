@@ -190,7 +190,7 @@ preview box is 22 px taller for its closed Request details disclosure, which hol
 panel's backdrop vibrancy over the D62 Send button (`native`, D47, manual AC-29.d), the MCP server card (M12B),
 the Review and Send button, disabled under the empty question (D46, AC-24.e) and, light only, the four 1 px
 strips of the question field's border (`--field-border` 3:1 vs the artboard's .20, D49). The responsive-only
-screens `assistant-off` and `settings-assistant` (+ `-vi`) have no pair.
+screens `assistant-off`, `assistant-checks` (the reply with a passing, a failing and a not evaluated check under the cut-reply warning) and `settings-assistant` (+ `-vi`) have no pair.
 
 Sanity, original export vs ref over the whole artboard (text rendering differs, layout does not):
 
