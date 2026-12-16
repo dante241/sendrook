@@ -2,6 +2,7 @@
   import { onMount, tick, untrack } from 'svelte';
   import { get } from 'svelte/store';
   import { getCurrentWindow } from '@tauri-apps/api/window';
+  import AssistantPanel from './lib/components/assistant/AssistantPanel.svelte';
   import ConfirmDialog from './lib/components/common/ConfirmDialog.svelte';
   import Empty from './lib/ui/Empty.svelte';
   import ConsolePanel from './lib/components/console/ConsolePanel.svelte';
@@ -50,6 +51,7 @@
   import { startMonitorAlerts } from './lib/monitor-alerts';
   import { flattenRequests } from './lib/palette-search';
   import { bindingLabel, bindShortcuts, effectiveBindings, isMac, type Overrides } from './lib/shortcuts';
+  import { assistantOpen, resetAssistant, toggleAssistant } from './lib/stores/assistant';
   import { console as consolePanel } from './lib/stores/console';
   import { draftKinds } from './lib/stores/draft-kinds';
   import { env } from './lib/stores/env';
@@ -93,6 +95,8 @@
   let platform = $state<Platform | undefined>();
 
   let cheatsheet = $state(false);
+  // A window starts with the Assistant closed and nothing asked.
+  resetAssistant();
   /** The first-run panel was answered in this window (it stays closed even if saving the flag fails). */
   let onboarded = $state(false);
   let paletteOpen = $state(false);
@@ -264,6 +268,14 @@
     const pane: Pane = s.focusedPane === 'secondary' && s.secondary && s.secondary !== s.active ? 'secondary' : 'primary';
     const tab = s.items.find((t) => t.id === (pane === 'secondary' ? s.secondary : s.active));
     return tab ? { tab: tab.id, requestId: tab.requestId, pane } : null;
+  }
+
+  /** What the Assistant asks about: the focused request and the response on show in its pane. */
+  function assistantSubject(): { requestId: string; snapshotId: string | null } | null {
+    const f = focused();
+    if (!f) return null;
+    const shown = get(responses)[examples[f.tab] ?? f.tab];
+    return { requestId: f.requestId, snapshotId: shown?.state === 'completed' ? (shown.view.snapshot_id ?? null) : null };
   }
 
   function onPaneFocus(pane: Pane) {
@@ -668,6 +680,10 @@
     'open-settings': { run: () => openSettings(null) },
     'edit-shortcuts': { run: () => openSettings('shortcuts') },
     'toggle-console': { run: () => (consolePanel.isOpen ? consolePanel.close() : consolePanel.open()) },
+    'toggle-assistant': {
+      available: () => (get(workspace).tree ? ON : NO_WORKSPACE),
+      run: () => toggleAssistant(),
+    },
     'open-window': {
       available: movable,
       run: () => openInNewWindow({ type: 'request', request_id: focused()!.requestId }),
@@ -1089,7 +1105,7 @@
         <GitBar />
       </aside>
     {/if}
-    <main class="content" class:over={$view === 'requests'} class:dropping={dropPaths !== null}>
+    <main class="content" class:over={$view === 'requests'} class:dropping={dropPaths !== null} class:assisting={$assistantOpen}>
       <WindowToolbar
         title={toolbarTitle}
         subtitle={toolbarSubtitle}
@@ -1173,6 +1189,8 @@
         </div>
       {/if}
       {#if $consolePanel.open}<ConsolePanel onclose={() => consolePanel.close()} />{/if}
+      <!-- Closed, the Assistant is not in the page at all. -->
+      {#if $assistantOpen}<AssistantPanel subject={assistantSubject} />{/if}
       <!-- Every view keeps the status bar: it holds the workspace switcher. -->
       <StatusBar />
       {#if dropPaths}<DropOverlay paths={dropPaths} />{/if}
@@ -1308,7 +1326,8 @@
      sidebar on a clean edge (Main mockup); the Environments and Docs views keep the shadow on theirs.
      While files are dragged over the window it also places the drop overlay. */
   .content.over,
-  .content.dropping {
+  .content.dropping,
+  .content.assisting {
     position: relative;
   }
   .view {

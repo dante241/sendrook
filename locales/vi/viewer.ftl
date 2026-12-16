@@ -6,6 +6,7 @@ viewer-size-wire = Kích thước body ({ $size } khi nhận dạng nén)
 viewer-pane = Response
 viewer-none-title = Chưa có response
 viewer-sections = Các phần của response
+viewer-explain = Giải thích
 viewer-section-body = Body
 viewer-section-headers = Header
 viewer-section-cookies = Cookie

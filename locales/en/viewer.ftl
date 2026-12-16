@@ -6,6 +6,7 @@ viewer-size-wire = Body size ({ $size } received compressed)
 viewer-pane = Response
 viewer-none-title = No response yet
 viewer-sections = Response sections
+viewer-explain = Explain
 viewer-section-body = Body
 viewer-section-headers = Headers
 viewer-section-cookies = Cookies

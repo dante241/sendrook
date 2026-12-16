@@ -4,6 +4,7 @@
   import { currentLang, t, tCode } from '../../i18n';
   import { formatDuration, formatSize } from '../../i18n/format';
   import { bindingJoiner, bindingParts, effectiveBindings } from '../../shortcuts';
+  import { explain } from '../../stores/assistant';
   import { responses } from '../../stores/responses';
   import { settings } from '../../stores/settings';
   import Button from '../../ui/Button.svelte';
@@ -62,6 +63,11 @@
     return s === 'tests' ? testsCount(view.tests).label : undefined;
   }
 
+  /** A response worth explaining: an error status, or a test or assertion that failed. */
+  function failing(view: ResponseView_Serialize): boolean {
+    return view.status >= 400 || (view.tests ?? []).some((r) => !r.passed);
+  }
+
   /** Success and redirects read as done, client errors as a warning, server errors as a failure. */
   function toneOf(status: number): 'ok' | 'warn' | 'err' {
     return status >= 500 ? 'err' : status >= 400 ? 'warn' : 'ok';
@@ -91,6 +97,12 @@
   }
 </script>
 
+{#snippet explainButton(snapshotId: string | null)}
+  <Button variant="link" testid="resp-explain" onclick={() => explain(requestId, snapshotId)}
+    ><Icon name="sparkles" size={12} />{t('viewer-explain')}</Button
+  >
+{/snippet}
+
 <section class="pane" data-testid="response-viewer" aria-label={t('viewer-pane')}>
   {#if !response}
     <Empty data-testid="resp-empty">
@@ -107,7 +119,10 @@
   {:else if response.state === 'cancelled'}
     <Empty data-testid="resp-cancelled">{t('app-response-cancelled')}</Empty>
   {:else if response.state === 'failed'}
-    <Empty tone="error" data-code={response.error.code}>{tCode(response.error.code, response.error.detail)}</Empty>
+    <Empty tone="error" data-code={response.error.code}>
+      {tCode(response.error.code, response.error.detail)}
+      {#snippet action()}{@render explainButton(null)}{/snippet}
+    </Empty>
   {:else}
     {@const view = response.view}
     {@const sections = sectionsOf(view)}
@@ -128,6 +143,7 @@
     >
       {#snippet trailing()}
         <span class="rstat">
+          {#if failing(view)}{@render explainButton(view.snapshot_id ?? null)}{/if}
           {#if view.source.type === 'example'}
             <Tag testid="example-view-badge">{t('viewer-example-badge')}</Tag>
           {:else if view.source.type === 'history'}

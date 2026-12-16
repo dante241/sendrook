@@ -163,6 +163,18 @@ describe('toolbar', () => {
     expect(Array.from(toolbar.querySelectorAll('button')).filter((b) => before(space, b))).toEqual([]);
   });
 
+  it('ac22_c toggle-assistant opens assistant-panel outside the toolbar, and again unmounts it', async () => {
+    await bootWorkspace();
+    await openRequest(ID.list, true);
+    expect(one('assistant-panel')).toBeNull();
+    await executeCommand('toggle-assistant');
+    const panel = await find('assistant-panel');
+    expect(one('toolbar')!.contains(panel)).toBe(false);
+    await executeCommand('toggle-assistant');
+    await waitFor(() => expect(one('assistant-panel')).toBeNull());
+    expect(document.querySelector('[data-testid*="assistant"]')).toBeNull();
+  });
+
   it('with no tab open there is no title, the pane shows its empty state and nothing logs an error', async () => {
     const errors = vi.spyOn(console, 'error');
     try {
