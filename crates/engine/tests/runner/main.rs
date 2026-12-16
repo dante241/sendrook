@@ -5,25 +5,6 @@
 //! Run: `cargo test -p sendrook-engine --test runner` (one topic: append `<module>::`).
 
 #[cfg(feature = "fixture")]
-mod m8b_skip;
-#[cfg(feature = "fixture")]
-mod mqtt_connect;
-#[cfg(feature = "fixture")]
-mod mqtt_converge;
-#[cfg(feature = "fixture")]
-mod mqtt_history;
-#[cfg(feature = "fixture")]
-mod mqtt_lifecycle;
-#[cfg(feature = "fixture")]
-mod mqtt_pubsub;
-#[cfg(feature = "fixture")]
-mod soap_export;
-#[cfg(feature = "fixture")]
-mod soap_send;
-#[cfg(feature = "fixture")]
-mod soap_wsdl;
-mod support;
-#[cfg(feature = "fixture")]
 mod ai_artifacts;
 #[cfg(feature = "fixture")]
 mod ai_context;
@@ -80,6 +61,8 @@ mod load_plan;
 mod load_report;
 mod load_scope;
 mod load_spec;
+#[cfg(feature = "fixture")]
+mod m8b_skip;
 mod mcp_calls;
 mod mcp_connect;
 mod mcp_history;
@@ -97,6 +80,16 @@ mod mock_saved;
 mod mock_serve;
 mod monitor_codes;
 mod monitor_run;
+#[cfg(feature = "fixture")]
+mod mqtt_connect;
+#[cfg(feature = "fixture")]
+mod mqtt_converge;
+#[cfg(feature = "fixture")]
+mod mqtt_history;
+#[cfg(feature = "fixture")]
+mod mqtt_lifecycle;
+#[cfg(feature = "fixture")]
+mod mqtt_pubsub;
 mod plan;
 #[cfg(feature = "fixture")]
 mod plugins_call;
@@ -136,9 +129,16 @@ mod sio_events;
 #[cfg(feature = "fixture")]
 mod sio_session;
 #[cfg(feature = "fixture")]
+mod soap_export;
+#[cfg(feature = "fixture")]
+mod soap_send;
+#[cfg(feature = "fixture")]
+mod soap_wsdl;
+#[cfg(feature = "fixture")]
 mod spec_store;
 #[cfg(feature = "fixture")]
 mod spec_sync;
+mod support;
 mod targets;
 mod templates_api;
 mod templates_support;

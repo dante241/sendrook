@@ -2,7 +2,7 @@
 
 Written by `python3 tools/fidelity/compare.py`; captures by `tools/fidelity/capture.js`.
 Gate per pair: ≥ 98 % of unmasked window pixels within 16/255 on every channel and mean grey SSIM over 16 px blocks ≥ 0.95. Masks list reason and phase; heatmaps in `diff/` hatch masked areas. A pair with regions (D64) is gated on the union of its aligned regions (app box against ref box); its row shows the union. A region under the same thresholds is a WARN, listed with its cause below the table, not a failure.
-Source hash `4a40bb8f87829715` (app/ui/src + locales).
+Source hash `03626e9ac7f5fceb` (app/ui/src + locales).
 
 **20 / 62 pairs pass.**
 
@@ -328,7 +328,7 @@ Exempt — Live prices, Sensors, Notifications and CurrencyConverter rows (app 0
 | assistant header | 1037,44,372,40 | 1037,44,372,40 | 99.99 | 0.996 | PASS | panel header (title and provider pop-up); the mockup panel top 44 px is the app --h-pane (44 px), not moved |
 | assistant conversation | 1037,84,372,220 | 1037,84,372,220 | 99.18 | 0.955 | PASS | the user bubble and the reply with its assertions card and actions, not moved |
 | assistant preview | 1037,304,372,194 | 1037,304,372,194 | 99.21 | 0.939 | WARN | the What was sent disclosure, not moved; the box down to the app disclosure's bottom (the mockup's ends 22 px higher, over empty panel body) |
-| assistant composer | 1037,730,372,112 | 1037,618,372,112 | 98.82 | 0.992 | PASS | composer (its top hairline, the question field, Include response body and Review and Send) bottom-aligned: the app panel ends with it (the MCP server card is M12B), the mockup puts the card under it |
+| assistant composer | 1037,730,372,112 | 1037,618,372,112 | 98.82 | 0.991 | PASS | composer (its top hairline, the question field, Include response body and Review and Send) bottom-aligned: the app panel ends with it (the MCP server card is M12B), the mockup puts the card under it |
 
 Exempt — window behind the panel (app 0,0,1037,854 + 1409,0,7,854 + 1037,0,372,44 + 1037,847,372,7; ref 0,0,1037,854 + 1409,0,7,854 + 1037,0,372,44 + 1037,847,372,7): the main window under the panel is scored by main-light and main-dark (D62 layout, D67 toolbar); this pair scores the Assistant panel only
 

@@ -38,10 +38,9 @@
     font-weight: var(--fw-semibold);
     overflow-wrap: anywhere;
   }
+  /* The focus ring itself comes from the global `:focus-visible` rule; only its corners are set here. */
   summary:focus-visible {
-    outline: none;
     border-radius: var(--r-xs);
-    box-shadow: 0 0 0 3px var(--focus);
   }
   .disclosure-body {
     margin-block-start: var(--s15);

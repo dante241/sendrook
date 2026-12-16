@@ -87,6 +87,10 @@ const SCREENS: [string, string][] = [
   ['extensions-template', 'ext-template-preview'],
   ['extensions-no-plugins', 'ext-gallery'],
   ['auth-plugin-missing', 'auth-plugin-banner'],
+  // The AI assistant: a reviewed artifact after a send; the panel while the assistant is off; its Settings section.
+  ['assistant', 'assistant-artifact'],
+  ['assistant-off', 'assistant-off'],
+  ['settings-assistant', 'settings-assistant'],
 ];
 
 const html = () => document.documentElement;
