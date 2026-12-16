@@ -10,6 +10,7 @@ pub mod windows;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use sendrook_ai::{AiLimits, AiService};
 use sendrook_engine::i18n::Translator;
 use sendrook_engine::{
     Engine, EngineError, EngineShared, OsTrash, SharedOptions, TrashBin, WorkspaceRegistry,
@@ -49,6 +50,8 @@ pub struct AppState {
     pub monitors: monitors::Scheduler,
     /// The assistant stream of each window.
     pub(crate) ai_streams: commands::ai::AiStreams,
+    /// The assistant; always `Some` while the app runs.
+    pub ai: Option<Arc<AiService>>,
 }
 
 impl AppState {
@@ -533,6 +536,7 @@ fn app_state(
         windows: windows::Windows::default(),
         monitors: monitors::Scheduler::default(),
         ai_streams: commands::ai::AiStreams::default(),
+        ai: Some(Arc::new(AiService::new(AiLimits::default()))),
     };
     // The saved monitors are scheduled from the moment the app starts.
     let saved = state.idle.all_monitors();

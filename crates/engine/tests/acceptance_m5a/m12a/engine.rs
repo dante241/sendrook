@@ -1,4 +1,4 @@
-//! `Engine::ai_prepare` / `ai_send` / `ai_key_state` on machine E: settings checks,
+//! `AiService::ai_prepare` / `ai_send` / `ai_key_state` on machine E: settings checks,
 //! keys in the store, the preview store (one send, TTL, settings changes, 16 kept),
 //! network rules (no proxy for loopback, TLS always checked, no redirects, no
 //! cookies), timeouts, cancel and reply cut, and nothing recorded or logged.
@@ -203,7 +203,7 @@ async fn ac04_a_b_keys_live_in_the_store_only() {
 async fn ac04_c_key_state_per_kind() {
     let w = workspace_w().await;
     w.e.key(AiProvider::Gateway, GW_KEY).await;
-    let state = |p| w.engine().ai_key_state(p);
+    let state = |p| w.e.ai.ai_key_state(w.engine(), p);
     assert!(must(state(AiProvider::Gateway).await));
     assert!(!must(state(AiProvider::OpenAi).await));
     assert!(!must(state(AiProvider::Ollama).await));
@@ -213,7 +213,9 @@ async fn ac04_c_key_state_per_kind() {
 async fn ac04_d_empty_key_is_no_key() {
     let (w, p) = ready(AiProvider::Anthropic).await;
     w.e.key(AiProvider::Anthropic, "").await;
-    assert!(!must(w.engine().ai_key_state(AiProvider::Anthropic).await));
+    assert!(!must(
+        w.e.ai.ai_key_state(w.engine(), AiProvider::Anthropic).await
+    ));
     let preview = w.ask_q("hi").await;
     refused(&w, &preview.preview_id, "ai.key_missing").await;
     assert!(p.requests().is_empty());
@@ -234,7 +236,7 @@ async fn ac04_e_without_workspace_no_workspace() {
         .await;
     assert_eq!(fail(set).0, "engine.no_workspace");
     assert_eq!(e.store.get("sendrook/app/ai/gateway").unwrap(), None);
-    let state = e.engine.ai_key_state(AiProvider::Gateway).await;
+    let state = e.ai.ai_key_state(&e.engine, AiProvider::Gateway).await;
     assert_eq!(fail(state).0, "engine.no_workspace");
 }
 
@@ -243,12 +245,12 @@ async fn ac04_f_unavailable_store_reads_as_no_key() {
     let e = E::with_store(Arc::new(UnavailableStore));
     bare(&e).await;
     for p in super::support::ALL {
-        assert!(!must(e.engine.ai_key_state(p).await), "{p:?}");
+        assert!(!must(e.ai.ai_key_state(&e.engine, p).await), "{p:?}");
     }
     let p = FakeProvider::start(FakeScript::default()).await;
     e.enable(AiProvider::Anthropic, &p.base_url());
-    let preview = must(e.engine.ai_prepare(ask(None, None, "hi")).await);
-    let (r, events) = send_preview(&e.engine, &preview.preview_id).await;
+    let preview = must(e.ai.ai_prepare(&e.engine, ask(None, None, "hi")).await);
+    let (r, events) = send_preview(&e, &preview.preview_id).await;
     assert_eq!(fail(r).0, "ai.key_missing");
     assert!(events.is_empty());
     assert!(p.requests().is_empty());
@@ -291,7 +293,7 @@ async fn ac08_c_preview_sends_once() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn ac08_d_preview_expires_by_time_and_by_settings() {
-    let short = E::with_limits(sendrook_engine::AiLimits {
+    let short = E::with_limits(sendrook_ai::AiLimits {
         preview_ttl_ms: 100,
         ..limits()
     });
@@ -509,7 +511,8 @@ async fn ac14_d_cancel_after_first_delta() {
         (events, at.elapsed())
     };
     let (r, (events, took)) = tokio::join!(
-        w.engine().ai_send(&preview.preview_id, tx, cancel.clone()),
+        w.e.ai
+            .ai_send(w.engine(), &preview.preview_id, tx, cancel.clone()),
         reader
     );
     must(r);

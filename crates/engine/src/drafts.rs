@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use sendrook_model::{
     ConflictChoice, ConflictKind, Id, Request, RequestConflict, RequestDraft, RequestEdit,
-    WorkspaceEvent,
+    RequestKind, WorkspaceEvent,
 };
 
 use crate::ops::{remove, request_mut};
@@ -58,6 +58,36 @@ impl Engine {
     /// The draft of `id` if any, else the saved request.
     pub async fn request(&self, id: Id) -> Result<RequestDraft, EngineError> {
         current(&*self.session().await?, id)
+    }
+
+    /// Opens `request` under a new id as an unsaved draft resolving as if it sat under
+    /// `parent`; it is never sent by itself and writes no file. Only HTTP requests:
+    /// another kind is `ai.invalid_output {kind:"request", reason:"not_http"}`.
+    pub async fn open_unsaved(
+        &self,
+        mut request: Request,
+        parent: Option<Id>,
+    ) -> Result<RequestDraft, EngineError> {
+        if request.kind != RequestKind::Http {
+            return Err(EngineError::AiInvalidOutput {
+                kind: "request".into(),
+                reason: "not_http".into(),
+            });
+        }
+        request.id = Id::new();
+        let mut s = self.session().await?;
+        s.drafts.1.insert(
+            request.id,
+            Unsaved {
+                request: request.clone(),
+                parent,
+            },
+        );
+        Ok(RequestDraft {
+            request,
+            dirty: false,
+            conflict: None,
+        })
     }
 
     pub async fn edit_request(

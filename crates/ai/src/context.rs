@@ -10,13 +10,13 @@ use sendrook_model::{
     AiAsk, Auth, Body, ConsoleEntry, ConsoleFilter, Id, PartValue, Request, RequestKind,
 };
 
-use crate::ai::AI_BODY_LIMIT;
-use crate::assertions::mask_test;
-use crate::console_redact::{MASK, Secrets, headers};
-use crate::history_mask::{mask_json, mask_template};
-use crate::leaks::PATTERNS;
-use crate::response::ResponseSnapshot;
-use crate::{Engine, EngineError};
+use sendrook_engine::assertions::mask_test;
+use sendrook_engine::console_redact::{MASK, Secrets, headers};
+use sendrook_engine::history_mask::{mask_json, mask_template};
+use sendrook_engine::leaks::PATTERNS;
+use sendrook_engine::{Engine, EngineError, ResponseSnapshot};
+
+use crate::AI_BODY_LIMIT;
 
 /// `(pattern, replacement)` masked only in text leaving the machine, before the leak
 /// patterns: a whole PEM private key (its body too, `\n` escaped or not, up to the end
@@ -53,8 +53,8 @@ pub(crate) async fn build(engine: &Engine, ask: &AiAsk) -> Result<(String, u32),
     }
     if let Some(id) = ask.snapshot_id {
         let snapshot = engine.response_snapshot(id)?;
-        let mut secrets = Secrets::of(&snapshot.secrets);
-        let (head, _) = headers(&snapshot.headers, &mut secrets);
+        let mut secrets = Secrets::of(snapshot.secrets());
+        let (head, _) = headers(snapshot.headers(), &mut secrets);
         write_response(&mut out, &snapshot, &head);
         if ask.include_body {
             let snapshot = std::sync::Arc::clone(&snapshot);
@@ -174,7 +174,9 @@ fn write_response(out: &mut String, snapshot: &ResponseSnapshot, head: &[(String
     let _ = write!(
         out,
         "{} {}\nSize: {} bytes",
-        snapshot.status, snapshot.reason, snapshot.received
+        snapshot.status(),
+        snapshot.reason(),
+        snapshot.received()
     );
     for (name, value) in head {
         let _ = write!(out, "\n{name}: {value}");
@@ -219,7 +221,7 @@ fn body_text(snapshot: &ResponseSnapshot, secrets: &Secrets) -> Result<String, E
 
 /// `Failed tests:` — the failed tests of the send, masked; nothing when all passed.
 fn write_failed_tests(out: &mut String, snapshot: &ResponseSnapshot, secrets: &Secrets) {
-    let mut failed = snapshot.tests.iter().filter(|t| !t.passed).peekable();
+    let mut failed = snapshot.tests().iter().filter(|t| !t.passed).peekable();
     if failed.peek().is_none() {
         return;
     }

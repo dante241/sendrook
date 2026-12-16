@@ -8,12 +8,12 @@ use sendrook_model::{
     TestResult, Timing,
 };
 
-use super::output;
-use crate::Engine;
-use crate::assertions::{self, Files};
-use crate::chain::BODY_LIMIT;
-use crate::console_redact::Secrets;
-use crate::response::ResponseSnapshot;
+use sendrook_engine::assertions::{self, Files};
+use sendrook_engine::chain::BODY_LIMIT;
+use sendrook_engine::console_redact::Secrets;
+use sendrook_engine::{Engine, EngineError, ResponseSnapshot};
+
+use crate::output;
 
 /// Checks every artifact of `result`; valid assertion rows get their results on the
 /// response `snapshot_id` (none without it or once it is gone).
@@ -46,11 +46,11 @@ async fn dry_run(engine: &Engine, id: Id, rows: &[Assertion]) -> Vec<Option<Test
     };
     // The rows read the body from `head`; the response only lends status and headers.
     let response = Response {
-        status: snapshot.status,
-        reason: snapshot.reason.clone(),
-        version: snapshot.version,
+        status: snapshot.status(),
+        reason: snapshot.reason().to_owned(),
+        version: snapshot.version(),
         url: String::new(),
-        headers: snapshot.headers.clone(),
+        headers: snapshot.headers().to_vec(),
         body: ResponseBody::Memory(Vec::new()),
         encoding: None,
         size: Size::default(),
@@ -70,7 +70,7 @@ async fn dry_run(engine: &Engine, id: Id, rows: &[Assertion]) -> Vec<Option<Test
     let chosen: Vec<Assertion> = picked.iter().map(|&i| rows[i].clone()).collect();
     let expected = |i: usize| chosen[i].expected.clone();
     let tests = assertions::evaluate(&chosen, expected, &response, head.as_deref(), "", files);
-    let known = Secrets::of(&snapshot.secrets);
+    let known = Secrets::of(snapshot.secrets());
     let mut results = vec![None; rows.len()];
     for (i, mut test) in picked.into_iter().zip(tests) {
         assertions::mask_test(&mut test, &known);
@@ -82,7 +82,7 @@ async fn dry_run(engine: &Engine, id: Id, rows: &[Assertion]) -> Vec<Option<Test
 /// The body of `snapshot` for the rows; `None` past [`BODY_LIMIT`].
 fn head_of(
     snapshot: Arc<ResponseSnapshot>,
-) -> impl FnOnce() -> Result<Option<Vec<u8>>, crate::EngineError> {
+) -> impl FnOnce() -> Result<Option<Vec<u8>>, EngineError> {
     move || {
         let len = snapshot.len();
         if len > BODY_LIMIT as u64 {

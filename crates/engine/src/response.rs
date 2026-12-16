@@ -310,8 +310,47 @@ impl ResponseSnapshot {
         self.len
     }
 
+    /// The body is empty.
+    pub fn is_empty(&self) -> bool {
+        self.len == 0
+    }
+
     pub fn is_text(&self) -> bool {
         self.is_text
+    }
+
+    /// HTTP status code.
+    pub fn status(&self) -> u16 {
+        self.status
+    }
+
+    /// Reason phrase of the status line.
+    pub fn reason(&self) -> &str {
+        &self.reason
+    }
+
+    pub fn version(&self) -> HttpVersion {
+        self.version
+    }
+
+    /// Response headers in wire order.
+    pub fn headers(&self) -> &[(String, String)] {
+        &self.headers
+    }
+
+    /// Values the send of this response hid (secrets, auth values).
+    pub fn secrets(&self) -> &[String] {
+        &self.secrets
+    }
+
+    /// Test results of the send that produced this response.
+    pub fn tests(&self) -> &[TestResult] {
+        &self.tests
+    }
+
+    /// Body bytes as received (before any content decoding).
+    pub fn received(&self) -> u64 {
+        self.received
     }
 
     fn read_body(&self, offset: u64, len: u64) -> io::Result<Vec<u8>> {

@@ -4,7 +4,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use sendrook_model::{AiProvider, Item, SecretScope, Variable, Workspace};
+use sendrook_model::{Item, SecretScope, Variable, Workspace};
 use sendrook_storage::{SecretStore, secret_key};
 use tokio::runtime::Handle;
 
@@ -118,21 +118,6 @@ impl Engine {
             (self.secret_store(&s.root), checked_key(&s, &scope, &key)?)
         };
         Ok(self.blocking(move || store.get(&store_key)).await??)
-    }
-
-    /// Whether a non-empty API key is saved for `provider`; never the key itself.
-    /// Ollama takes no key (`false`); a store that cannot be read counts as no key.
-    pub async fn ai_key_state(&self, provider: AiProvider) -> Result<bool, EngineError> {
-        let (store, key) = {
-            let s = self.session().await?;
-            let key = secret_key(&s.workspace.id, &SecretScope::Ai { provider }, "api_key");
-            (self.secret_store(&s.root), key)
-        };
-        if !provider.needs_key() {
-            return Ok(false);
-        }
-        let value = self.blocking(move || store.get(&key)).await?;
-        Ok(matches!(value, Ok(Some(v)) if !v.is_empty()))
     }
 
     /// Opens the age file store of the workspace with `passphrase`.

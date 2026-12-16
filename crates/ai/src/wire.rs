@@ -7,10 +7,9 @@ use std::collections::BTreeMap;
 use sendrook_model::{AiAuthScheme, AiProvider};
 use serde_json::{Map, Value, json};
 
-use crate::{
-    AI_MAX_TOKENS, AI_MESSAGE_LIMIT, AI_NDJSON_LINE_LIMIT, ANTHROPIC_VERSION, EngineError,
-    sensitive,
-};
+use sendrook_engine::{EngineError, sensitive};
+
+use crate::{AI_MAX_TOKENS, AI_MESSAGE_LIMIT, AI_NDJSON_LINE_LIMIT, ANTHROPIC_VERSION};
 
 /// Headers the wire itself sets; a custom header may not replace them.
 const WIRE_HEADERS: [&str; 5] = [

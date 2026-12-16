@@ -2,7 +2,6 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 #![cfg_attr(test, allow(clippy::disallowed_methods))]
 
-pub mod ai;
 pub mod assertions;
 mod auth;
 pub mod chain;
@@ -70,16 +69,13 @@ use sendrook_workspace::{FileIndex, Opened};
 use tokio::runtime::{Handle, Runtime};
 use tokio::sync::{MappedMutexGuard, Mutex, MutexGuard, broadcast};
 
-pub use ai::{
-    AI_ARTIFACTS_MAX, AI_ASSERTIONS_MAX, AI_BODY_LIMIT, AI_ERROR_BODY_LIMIT, AI_MAX_TOKENS,
-    AI_MESSAGE_LIMIT, AI_NDJSON_LINE_LIMIT, AI_PREVIEWS_MAX, ANTHROPIC_VERSION, AiLimits,
-};
 pub use error::{ERROR_CODES, EngineError, WARNING_CODES};
 pub use graphql::{OperationType, operation_type};
 pub use grpc::GrpcReply;
 pub use mcp::McpOnce;
 pub use paths::{APP_IDENTIFIER, default_data_dir};
 pub use ports::OwnWrites;
+pub use response::ResponseSnapshot;
 pub use run_data::load_run_data;
 pub use send::ExecutionResult;
 pub use sendrook_http::CookieJar;
@@ -147,8 +143,6 @@ pub struct SharedOptions {
     pub git_env: Vec<(String, String)>,
     /// Wall time (less the time spent in host requests) and memory of each plugin call.
     pub plugin_limits: PluginLimits,
-    /// Time and size limits of assistant sends.
-    pub ai_limits: AiLimits,
 }
 
 impl SharedOptions {
@@ -173,7 +167,6 @@ impl SharedOptions {
             git_program: None,
             git_env: vec![],
             plugin_limits: PluginLimits::default(),
-            ai_limits: AiLimits::default(),
         }
     }
 
@@ -391,8 +384,6 @@ pub struct Engine {
     own_writes: Arc<RwLock<Option<Arc<dyn OwnWrites>>>>,
     /// Source control status, its subscribers and the Git operations running.
     git: Arc<git::GitState>,
-    /// Assistant previews waiting to be sent.
-    ai: Arc<ai::AiState>,
 }
 
 /// The open workspace (or a synthetic one wrapping a standalone request file).
@@ -532,7 +523,6 @@ impl Engine {
             template_events: broadcast::channel(16).0,
             template_seen: Arc::default(),
             own_writes: Arc::default(),
-            ai: Arc::default(),
         }
     }
 
@@ -563,7 +553,6 @@ impl Engine {
             template_seen: Arc::clone(&self.template_seen),
             own_writes: Arc::clone(&self.own_writes),
             git: Arc::clone(&self.git),
-            ai: Arc::clone(&self.ai),
         }
     }
 

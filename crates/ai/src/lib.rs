@@ -1,5 +1,7 @@
 //! The assistant: checks of the provider settings, the store of previews (exactly
 //! what a send transmits) and the reply stream.
+#![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+#![cfg_attr(test, allow(clippy::disallowed_methods))]
 
 pub mod output;
 pub mod prompt;
@@ -20,15 +22,13 @@ use sendrook_http::sse::{Parser as SseParser, SseEvent};
 use sendrook_http::{HttpError, ProxyResolver, ProxyRoute, SendOptions, send_streaming};
 use sendrook_model::{
     AiAsk, AiAuthScheme, AiEvent, AiPreview, AiProvider, AiResult, AiSettings, Diagnostic,
-    ErrorInfo, HeaderOrigin, HeaderOriginKind, Id, RawLang, Request, RequestDraft, RequestKind,
-    RequestSettings, ResolvedBody, ResolvedHeader, ResolvedRequest, SecretScope, UserSettings,
-    WireAuth,
+    ErrorInfo, HeaderOrigin, HeaderOriginKind, Id, RawLang, RequestSettings, ResolvedBody,
+    ResolvedHeader, ResolvedRequest, SecretScope, UserSettings, WireAuth,
 };
 use tokio::sync::mpsc;
 
-use crate::console_redact::MASK;
-use crate::drafts::Unsaved;
-use crate::{CancellationToken, Engine, EngineError};
+use sendrook_engine::console_redact::MASK;
+use sendrook_engine::{CancellationToken, Engine, EngineError};
 use sendrook_storage::secret_key;
 use wire::{AiChunk, NdjsonSplitter};
 
@@ -140,24 +140,33 @@ pub(crate) struct StoredPreview {
     pub(crate) at: Instant,
 }
 
-/// Assistant state of an engine: the previews not sent yet.
-#[derive(Default)]
-pub struct AiState {
-    pub(crate) previews: Mutex<VecDeque<StoredPreview>>,
+/// The assistant: its limits and the previews not sent yet. The composition root
+/// builds one with [`AiService::new`]; every call takes the engine it runs against.
+pub struct AiService {
+    limits: AiLimits,
+    previews: Mutex<VecDeque<StoredPreview>>,
 }
 
-impl Engine {
+impl AiService {
+    /// An assistant with `limits` and no preview.
+    pub fn new(limits: AiLimits) -> AiService {
+        AiService {
+            limits,
+            previews: Mutex::default(),
+        }
+    }
+
     /// Checks the settings and the question, builds the masked context and stores
-    /// the preview of exactly what [`Engine::ai_send`] transmits; no network IO.
-    pub async fn ai_prepare(&self, ask: AiAsk) -> Result<AiPreview, EngineError> {
-        let settings = self.user_settings_snapshot().settings.ai;
+    /// the preview of exactly what [`AiService::ai_send`] transmits; no network IO.
+    pub async fn ai_prepare(&self, engine: &Engine, ask: AiAsk) -> Result<AiPreview, EngineError> {
+        let settings = engine.user_settings_snapshot().settings.ai;
         let provider = settings.provider.ok_or(EngineError::AiDisabled)?;
         let model = check_model(&settings, provider)?;
         if ask.question.trim().is_empty() {
             return Err(EngineError::AiQuestionEmpty);
         }
         let endpoint = check_endpoint(&settings, provider)?;
-        let (context_text, masked_count) = context::build(self, &ask).await?;
+        let (context_text, masked_count) = context::build(engine, &ask).await?;
         let body_text = wire::body(
             provider,
             &model,
@@ -195,7 +204,7 @@ impl Engine {
             settings,
             at: Instant::now(),
         };
-        let mut previews = self.ai.previews.lock().unwrap_or_else(|e| e.into_inner());
+        let mut previews = self.previews.lock().unwrap_or_else(|e| e.into_inner());
         previews.push_back(stored);
         while previews.len() > AI_PREVIEWS_MAX {
             previews.pop_front();
@@ -209,19 +218,20 @@ impl Engine {
     /// `ai.preview_expired`, `ai.key_missing` or `engine.no_workspace`.
     pub async fn ai_send(
         &self,
+        engine: &Engine,
         preview_id: &str,
         events: mpsc::Sender<AiEvent>,
         cancel: CancellationToken,
     ) -> Result<(), EngineError> {
-        let user = self.user_settings();
+        let user = engine.user_settings();
         let StoredPreview {
             preview,
             snapshot_id,
             ..
         } = self.take_preview(preview_id, &user.ai)?;
         let provider = preview.provider;
-        let key = self.ai_api_key(provider).await?;
-        let limits = self.shared.options.ai_limits;
+        let key = ai_api_key(engine, provider).await?;
+        let limits = self.limits;
         let headers = wire::headers(
             provider,
             key.as_deref(),
@@ -235,7 +245,7 @@ impl Engine {
             Some(preview.body_text.clone()),
             limits.head_ms,
         );
-        let opts = self.ai_transport(&user, &preview.endpoint).await?;
+        let opts = ai_transport(engine, &user, &preview.endpoint).await?;
         let started = Instant::now();
         let reply = Reply {
             provider,
@@ -248,7 +258,7 @@ impl Engine {
         };
         let (mut end, status) = reply.read(&request, &opts, &cancel).await;
         if let AiEvent::Done { result } = &mut end {
-            artifacts::finish(self, result, snapshot_id).await;
+            artifacts::finish(engine, result, snapshot_id).await;
         }
         let code = match &end {
             AiEvent::Done { .. } => "done",
@@ -278,85 +288,84 @@ impl Engine {
         current: &AiSettings,
     ) -> Result<StoredPreview, EngineError> {
         let stored = {
-            let mut previews = self.ai.previews.lock().unwrap_or_else(|e| e.into_inner());
+            let mut previews = self.previews.lock().unwrap_or_else(|e| e.into_inner());
             let at = (previews.iter())
                 .position(|p| p.preview.preview_id == preview_id)
                 .ok_or(EngineError::AiPreviewExpired)?;
             previews.remove(at).ok_or(EngineError::AiPreviewExpired)?
         };
-        let ttl = Duration::from_millis(self.shared.options.ai_limits.preview_ttl_ms);
+        let ttl = Duration::from_millis(self.limits.preview_ttl_ms);
         if stored.at.elapsed() > ttl || target(&stored.settings) != target(current) {
             return Err(EngineError::AiPreviewExpired);
         }
         Ok(stored)
     }
 
-    /// The saved API key of `provider` (`None` for a kind without key), read on the
-    /// blocking pool; a missing, empty or unreadable key is `ai.key_missing`.
-    pub(crate) async fn ai_api_key(
+    /// Whether a non-empty API key is saved for `provider`; never the key itself.
+    /// Ollama takes no key (`false`); a store that cannot be read counts as no key.
+    pub async fn ai_key_state(
         &self,
+        engine: &Engine,
         provider: AiProvider,
-    ) -> Result<Option<String>, EngineError> {
-        let key = {
-            let s = self.session().await?;
-            secret_key(&s.workspace.id, &SecretScope::Ai { provider }, "api_key")
-        };
+    ) -> Result<bool, EngineError> {
+        let key = api_key_name(engine, provider).await?;
         if !provider.needs_key() {
-            return Ok(None);
+            return Ok(false);
         }
-        match self.workspace_secret(&key).await {
-            Ok(Some(value)) if !value.is_empty() => Ok(Some(value)),
+        match engine.workspace_secret(&key).await {
+            Ok(value) => Ok(value.is_some_and(|v| !v.is_empty())),
             Err(e @ (EngineError::NoWorkspace | EngineError::Internal(_))) => Err(e),
-            _ => Err(EngineError::AiKeyMissing {
-                provider: provider.as_str().to_owned(),
-            }),
+            Err(_) => Ok(false),
         }
     }
+}
 
-    /// Transport of an assistant call to `endpoint`: the user's network settings without
-    /// a cookie jar; a loopback host is reached directly, never through a proxy.
-    pub(crate) async fn ai_transport(
-        &self,
-        user: &UserSettings,
-        endpoint: &str,
-    ) -> Result<SendOptions, EngineError> {
-        let mut opts = self.send_options_for(user).await?;
-        opts.cookies = None;
-        if url::Url::parse(endpoint).is_ok_and(|u| is_loopback(&u)) {
-            opts.proxy = Some(Arc::new(Direct));
-        }
-        Ok(opts)
-    }
+/// The store key of the API key of `provider` in the open workspace;
+/// `engine.no_workspace` without one.
+async fn api_key_name(engine: &Engine, provider: AiProvider) -> Result<String, EngineError> {
+    let (workspace, _) = engine
+        .session_workspace()
+        .await
+        .ok_or(EngineError::NoWorkspace)?;
+    Ok(secret_key(
+        &workspace.id,
+        &SecretScope::Ai { provider },
+        "api_key",
+    ))
+}
 
-    /// Opens `request` under a new id as an unsaved draft resolving as if it sat under
-    /// `parent`; it is never sent by itself and writes no file. Only HTTP requests:
-    /// another kind is `ai.invalid_output {kind:"request", reason:"not_http"}`.
-    pub async fn open_unsaved(
-        &self,
-        mut request: Request,
-        parent: Option<Id>,
-    ) -> Result<RequestDraft, EngineError> {
-        if request.kind != RequestKind::Http {
-            return Err(EngineError::AiInvalidOutput {
-                kind: "request".into(),
-                reason: "not_http".into(),
-            });
-        }
-        request.id = Id::new();
-        let mut s = self.session().await?;
-        s.drafts.1.insert(
-            request.id,
-            Unsaved {
-                request: request.clone(),
-                parent,
-            },
-        );
-        Ok(RequestDraft {
-            request,
-            dirty: false,
-            conflict: None,
-        })
+/// The saved API key of `provider` (`None` for a kind without key), read on the
+/// blocking pool; a missing, empty or unreadable key is `ai.key_missing`.
+pub(crate) async fn ai_api_key(
+    engine: &Engine,
+    provider: AiProvider,
+) -> Result<Option<String>, EngineError> {
+    let key = api_key_name(engine, provider).await?;
+    if !provider.needs_key() {
+        return Ok(None);
     }
+    match engine.workspace_secret(&key).await {
+        Ok(Some(value)) if !value.is_empty() => Ok(Some(value)),
+        Err(e @ (EngineError::NoWorkspace | EngineError::Internal(_))) => Err(e),
+        _ => Err(EngineError::AiKeyMissing {
+            provider: provider.as_str().to_owned(),
+        }),
+    }
+}
+
+/// Transport of an assistant call to `endpoint`: the user's network settings without
+/// a cookie jar; a loopback host is reached directly, never through a proxy.
+pub(crate) async fn ai_transport(
+    engine: &Engine,
+    user: &UserSettings,
+    endpoint: &str,
+) -> Result<SendOptions, EngineError> {
+    let mut opts = engine.send_options_for(user).await?;
+    opts.cookies = None;
+    if url::Url::parse(endpoint).is_ok_and(|u| is_loopback(&u)) {
+        opts.proxy = Some(Arc::new(Direct));
+    }
+    Ok(opts)
 }
 
 /// The settings a preview depends on: kind, default model, base URL, gateway scheme and
@@ -519,7 +528,7 @@ struct Reply<'a> {
     model: &'a str,
     key: Option<&'a str>,
     endpoint: &'a str,
-    limits: crate::AiLimits,
+    limits: AiLimits,
     idle: Duration,
     events: &'a mpsc::Sender<AiEvent>,
 }
@@ -557,14 +566,14 @@ impl Reply<'_> {
         let chunks = &mut streamed.chunks;
         if !(200..300).contains(&status) {
             let mut body = Vec::new();
-            while body.len() < crate::AI_ERROR_BODY_LIMIT {
+            while body.len() < AI_ERROR_BODY_LIMIT {
                 match self.next(chunks, cancel, deadline).await {
                     Ok(Some(bytes)) => body.extend_from_slice(&bytes),
                     Ok(None) => break,
                     Err(stop) => return (self.stop(stop, ""), status),
                 }
             }
-            body.truncate(crate::AI_ERROR_BODY_LIMIT);
+            body.truncate(AI_ERROR_BODY_LIMIT);
             let retry_after = (streamed.head.headers.iter())
                 .find(|(name, _)| name.eq_ignore_ascii_case("retry-after"))
                 .map(|(_, value)| value.as_str());

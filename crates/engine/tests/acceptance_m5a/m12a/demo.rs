@@ -35,7 +35,7 @@ async fn ac31_a_describe_open_send_assert() {
         w.prepare(ask(None, None, "GET uuid with Accept json"))
             .await,
     );
-    let (r, events) = send_preview(engine, &preview.preview_id).await;
+    let (r, events) = send_preview(&w.e, &preview.preview_id).await;
     must(r);
     let request = artifact(&done(&events).segments, AiArtifactKind::Request)
         .request
@@ -59,7 +59,7 @@ async fn ac31_a_describe_open_send_assert() {
         ))
         .await,
     );
-    let (r, events) = send_preview(engine, &preview.preview_id).await;
+    let (r, events) = send_preview(&w.e, &preview.preview_id).await;
     must(r);
     let suggested = artifact(&done(&events).segments, AiArtifactKind::Assertions);
     assert_eq!(suggested.results.len(), 3);

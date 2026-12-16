@@ -81,8 +81,8 @@ impl Fx {
 
     /// Prepares `q`, sends the preview and returns the `Done` result.
     async fn round(&self, q: AiAsk) -> AiResult {
-        let preview = self.engine().ai_prepare(q).await.unwrap();
-        done(self.engine(), &preview.preview_id).await
+        let preview = self.m.ai.ai_prepare(self.engine(), q).await.unwrap();
+        done(&self.m, &preview.preview_id).await
     }
 
     /// Sends `Post JSON` and asks for assertions about that response (snapshot V).
@@ -114,7 +114,7 @@ async fn setup(text: &str) -> Fx {
 }
 
 /// `ai_send` of `preview_id`; its events until the channel closes; the `Done` result.
-async fn done(engine: &Engine, preview_id: &str) -> AiResult {
+async fn done(m: &Machine, preview_id: &str) -> AiResult {
     let (tx, mut rx) = mpsc::channel(64);
     let drain = async {
         let mut events = vec![];
@@ -125,7 +125,7 @@ async fn done(engine: &Engine, preview_id: &str) -> AiResult {
         events
     };
     let (result, events) = tokio::join!(
-        engine.ai_send(preview_id, tx, CancellationToken::new()),
+        m.ai.ai_send(&m.engine, preview_id, tx, CancellationToken::new()),
         drain
     );
     result.unwrap();

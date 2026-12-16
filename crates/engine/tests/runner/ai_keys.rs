@@ -1,5 +1,5 @@
 //! Assistant API keys in the secret store: `SecretScope::Ai {provider}` store keys,
-//! `secret_set` and `Engine::ai_key_state`.
+//! `secret_set` and `AiService::ai_key_state`.
 //!
 //! Clause map:
 //! - AC-01.c: `secret_key` of `SecretScope::Ai {provider}` = `sendrook/app/ai/<provider>`,
@@ -16,7 +16,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use sendrook_engine::{Engine, EngineShared, SharedOptions};
+use sendrook_ai::{AiLimits, AiService};
+use sendrook_engine::{Engine, EngineError, EngineShared, SharedOptions};
 use sendrook_model::{AiGateway, AiProvider, Id, SecretScope, WorkspaceTemplate};
 use sendrook_storage::{MemoryStore, SecretStore, UnavailableStore, secret_key};
 use tempfile::TempDir;
@@ -61,6 +62,13 @@ async fn open(store: Arc<dyn SecretStore>) -> Fx {
 
 fn ai(provider: AiProvider) -> SecretScope {
     SecretScope::Ai { provider }
+}
+
+/// [`AiService::ai_key_state`] of `provider` on `engine`.
+async fn key_state(engine: &Engine, provider: AiProvider) -> Result<bool, EngineError> {
+    AiService::new(AiLimits::default())
+        .ai_key_state(engine, provider)
+        .await
 }
 
 async fn set_key(fx: &Fx, provider: AiProvider, value: &str) {
@@ -166,20 +174,20 @@ async fn ac04_b_the_key_is_in_no_settings_or_workspace_file() {
 async fn ac04_c_key_state_is_true_only_for_a_saved_key() {
     let fx = open(Arc::new(MemoryStore::default())).await;
     set_key(&fx, AiProvider::Gateway, GW_KEY).await;
-    assert!(fx.engine.ai_key_state(AiProvider::Gateway).await.unwrap());
-    assert!(!fx.engine.ai_key_state(AiProvider::OpenAi).await.unwrap());
-    assert!(!fx.engine.ai_key_state(AiProvider::Ollama).await.unwrap());
+    assert!(key_state(&fx.engine, AiProvider::Gateway).await.unwrap());
+    assert!(!key_state(&fx.engine, AiProvider::OpenAi).await.unwrap());
+    assert!(!key_state(&fx.engine, AiProvider::Ollama).await.unwrap());
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn ac04_d_an_empty_key_reads_as_no_key() {
     let fx = open(Arc::new(MemoryStore::default())).await;
     set_key(&fx, AiProvider::Anthropic, ANT_KEY).await;
-    assert!(fx.engine.ai_key_state(AiProvider::Anthropic).await.unwrap());
+    assert!(key_state(&fx.engine, AiProvider::Anthropic).await.unwrap());
     set_key(&fx, AiProvider::Anthropic, "").await;
-    assert!(!fx.engine.ai_key_state(AiProvider::Anthropic).await.unwrap());
+    assert!(!key_state(&fx.engine, AiProvider::Anthropic).await.unwrap());
     set_key(&fx, AiProvider::Gateway, "").await;
-    assert!(!fx.engine.ai_key_state(AiProvider::Gateway).await.unwrap());
+    assert!(!key_state(&fx.engine, AiProvider::Gateway).await.unwrap());
 }
 
 // ---- AC-04.e ----
@@ -195,7 +203,7 @@ async fn ac04_e_without_a_workspace_set_and_state_fail_no_workspace() {
         .unwrap_err();
     assert_eq!(set.code(), "engine.no_workspace");
     assert_eq!(store.get("sendrook/app/ai/gateway").unwrap(), None);
-    let state = engine.ai_key_state(AiProvider::Gateway).await.unwrap_err();
+    let state = key_state(&engine, AiProvider::Gateway).await.unwrap_err();
     assert_eq!(state.code(), "engine.no_workspace");
 }
 
@@ -211,7 +219,7 @@ async fn ac04_f_an_unavailable_store_reads_as_no_key() {
         AiProvider::Ollama,
     ] {
         assert!(
-            !fx.engine.ai_key_state(provider).await.unwrap(),
+            !key_state(&fx.engine, provider).await.unwrap(),
             "{provider:?}"
         );
     }

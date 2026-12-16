@@ -17,6 +17,7 @@ path = "src/main.rs"
 [dependencies]
 sendrook-engine.workspace = true
 sendrook-model = { workspace = true, features = ["specta", "gen"] }
+sendrook-ai.workspace = true
 sendrook-load.workspace = true
 sendrook-mock.workspace = true
 sendrook-monitor.workspace = true

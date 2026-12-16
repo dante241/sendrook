@@ -1,0 +1,23 @@
+[package]
+name = "sendrook-ai"
+description = "Sendrook assistant: provider checks, masked previews and the streamed reply"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+sendrook-engine.workspace = true
+sendrook-model.workspace = true
+sendrook-http.workspace = true
+sendrook-import.workspace = true
+sendrook-script.workspace = true
+sendrook-storage.workspace = true
+bytes.workspace = true
+regex.workspace = true
+serde_json.workspace = true
+serde_json_path.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+url.workspace = true

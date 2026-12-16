@@ -1,5 +1,5 @@
-//! `Engine::ai_models` (model discovery: never an error, never a settings write) and
-//! `Engine::ai_test_connection` (one fixed `ping` on the wire of the kind, nothing of
+//! `AiService::ai_models` (model discovery: never an error, never a settings write) and
+//! `AiService::ai_test_connection` (one fixed `ping` on the wire of the kind, nothing of
 //! the workspace), under the same network rules as a send.
 //!
 //! | Clause | Test |
@@ -26,7 +26,7 @@ use super::support::{
 };
 
 async fn models(w: &W, provider: AiProvider) -> AiModels {
-    must(w.engine().ai_models(provider).await)
+    must(w.e.ai.ai_models(w.engine(), provider).await)
 }
 
 /// The one `ai.models_unavailable` warning of `m` (nothing discovered); its args.
@@ -200,7 +200,11 @@ async fn ac34_a_b_test_connection_sends_only_ping() {
     let (w, p) = ready(AiProvider::Anthropic).await;
     w.send(w.post_json).await;
     let before = w.traces().await;
-    let c = must(w.engine().ai_test_connection(AiProvider::Anthropic).await);
+    let c = must(
+        w.e.ai
+            .ai_test_connection(w.engine(), AiProvider::Anthropic)
+            .await,
+    );
     assert_eq!(
         c,
         AiConnection {
@@ -232,7 +236,11 @@ async fn ac34_a_b_test_connection_sends_only_ping() {
 #[tokio::test(flavor = "multi_thread")]
 async fn ac34_c_gateway_and_ollama_connections() {
     let (w, p) = ready(AiProvider::Gateway).await;
-    let c = must(w.engine().ai_test_connection(AiProvider::Gateway).await);
+    let c = must(
+        w.e.ai
+            .ai_test_connection(w.engine(), AiProvider::Gateway)
+            .await,
+    );
     assert_eq!(c.status, 200);
     let got = only(&p);
     assert_eq!(header(&got, "authorization"), Some("Bearer sk-gw-1"));
@@ -240,7 +248,11 @@ async fn ac34_c_gateway_and_ollama_connections() {
     assert_eq!(header(&got, "x-tenant"), Some("t1"));
 
     let (w, p) = ready(AiProvider::Ollama).await;
-    let c = must(w.engine().ai_test_connection(AiProvider::Ollama).await);
+    let c = must(
+        w.e.ai
+            .ai_test_connection(w.engine(), AiProvider::Ollama)
+            .await,
+    );
     assert_eq!(c.model, "m-1");
     let got = only(&p);
     assert_eq!(got.path, "/api/chat");
@@ -255,7 +267,10 @@ async fn ac34_d_connection_errors() {
         ..script(AiProvider::Anthropic)
     };
     let (w, _p) = ready_with(AiProvider::Anthropic, s).await;
-    let r = w.engine().ai_test_connection(AiProvider::Anthropic).await;
+    let r =
+        w.e.ai
+            .ai_test_connection(w.engine(), AiProvider::Anthropic)
+            .await;
     assert_eq!(fail(r).0, "ai.key_invalid");
 
     let w = workspace_w().await;
@@ -264,12 +279,18 @@ async fn ac34_d_connection_errors() {
         &format!("http://127.0.0.1:{}", closed_port()),
     )
     .await;
-    let r = w.engine().ai_test_connection(AiProvider::Anthropic).await;
+    let r =
+        w.e.ai
+            .ai_test_connection(w.engine(), AiProvider::Anthropic)
+            .await;
     assert_eq!(fail(r).0, "ai.unreachable");
 
     let (w, p) = ready(AiProvider::Anthropic).await;
     must(w.e.update(|s| s.ai.anthropic.models = vec![]));
-    let r = w.engine().ai_test_connection(AiProvider::Anthropic).await;
+    let r =
+        w.e.ai
+            .ai_test_connection(w.engine(), AiProvider::Anthropic)
+            .await;
     assert_eq!(
         fail(r),
         (
@@ -286,7 +307,10 @@ async fn ac34_e_unsafe_settings_refuse_the_connection() {
     let (w, p) = ready(AiProvider::Gateway).await;
     let base = p.base_url();
     w.e.enable(AiProvider::Gateway, "http://api.example.test");
-    let r = w.engine().ai_test_connection(AiProvider::Gateway).await;
+    let r =
+        w.e.ai
+            .ai_test_connection(w.engine(), AiProvider::Gateway)
+            .await;
     assert_eq!(fail(r).0, "ai.endpoint_insecure");
     must(w.e.update(|s| {
         super::support::enable_in(&mut s.ai, AiProvider::Gateway, &base);
@@ -294,7 +318,10 @@ async fn ac34_e_unsafe_settings_refuse_the_connection() {
             .custom_headers
             .insert("Cookie".into(), "x".into());
     }));
-    let r = w.engine().ai_test_connection(AiProvider::Gateway).await;
+    let r =
+        w.e.ai
+            .ai_test_connection(w.engine(), AiProvider::Gateway)
+            .await;
     assert_eq!(
         fail(r),
         ("ai.header_invalid".into(), args(&[("name", "Cookie")]))
@@ -307,7 +334,10 @@ async fn ac34_e_unsafe_settings_refuse_the_connection() {
         ..script(AiProvider::Gateway)
     };
     let (w, _p) = ready_with(AiProvider::Gateway, s).await;
-    let res = w.engine().ai_test_connection(AiProvider::Gateway).await;
+    let res =
+        w.e.ai
+            .ai_test_connection(w.engine(), AiProvider::Gateway)
+            .await;
     let (code, a) = fail(res);
     assert_eq!(code, "ai.provider_error");
     assert_eq!(a.get("status").map(String::as_str), Some("302"));

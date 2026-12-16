@@ -6,8 +6,9 @@ use sendrook_model::{AiAuthScheme, AiProvider};
 use serde_json::Value;
 
 use super::*;
-use crate::ai::prompt;
-use crate::{AI_MAX_TOKENS, AI_NDJSON_LINE_LIMIT, EngineError};
+use crate::prompt;
+use crate::{AI_MAX_TOKENS, AI_NDJSON_LINE_LIMIT};
+use sendrook_engine::EngineError;
 
 type Headers = Vec<(String, String)>;
 

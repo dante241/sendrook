@@ -1,5 +1,5 @@
 //! Replies split into segments and the artifacts they carry, through
-//! `sendrook_engine::ai::output`, `sendrook_script::check` and the engine: a cURL
+//! `sendrook_ai::output`, `sendrook_script::check` and the engine: a cURL
 //! request opened as an unsaved draft (never sent by itself), assertion rows checked
 //! and dry-run on the response, test scripts checked for syntax only.
 //!
@@ -21,7 +21,7 @@
 //! | AC-18.c, d | `ac18_c_d_test_fence_is_checked` |
 //! | AC-18.e | `ac18_e_added_test_is_skipped_when_untrusted` |
 
-use sendrook_engine::ai::output;
+use sendrook_ai::output;
 use sendrook_model::{
     AiArtifact, AiArtifactKind, AiProvider, AiSegment, AssertOp, AssertTarget, Assertion,
     RequestEdit, RequestKind, Scripts, TestSource, TrustDecision,
@@ -85,7 +85,7 @@ async fn answered(w: &W, text: &str, about_response: bool) -> Vec<AiArtifact> {
         ask(None, None, "Write assertions")
     };
     let preview = must(w.prepare(q).await);
-    let (r, events) = send_preview(w.engine(), &preview.preview_id).await;
+    let (r, events) = send_preview(&w.e, &preview.preview_id).await;
     must(r);
     artifacts(&super::support::done(&events).segments)
 }
@@ -148,7 +148,7 @@ fn ac15_c_at_most_five_artifacts() {
         .map(|i| fence("sendrook-test", &format!("pm.test('t{i}', () => {{}});")))
         .collect();
     let segs = output::parse(&text.join("\n"));
-    assert_eq!(artifacts(&segs).len(), sendrook_engine::AI_ARTIFACTS_MAX);
+    assert_eq!(artifacts(&segs).len(), sendrook_ai::AI_ARTIFACTS_MAX);
     let codes: Vec<&AiSegment> = (segs.iter())
         .filter(|s| matches!(s, AiSegment::Code { lang, .. } if lang == "sendrook-test"))
         .collect();

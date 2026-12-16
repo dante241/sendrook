@@ -128,7 +128,7 @@ async fn ac10_b_large_body_is_cut() {
     assert!(ctx.contains("[truncated]"), "no [truncated]");
     let body = body_section(ctx);
     assert!(
-        body.len() <= sendrook_engine::AI_BODY_LIMIT,
+        body.len() <= sendrook_ai::AI_BODY_LIMIT,
         "{} bytes",
         body.len()
     );

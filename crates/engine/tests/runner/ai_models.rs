@@ -1,4 +1,4 @@
-//! `Engine::ai_models` and `Engine::ai_test_connection` through a fake provider.
+//! `AiService::ai_models` and `AiService::ai_test_connection` through a fake provider.
 //!
 //! Clause map:
 //! - AC-33.a: `ac33_a_gateway_lists_models_with_bearer_version_and_custom_headers`
@@ -22,10 +22,8 @@
 
 use std::collections::BTreeMap;
 
-use sendrook_engine::{
-    ANTHROPIC_VERSION, AiLimits, CancellationToken, Engine, EngineError, EngineShared,
-    SharedOptions,
-};
+use sendrook_ai::{ANTHROPIC_VERSION, AiLimits, AiService};
+use sendrook_engine::{CancellationToken, Engine, EngineError, EngineShared, SharedOptions};
 use sendrook_model::{
     AiConnection, AiModels, AiProvider, ConsoleFilter, HistoryQuery, NewItem, ParentRef,
     RequestEdit, RequestKind, SecretScope, SendContext, SettingsSnapshot, UserSettings,
@@ -104,7 +102,7 @@ impl Fx {
     }
 
     async fn models(&self, provider: AiProvider) -> AiModels {
-        self.engine().ai_models(provider).await.unwrap()
+        self.m.ai.ai_models(self.engine(), provider).await.unwrap()
     }
 }
 
@@ -240,13 +238,13 @@ async fn ac33_d_status_500_closed_port_or_non_json_is_a_warning() {
         },
     ] {
         let fx = ready_with(AiProvider::Anthropic, s).await;
-        let r = fx.engine().ai_models(AiProvider::Anthropic).await;
+        let r = fx.m.ai.ai_models(fx.engine(), AiProvider::Anthropic).await;
         unavailable(&r.unwrap(), AiProvider::Anthropic);
     }
     let fx = ready(AiProvider::Anthropic).await;
     let closed = format!("http://127.0.0.1:{}", closed_port());
     fx.m.enable(AiProvider::Anthropic, &closed);
-    let r = fx.engine().ai_models(AiProvider::Anthropic).await;
+    let r = fx.m.ai.ai_models(fx.engine(), AiProvider::Anthropic).await;
     let cause = unavailable(&r.unwrap(), AiProvider::Anthropic);
     assert!(!cause.is_empty(), "an empty cause");
 }
@@ -263,7 +261,7 @@ async fn ac33_d_no_key_is_a_key_missing_warning_without_request() {
         let m = machine().await;
         m.workspace(&s.url()).await;
         m.enable(provider, &p.base_url());
-        let r = m.engine.ai_models(provider).await;
+        let r = m.ai.ai_models(&m.engine, provider).await;
         let cause = unavailable(&r.unwrap(), provider);
         assert_eq!(cause, "ai.key_missing", "{provider:?}");
         assert!(p.requests().is_empty(), "{provider:?}");
@@ -347,7 +345,10 @@ async fn ac34_a_b_test_connection_sends_only_ping_with_the_first_model() {
     // W holds `Post JSON` = `POST {S}/post`, auth Bearer `{{token}}`, secret `token =
     // s3cret` (`Machine::workspace`); `Machine::enable` sets models `["m-1"]`.
     let fx = ready(AiProvider::Anthropic).await;
-    let c = fx.engine().ai_test_connection(AiProvider::Anthropic).await;
+    let c =
+        fx.m.ai
+            .ai_test_connection(fx.engine(), AiProvider::Anthropic)
+            .await;
     assert_eq!(
         c.unwrap(),
         AiConnection {
@@ -383,14 +384,14 @@ async fn ac34_b_test_connection_records_no_history_or_console() {
     let options = SharedOptions {
         settings_path: Some(dir.path().join("cfg").join("settings.json")),
         data_dir: Some(dir.path().join("data")),
-        ai_limits: AiLimits {
-            head_ms: 300,
-            total_ms: 3000,
-            reply_bytes: 1024,
-            preview_ttl_ms: 60_000,
-        },
         ..SharedOptions::new(sendrook_test_support::memory_stores())
     };
+    let ai = AiService::new(AiLimits {
+        head_ms: 300,
+        total_ms: 3000,
+        reply_bytes: 1024,
+        preview_ttl_ms: 60_000,
+    });
     let engine = Engine::with_shared(EngineShared::new(options).unwrap());
     engine
         .create_workspace(&dir.path().join("w"), "Shop", WorkspaceTemplate::Empty)
@@ -433,7 +434,7 @@ async fn ac34_b_test_connection_records_no_history_or_console() {
         .unwrap();
     let before = records(&engine).await;
     assert!(before.0 >= 1, "history is off: {before:?}");
-    let c = engine.ai_test_connection(AiProvider::Anthropic).await;
+    let c = ai.ai_test_connection(&engine, AiProvider::Anthropic).await;
     assert_eq!(c.unwrap().status, 200);
     assert_eq!(p.requests().len(), 1);
     assert_eq!(records(&engine).await, before);
@@ -460,7 +461,10 @@ async fn records(engine: &Engine) -> (usize, u64, usize) {
 async fn ac34_c_gateway_uses_its_scheme_and_custom_headers() {
     // AC-05.c: scheme bearer, `X-Tenant: t1` (`Machine::enable`).
     let fx = ready(AiProvider::Gateway).await;
-    let c = fx.engine().ai_test_connection(AiProvider::Gateway).await;
+    let c =
+        fx.m.ai
+            .ai_test_connection(fx.engine(), AiProvider::Gateway)
+            .await;
     c.unwrap();
     let got = only(&fx.p);
     assert_eq!(
@@ -480,7 +484,10 @@ async fn ac34_c_gateway_uses_its_scheme_and_custom_headers() {
 async fn ac34_c_ollama_without_key_connects() {
     // `ready` saves no key for Ollama (`key_of`).
     let fx = ready(AiProvider::Ollama).await;
-    let c = fx.engine().ai_test_connection(AiProvider::Ollama).await;
+    let c =
+        fx.m.ai
+            .ai_test_connection(fx.engine(), AiProvider::Ollama)
+            .await;
     c.unwrap();
 }
 
@@ -491,18 +498,27 @@ async fn ac34_d_status_401_closed_port_or_no_model_are_errors() {
         ..script(AiProvider::Anthropic)
     };
     let fx = ready_with(AiProvider::Anthropic, s).await;
-    let r = fx.engine().ai_test_connection(AiProvider::Anthropic).await;
+    let r =
+        fx.m.ai
+            .ai_test_connection(fx.engine(), AiProvider::Anthropic)
+            .await;
     assert_eq!(fail(r).0, "ai.key_invalid");
 
     let fx = ready(AiProvider::Anthropic).await;
     let closed = format!("http://127.0.0.1:{}", closed_port());
     fx.m.enable(AiProvider::Anthropic, &closed);
-    let r = fx.engine().ai_test_connection(AiProvider::Anthropic).await;
+    let r =
+        fx.m.ai
+            .ai_test_connection(fx.engine(), AiProvider::Anthropic)
+            .await;
     assert_eq!(fail(r).0, "ai.unreachable");
 
     let fx = ready(AiProvider::Anthropic).await;
     update(fx.engine(), |s| s.ai.anthropic.models = vec![]).unwrap();
-    let r = fx.engine().ai_test_connection(AiProvider::Anthropic).await;
+    let r =
+        fx.m.ai
+            .ai_test_connection(fx.engine(), AiProvider::Anthropic)
+            .await;
     assert_eq!(fail(r).0, "ai.model_missing");
 }
 
@@ -511,7 +527,10 @@ async fn ac34_e_insecure_base_or_credential_header_is_refused_without_request() 
     let fx = ready(AiProvider::Gateway).await;
     let base = fx.p.base_url();
     fx.m.enable(AiProvider::Gateway, INSECURE);
-    let r = fx.engine().ai_test_connection(AiProvider::Gateway).await;
+    let r =
+        fx.m.ai
+            .ai_test_connection(fx.engine(), AiProvider::Gateway)
+            .await;
     assert_eq!(fail(r).0, "ai.endpoint_insecure");
     assert!(fx.p.requests().is_empty(), "{:?}", fx.p.requests());
 
@@ -520,7 +539,10 @@ async fn ac34_e_insecure_base_or_credential_header_is_refused_without_request() 
         (s.ai.gateway.custom_headers).insert("Cookie".into(), "x".into());
     })
     .unwrap();
-    let r = fx.engine().ai_test_connection(AiProvider::Gateway).await;
+    let r =
+        fx.m.ai
+            .ai_test_connection(fx.engine(), AiProvider::Gateway)
+            .await;
     assert_eq!(fail(r).0, "ai.header_invalid");
     assert!(fx.p.requests().is_empty(), "{:?}", fx.p.requests());
 }
@@ -534,15 +556,18 @@ async fn ac34_e_a_redirect_is_a_provider_error_and_not_followed() {
         ..script(AiProvider::Gateway)
     };
     let fx = ready_with(AiProvider::Gateway, s).await;
-    let res = fx.engine().ai_test_connection(AiProvider::Gateway).await;
+    let res =
+        fx.m.ai
+            .ai_test_connection(fx.engine(), AiProvider::Gateway)
+            .await;
     let (code, args) = fail(res);
     assert_eq!(code, "ai.provider_error");
     assert_eq!(args.get("status").map(String::as_str), Some("302"));
     assert_eq!(r.hits(), 0);
 
     let fx = ready(AiProvider::Gateway).await;
-    fx.engine()
-        .ai_test_connection(AiProvider::Gateway)
+    fx.m.ai
+        .ai_test_connection(fx.engine(), AiProvider::Gateway)
         .await
         .unwrap();
     let log = trace::since(mark);

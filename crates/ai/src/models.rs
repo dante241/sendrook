@@ -5,8 +5,12 @@ use std::time::Duration;
 use sendrook_http::{HttpError, SendOptions, send_streaming};
 use sendrook_model::{AiConnection, AiModels, AiProvider, ResolvedRequest, UserSettings};
 
-use super::{ai_request, check_endpoint, check_model, secs, wire};
-use crate::{AI_ERROR_BODY_LIMIT, AiLimits, CancellationToken, Engine, EngineError};
+use sendrook_engine::{CancellationToken, Engine, EngineError};
+
+use crate::{
+    AI_ERROR_BODY_LIMIT, AiLimits, AiService, ai_api_key, ai_request, ai_transport, check_endpoint,
+    check_model, secs, wire,
+};
 
 /// Bytes of a model list body read; a longer list is not parsed.
 const MODELS_BODY_LIMIT: usize = 1_048_576;
@@ -24,13 +28,17 @@ impl Answer {
     }
 }
 
-impl Engine {
+impl AiService {
     /// Models listed by `provider` next to the configured ones; a failed listing is a
     /// warning (`ai.models_unavailable`), never an error. Settings are not written.
-    pub async fn ai_models(&self, provider: AiProvider) -> Result<AiModels, EngineError> {
-        let user = self.user_settings();
+    pub async fn ai_models(
+        &self,
+        engine: &Engine,
+        provider: AiProvider,
+    ) -> Result<AiModels, EngineError> {
+        let user = engine.user_settings();
         let configured = user.ai.models(provider).to_vec();
-        let (discovered, warnings) = match self.list_models(provider, &user).await {
+        let (discovered, warnings) = match self.list_models(engine, provider, &user).await {
             Ok(discovered) => (discovered, vec![]),
             Err(e) => {
                 let warning = EngineError::AiModelsUnavailable {
@@ -50,13 +58,14 @@ impl Engine {
     /// One minimal chat request to `provider` with its default model, no workspace data.
     pub async fn ai_test_connection(
         &self,
+        engine: &Engine,
         provider: AiProvider,
     ) -> Result<AiConnection, EngineError> {
-        let user = self.user_settings();
+        let user = engine.user_settings();
         let model = check_model(&user.ai, provider)?;
         let endpoint = check_endpoint(&user.ai, provider)?;
-        let key = self.ai_api_key(provider).await?;
-        let limits = self.shared.options.ai_limits;
+        let key = ai_api_key(engine, provider).await?;
+        let limits = self.limits;
         let headers = wire::headers(
             provider,
             key.as_deref(),
@@ -65,7 +74,7 @@ impl Engine {
         );
         let body = wire::body(provider, &model, "", "ping", 1);
         let request = ai_request("POST", &endpoint, headers, Some(body), limits.head_ms);
-        let opts = self.ai_transport(&user, &endpoint).await?;
+        let opts = ai_transport(engine, &user, &endpoint).await?;
         let answer = call(&request, &opts, limits, AI_ERROR_BODY_LIMIT, false).await?;
         if !answer.is_success() {
             return Err(wire::status_error(
@@ -87,13 +96,14 @@ impl Engine {
     /// send; any failure is the error it raised.
     async fn list_models(
         &self,
+        engine: &Engine,
         provider: AiProvider,
         user: &UserSettings,
     ) -> Result<Vec<String>, EngineError> {
         check_endpoint(&user.ai, provider)?;
         let url = wire::models_endpoint(provider, user.ai.base_url(provider));
-        let key = self.ai_api_key(provider).await?;
-        let limits = self.shared.options.ai_limits;
+        let key = ai_api_key(engine, provider).await?;
+        let limits = self.limits;
         // The chat headers without a body: no `content-type`, a JSON `accept`.
         let headers = wire::headers(
             provider,
@@ -109,7 +119,7 @@ impl Engine {
         })
         .collect();
         let request = ai_request("GET", &url, headers, None, limits.head_ms);
-        let opts = self.ai_transport(user, &url).await?;
+        let opts = ai_transport(engine, user, &url).await?;
         let answer = call(&request, &opts, limits, MODELS_BODY_LIMIT, true).await?;
         if !answer.is_success() {
             return Err(wire::status_error(

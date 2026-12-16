@@ -3,8 +3,9 @@
 //! the model list and the connection test of a provider, and opening a generated request.
 
 use std::collections::HashMap;
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 
+use sendrook_ai::AiService;
 use sendrook_engine::{CancellationToken, EngineError, mpsc};
 use sendrook_model::{
     AiAsk, AiConnection, AiEvent, AiModels, AiPreview, AiProvider, ErrorInfo, Id, Request,
@@ -59,6 +60,11 @@ impl AiStreams {
     }
 }
 
+/// The assistant of the app; `ai.disabled` when the app runs without one.
+fn assistant<R: Runtime>(window: &WebviewWindow<R>) -> Result<Arc<AiService>, ErrorInfo> {
+    (window.state::<AppState>().ai.clone()).ok_or_else(|| error_info(EngineError::AiDisabled))
+}
+
 /// The preview of exactly what [`ai_send`] would transmit for `ask`; no network IO.
 #[tauri::command]
 #[specta::specta]
@@ -66,7 +72,9 @@ pub async fn ai_prepare<R: Runtime>(
     window: WebviewWindow<R>,
     ask: AiAsk,
 ) -> Result<AiPreview, ErrorInfo> {
-    engine(&window)?.ai_prepare(ask).await.map_err(error_info)
+    let ai = assistant(&window)?;
+    let engine = engine(&window)?;
+    ai.ai_prepare(&engine, ask).await.map_err(error_info)
 }
 
 // An error before the request is on the wire rejects with no event; otherwise the
@@ -81,6 +89,7 @@ pub async fn ai_send<R: Runtime>(
     stream_id: String,
 ) -> Result<(), ErrorInfo> {
     check_tab(&stream_id)?;
+    let ai = assistant(&window)?;
     let engine = engine(&window)?;
     let (state, label) = (window.state::<AppState>(), window.label().to_owned());
     let cancel = state.ai_streams.reserve(&label, &stream_id)?;
@@ -88,7 +97,7 @@ pub async fn ai_send<R: Runtime>(
     let app = window.app_handle().clone();
     let name = format!("ai://{stream_id}");
     let forwarding = tauri::async_runtime::spawn(forward(app, label.clone(), name, received));
-    let sent = engine.ai_send(&preview_id, events, cancel).await;
+    let sent = ai.ai_send(&engine, &preview_id, events, cancel).await;
     let _ = forwarding.await;
     state.ai_streams.end(&label, &stream_id);
     sent.map_err(error_info)
@@ -124,10 +133,9 @@ pub async fn ai_key_state<R: Runtime>(
     window: WebviewWindow<R>,
     provider: AiProvider,
 ) -> Result<bool, ErrorInfo> {
-    workspace_engine(&window)?
-        .ai_key_state(provider)
-        .await
-        .map_err(error_info)
+    let ai = assistant(&window)?;
+    let engine = workspace_engine(&window)?;
+    ai.ai_key_state(&engine, provider).await.map_err(error_info)
 }
 
 /// Opens the generated `request` as a new unsaved draft under `parent`; nothing is sent.
@@ -151,10 +159,9 @@ pub async fn ai_models<R: Runtime>(
     window: WebviewWindow<R>,
     provider: AiProvider,
 ) -> Result<AiModels, ErrorInfo> {
-    workspace_engine(&window)?
-        .ai_models(provider)
-        .await
-        .map_err(error_info)
+    let ai = assistant(&window)?;
+    let engine = workspace_engine(&window)?;
+    ai.ai_models(&engine, provider).await.map_err(error_info)
 }
 
 /// One minimal chat request to `provider` with its default model, no workspace data.
@@ -164,8 +171,9 @@ pub async fn ai_test_connection<R: Runtime>(
     window: WebviewWindow<R>,
     provider: AiProvider,
 ) -> Result<AiConnection, ErrorInfo> {
-    workspace_engine(&window)?
-        .ai_test_connection(provider)
+    let ai = assistant(&window)?;
+    let engine = workspace_engine(&window)?;
+    ai.ai_test_connection(&engine, provider)
         .await
         .map_err(error_info)
 }

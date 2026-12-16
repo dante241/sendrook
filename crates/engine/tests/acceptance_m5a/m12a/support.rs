@@ -13,9 +13,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use sendrook_engine::{
-    AiLimits, CancellationToken, Engine, EngineError, EngineShared, SharedOptions,
-};
+use sendrook_ai::{AiLimits, AiService};
+use sendrook_engine::{CancellationToken, Engine, EngineError, EngineShared, SharedOptions};
 use sendrook_model::{
     AiAsk, AiAuthScheme, AiEndpoint, AiEvent, AiGateway, AiPreview, AiProvider, AiResult,
     AiSettings, Auth, BearerAuth, Body, ConsoleFilter, Diagnostic, HistoryQuery, Id, KeyValue,
@@ -99,6 +98,7 @@ pub struct E {
     /// The store of E unless another one was given.
     pub store: Arc<MemoryStore>,
     pub engine: Engine,
+    pub ai: AiService,
 }
 
 impl E {
@@ -128,7 +128,6 @@ impl E {
             secret_store: std::sync::Arc::new(sendrook_storage::OneStore(
                 store.unwrap_or_else(|| Arc::clone(&mem) as Arc<dyn SecretStore>),
             )),
-            ai_limits: limits,
             ..SharedOptions::new(sendrook_test_support::memory_stores())
         };
         let engine = Engine::with_shared(EngineShared::new(options).unwrap());
@@ -137,6 +136,7 @@ impl E {
             base,
             store: mem,
             engine,
+            ai: AiService::new(limits),
         }
     }
 
@@ -399,7 +399,7 @@ impl W {
 
     /// "Ask Q".
     pub async fn prepare(&self, ask: AiAsk) -> Result<AiPreview, EngineError> {
-        self.engine().ai_prepare(ask).await
+        self.e.ai.ai_prepare(self.engine(), ask).await
     }
 
     /// "Ask Q" without request or response.
@@ -409,7 +409,7 @@ impl W {
 
     /// "Send the preview".
     pub async fn send_preview(&self, preview_id: &str) -> (Result<(), EngineError>, Vec<AiEvent>) {
-        send_preview(self.engine(), preview_id).await
+        send_preview(&self.e, preview_id).await
     }
 
     /// Turns `provider` on with base `base` and saves its key.
@@ -532,21 +532,21 @@ pub async fn drain(rx: &mut mpsc::Receiver<AiEvent>) -> Vec<AiEvent> {
 }
 
 /// `ai_send` of `preview_id` with the events it streamed.
-pub async fn send_preview(
-    engine: &Engine,
-    preview_id: &str,
-) -> (Result<(), EngineError>, Vec<AiEvent>) {
-    send_with(engine, preview_id, CancellationToken::new()).await
+pub async fn send_preview(e: &E, preview_id: &str) -> (Result<(), EngineError>, Vec<AiEvent>) {
+    send_with(e, preview_id, CancellationToken::new()).await
 }
 
 /// `ai_send` of `preview_id` under `cancel`.
 pub async fn send_with(
-    engine: &Engine,
+    e: &E,
     preview_id: &str,
     cancel: CancellationToken,
 ) -> (Result<(), EngineError>, Vec<AiEvent>) {
     let (tx, mut rx) = mpsc::channel(64);
-    tokio::join!(engine.ai_send(preview_id, tx, cancel), drain(&mut rx))
+    tokio::join!(
+        e.ai.ai_send(&e.engine, preview_id, tx, cancel),
+        drain(&mut rx)
+    )
 }
 
 /// The one ending event of `events`, which is the last one.

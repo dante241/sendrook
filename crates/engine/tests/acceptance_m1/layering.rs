@@ -167,6 +167,17 @@ fn ac23_a_layering_matrix() {
                 "sendrook-report",
             ]),
         ),
+        (
+            "sendrook-ai",
+            set(&[
+                "sendrook-engine",
+                "sendrook-model",
+                "sendrook-http",
+                "sendrook-import",
+                "sendrook-script",
+                "sendrook-storage",
+            ]),
+        ),
         ("sendrook-load", set(&["sendrook-engine", "sendrook-model"])),
         (
             "sendrook-mock",
@@ -188,6 +199,7 @@ fn ac23_a_layering_matrix() {
         (
             "sendrook-app",
             set(&[
+                "sendrook-ai",
                 "sendrook-engine",
                 "sendrook-load",
                 "sendrook-mock",

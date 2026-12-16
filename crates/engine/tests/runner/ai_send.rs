@@ -1,4 +1,4 @@
-//! `Engine::ai_send`: the reply stream, its limits and network rules, through a fake provider.
+//! `AiService::ai_send`: the reply stream, its limits and network rules, through a fake provider.
 //!
 //! Clause map:
 //! - AC-03.a: default settings → `ai_prepare` `ai.disabled`, P receives 0 requests
@@ -35,10 +35,8 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use sendrook_engine::{
-    AI_NDJSON_LINE_LIMIT, AiLimits, CancellationToken, Engine, EngineError, EngineShared,
-    SharedOptions,
-};
+use sendrook_ai::{AI_NDJSON_LINE_LIMIT, AiLimits, AiService};
+use sendrook_engine::{CancellationToken, Engine, EngineError, EngineShared, SharedOptions};
 use sendrook_model::{
     AiAuthScheme, AiEvent, AiPreview, AiProvider, AiResult, ParentRef, RequestEdit, RequestKind,
     SecretScope, SettingsSnapshot, UserSettings, WorkspaceTemplate,
@@ -124,14 +122,21 @@ impl Fx {
     }
 
     async fn prepare(&self, question: &str) -> AiPreview {
-        self.engine()
-            .ai_prepare(ask(None, None, question))
+        self.m
+            .ai
+            .ai_prepare(self.engine(), ask(None, None, question))
             .await
             .unwrap()
     }
 
     async fn send(&self, preview_id: &str) -> Sent {
-        send(self.engine(), preview_id, CancellationToken::new()).await
+        send(
+            &self.m.ai,
+            self.engine(),
+            preview_id,
+            CancellationToken::new(),
+        )
+        .await
     }
 
     /// Asks `question`, sends the preview and expects `Done`.
@@ -237,10 +242,15 @@ async fn drain(rx: &mut mpsc::Receiver<AiEvent>) -> (Vec<AiEvent>, bool) {
     }
 }
 
-async fn send(engine: &Engine, preview_id: &str, cancel: CancellationToken) -> Sent {
+async fn send(
+    ai: &AiService,
+    engine: &Engine,
+    preview_id: &str,
+    cancel: CancellationToken,
+) -> Sent {
     let (tx, mut rx) = mpsc::channel(64);
     let (result, (events, closed)) =
-        tokio::join!(engine.ai_send(preview_id, tx, cancel), drain(&mut rx));
+        tokio::join!(ai.ai_send(engine, preview_id, tx, cancel), drain(&mut rx));
     Sent {
         result,
         events,
@@ -269,14 +279,13 @@ fn limits() -> AiLimits {
     }
 }
 
-/// An engine of machine E under `dir` with `limits`, secret store `store`, history in
-/// `<dir>/data`, and an empty workspace at `<dir>/w`.
-async fn bare(dir: &Path, limits: AiLimits, store: Arc<dyn SecretStore>) -> Engine {
+/// An engine of machine E under `dir` with secret store `store`, history in
+/// `<dir>/data`, and an empty workspace at `<dir>/w`; its assistant has `limits`.
+async fn bare(dir: &Path, limits: AiLimits, store: Arc<dyn SecretStore>) -> (Engine, AiService) {
     let options = SharedOptions {
         settings_path: Some(dir.join("cfg").join("settings.json")),
         data_dir: Some(dir.join("data")),
         secret_store: std::sync::Arc::new(sendrook_storage::OneStore(store)),
-        ai_limits: limits,
         ..SharedOptions::new(sendrook_test_support::memory_stores())
     };
     let engine = Engine::with_shared(EngineShared::new(options).unwrap());
@@ -284,7 +293,7 @@ async fn bare(dir: &Path, limits: AiLimits, store: Arc<dyn SecretStore>) -> Engi
         .create_workspace(&dir.join("w"), "Shop", WorkspaceTemplate::Empty)
         .await
         .unwrap();
-    engine
+    (engine, AiService::new(limits))
 }
 
 /// Anthropic on with base `base` and models `["m-1"]`.
@@ -305,7 +314,7 @@ async fn ac03_a_default_settings_are_disabled_and_nothing_is_sent() {
     let p = FakeProvider::start(FakeScript::default()).await;
     let m = machine().await;
     m.workspace(&s.url()).await;
-    let r = m.engine.ai_prepare(ask(None, None, "hi")).await;
+    let r = m.ai.ai_prepare(&m.engine, ask(None, None, "hi")).await;
     assert_eq!(fail(r).0, "ai.disabled");
     tokio::time::sleep(QUIET).await;
     assert!(p.requests().is_empty());
@@ -316,7 +325,7 @@ async fn ac03_b_no_model_or_a_blank_first_model_is_model_missing() {
     let fx = ready(AiProvider::Anthropic).await;
     for models in [vec![], vec!["  ".to_owned()]] {
         update(fx.engine(), |s| s.ai.anthropic.models = models.clone()).unwrap();
-        let r = fx.engine().ai_prepare(ask(None, None, "hi")).await;
+        let r = fx.m.ai.ai_prepare(fx.engine(), ask(None, None, "hi")).await;
         assert_eq!(
             fail(r),
             (
@@ -334,7 +343,7 @@ async fn ac03_c_a_missing_or_invalid_base_is_refused() {
     let s = EchoServer::start().await;
     m.workspace(&s.url()).await;
     m.enable(AiProvider::Gateway, "");
-    let r = m.engine.ai_prepare(ask(None, None, "hi")).await;
+    let r = m.ai.ai_prepare(&m.engine, ask(None, None, "hi")).await;
     assert_eq!(
         fail(r),
         (
@@ -344,7 +353,7 @@ async fn ac03_c_a_missing_or_invalid_base_is_refused() {
     );
     for base in ["ht!tp://x", "ftp://h"] {
         m.enable(AiProvider::Anthropic, base);
-        let r = m.engine.ai_prepare(ask(None, None, "hi")).await;
+        let r = m.ai.ai_prepare(&m.engine, ask(None, None, "hi")).await;
         assert_eq!(
             fail(r),
             ("ai.endpoint_invalid".into(), args(&[("url", base)])),
@@ -364,7 +373,7 @@ async fn ac03_d_keyed_kinds_use_plain_http_only_to_loopback() {
         AiProvider::OpenAi,
     ] {
         m.enable(provider, "http://api.example.test");
-        let r = m.engine.ai_prepare(ask(None, None, "hi")).await;
+        let r = m.ai.ai_prepare(&m.engine, ask(None, None, "hi")).await;
         assert_eq!(
             fail(r),
             (
@@ -375,12 +384,12 @@ async fn ac03_d_keyed_kinds_use_plain_http_only_to_loopback() {
         );
         for base in ["http://127.0.0.1:9", "http://localhost:9"] {
             m.enable(provider, base);
-            let r = m.engine.ai_prepare(ask(None, None, "hi")).await;
+            let r = m.ai.ai_prepare(&m.engine, ask(None, None, "hi")).await;
             assert!(r.is_ok(), "{provider:?} {base}: {r:?}");
         }
     }
     m.enable(AiProvider::Ollama, "http://10.0.0.5:11434");
-    let r = m.engine.ai_prepare(ask(None, None, "hi")).await;
+    let r = m.ai.ai_prepare(&m.engine, ask(None, None, "hi")).await;
     assert!(r.is_ok(), "{r:?}");
 }
 
@@ -402,7 +411,7 @@ async fn ac03_e_credential_wire_or_non_token_header_names_are_refused() {
             s.ai.gateway.custom_headers = [(name.to_owned(), "x".to_owned())].into();
         })
         .unwrap();
-        let r = m.engine.ai_prepare(ask(None, None, "hi")).await;
+        let r = m.ai.ai_prepare(&m.engine, ask(None, None, "hi")).await;
         assert_eq!(
             fail(r),
             ("ai.header_invalid".into(), args(&[("name", name)])),
@@ -418,8 +427,17 @@ async fn ac03_f_no_key_prepares_but_send_is_key_missing() {
     let m = machine().await;
     m.workspace(&s.url()).await;
     m.enable(AiProvider::Anthropic, &p.base_url());
-    let preview = m.engine.ai_prepare(ask(None, None, "hi")).await.unwrap();
-    let sent = send(&m.engine, &preview.preview_id, CancellationToken::new()).await;
+    let preview =
+        m.ai.ai_prepare(&m.engine, ask(None, None, "hi"))
+            .await
+            .unwrap();
+    let sent = send(
+        &m.ai,
+        &m.engine,
+        &preview.preview_id,
+        CancellationToken::new(),
+    )
+    .await;
     assert_eq!(
         fail(sent.result),
         ("ai.key_missing".into(), args(&[("provider", "anthropic")]))
@@ -442,11 +460,11 @@ async fn ac04_d_an_empty_key_is_key_missing_at_send() {
 #[tokio::test(flavor = "multi_thread")]
 async fn ac04_f_an_unavailable_store_is_key_missing_at_send() {
     let dir = tempfile::tempdir().unwrap();
-    let engine = bare(dir.path(), limits(), Arc::new(UnavailableStore)).await;
+    let (engine, ai) = bare(dir.path(), limits(), Arc::new(UnavailableStore)).await;
     let p = FakeProvider::start(FakeScript::default()).await;
     anthropic_on(&engine, &p.base_url());
-    let preview = engine.ai_prepare(ask(None, None, "hi")).await.unwrap();
-    send(&engine, &preview.preview_id, CancellationToken::new())
+    let preview = ai.ai_prepare(&engine, ask(None, None, "hi")).await.unwrap();
+    send(&ai, &engine, &preview.preview_id, CancellationToken::new())
         .await
         .refused("ai.key_missing");
     assert!(p.requests().is_empty());
@@ -558,11 +576,11 @@ async fn ac05_e_gateway_preview_shows_routing_headers_and_masks_the_key() {
         .edit_request(id, RequestEdit::Url(url))
         .await
         .unwrap();
-    let preview = fx
-        .engine()
-        .ai_prepare(ask(Some(id), None, "hi"))
-        .await
-        .unwrap();
+    let preview =
+        fx.m.ai
+            .ai_prepare(fx.engine(), ask(Some(id), None, "hi"))
+            .await
+            .unwrap();
     assert!(
         preview.context_text.contains("tenant=t1"),
         "{}",
@@ -701,7 +719,7 @@ async fn ac08_d_a_preview_expires_after_its_ttl() {
         preview_ttl_ms: 100,
         ..limits()
     };
-    let engine = bare(dir.path(), short, Arc::new(MemoryStore::default())).await;
+    let (engine, ai) = bare(dir.path(), short, Arc::new(MemoryStore::default())).await;
     let p = FakeProvider::start(FakeScript::default()).await;
     anthropic_on(&engine, &p.base_url());
     engine
@@ -714,9 +732,9 @@ async fn ac08_d_a_preview_expires_after_its_ttl() {
         )
         .await
         .unwrap();
-    let preview = engine.ai_prepare(ask(None, None, "hi")).await.unwrap();
+    let preview = ai.ai_prepare(&engine, ask(None, None, "hi")).await.unwrap();
     tokio::time::sleep(Duration::from_millis(200)).await;
-    send(&engine, &preview.preview_id, CancellationToken::new())
+    send(&ai, &engine, &preview.preview_id, CancellationToken::new())
         .await
         .refused("ai.preview_expired");
     assert!(p.requests().is_empty());
@@ -775,7 +793,7 @@ async fn ac09_a_e_the_sent_body_holds_no_secret_and_the_key_only_its_header() {
     let view = fx.m.send(fx.shop.post_json).await;
     let mut question = ask(Some(fx.shop.post_json), Some(view.snapshot_id), "hi");
     question.include_body = true;
-    let preview = fx.engine().ai_prepare(question).await.unwrap();
+    let preview = fx.m.ai.ai_prepare(fx.engine(), question).await.unwrap();
     fx.send(&preview.preview_id).await.done();
     let got = only(&fx.p);
     let body = String::from_utf8_lossy(&got.body);

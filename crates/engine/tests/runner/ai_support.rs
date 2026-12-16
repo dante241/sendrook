@@ -1,6 +1,7 @@
 //! Machine E and workspace W of the assistant runner tests, over `sendrook_test_support::ai`.
 
-use sendrook_engine::{AiLimits, CancellationToken, Engine, EngineShared, SharedOptions};
+use sendrook_ai::{AiLimits, AiService};
+use sendrook_engine::{CancellationToken, Engine, EngineShared, SharedOptions};
 use sendrook_model::{
     AiAsk, AiAuthScheme, AiEndpoint, AiGateway, AiProvider, Auth, BearerAuth, Body, Extra, Id,
     KeyValue, NewItem, ParentRef, RawLang, RequestEdit, RequestKind, ResponseView, SecretScope,
@@ -26,6 +27,7 @@ pub const ANT_KEY: &str = "sk-ant-1";
 pub struct Machine {
     tmp: TempDir,
     pub engine: Engine,
+    pub ai: AiService,
 }
 
 /// Workspace W: collection `Shop` holding request `Post JSON`.
@@ -39,14 +41,14 @@ pub async fn machine() -> Machine {
     let tmp = tempfile::tempdir().unwrap();
     let options = SharedOptions {
         settings_path: Some(tmp.path().join("cfg").join("settings.json")),
-        ai_limits: AiLimits {
-            head_ms: 300,
-            total_ms: 3000,
-            reply_bytes: 1024,
-            preview_ttl_ms: 60_000,
-        },
         ..SharedOptions::new(sendrook_test_support::memory_stores())
     };
+    let ai = AiService::new(AiLimits {
+        head_ms: 300,
+        total_ms: 3000,
+        reply_bytes: 1024,
+        preview_ttl_ms: 60_000,
+    });
     let engine = Engine::with_shared(EngineShared::new(options).unwrap());
     let snapshot = engine.user_settings_snapshot();
     let mut settings = snapshot.settings;
@@ -54,7 +56,7 @@ pub async fn machine() -> Machine {
     engine
         .set_user_settings_checked(settings, snapshot.revision)
         .unwrap();
-    Machine { tmp, engine }
+    Machine { tmp, engine, ai }
 }
 
 /// `{"name":"Sendrook","password":"pw-1"}` as a raw JSON body.

@@ -74,13 +74,14 @@ Một hàng mỗi package của workspace; cột 3 là dependency `sendrook-*` t
 | sendrook-grpc | L3 | sendrook-model, sendrook-http |
 | sendrook-mcp | L3 | sendrook-model, sendrook-http |
 | sendrook-engine | L4 | sendrook-model, sendrook-workspace, sendrook-http, sendrook-import, sendrook-i18n, sendrook-template, sendrook-auth, sendrook-storage, sendrook-script, sendrook-grpc, sendrook-mcp, sendrook-soap, sendrook-spec, sendrook-git, sendrook-plugin, sendrook-process |
+| sendrook-ai | L5 | sendrook-engine, sendrook-model, sendrook-http, sendrook-import, sendrook-script, sendrook-storage |
 | sendrook-load | L5 | sendrook-engine, sendrook-model |
 | sendrook-mock | L5 | sendrook-engine, sendrook-model, sendrook-spec, sendrook-workspace |
 | sendrook-monitor | L5 | sendrook-engine, sendrook-model |
 | sendrook-report | L5 | sendrook-engine, sendrook-model |
 | sendrook-platform | L6a | sendrook-model, sendrook-storage, sendrook-process |
 | sendrook-cli | L6b | sendrook-engine, sendrook-load, sendrook-mock, sendrook-model, sendrook-platform, sendrook-report |
-| sendrook-app | L6b | sendrook-engine, sendrook-load, sendrook-mock, sendrook-model, sendrook-monitor, sendrook-platform, sendrook-report |
+| sendrook-app | L6b | sendrook-ai, sendrook-engine, sendrook-load, sendrook-mock, sendrook-model, sendrook-monitor, sendrook-platform, sendrook-report |
 | sendrook-test-support | dev | sendrook-model, sendrook-soap, sendrook-storage |
 
 Hạng dùng khi so cạnh: L0 = 0 … L5 = 5, L6a = 6, L6b = 7, dev = 8. Một cạnh chỉ được tới hạng ≤ hạng của crate; bằng hạng chỉ cho L1/L2. app/cli → `platform` hợp lệ vì L6b > L6a.

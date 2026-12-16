@@ -1,4 +1,4 @@
-//! What goes on the wire per kind, through `sendrook_engine::ai::{wire, prompt}` and
+//! What goes on the wire per kind, through `sendrook_ai::{wire, prompt}` and
 //! through provider P: endpoint, body (key order), headers (wire order), SSE / NDJSON
 //! decoding, status errors, one-turn prompts.
 //!
@@ -27,9 +27,9 @@
 
 use std::collections::BTreeMap;
 
-use sendrook_engine::ai::wire::{self, AiChunk, NdjsonSplitter};
-use sendrook_engine::ai::{prompt, wire::decode_sse};
-use sendrook_engine::{AI_MAX_TOKENS, AI_MESSAGE_LIMIT, AI_NDJSON_LINE_LIMIT, ANTHROPIC_VERSION};
+use sendrook_ai::wire::{self, AiChunk, NdjsonSplitter};
+use sendrook_ai::{AI_MAX_TOKENS, AI_MESSAGE_LIMIT, AI_NDJSON_LINE_LIMIT, ANTHROPIC_VERSION};
+use sendrook_ai::{prompt, wire::decode_sse};
 use sendrook_model::{AiAuthScheme, AiProvider};
 use sendrook_test_support::ai::{FakeScript, closed_port};
 use serde_json::{Value, json};

@@ -1,4 +1,4 @@
-//! `Engine::ai_prepare` and the masked context of a question, over machine E, workspace W
+//! `AiService::ai_prepare` and the masked context of a question, over machine E, workspace W
 //! and server S.
 //!
 //! Clause map:
@@ -31,7 +31,8 @@
 //! - AC-19.c: the user message of `body_text` = `context_text + "\n\nQuestion: " + question`
 //! - AC-19.d: question `"   "` → `ai.question_empty`
 
-use sendrook_engine::{AI_BODY_LIMIT, CancellationToken};
+use sendrook_ai::AI_BODY_LIMIT;
+use sendrook_engine::CancellationToken;
 use sendrook_model::{
     AiAsk, AiPreview, AiProvider, AssertOp, AssertTarget, Assertion, Auth, ConsoleFilter, Extra,
     Id, ParentRef, PluginAuth, RequestEdit, RequestKind, SendContext,
@@ -76,7 +77,7 @@ async fn add_get(m: &Machine, collection: Id, name: &str, url: &str) -> Id {
 }
 
 async fn prepare(m: &Machine, ask: AiAsk) -> AiPreview {
-    m.engine.ai_prepare(ask).await.unwrap()
+    m.ai.ai_prepare(&m.engine, ask).await.unwrap()
 }
 
 /// `ask` about `id` and snapshot `snapshot` with the given switches.
@@ -480,11 +481,10 @@ async fn ac19_d_a_blank_question_is_question_empty() {
     .await;
     let m = machine().await;
     m.enable(AiProvider::Ollama, &p.base_url());
-    let err = m
-        .engine
-        .ai_prepare(ask(None, None, "   "))
-        .await
-        .unwrap_err();
+    let err =
+        m.ai.ai_prepare(&m.engine, ask(None, None, "   "))
+            .await
+            .unwrap_err();
     assert_eq!(err.code(), "ai.question_empty");
 }
 

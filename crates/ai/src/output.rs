@@ -7,8 +7,8 @@ use sendrook_model::{
 };
 use serde_json_path::JsonPath;
 
-use crate::assertions::REGEX_SIZE_LIMIT;
-use crate::error::EngineError;
+use sendrook_engine::EngineError;
+use sendrook_engine::assertions::REGEX_SIZE_LIMIT;
 
 /// Most artifacts one reply yields; later artifact fences stay code.
 const MAX_ARTIFACTS: usize = 5;

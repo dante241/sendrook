@@ -47,8 +47,17 @@ async fn ac12_b_tls_is_checked_even_when_defaults_turn_it_off() {
     m.enable(AiProvider::Anthropic, &p.base_url());
     m.set_key(AiProvider::Anthropic, ANT_KEY).await;
     update(&m.engine, |s| s.defaults.verify_tls = Some(false)).unwrap();
-    let preview = m.engine.ai_prepare(ask(None, None, "hi")).await.unwrap();
-    let sent = send(&m.engine, &preview.preview_id, CancellationToken::new()).await;
+    let preview =
+        m.ai.ai_prepare(&m.engine, ask(None, None, "hi"))
+            .await
+            .unwrap();
+    let sent = send(
+        &m.ai,
+        &m.engine,
+        &preview.preview_id,
+        CancellationToken::new(),
+    )
+    .await;
     let (code, detail) = sent.failed();
     assert_eq!(code, "ai.unreachable");
     assert!(detail.contains_key("endpoint"), "{detail:?}");
@@ -183,8 +192,17 @@ async fn ac13_d_a_closed_port_is_unreachable() {
         &format!("http://127.0.0.1:{}", closed_port()),
     );
     m.set_key(AiProvider::Anthropic, ANT_KEY).await;
-    let preview = m.engine.ai_prepare(ask(None, None, "hi")).await.unwrap();
-    let sent = send(&m.engine, &preview.preview_id, CancellationToken::new()).await;
+    let preview =
+        m.ai.ai_prepare(&m.engine, ask(None, None, "hi"))
+            .await
+            .unwrap();
+    let sent = send(
+        &m.ai,
+        &m.engine,
+        &preview.preview_id,
+        CancellationToken::new(),
+    )
+    .await;
     let (code, detail) = sent.failed();
     assert_eq!(code, "ai.unreachable");
     assert!(detail.contains_key("endpoint"), "{detail:?}");
@@ -273,7 +291,8 @@ async fn ac14_d_cancel_after_the_first_delta_keeps_its_text() {
         (first, rest, at.elapsed())
     };
     let (result, (first, rest, took)) = tokio::join!(
-        fx.engine().ai_send(&preview.preview_id, tx, cancel.clone()),
+        fx.m.ai
+            .ai_send(fx.engine(), &preview.preview_id, tx, cancel.clone()),
         reader
     );
     assert_eq!(first, Some(AiEvent::Delta { text: "Hel".into() }));
@@ -363,7 +382,7 @@ async fn records(engine: &Engine) -> (usize, u64, usize, Vec<CookieRow>) {
 #[tokio::test(flavor = "multi_thread")]
 async fn ac20_a_an_ai_send_records_nothing() {
     let dir = tempfile::tempdir().unwrap();
-    let engine = bare(dir.path(), limits(), Arc::new(MemoryStore::default())).await;
+    let (engine, ai) = bare(dir.path(), limits(), Arc::new(MemoryStore::default())).await;
     let s = EchoServer::start().await;
     let p = FakeProvider::start(FakeScript::default()).await;
     anthropic_on(&engine, &p.base_url());
@@ -397,8 +416,8 @@ async fn ac20_a_an_ai_send_records_nothing() {
         .unwrap();
     let before = records(&engine).await;
     assert!(before.0 >= 1, "history is off: {before:?}");
-    let preview = engine.ai_prepare(ask(None, None, "hi")).await.unwrap();
-    let sent = send(&engine, &preview.preview_id, CancellationToken::new()).await;
+    let preview = ai.ai_prepare(&engine, ask(None, None, "hi")).await.unwrap();
+    let sent = send(&ai, &engine, &preview.preview_id, CancellationToken::new()).await;
     assert_eq!(sent.done().text, "Hello");
     assert_eq!(records(&engine).await, before);
 }

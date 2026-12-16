@@ -217,6 +217,17 @@ fn allowed() -> BTreeMap<&'static str, BTreeSet<&'static str>> {
             ]),
         ),
         (
+            "sendrook-ai",
+            BTreeSet::from([
+                "sendrook-engine",
+                "sendrook-model",
+                "sendrook-http",
+                "sendrook-import",
+                "sendrook-script",
+                "sendrook-storage",
+            ]),
+        ),
+        (
             "sendrook-load",
             BTreeSet::from(["sendrook-engine", "sendrook-model"]),
         ),
@@ -240,6 +251,7 @@ fn allowed() -> BTreeMap<&'static str, BTreeSet<&'static str>> {
         (
             "sendrook-app",
             BTreeSet::from([
+                "sendrook-ai",
                 "sendrook-engine",
                 "sendrook-load",
                 "sendrook-mock",
@@ -677,6 +689,7 @@ fn ac01b_only_the_engine_uses_store() {
     assert_eq!(
         users,
         BTreeSet::from([
+            "sendrook-ai",
             "sendrook-engine",
             "sendrook-platform",
             "sendrook-test-support"
@@ -780,7 +793,7 @@ fn ac04a_only_the_engine_uses_script() {
         .filter(|(_, deps)| deps.contains("sendrook-script"))
         .map(|(name, _)| *name)
         .collect();
-    assert_eq!(users, ["sendrook-engine"]);
+    assert_eq!(users, ["sendrook-ai", "sendrook-engine"]);
 
     let meta = cargo_metadata(true);
     let engine_uses_script = package(&meta, "sendrook-engine")["dependencies"]

@@ -7069,6 +7069,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "sendrook-ai"
+version = "0.1.0"
+dependencies = [
+ "bytes",
+ "regex",
+ "sendrook-engine",
+ "sendrook-http",
+ "sendrook-import",
+ "sendrook-model",
+ "sendrook-script",
+ "sendrook-storage",
+ "serde_json",
+ "serde_json_path",
+ "tokio",
+ "tracing",
+ "url",
+]
+
+[[package]]
 name = "sendrook-app"
 version = "0.1.0"
 dependencies = [
@@ -7082,6 +7101,7 @@ dependencies = [
  "objc2-app-kit",
  "objc2-foundation",
  "rcgen",
+ "sendrook-ai",
  "sendrook-engine",
  "sendrook-grpc",
  "sendrook-load",
@@ -7178,6 +7198,7 @@ dependencies = [
  "ring",
  "rumqttc",
  "rustls",
+ "sendrook-ai",
  "sendrook-auth",
  "sendrook-git",
  "sendrook-grpc",
