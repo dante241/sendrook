@@ -2,7 +2,7 @@
 //! what a send transmits) and the reply stream.
 #![expect(
     unused_variables,
-    reason = "skeleton: the bodies come with the implementation"
+    reason = "skeleton: `open_unsaved` and `ai/models.rs` bodies come with their tasks"
 )]
 
 pub mod output;
@@ -13,17 +13,25 @@ mod artifacts;
 pub(crate) mod context;
 mod models;
 
-use std::collections::VecDeque;
-use std::sync::Mutex;
-use std::time::Instant;
+use std::collections::{BTreeMap, VecDeque};
+use std::future::Future;
+use std::pin::Pin;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
+use bytes::Bytes;
+use sendrook_http::sse::{Parser as SseParser, SseEvent};
+use sendrook_http::{HttpError, ProxyResolver, ProxyRoute, SendOptions, send_streaming};
 use sendrook_model::{
-    AiAsk, AiEvent, AiPreview, AiProvider, AiSettings, Id, Request, RequestDraft,
+    AiAsk, AiAuthScheme, AiEvent, AiPreview, AiProvider, AiResult, AiSettings, Diagnostic,
+    ErrorInfo, HeaderOrigin, HeaderOriginKind, Id, RawLang, Request, RequestDraft, RequestSettings,
+    ResolvedBody, ResolvedHeader, ResolvedRequest, SecretScope, UserSettings, WireAuth,
 };
 use tokio::sync::mpsc;
 
 use crate::console_redact::MASK;
-use crate::{CancellationToken, Engine, EngineError};
+use crate::{CancellationToken, Engine, EngineError, network, secret_key};
+use wire::{AiChunk, NdjsonSplitter};
 
 /// Bytes of a response body a question may include.
 pub const AI_BODY_LIMIT: usize = 32_768;
@@ -124,10 +132,10 @@ fn is_loopback(url: &url::Url) -> bool {
 }
 
 /// A prepared preview with the settings it was prepared from.
-#[expect(dead_code, reason = "skeleton: stored by prepare, taken by send")]
 pub(crate) struct StoredPreview {
     pub(crate) preview: AiPreview,
     /// Response the question was about (the dry run of assertions uses it).
+    #[expect(dead_code, reason = "read by the dry run of assertion artifacts")]
     pub(crate) snapshot_id: Option<Id>,
     /// Settings at prepare time; a send under other settings is refused.
     pub(crate) settings: AiSettings,
@@ -193,14 +201,120 @@ impl Engine {
 
     /// Sends the stored preview `preview_id` and streams the reply into `events`;
     /// once the request is on the wire exactly one ending event (`Done`, `Failed`,
-    /// `Cancelled`) is sent.
+    /// `Cancelled`) is sent and the result is `Ok(())`. Before that, `Err` with
+    /// `ai.preview_expired`, `ai.key_missing` or `engine.no_workspace`.
     pub async fn ai_send(
         &self,
         preview_id: &str,
         events: mpsc::Sender<AiEvent>,
         cancel: CancellationToken,
     ) -> Result<(), EngineError> {
-        todo!()
+        let user = self.user_settings();
+        let preview = self.take_preview(preview_id, &user.ai)?.preview;
+        let provider = preview.provider;
+        let key = self.ai_api_key(provider).await?;
+        let limits = self.shared.options.ai_limits;
+        let headers = wire::headers(
+            provider,
+            key.as_deref(),
+            user.ai.gateway.auth_scheme,
+            &user.ai.gateway.custom_headers,
+        );
+        let request = ai_request(
+            "POST",
+            &preview.endpoint,
+            headers,
+            Some(preview.body_text.clone()),
+            limits.head_ms,
+        );
+        let opts = self.ai_transport(&user, &preview.endpoint).await?;
+        let started = Instant::now();
+        let reply = Reply {
+            provider,
+            model: &preview.model,
+            key: key.as_deref(),
+            endpoint: &preview.endpoint,
+            limits,
+            idle: Duration::from_secs(user.ai.stream_idle_timeout_sec),
+            events: &events,
+        };
+        let (end, status) = reply.read(&request, &opts, &cancel).await;
+        let code = match &end {
+            AiEvent::Done { .. } => "done",
+            AiEvent::Cancelled { .. } => "cancelled",
+            AiEvent::Failed { error } => error.code.as_str(),
+            AiEvent::Delta { .. } => unreachable!("a delta never ends a reply"),
+        };
+        let ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+        tracing::info!(
+            provider = provider.as_str(),
+            status,
+            bytes = preview.bytes,
+            ms,
+            code,
+            "assistant send"
+        );
+        // A receiver that is gone has nobody left to tell.
+        let _ = events.send(end).await;
+        Ok(())
+    }
+
+    /// Removes preview `preview_id` from the store; `ai.preview_expired` when it is not
+    /// there, older than the preview TTL, or prepared under other target settings.
+    fn take_preview(
+        &self,
+        preview_id: &str,
+        current: &AiSettings,
+    ) -> Result<StoredPreview, EngineError> {
+        let stored = {
+            let mut previews = self.ai.previews.lock().unwrap_or_else(|e| e.into_inner());
+            let at = (previews.iter())
+                .position(|p| p.preview.preview_id == preview_id)
+                .ok_or(EngineError::AiPreviewExpired)?;
+            previews.remove(at).ok_or(EngineError::AiPreviewExpired)?
+        };
+        let ttl = Duration::from_millis(self.shared.options.ai_limits.preview_ttl_ms);
+        if stored.at.elapsed() > ttl || target(&stored.settings) != target(current) {
+            return Err(EngineError::AiPreviewExpired);
+        }
+        Ok(stored)
+    }
+
+    /// The saved API key of `provider` (`None` for a kind without key), read on the
+    /// blocking pool; a missing, empty or unreadable key is `ai.key_missing`.
+    pub(crate) async fn ai_api_key(
+        &self,
+        provider: AiProvider,
+    ) -> Result<Option<String>, EngineError> {
+        let (store, key) = {
+            let s = self.session().await?;
+            let key = secret_key(&s.workspace.id, &SecretScope::Ai { provider }, "api_key");
+            (self.secret_store(&s.root), key)
+        };
+        if !provider.needs_key() {
+            return Ok(None);
+        }
+        match self.blocking(move || store.get(&key)).await? {
+            Ok(Some(value)) if !value.is_empty() => Ok(Some(value)),
+            _ => Err(EngineError::AiKeyMissing {
+                provider: provider.as_str().to_owned(),
+            }),
+        }
+    }
+
+    /// Transport of an assistant call to `endpoint`: the user's network settings without
+    /// a cookie jar; a loopback host is reached directly, never through a proxy.
+    pub(crate) async fn ai_transport(
+        &self,
+        user: &UserSettings,
+        endpoint: &str,
+    ) -> Result<SendOptions, EngineError> {
+        let mut opts = network::send_options(self, user).await?;
+        opts.cookies = None;
+        if url::Url::parse(endpoint).is_ok_and(|u| is_loopback(&u)) {
+            opts.proxy = Some(Arc::new(Direct));
+        }
+        Ok(opts)
     }
 
     /// Opens `request` as a new unsaved draft (never sent by itself).
@@ -210,5 +324,350 @@ impl Engine {
         parent: Option<Id>,
     ) -> Result<RequestDraft, EngineError> {
         todo!()
+    }
+}
+
+/// The settings a preview depends on: kind, default model, base URL, gateway scheme and
+/// custom headers.
+type Target<'a> = (
+    Option<AiProvider>,
+    Option<&'a str>,
+    Option<&'a str>,
+    AiAuthScheme,
+    &'a BTreeMap<String, String>,
+);
+
+fn target(s: &AiSettings) -> Target<'_> {
+    let model = s
+        .provider
+        .and_then(|p| s.models(p).first())
+        .map(|m| m.trim());
+    (
+        s.provider,
+        model,
+        s.provider.and_then(|p| s.base_url(p)),
+        s.gateway.auth_scheme,
+        &s.gateway.custom_headers,
+    )
+}
+
+/// An assistant request: `headers` as given (no auth layer), a JSON body when there is
+/// one, the head awaited at most `head_ms`, redirects not followed, TLS always checked,
+/// no proxy of its own.
+pub(crate) fn ai_request(
+    method: &str,
+    url: &str,
+    headers: Vec<(String, String)>,
+    body: Option<String>,
+    head_ms: u64,
+) -> ResolvedRequest {
+    let mut settings = RequestSettings::default().effective();
+    settings.timeout_ms = head_ms;
+    settings.follow_redirects = false;
+    settings.max_redirects = 0;
+    settings.verify_tls = true;
+    settings.proxy = None;
+    settings.client_cert = None;
+    settings.decompress = false;
+    ResolvedRequest {
+        method: method.to_owned(),
+        url: url.to_owned(),
+        params: vec![],
+        headers: (headers.into_iter())
+            .map(|(name, value)| ResolvedHeader {
+                name,
+                value,
+                origin: HeaderOrigin {
+                    kind: HeaderOriginKind::Request,
+                    id: None,
+                    name: None,
+                },
+            })
+            .collect(),
+        disabled_auto_headers: vec![],
+        body: match body {
+            Some(text) => ResolvedBody::Raw {
+                lang: RawLang::Json,
+                text,
+            },
+            None => ResolvedBody::None,
+        },
+        settings,
+        auth: WireAuth::None,
+    }
+}
+
+/// Routes every URL straight to its origin.
+#[derive(Debug)]
+struct Direct;
+
+impl ProxyResolver for Direct {
+    fn route<'a>(
+        &'a self,
+        _: &'a url::Url,
+    ) -> Pin<Box<dyn Future<Output = Result<Vec<ProxyRoute>, HttpError>> + Send + 'a>> {
+        Box::pin(std::future::ready(Ok(vec![ProxyRoute::Direct])))
+    }
+}
+
+/// Why reading a reply stopped before its end.
+enum Stop {
+    Cancelled,
+    Idle,
+    Total,
+    Broken(HttpError),
+}
+
+/// Splits a reply body into chunks by the wire of its kind.
+enum Decoder {
+    Sse(AiProvider, SseParser),
+    Ndjson(NdjsonSplitter),
+}
+
+impl Decoder {
+    fn new(provider: AiProvider) -> Self {
+        match provider {
+            AiProvider::Ollama => Self::Ndjson(NdjsonSplitter::default()),
+            _ => Self::Sse(provider, SseParser::new()),
+        }
+    }
+
+    /// The chunks `bytes` completes; `Err` when a line or event exceeds its limit.
+    fn push(&mut self, bytes: &[u8]) -> Result<Vec<AiChunk>, ()> {
+        match self {
+            Self::Ndjson(splitter) => Ok((splitter.push(bytes)?.iter())
+                .filter_map(|line| wire::decode_ndjson(line))
+                .collect()),
+            Self::Sse(provider, parser) => {
+                let mut chunks = Vec::new();
+                for event in parser.push(bytes) {
+                    match event {
+                        // The parser names an unnamed event `message`; the wire then
+                        // reads the kind from the data.
+                        SseEvent::Event { event, data, .. } => {
+                            let name = if event == "message" { "" } else { &event };
+                            chunks.extend(wire::decode_sse(*provider, name, &data));
+                        }
+                        SseEvent::TooLarge(_) => return Err(()),
+                        SseEvent::Comment(_) | SseEvent::Retry(_) => {}
+                    }
+                }
+                Ok(chunks)
+            }
+        }
+    }
+
+    /// The chunk of an unterminated last line.
+    fn finish(self) -> Option<AiChunk> {
+        match self {
+            Self::Ndjson(splitter) => wire::decode_ndjson(&splitter.finish()?),
+            Self::Sse(..) => None,
+        }
+    }
+}
+
+/// One reply being read.
+struct Reply<'a> {
+    provider: AiProvider,
+    model: &'a str,
+    key: Option<&'a str>,
+    endpoint: &'a str,
+    limits: crate::AiLimits,
+    idle: Duration,
+    events: &'a mpsc::Sender<AiEvent>,
+}
+
+impl Reply<'_> {
+    /// Sends `request` and reads the reply; the ending event and the response status
+    /// (0 without a response). The connection is closed when this returns.
+    async fn read(
+        &self,
+        request: &ResolvedRequest,
+        opts: &SendOptions,
+        cancel: &CancellationToken,
+    ) -> (AiEvent, u16) {
+        let deadline = tokio::time::Instant::now() + Duration::from_millis(self.limits.total_ms);
+        let conn = cancel.child_token();
+        let _close = conn.clone().drop_guard();
+        let head = tokio::time::timeout_at(deadline, send_streaming(request, opts, conn)).await;
+        let mut streamed = match head {
+            Err(_) => return (self.stop(Stop::Total, ""), 0),
+            Ok(Err(HttpError::Cancelled)) => return (self.stop(Stop::Cancelled, ""), 0),
+            Ok(Err(HttpError::Timeout(_))) => {
+                let secs = secs(self.limits.head_ms);
+                return (
+                    failed(&EngineError::AiTimeout {
+                        phase: "head".into(),
+                        secs,
+                    }),
+                    0,
+                );
+            }
+            Ok(Err(e)) => return (self.stop(Stop::Broken(e), ""), 0),
+            Ok(Ok(streamed)) => streamed,
+        };
+        let status = streamed.head.status;
+        let chunks = &mut streamed.chunks;
+        if !(200..300).contains(&status) {
+            let mut body = Vec::new();
+            while body.len() < crate::AI_ERROR_BODY_LIMIT {
+                match self.next(chunks, cancel, deadline).await {
+                    Ok(Some(bytes)) => body.extend_from_slice(&bytes),
+                    Ok(None) => break,
+                    Err(stop) => return (self.stop(stop, ""), status),
+                }
+            }
+            body.truncate(crate::AI_ERROR_BODY_LIMIT);
+            let retry_after = (streamed.head.headers.iter())
+                .find(|(name, _)| name.eq_ignore_ascii_case("retry-after"))
+                .map(|(_, value)| value.as_str());
+            let e = wire::status_error(
+                self.provider,
+                status,
+                retry_after,
+                &body,
+                self.model,
+                self.key,
+            );
+            return (failed(&e), status);
+        }
+        let mut text = String::new();
+        let mut decoder = Decoder::new(self.provider);
+        loop {
+            let bytes = match self.next(chunks, cancel, deadline).await {
+                Ok(Some(bytes)) => bytes,
+                Ok(None) => break,
+                Err(stop) => return (self.stop(stop, &text), status),
+            };
+            let Ok(got) = decoder.push(&bytes) else {
+                let e = EngineError::AiProviderError {
+                    status: status.to_string(),
+                    message: "a reply line is over the size limit".into(),
+                };
+                return (failed(&e), status);
+            };
+            for chunk in got {
+                if let Some(end) = self.take(chunk, &mut text, status).await {
+                    return (end, status);
+                }
+            }
+        }
+        if let Some(chunk) = decoder.finish()
+            && let Some(end) = self.take(chunk, &mut text, status).await
+        {
+            return (end, status);
+        }
+        (done(text, vec![]), status)
+    }
+
+    /// Applies `chunk` to the reply `text`: a delta is streamed (cut at the reply
+    /// limit, which ends the reply); `Some` once the reply is over.
+    async fn take(&self, chunk: AiChunk, text: &mut String, status: u16) -> Option<AiEvent> {
+        match chunk {
+            AiChunk::Delta(delta) => {
+                let room = self.limits.reply_bytes.saturating_sub(text.len());
+                let mut cut = room.min(delta.len());
+                while !delta.is_char_boundary(cut) {
+                    cut -= 1;
+                }
+                let kept = &delta[..cut];
+                if !kept.is_empty() {
+                    text.push_str(kept);
+                    let event = AiEvent::Delta {
+                        text: kept.to_owned(),
+                    };
+                    // A receiver that is gone has nobody left to tell.
+                    let _ = self.events.send(event).await;
+                }
+                (cut < delta.len()).then(|| {
+                    let warning = Diagnostic::new(
+                        "ai.reply_truncated",
+                        "The reply was cut at the size limit.",
+                    );
+                    done(std::mem::take(text), vec![warning])
+                })
+            }
+            AiChunk::Done => Some(done(std::mem::take(text), vec![])),
+            AiChunk::ProviderError { message } => {
+                let e = wire::status_error(
+                    self.provider,
+                    status,
+                    None,
+                    message.as_bytes(),
+                    self.model,
+                    self.key,
+                );
+                Some(failed(&e))
+            }
+        }
+    }
+
+    /// The next piece of body; `Ok(None)` at its end.
+    async fn next(
+        &self,
+        chunks: &mut mpsc::Receiver<Result<Bytes, HttpError>>,
+        cancel: &CancellationToken,
+        deadline: tokio::time::Instant,
+    ) -> Result<Option<Bytes>, Stop> {
+        tokio::select! {
+            biased;
+            () = cancel.cancelled() => Err(Stop::Cancelled),
+            () = tokio::time::sleep_until(deadline) => Err(Stop::Total),
+            () = tokio::time::sleep(self.idle) => Err(Stop::Idle),
+            got = chunks.recv() => match got {
+                None => Ok(None),
+                Some(Ok(bytes)) => Ok(Some(bytes)),
+                Some(Err(e)) => Err(Stop::Broken(e)),
+            },
+        }
+    }
+
+    /// The ending event of a reply stopped early with `text` received so far.
+    fn stop(&self, stop: Stop, text: &str) -> AiEvent {
+        let e = match stop {
+            Stop::Cancelled => {
+                return AiEvent::Cancelled {
+                    text: text.to_owned(),
+                };
+            }
+            Stop::Idle => EngineError::AiTimeout {
+                phase: "idle".into(),
+                secs: self.idle.as_secs().to_string(),
+            },
+            Stop::Total => EngineError::AiTimeout {
+                phase: "total".into(),
+                secs: secs(self.limits.total_ms),
+            },
+            Stop::Broken(e) => EngineError::AiUnreachable {
+                endpoint: self.endpoint.to_owned(),
+                cause: e.code().to_owned(),
+            },
+        };
+        failed(&e)
+    }
+}
+
+/// `ms` as whole seconds, rounded up.
+fn secs(ms: u64) -> String {
+    ms.div_ceil(1000).to_string()
+}
+
+fn failed(e: &EngineError) -> AiEvent {
+    AiEvent::Failed {
+        error: ErrorInfo {
+            code: e.code().into(),
+            message: e.to_string(),
+            detail: e.args(),
+        },
+    }
+}
+
+fn done(text: String, warnings: Vec<Diagnostic>) -> AiEvent {
+    AiEvent::Done {
+        result: AiResult {
+            segments: output::parse(&text),
+            text,
+            warnings,
+        },
     }
 }

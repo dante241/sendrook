@@ -298,6 +298,12 @@ impl Engine {
         }
         settings.plugins.clone_from(&state.settings.plugins);
         settings.history.validate().map_err(limit_error)?;
+        let idle = settings.ai.stream_idle_timeout_sec;
+        if !(1..=3600).contains(&idle) {
+            return Err(EngineError::AiTimeoutInvalid {
+                secs: idle.to_string(),
+            });
+        }
         if let Some(path) = &self.shared.options.settings_path {
             save_user_settings(path, &settings)?;
         }
