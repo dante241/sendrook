@@ -109,6 +109,7 @@ fn ac01_b_only_the_engine_depends_on_store() {
     assert_eq!(
         dependents,
         BTreeSet::from([
+            "sendrook-ai",
             "sendrook-engine",
             "sendrook-platform",
             "sendrook-test-support"

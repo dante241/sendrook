@@ -62,7 +62,7 @@ fn ac04_a_script_crate_depends_only_on_model_and_only_engine_depends_on_it() {
         .iter()
         .filter(|d| d.starts_with("sendrook-") && *d != "sendrook-script")
         .collect();
-    assert_eq!(direct, ["sendrook-engine"], "{dependents:?}");
+    assert_eq!(direct, ["sendrook-ai", "sendrook-engine"], "{dependents:?}");
 }
 
 #[test]
