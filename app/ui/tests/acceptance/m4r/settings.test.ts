@@ -8,6 +8,8 @@
 // | AC-24.c | ac24_c_search_proxy_keeps_network_only |
 // | AC-24.d | ac24_d_theme_change_saves_at_once_without_save_button |
 // | AC-24.e | ac24_e_open_settings_and_edit_shortcuts_open_the_window |
+//
+// The section list ends with Assistant since M12A (AC-27.a).
 
 import { fireEvent, waitFor } from '@testing-library/svelte';
 import { mockWindows } from '@tauri-apps/api/mocks';
@@ -16,7 +18,7 @@ import { appInfo, boot, byTestId, lastCall, one, press, shown, userSettings, typ
 import { network } from '../m3b/helpers';
 import { bootEntry, bootShop, calledTimes, find, lastArg, load, resetPage, settle, text } from './helpers';
 
-const SECTIONS = ['general', 'appearance', 'language', 'network', 'privacy', 'shortcuts', 'data'];
+const SECTIONS = ['general', 'appearance', 'language', 'network', 'privacy', 'shortcuts', 'data', 'assistant'];
 
 async function settingsWindow(): Promise<HTMLElement> {
   const { default: SettingsWindow } = await load<{ default: Json }>('SettingsWindow.svelte');

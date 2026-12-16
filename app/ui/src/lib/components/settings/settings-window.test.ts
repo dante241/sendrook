@@ -8,7 +8,8 @@ import SettingsWindow from '../../../SettingsWindow.svelte';
 
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn() }));
 
-const SECTIONS = ['general', 'appearance', 'language', 'network', 'privacy', 'shortcuts', 'data'];
+// Assistant comes last (M12A AC-27.a).
+const SECTIONS = ['general', 'appearance', 'language', 'network', 'privacy', 'shortcuts', 'data', 'assistant'];
 
 const info: AppInfo_Serialize = {
   version: '0.1.0',
@@ -90,7 +91,7 @@ afterEach(() => {
 });
 
 describe('settings window', () => {
-  it('lists the seven sections in order and opens on General without a section in the URL', async () => {
+  it('lists the eight sections in order and opens on General without a section in the URL', async () => {
     await open('?view=settings');
     expect(byId('settings-window')).not.toBeNull();
     expect(listed()).toEqual(SECTIONS);

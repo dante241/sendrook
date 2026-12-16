@@ -1,14 +1,14 @@
 <script module lang="ts">
   import type { IconName } from '../../ui/icons';
 
-  export const SECTION_IDS = ['general', 'appearance', 'language', 'network', 'privacy', 'shortcuts', 'data'] as const;
+  export const SECTION_IDS = ['general', 'appearance', 'language', 'network', 'privacy', 'shortcuts', 'data', 'assistant'] as const;
   export type SectionId = (typeof SECTION_IDS)[number];
 
   export interface SectionInfo {
     id: SectionId;
     icon: IconName;
     /** Tile colour; blue when omitted. */
-    color?: 'gray' | 'green' | 'orange' | 'teal';
+    color?: 'gray' | 'green' | 'orange' | 'purple' | 'teal';
     /** Fluent keys of the row labels inside, which the settings search looks through. */
     rows: readonly string[];
   }
@@ -66,6 +66,21 @@
         'settings-history-clear',
       ],
     },
+    {
+      id: 'assistant',
+      icon: 'sparkles',
+      color: 'purple',
+      rows: [
+        'settings-assistant-provider',
+        'settings-assistant-base-url',
+        'settings-assistant-key',
+        'settings-assistant-scheme',
+        'settings-assistant-headers',
+        'settings-assistant-models',
+        'settings-assistant-test',
+        'settings-assistant-idle',
+      ],
+    },
   ];
 </script>
 
@@ -98,6 +113,7 @@
   import Switch from '../../ui/Switch.svelte';
   import Table from '../../ui/Table.svelte';
   import ShortcutEditor from '../shortcuts/ShortcutEditor.svelte';
+  import AssistantSettings from './AssistantSettings.svelte';
   import NetworkSettings from './NetworkSettings.svelte';
 
   // Per-machine preferences, one pane per section; every change is applied and saved at once through
@@ -675,6 +691,8 @@
               >
             </FormRow>
           </Card>
+        {:else if id === 'assistant'}
+          <AssistantSettings settings={s} onchange={(ai) => settings.update((cur) => ({ ...cur, ai }))} />
         {:else}
           <ShortcutEditor
             overrides={s.shortcuts ?? {}}
