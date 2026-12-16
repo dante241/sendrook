@@ -16,9 +16,9 @@ use sendrook_workspace::BodySource;
 
 use crate::console_redact::MASK;
 use crate::ops::{items_mut, remove, remove_files};
-use crate::secrets::secret_key;
 use crate::trust::census_of;
 use crate::{Engine, EngineError, Session, examples, leaks, plugins, sensitive, tree_of};
+use sendrook_storage::secret_key;
 
 use walk::Loaded;
 

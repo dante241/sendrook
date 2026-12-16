@@ -4,11 +4,11 @@
 
 use std::sync::Arc;
 
-use sendrook_engine::MemoryStore;
 use sendrook_model::{
     Body, Diagnostic, EnvironmentSelection, Id, Item, KeyValue, MultipartPart, PartValue, RawLang,
     SnippetLang, Workspace,
 };
+use sendrook_storage::MemoryStore;
 
 use crate::common::*;
 

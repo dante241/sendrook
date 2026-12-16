@@ -13,11 +13,11 @@ mod common;
 use std::sync::Arc;
 
 use common::*;
-use sendrook_engine::MemoryStore;
 use sendrook_model::{
     Auth, AuthPlacement, AwsSigV4Auth, DigestAuth, EnvironmentSelection, Extra, Id, Item, Request,
     Snippet, SnippetLang,
 };
+use sendrook_storage::MemoryStore;
 
 // ---------------------------------------------------------------- fixtures
 

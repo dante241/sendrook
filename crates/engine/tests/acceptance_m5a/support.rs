@@ -19,8 +19,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use sendrook_engine::{
-    CancellationToken, Engine, EngineError, EngineShared, ExecutionResult, MemoryStore,
-    SecretStore, SharedOptions,
+    CancellationToken, Engine, EngineError, EngineShared, ExecutionResult, SharedOptions,
 };
 use sendrook_model::{
     Body, ConsoleScriptLog, Diagnostic, Extra, Id, Item, LocalState, RawLang, Request, Response,
@@ -28,6 +27,7 @@ use sendrook_model::{
     Workspace,
 };
 use sendrook_script::Limits;
+use sendrook_storage::{MemoryStore, SecretStore};
 use tempfile::TempDir;
 
 // ---------------------------------------------------------------- server
@@ -481,7 +481,7 @@ impl Team {
     pub fn secret(&self, key: &str) -> Option<String> {
         got(
             &self.store,
-            &sendrook_engine::secret_key(
+            &sendrook_storage::secret_key(
                 &self.ws.id,
                 &SecretScope::Environment { id: self.ids.dev },
                 key,

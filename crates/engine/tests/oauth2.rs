@@ -102,11 +102,11 @@ struct O {
     fx: Fx,
     req: Id,
     clock: Clock,
-    store: Arc<sendrook_engine::MemoryStore>,
+    store: Arc<sendrook_storage::MemoryStore>,
     ws: Workspace,
 }
 
-fn options(store: &Arc<sendrook_engine::MemoryStore>, clock: &Clock) -> SharedOptions {
+fn options(store: &Arc<sendrook_storage::MemoryStore>, clock: &Clock) -> SharedOptions {
     SharedOptions {
         auth_clock: Some(clock.auth()),
         ..opts(store)

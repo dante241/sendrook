@@ -15,8 +15,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use sendrook_engine::{
-    CancellationToken, Engine, EngineError, EngineShared, MemoryStore, SecretStore, SessionHandle,
-    SharedOptions,
+    CancellationToken, Engine, EngineError, EngineShared, SessionHandle, SharedOptions,
 };
 use sendrook_model::{
     Auth, BasicAuth, Body, CloseBy, Collection, ConsoleEntry, ConsoleFilter, Diagnostic,
@@ -28,6 +27,7 @@ use sendrook_model::{
 };
 use sendrook_soap::fixture::{COMMON_XSD, CURRENCY_WSDL, TYPES_XSD};
 use sendrook_soap::wsdl::{Loader, Location, Wsdl};
+use sendrook_storage::{MemoryStore, SecretStore};
 use sendrook_test_support::mqtt::{self, MqttFixture, MqttOptions, MqttRecord};
 use sendrook_test_support::soap::{self, SoapFixture, SoapOptions};
 use serde_json::Value;

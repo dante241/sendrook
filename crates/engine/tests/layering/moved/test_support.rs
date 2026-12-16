@@ -89,7 +89,7 @@ fn moved_test_support_is_a_dev_row_of_the_architecture_table() {
         .collect();
     assert_eq!(
         deps,
-        BTreeSet::from(["sendrook-model", "sendrook-soap"]),
+        BTreeSet::from(["sendrook-model", "sendrook-soap", "sendrook-storage"]),
         "allowed dependencies of sendrook-test-support: {row}"
     );
 }
@@ -158,8 +158,8 @@ fn moved_test_support_engine_has_no_fixture() {
 }
 
 /// `sendrook-test-support` is an unpublished workspace crate that depends on
-/// the model and the soap crate (with its `fixture` feature) and nothing else
-/// inside the workspace.
+/// the model, the soap crate (with its `fixture` feature) and the storage crate
+/// (secret store ports) and nothing else inside the workspace.
 #[test]
 fn moved_test_support_crate_contract() {
     let meta = cargo_metadata(true);
@@ -179,7 +179,7 @@ fn moved_test_support_crate_contract() {
         .collect();
     assert_eq!(
         internal,
-        BTreeSet::from(["sendrook-model", "sendrook-soap"]),
+        BTreeSet::from(["sendrook-model", "sendrook-soap", "sendrook-storage"]),
         "sendrook-test-support internal normal dependencies"
     );
     let soap = deps
@@ -197,7 +197,11 @@ fn moved_test_support_crate_contract() {
 
     assert_eq!(
         allowed().get("sendrook-test-support"),
-        Some(&BTreeSet::from(["sendrook-model", "sendrook-soap"])),
+        Some(&BTreeSet::from([
+            "sendrook-model",
+            "sendrook-soap",
+            "sendrook-storage"
+        ])),
         "allowed()[\"sendrook-test-support\"]"
     );
 

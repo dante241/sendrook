@@ -12,13 +12,14 @@ use std::path::Path;
 use std::sync::Arc;
 
 use common::*;
-use sendrook_engine::{EngineError, MemoryStore, SharedOptions, secret_key};
+use sendrook_engine::{EngineError, SharedOptions};
 use sendrook_http::{ProxyConfig, resolver};
 use sendrook_model::{
     Auth, AuthPlacement, Body, ClientCert, ConsoleEntry, ConsoleOutcome, Extra, HostClientCert,
     Item, JwtAlgorithm, JwtAuth, NetworkSettings, OAuth2Auth, OAuth2ClientAuth, OAuth2Grant,
     ProxyMode, Request, RequestSettings, SecretScope, SendContext, UserSettings, Workspace,
 };
+use sendrook_storage::{MemoryStore, secret_key};
 
 fn ws_of(reqs: Vec<Request>) -> Workspace {
     workspace(vec![collection(

@@ -16,10 +16,9 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use sendrook_engine::{
-    Engine, EngineShared, MemoryStore, SecretStore, SharedOptions, UnavailableStore, secret_key,
-};
+use sendrook_engine::{Engine, EngineShared, SharedOptions};
 use sendrook_model::{AiGateway, AiProvider, Id, SecretScope, WorkspaceTemplate};
+use sendrook_storage::{MemoryStore, SecretStore, UnavailableStore, secret_key};
 use tempfile::TempDir;
 
 const GW_KEY: &str = "sk-gw-1";

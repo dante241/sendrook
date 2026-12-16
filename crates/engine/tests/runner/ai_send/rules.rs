@@ -4,11 +4,12 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use sendrook_engine::{CancellationToken, Engine, MemoryStore};
+use sendrook_engine::{CancellationToken, Engine};
 use sendrook_model::{
     AiEvent, AiProvider, ConsoleFilter, CookieRow, HistoryQuery, NewItem, ParentRef, ProxyMode,
     RequestEdit, RequestKind, SecretScope, SendContext,
 };
+use sendrook_storage::MemoryStore;
 use sendrook_test_support::ai::{
     EchoServer, FakeProvider, FakeScript, Recorder, Stall, closed_port,
 };

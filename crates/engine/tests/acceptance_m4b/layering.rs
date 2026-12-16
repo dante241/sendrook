@@ -103,7 +103,10 @@ fn ac01_b_only_the_engine_depends_on_store() {
         .filter(|(_, d)| d.contains(&store))
         .map(|(id, _)| names[id].as_str())
         .collect();
-    assert_eq!(dependents, BTreeSet::from(["sendrook-engine"]));
+    assert_eq!(
+        dependents,
+        BTreeSet::from(["sendrook-engine", "sendrook-test-support"])
+    );
 }
 
 /// The `[section]` of a TOML text, from its header to the next header.

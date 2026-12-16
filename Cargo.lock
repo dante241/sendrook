@@ -7438,6 +7438,7 @@ dependencies = [
  "rustls",
  "sendrook-model",
  "sendrook-soap",
+ "sendrook-storage",
  "serde_json",
  "tokio",
  "tokio-rustls",

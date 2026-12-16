@@ -12,12 +12,13 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use sendrook_engine::{Engine, EngineShared, SecretStore, SharedOptions};
+use sendrook_engine::{Engine, EngineShared, SharedOptions};
 use sendrook_model::{
     Id, Item, LoadSpec, Monitor, RunTarget, SavedLoadTest, Schedule, SecretScope, TrustDecision,
     Workspace,
 };
 use sendrook_script::Limits;
+use sendrook_storage::SecretStore;
 use tempfile::TempDir;
 
 pub use crate::m6a::support::*;
@@ -108,7 +109,7 @@ pub fn ops_model(base: &str) -> (Workspace, OpsIds) {
 }
 
 /// Shared options over `data` (settings + run history) and the injected store.
-pub fn ops_options(store: &Arc<sendrook_engine::MemoryStore>, data: &Path) -> SharedOptions {
+pub fn ops_options(store: &Arc<sendrook_storage::MemoryStore>, data: &Path) -> SharedOptions {
     team_options(store, data, Limits::default())
 }
 
@@ -117,7 +118,7 @@ pub struct Ops {
     pub tmp: TempDir,
     pub root: PathBuf,
     pub data: TempDir,
-    pub store: Arc<sendrook_engine::MemoryStore>,
+    pub store: Arc<sendrook_storage::MemoryStore>,
     pub shared: Arc<EngineShared>,
     pub server: Server,
     pub engine: Engine,

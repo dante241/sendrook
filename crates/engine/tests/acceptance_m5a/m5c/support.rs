@@ -12,13 +12,14 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use sendrook_engine::{CancellationToken, Engine, EngineError, EngineShared, MemoryStore, mpsc};
+use sendrook_engine::{CancellationToken, Engine, EngineError, EngineShared, mpsc};
 use sendrook_model::{
     AssertOp, AssertTarget, Assertion, Extra, Id, Item, RequestEdit, RunData, RunEvent, RunOptions,
     RunReport, RunTarget, SecretScope, SendContext, TestResult, TestSource, TrustDecision,
     UntrustedScripts, Workspace,
 };
 use sendrook_script::Limits;
+use sendrook_storage::MemoryStore;
 use tempfile::TempDir;
 
 pub use crate::support::*;

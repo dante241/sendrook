@@ -12,13 +12,13 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use sendrook_engine::{
-    Engine, EngineError, EngineShared, FallbackStore, MemoryStore, SecretError, SecretStore,
-    SharedOptions, UnavailableStore, WorkspaceRegistry, secret_key,
+    Engine, EngineError, EngineShared, FallbackStore, SharedOptions, WorkspaceRegistry,
 };
 use sendrook_model::{
     Auth, Body, Collection, EnvColor, Environment, Extra, Folder, Id, Item, Request, RequestEdit,
     RequestSettings, SecretScope, SettingsTarget, Variable, Workspace,
 };
+use sendrook_storage::{MemoryStore, SecretError, SecretStore, UnavailableStore, secret_key};
 use sendrook_workspace::{FileIndex, TrashBin};
 use tempfile::TempDir;
 

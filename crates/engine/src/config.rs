@@ -15,7 +15,8 @@ use sendrook_model::{
 use sendrook_workspace::WorkspaceError;
 use tokio::runtime::Handle;
 
-use crate::{Engine, EngineError, SecretError, Session, secret_key, tree_of, undo};
+use crate::{Engine, EngineError, Session, tree_of, undo};
+use sendrook_storage::{SecretError, secret_key};
 
 /// The session's `active_env` when that environment exists.
 pub(crate) fn active_env(s: &Session) -> Option<Id> {

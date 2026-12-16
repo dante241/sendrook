@@ -15,7 +15,7 @@ use sendrook_soap::error::SoapError;
 use sendrook_spec::SpecError;
 use sendrook_workspace::WorkspaceError;
 
-use crate::secrets::SecretError;
+use sendrook_storage::SecretError;
 
 /// Failure of an engine call; `code()` is the stable identifier and `args()` the
 /// values its localized message interpolates. Wrapped errors keep their own codes.

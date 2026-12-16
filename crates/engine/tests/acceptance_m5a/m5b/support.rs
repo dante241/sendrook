@@ -11,11 +11,12 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use sendrook_engine::{CancellationToken, Engine, EngineError, EngineShared, MemoryStore, mpsc};
+use sendrook_engine::{CancellationToken, Engine, EngineError, EngineShared, mpsc};
 use sendrook_model::{
     Id, Item, RunData, RunEvent, RunItem, RunOptions, RunReport, RunTarget, SecretScope,
     TrustDecision, Variables, Workspace,
 };
+use sendrook_storage::MemoryStore;
 use tempfile::TempDir;
 
 pub use crate::support::*;

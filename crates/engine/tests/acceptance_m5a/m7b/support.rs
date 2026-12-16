@@ -13,8 +13,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use sendrook_engine::{
-    CancellationToken, Engine, EngineError, EngineShared, MemoryStore, SecretStore, SessionHandle,
-    SharedOptions,
+    CancellationToken, Engine, EngineError, EngineShared, SessionHandle, SharedOptions,
 };
 use sendrook_grpc::fixture::{Fixture, FixtureOptions};
 use sendrook_mcp::fixture::HttpFixture;
@@ -26,6 +25,7 @@ use sendrook_model::{
     RequestSettings, SecretScope, SendContext, SentRequest, SessionEvent, SessionMessage, TextMode,
     TrustDecision, Variable, Workspace,
 };
+use sendrook_storage::{MemoryStore, SecretStore};
 use serde_json::Value;
 use tempfile::TempDir;
 use tokio::sync::mpsc;

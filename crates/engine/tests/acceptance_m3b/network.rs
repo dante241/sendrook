@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use sendrook_engine::{SharedOptions, secret_key};
+use sendrook_engine::SharedOptions;
 use sendrook_http::{
     ProxyConfig, ResolvedClientCert, SendOptions, host_matches, no_proxy_matches, resolver,
 };
@@ -14,6 +14,7 @@ use sendrook_model::{
     ClientCert, HostClientCert, Item, NetworkSettings, ProxyMode, Request, RequestSettings,
     SecretScope, UserSettings, Workspace,
 };
+use sendrook_storage::secret_key;
 
 use crate::common::*;
 use crate::secrets::dump_err;
@@ -25,7 +26,7 @@ fn ws_of(reqs: Vec<Request>) -> Workspace {
     )])
 }
 
-fn net_opts(st: &Arc<sendrook_engine::MemoryStore>, network: NetworkSettings) -> SharedOptions {
+fn net_opts(st: &Arc<sendrook_storage::MemoryStore>, network: NetworkSettings) -> SharedOptions {
     SharedOptions {
         network: Some(network),
         ..opts(st)

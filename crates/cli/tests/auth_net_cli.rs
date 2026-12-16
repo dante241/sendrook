@@ -22,11 +22,10 @@ use assert_cmd::Command;
 use rustls::pki_types::{PrivateKeyDer, PrivatePkcs8KeyDer};
 use sendrook_engine::{
     AgeFileStore, CancellationToken, Engine, EngineShared, MemoryStore, SecretStore, SharedOptions,
-    secret_key,
 };
 use sendrook_model::{
     Auth, AuthPlacement, BasicAuth, Environment, Extra, Id, KeyValue, NewItem, OAuth2Auth,
-    OAuth2ClientAuth, OAuth2Grant, ParentRef, RequestEdit, SecretScope, SendContext, Variable,
+    OAuth2ClientAuth, OAuth2Grant, ParentRef, RequestEdit, SendContext, Variable,
     WorkspaceTemplate,
 };
 
@@ -592,11 +591,7 @@ impl Fx {
         let path = self.root().join(".sendrook").join("secrets.age");
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         let store = AgeFileStore::open(&path, PASSPHRASE).unwrap();
-        let key = secret_key(
-            &self.workspace_id(),
-            &SecretScope::Environment { id: dev },
-            "token",
-        );
+        let key = format!("sendrook/{}/{dev}/token", self.workspace_id());
         store.set(&key, value).unwrap();
     }
 

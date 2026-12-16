@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 
 use crate::common::*;
 
-async fn shop() -> (Fx, std::sync::Arc<sendrook_engine::MemoryStore>) {
+async fn shop() -> (Fx, std::sync::Arc<sendrook_storage::MemoryStore>) {
     let store = store();
     let (fx, _ws) = empty(&store).await;
     import(&fx, SHOP, ParentRef::Workspace).await;

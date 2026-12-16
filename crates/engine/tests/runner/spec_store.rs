@@ -15,13 +15,12 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use sendrook_engine::{
-    Engine, EngineError, EngineShared, MemoryStore, SecretStore, SharedOptions, TrashBin,
-};
+use sendrook_engine::{Engine, EngineError, EngineShared, SharedOptions, TrashBin};
 use sendrook_model::{Id, NewItem, ParentRef, SpecLink, WorkspaceTemplate};
 use sendrook_spec::fixture::{PETS_SWAGGER2, PETS_V1, PETS_V2, USERS_SPEC, big_spec};
 use sendrook_spec::hash::fnv1a64;
 use sendrook_spec::link::{CollectionLink, collection_link, set_collection_link};
+use sendrook_storage::{MemoryStore, SecretStore};
 use sendrook_workspace::{SPEC_FILE_LIMIT, spec_revision};
 use tempfile::TempDir;
 use tokio::time::Instant;

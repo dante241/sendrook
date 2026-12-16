@@ -13,9 +13,10 @@
 
 use std::sync::Arc;
 
-use sendrook_engine::{CancellationToken, Engine, EngineShared, SecretStore, SharedOptions};
+use sendrook_engine::{CancellationToken, Engine, EngineShared, SharedOptions};
 use sendrook_model::{Id, SendContext, Variable};
 use sendrook_script::Limits;
+use sendrook_storage::SecretStore;
 
 use crate::support::data_scope::*;
 use crate::support::run::LockedStore;

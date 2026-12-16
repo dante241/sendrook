@@ -17,13 +17,12 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
-use sendrook_engine::{
-    CancellationToken, Engine, EngineError, EngineShared, MemoryStore, SecretStore, SharedOptions,
-};
+use sendrook_engine::{CancellationToken, Engine, EngineError, EngineShared, SharedOptions};
 use sendrook_model::{
     Diagnostic, EnvColor, Extra, Id, NewItem, ParentRef, RequestEdit, ResponseRef, TreeNode,
     Variable, WorkspaceTemplate,
 };
+use sendrook_storage::{MemoryStore, SecretStore};
 use sendrook_workspace::TrashBin;
 use tempfile::TempDir;
 

@@ -19,10 +19,10 @@ use crate::config::active_env;
 use crate::console_redact::{Secrets, redact_exchange, url};
 use crate::drafts::current;
 use crate::scripts::Blocks;
-use crate::secrets::SecretError;
 use crate::send::{ExecutionResult, Ran, skipped_kind};
 use crate::vars::{SendFiles, ancestry_of};
 use crate::{CancellationToken, Engine, EngineError, Session, root_of};
+use sendrook_storage::SecretError;
 
 /// A node of the workspace tree, in tree order.
 #[derive(Clone)]

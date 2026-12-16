@@ -20,8 +20,8 @@ use std::time::{Duration, Instant};
 use futures_util::{SinkExt, StreamExt};
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
 use sendrook_engine::{
-    CancellationToken, Engine, EngineError, EngineShared, ExecutionResult, MemoryStore,
-    SecretStore, SessionHandle, SharedOptions,
+    CancellationToken, Engine, EngineError, EngineShared, ExecutionResult, SessionHandle,
+    SharedOptions,
 };
 use sendrook_model::{
     Auth, BearerAuth, Body, CloseBy, Collection, ConsoleEntry, ConsoleFilter, Diagnostic,
@@ -31,6 +31,7 @@ use sendrook_model::{
     SecretScope, SendContext, SentRequest, SessionEvent, SessionMessage, TrustDecision, Variable,
     WireAuth, Workspace,
 };
+use sendrook_storage::{MemoryStore, SecretStore};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};

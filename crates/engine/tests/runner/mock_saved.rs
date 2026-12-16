@@ -18,9 +18,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use sendrook_engine::{Engine, EngineError, EngineShared, MemoryStore, SecretStore, SharedOptions};
+use sendrook_engine::{Engine, EngineError, EngineShared, SharedOptions};
 use sendrook_model::{Id, MockSource, SavedMock, UserSettings, WorkspaceTemplate};
 use sendrook_spec::fixture::{MOCK_USERS, PETS_V1};
+use sendrook_storage::{MemoryStore, SecretStore};
 use tempfile::TempDir;
 use tokio::net::TcpStream;
 

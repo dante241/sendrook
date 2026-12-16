@@ -10,7 +10,8 @@ use sendrook_http::{
 };
 use sendrook_model::{Id, NetworkSettings, SecretScope, UserSettings};
 
-use crate::{Engine, EngineError, SecretStore, secret_key};
+use crate::{Engine, EngineError};
+use sendrook_storage::{SecretStore, secret_key};
 
 /// Proxy resolver and client certificates built from the last network settings seen, so
 /// PAC and system-proxy state outlive one send and the secret store is read again only

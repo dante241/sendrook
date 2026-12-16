@@ -1,14 +1,18 @@
-//! Request history kept in SQLite, searchable by full text.
+//! Request history kept in SQLite, searchable by full text, and the secret store ports.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod history;
 mod runs;
 mod schema;
+mod secrets;
 
 use std::path::PathBuf;
 
 pub use history::{History, NewEntry, StoredBody};
 pub use runs::{NewRun, RUN_KEEP_DAYS, RUN_KEEP_PER_GROUP};
+pub use secrets::{
+    MemoryStore, OneStore, SecretError, SecretStore, SecretStores, UnavailableStore, secret_key,
+};
 
 /// Schema version of the history database (`PRAGMA user_version`).
 pub const SCHEMA_VERSION: i64 = schema::VERSION;

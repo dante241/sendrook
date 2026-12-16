@@ -1,116 +1,19 @@
-//! Secret variable values: the [`SecretStore`] trait, its stores, and the engine
+//! Secret variable values: the keychain and age file stores, and the engine
 //! calls that read and write secrets.
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::{fs, io};
 
 use age::DecryptError;
 use age::secrecy::SecretString;
 use keyring_core::{CredentialStore, Error as KeyringError};
-use sendrook_model::{AiProvider, Id, Item, SecretScope, Variable, Workspace};
+use sendrook_model::{AiProvider, Item, SecretScope, Variable, Workspace};
+use sendrook_storage::{SecretError, SecretStore, UnavailableStore, secret_key};
 use tokio::runtime::Handle;
 
 use crate::{Engine, EngineError, Session, config};
-
-/// Failure of a secret store; never carries a secret value.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-pub enum SecretError {
-    #[error("no secret store is available")]
-    Unavailable,
-    #[error("the secret store is locked")]
-    Locked,
-    #[error("wrong passphrase for the secret store")]
-    BadPassphrase,
-    #[error("secret store error: {0}")]
-    Backend(String),
-}
-
-impl SecretError {
-    pub fn code(&self) -> &'static str {
-        match self {
-            Self::Unavailable => "secret.store_unavailable",
-            Self::Locked => "secret.locked",
-            Self::BadPassphrase => "secret.bad_passphrase",
-            Self::Backend(_) => "secret.backend",
-        }
-    }
-}
-
-/// Where secret values live, keyed by [`secret_key`].
-pub trait SecretStore: Send + Sync {
-    fn get(&self, key: &str) -> Result<Option<String>, SecretError>;
-    fn set(&self, key: &str, value: &str) -> Result<(), SecretError>;
-    fn delete(&self, key: &str) -> Result<(), SecretError>;
-    /// Opens a passphrase-protected backend; stores without one ignore it.
-    fn unlock(&self, _passphrase: &str) -> Result<(), SecretError> {
-        Ok(())
-    }
-    /// Whether every secret this store holds lives in the workspace's own age file (or
-    /// nowhere), so a locked or unavailable store has nothing outside the folder.
-    fn in_workspace_only(&self) -> bool {
-        false
-    }
-}
-
-/// In-memory store for tests; counts its `get` calls.
-#[derive(Default)]
-pub struct MemoryStore {
-    values: Mutex<HashMap<String, String>>,
-    gets: AtomicUsize,
-}
-
-impl MemoryStore {
-    /// How many times `get` ran.
-    pub fn get_calls(&self) -> usize {
-        self.gets.load(Ordering::Relaxed)
-    }
-
-    fn values(&self) -> std::sync::MutexGuard<'_, HashMap<String, String>> {
-        self.values.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-}
-
-impl SecretStore for MemoryStore {
-    fn get(&self, key: &str) -> Result<Option<String>, SecretError> {
-        self.gets.fetch_add(1, Ordering::Relaxed);
-        Ok(self.values().get(key).cloned())
-    }
-
-    fn set(&self, key: &str, value: &str) -> Result<(), SecretError> {
-        self.values().insert(key.to_owned(), value.to_owned());
-        Ok(())
-    }
-
-    fn delete(&self, key: &str) -> Result<(), SecretError> {
-        self.values().remove(key);
-        Ok(())
-    }
-}
-
-/// A store that is never available (`SENDROOK_SECRET_STORE=none`).
-#[derive(Debug, Default, Clone, Copy)]
-pub struct UnavailableStore;
-
-impl SecretStore for UnavailableStore {
-    fn get(&self, _key: &str) -> Result<Option<String>, SecretError> {
-        Err(SecretError::Unavailable)
-    }
-
-    fn set(&self, _key: &str, _value: &str) -> Result<(), SecretError> {
-        Err(SecretError::Unavailable)
-    }
-
-    fn delete(&self, _key: &str) -> Result<(), SecretError> {
-        Err(SecretError::Unavailable)
-    }
-
-    fn in_workspace_only(&self) -> bool {
-        true
-    }
-}
 
 /// Secrets in an age file encrypted with a passphrase (scrypt); the plaintext is a
 /// JSON object of key → value and never touches the disk.
@@ -356,22 +259,6 @@ fn default_store(root: &Path) -> Arc<dyn SecretStore> {
             Arc::new(FallbackStore::new(os, root.join(".sendrook/secrets.age")))
         })
         .clone()
-}
-
-/// Store key of variable `var_key` in `scope` of workspace `workspace_id`:
-/// `sendrook/<ws>/<env|collection|folder id or globals>/<key>`; machine secrets
-/// (client certificate, proxy) are per host: `sendrook/app/<kind>/<host>`; an
-/// assistant API key is per provider: `sendrook/app/ai/<provider>`.
-pub fn secret_key(workspace_id: &Id, scope: &SecretScope, var_key: &str) -> String {
-    match scope {
-        SecretScope::Globals => format!("sendrook/{workspace_id}/globals/{var_key}"),
-        SecretScope::Environment { id }
-        | SecretScope::Collection { id }
-        | SecretScope::Folder { id } => format!("sendrook/{workspace_id}/{id}/{var_key}"),
-        SecretScope::ClientCert { host } => format!("sendrook/app/client_cert/{host}"),
-        SecretScope::Proxy { host } => format!("sendrook/app/proxy/{host}"),
-        SecretScope::Ai { provider } => format!("sendrook/app/ai/{}", provider.as_str()),
-    }
 }
 
 /// Store keys of every secret row of `ws`: globals, collections, folders, environments.

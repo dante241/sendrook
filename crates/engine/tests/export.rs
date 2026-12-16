@@ -13,11 +13,11 @@ mod common;
 use std::sync::Arc;
 
 use common::*;
-use sendrook_engine::MemoryStore;
 use sendrook_model::{
     Auth, AuthPlacement, Body, Diagnostic, EnvironmentSelection, Extra, Id, Item, MultipartPart,
     OAuth2Auth, OAuth2ClientAuth, OAuth2Grant, PartValue, RawLang, Request, Snippet, SnippetLang,
 };
+use sendrook_storage::MemoryStore;
 
 const MASKED: &str = "export.credential_masked";
 

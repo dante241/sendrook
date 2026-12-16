@@ -210,7 +210,7 @@ fn allowed() -> BTreeMap<&'static str, BTreeSet<&'static str>> {
         ),
         (
             "sendrook-test-support",
-            BTreeSet::from(["sendrook-model", "sendrook-soap"]),
+            BTreeSet::from(["sendrook-model", "sendrook-soap", "sendrook-storage"]),
         ),
     ])
 }
@@ -627,12 +627,15 @@ fn ac01a_store_depending_on_tokio_fails_layering() {
 #[test]
 fn ac01b_only_the_engine_uses_store() {
     let allowed = allowed();
-    let users: Vec<_> = allowed
+    let users: BTreeSet<_> = allowed
         .iter()
         .filter(|(_, deps)| deps.contains("sendrook-storage"))
         .map(|(name, _)| *name)
         .collect();
-    assert_eq!(users, ["sendrook-engine"]);
+    assert_eq!(
+        users,
+        BTreeSet::from(["sendrook-engine", "sendrook-test-support"])
+    );
 
     let meta = cargo_metadata(true);
     let engine_uses_store = package(&meta, "sendrook-engine")["dependencies"]

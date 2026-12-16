@@ -33,6 +33,7 @@ use std::net::SocketAddr;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, mpsc};
 
+use sendrook_storage::{MemoryStore, OneStore, SecretStores};
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::net::TcpListener;
 use tokio::runtime::Handle;
@@ -43,6 +44,11 @@ use tokio_rustls::rustls;
 use tokio_tungstenite::WebSocketStream;
 use tokio_tungstenite::tungstenite::handshake::server::{ErrorResponse, Request, Response};
 use tokio_tungstenite::tungstenite::protocol::CloseFrame;
+
+/// Secret stores for tests: one fresh in-memory store shared by every workspace root.
+pub fn memory_stores() -> Arc<dyn SecretStores> {
+    Arc::new(OneStore(Arc::new(MemoryStore::default())))
+}
 
 /// The HTTP upgrade request a client sent.
 #[derive(Debug, Clone, PartialEq, Eq)]

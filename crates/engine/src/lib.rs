@@ -87,13 +87,11 @@ pub use mcp::McpOnce;
 pub use monitor::MonitorRun;
 pub use paths::{APP_IDENTIFIER, default_data_dir};
 pub use run_data::load_run_data;
-pub use secrets::{
-    AgeFileStore, FallbackStore, KeyringStore, MemoryStore, SecretError, SecretStore,
-    UnavailableStore, secret_key,
-};
+pub use secrets::{AgeFileStore, FallbackStore, KeyringStore};
 pub use send::ExecutionResult;
 pub use sendrook_i18n as i18n;
 pub use sendrook_plugin::Limits as PluginLimits;
+pub use sendrook_storage::{MemoryStore, SecretError, SecretStore, UnavailableStore};
 pub use sendrook_workspace::{OsTrash, TrashBin};
 pub use session::SessionHandle;
 pub use sessions::WorkspaceRegistry;

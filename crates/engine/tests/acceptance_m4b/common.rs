@@ -19,8 +19,8 @@ use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use sendrook_engine::{
-    CancellationToken, DataDirFs, Engine, EngineError, EngineShared, HistoryStore, MemoryStore,
-    SecretStore, SharedOptions, WorkspaceRegistry,
+    CancellationToken, DataDirFs, Engine, EngineError, EngineShared, HistoryStore, SharedOptions,
+    WorkspaceRegistry,
 };
 use sendrook_model::{
     Auth, BearerAuth, Body, Collection, Diagnostic, Environment, Extra, HistoryBody, HistoryCursor,
@@ -29,6 +29,7 @@ use sendrook_model::{
     SecretScope, SendContext, Variable, Workspace,
 };
 use sendrook_storage::{History, NewEntry, StoreError, StoredBody};
+use sendrook_storage::{MemoryStore, SecretStore};
 use sendrook_workspace::{FileIndex, TrashBin};
 use tempfile::TempDir;
 

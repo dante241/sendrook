@@ -7,8 +7,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use sendrook_engine::{Engine, MemoryStore, SecretStore, WorkspaceRegistry, secret_key};
+use sendrook_engine::{Engine, WorkspaceRegistry};
 use sendrook_model::{EnvColor, Id, Item, RequestSettings, SecretScope, SettingsTarget, Workspace};
+use sendrook_storage::{MemoryStore, SecretStore, secret_key};
 use sendrook_workspace::TrashBin;
 use tempfile::TempDir;
 

@@ -9,11 +9,12 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use sendrook_engine::{Engine, EngineShared, MemoryStore, SecretStore, SharedOptions, TrashBin};
+use sendrook_engine::{Engine, EngineShared, SharedOptions, TrashBin};
 use sendrook_model::{
     Auth, BasicAuth, BearerAuth, Example, ExampleBody, ExampleResponse, HttpVersion, Id, KeyValue,
     NewItem, ParentRef, Request, RequestEdit, RequestKind, SnippetDef, WorkspaceTemplate, to_yaml,
 };
+use sendrook_storage::{MemoryStore, SecretStore};
 use tempfile::TempDir;
 
 /// A trash bin moving every path into `<tmp>/trash/`, recording the paths.

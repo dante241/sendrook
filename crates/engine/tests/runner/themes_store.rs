@@ -7,8 +7,9 @@ use std::fs;
 use std::sync::Arc;
 
 use sendrook_engine::themes::{normalized_json, parse_theme};
-use sendrook_engine::{Engine, EngineError, EngineShared, MemoryStore, SecretStore, SharedOptions};
+use sendrook_engine::{Engine, EngineError, EngineShared, SharedOptions};
 use sendrook_model::{Diagnostic, SettingsSnapshot, Theme, ThemeSource, ThemeSwatch};
+use sendrook_storage::{MemoryStore, SecretStore};
 
 use crate::templates_support::{F1, F2, F3, F4, M};
 

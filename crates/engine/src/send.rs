@@ -34,7 +34,6 @@ use crate::error::{SUBSCRIPTION_KIND, kind_name};
 use crate::graphql::{OperationType, operation_type};
 use crate::history::{Ended, Seen, Sending};
 use crate::scripts::{self, Blocks, script_request, script_response};
-use crate::secrets::SecretError;
 use crate::trust::ScriptGate;
 use crate::vars::{
     Ancestry, Dynamic, Interpolated, SecretFill, SecretFills, SendFiles, Working, ancestry,
@@ -43,6 +42,7 @@ use crate::vars::{
 };
 use crate::{CancellationToken, Engine, EngineError, Session, path_str, plugins};
 use crate::{cookies, network, oauth2};
+use sendrook_storage::SecretError;
 
 /// A GraphQL request whose operation is a subscription: it opens a session, a single
 /// send refuses it and runs skip it. A document `operation_type` cannot read is no

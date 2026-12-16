@@ -22,10 +22,10 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use assert_cmd::Command;
-use sendrook_engine::{AgeFileStore, SecretStore, secret_key};
+use sendrook_engine::{AgeFileStore, SecretStore};
 use sendrook_model::{
     AssertOp, AssertTarget, Assertion, Auth, BearerAuth, Body, Environment, Extra, Id, KeyValue,
-    Request, RequestSettings, Scripts, SecretScope, Variable, to_yaml,
+    Request, RequestSettings, Scripts, Variable, to_yaml,
 };
 use tempfile::TempDir;
 
@@ -411,11 +411,7 @@ impl LoadFx {
         let path = fx.root.join(".sendrook").join("secrets.age");
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         let store = AgeFileStore::open(&path, PASSPHRASE).unwrap();
-        let key = secret_key(
-            &fx.workspace_id(),
-            &SecretScope::Environment { id: local },
-            "token",
-        );
+        let key = format!("sendrook/{}/{local}/token", fx.workspace_id());
         store.set(&key, "s3cret").unwrap();
         fx
     }

@@ -16,9 +16,10 @@ use sendrook_workspace::{MANIFEST, WorkspaceError};
 use crate::config::vars_event;
 use crate::history::HistoryState;
 use crate::{
-    Engine, EngineError, SecretError, SecretStore, Session, WorkspaceRegistry, cookies, path_str,
-    publish, root_of, secrets, watch,
+    Engine, EngineError, Session, WorkspaceRegistry, cookies, path_str, publish, root_of, secrets,
+    watch,
 };
+use sendrook_storage::{SecretError, SecretStore};
 
 impl WorkspaceRegistry {
     /// The recent workspaces, in `recent_workspaces` order.

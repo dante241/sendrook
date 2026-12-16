@@ -14,14 +14,14 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use sendrook_engine::{
-    CancellationToken, Engine, EngineShared, MemoryStore, PluginLimits, SecretStore, SharedOptions,
-    TrashBin,
+    CancellationToken, Engine, EngineShared, PluginLimits, SharedOptions, TrashBin,
 };
 use sendrook_model::{
     Auth, BearerAuth, CookieRow, EnvironmentSelection, Id, KeyValue, NewItem, ParentRef,
     PluginAuth, PluginGrants, PluginInfo, RequestEdit, SecretScope, SendContext, Variable,
     WorkspaceTemplate,
 };
+use sendrook_storage::{MemoryStore, SecretStore};
 use sendrook_test_support::plugin_wasm;
 use serde_json::{Value, json};
 use tempfile::TempDir;

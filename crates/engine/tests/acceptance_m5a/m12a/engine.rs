@@ -34,8 +34,9 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use sendrook_engine::{CancellationToken, SecretStore, UnavailableStore};
+use sendrook_engine::CancellationToken;
 use sendrook_model::{AiAuthScheme, AiEvent, AiProvider, CookieRow, ProxyMode, WorkspaceTemplate};
+use sendrook_storage::{SecretStore, UnavailableStore};
 use sendrook_test_support::ai::{FakeProvider, FakeScript, Recorder, Stall};
 use sendrook_test_support::trace;
 use tokio::sync::mpsc;

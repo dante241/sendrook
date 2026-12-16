@@ -9,9 +9,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use common::*;
-use sendrook_engine::{Engine, EngineShared, MemoryStore, WorkspaceRegistry};
+use sendrook_engine::{Engine, EngineShared, WorkspaceRegistry};
 use sendrook_model::{HistoryChanged, Id};
 use sendrook_storage::History;
+use sendrook_storage::MemoryStore;
 use sendrook_workspace::TrashBin;
 use tempfile::TempDir;
 

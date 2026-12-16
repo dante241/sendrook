@@ -11,8 +11,9 @@ use common::{
     Fx, Server, collection, environment, err_code, folder, request, serve_ok, text, var,
     with_headers, workspace,
 };
-use sendrook_engine::{Engine, EngineShared, MemoryStore, SecretStore, SharedOptions, secret_key};
+use sendrook_engine::{Engine, EngineShared, SharedOptions};
 use sendrook_model::{Id, Item, SecretScope, Variable};
+use sendrook_storage::{MemoryStore, SecretStore, secret_key};
 
 fn secret(key: &str) -> Variable {
     Variable {

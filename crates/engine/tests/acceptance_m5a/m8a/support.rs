@@ -13,8 +13,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use sendrook_engine::{
-    CancellationToken, Engine, EngineError, EngineShared, MemoryStore, SecretStore, SessionHandle,
-    SharedOptions,
+    CancellationToken, Engine, EngineError, EngineShared, SessionHandle, SharedOptions,
 };
 use sendrook_model::{
     Auth, Body, CloseBy, Collection, ConsoleEntry, ConsoleFilter, Diagnostic, Environment, Extra,
@@ -24,6 +23,7 @@ use sendrook_model::{
     SessionHandshake, SessionMessage, SioEmit, SocketioSpec, TextMode, TrustDecision, Variable,
     Workspace,
 };
+use sendrook_storage::{MemoryStore, SecretStore};
 use sendrook_test_support::graphql_ws::{self, GqlFixture, GqlOptions};
 use sendrook_test_support::sio::{self, SioFixture, SioOptions};
 use serde_json::Value;

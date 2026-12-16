@@ -4,10 +4,11 @@
 use std::fs;
 use std::sync::Arc;
 
-use sendrook_engine::{SecretStore, SharedOptions};
+use sendrook_engine::SharedOptions;
 use sendrook_model::{
     Auth, BearerAuth, Environment, ImportFormat, ImportItemKind, Item, NodeKind, ParentRef,
 };
+use sendrook_storage::SecretStore;
 
 use crate::common::*;
 

@@ -17,11 +17,12 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use common::*;
-use sendrook_engine::{MemoryStore, SecretError, SecretStore, SharedOptions};
+use sendrook_engine::SharedOptions;
 use sendrook_model::{
     Auth, BearerAuth, Diagnostic, Environment, EnvironmentSnapshot, ImportBatch, ImportFormat,
     ImportItemKind, ImportReport, Item, NodeKind, ParentRef, TreeNode, Workspace, WorkspaceTree,
 };
+use sendrook_storage::{MemoryStore, SecretError, SecretStore};
 
 // ---------------------------------------------------------------- fixtures
 

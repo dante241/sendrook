@@ -12,10 +12,10 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use sendrook_engine::{MemoryStore, SecretError, SecretStore};
 use sendrook_model::{
     Id, ImportBatch, ImportReport, ParentRef, TreeNode, Workspace, WorkspaceTree,
 };
+use sendrook_storage::{MemoryStore, SecretError, SecretStore};
 
 /// A hand-built import fixture (one copy shared with the `sendrook-import` suite).
 pub fn import_fixture(name: &str) -> PathBuf {

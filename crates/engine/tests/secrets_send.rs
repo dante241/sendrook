@@ -15,14 +15,12 @@ use std::fs;
 use std::sync::Arc;
 
 use common::*;
-use sendrook_engine::{
-    AgeFileStore, EngineError, FallbackStore, MemoryStore, SecretStore, SharedOptions,
-    UnavailableStore,
-};
+use sendrook_engine::{AgeFileStore, EngineError, FallbackStore, SharedOptions};
 use sendrook_model::{
     Body, EnvironmentSelection, Extra, Id, Item, Request, ResponseRef, ResponseView, SecretScope,
     SendContext, SnippetLang, Variable, Workspace,
 };
+use sendrook_storage::{MemoryStore, SecretStore, UnavailableStore};
 
 const SECRET: &str = "s3cr3tvalue";
 

@@ -24,7 +24,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use sendrook_engine::{
-    ANTHROPIC_VERSION, AiLimits, CancellationToken, Engine, EngineError, EngineShared, MemoryStore,
+    ANTHROPIC_VERSION, AiLimits, CancellationToken, Engine, EngineError, EngineShared,
     SharedOptions,
 };
 use sendrook_model::{
@@ -32,6 +32,7 @@ use sendrook_model::{
     RequestEdit, RequestKind, SecretScope, SendContext, SettingsSnapshot, UserSettings,
     WorkspaceTemplate,
 };
+use sendrook_storage::MemoryStore;
 use sendrook_test_support::ai::{
     Captured, EchoServer, FakeFormat, FakeProvider, FakeScript, Recorder, closed_port,
 };

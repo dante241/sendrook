@@ -11,6 +11,7 @@ publish = false
 [dependencies]
 sendrook-model.workspace = true
 sendrook-soap = { workspace = true, features = ["fixture"] }
+sendrook-storage.workspace = true
 base64.workspace = true
 bytes.workspace = true
 futures-util.workspace = true

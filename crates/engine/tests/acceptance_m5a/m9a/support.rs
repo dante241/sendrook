@@ -13,14 +13,13 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use sendrook_engine::{
-    Engine, EngineError, EngineShared, MemoryStore, SecretStore, SharedOptions, TrashBin,
-};
+use sendrook_engine::{Engine, EngineError, EngineShared, SharedOptions, TrashBin};
 use sendrook_model::{
     Collection, Folder, Id, Item, KeyValue, Request, RequestEdit, Scripts, SyncPlan, SyncReport,
     TreeNode, Variable, Workspace, WorkspaceTemplate, WorkspaceTree,
 };
 pub use sendrook_spec::fixture::{PETS_SWAGGER2, PETS_V1, PETS_V2, PETS_V3, USERS_SPEC, big_spec};
+use sendrook_storage::{MemoryStore, SecretStore};
 use serde_json::Value;
 use tempfile::TempDir;
 use tokio::sync::broadcast::Receiver;

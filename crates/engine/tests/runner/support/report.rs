@@ -11,14 +11,13 @@ use m3::{
     Reply, SECRET, Server, collection, dead_base, environment, post, pre, request, save_workspace,
     scripted, secret_var, serve, var,
 };
-use sendrook_engine::{
-    CancellationToken, Engine, EngineShared, MemoryStore, SecretStore, SharedOptions,
-};
+use sendrook_engine::{CancellationToken, Engine, EngineShared, SharedOptions};
 use sendrook_model::{
     Diagnostic, Id, Item, RunItem, RunIteration, RunOutcome, RunReport, RunTargetInfo,
     RunTargetKind, RunTotals, SecretScope, SendContext, TestResult, TestSource, TrustDecision,
     UntrustedScripts, Workspace,
 };
+use sendrook_storage::{MemoryStore, SecretStore};
 use tempfile::TempDir;
 
 // ---------------------------------------------------------------- hand-built reports

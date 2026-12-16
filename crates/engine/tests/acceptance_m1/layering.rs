@@ -160,7 +160,7 @@ fn ac23_a_layering_matrix() {
         ),
         (
             "sendrook-test-support",
-            set(&["sendrook-model", "sendrook-soap"]),
+            set(&["sendrook-model", "sendrook-soap", "sendrook-storage"]),
         ),
     ];
     for (pkg, allowed) in expected {

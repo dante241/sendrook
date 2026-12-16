@@ -14,12 +14,13 @@
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use sendrook_engine::{Engine, EngineError, EngineShared, MemoryStore, SecretStore, SharedOptions};
+use sendrook_engine::{Engine, EngineError, EngineShared, SharedOptions};
 use sendrook_model::{
     Id, MockDef, MockEvent, MockHit, MockHitSource, MockInfo, MockKnobs, MockSource,
     WorkspaceTemplate,
 };
 use sendrook_spec::fixture::MOCK_USERS;
+use sendrook_storage::{MemoryStore, SecretStore};
 use tempfile::TempDir;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;

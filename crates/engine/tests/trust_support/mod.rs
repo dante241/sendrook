@@ -6,11 +6,12 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use sendrook_engine::{Engine, EngineShared, MemoryStore, SecretStore, SharedOptions};
+use sendrook_engine::{Engine, EngineShared, SharedOptions};
 use sendrook_model::{
     Auth, Body, Collection, Extra, Folder, Id, Item, Request, RequestSettings, Scripts,
     TrustedWorkspace, Workspace,
 };
+use sendrook_storage::{MemoryStore, SecretStore};
 use sendrook_workspace::FileIndex;
 
 /// An engine whose user settings live in `settings` (a file path).

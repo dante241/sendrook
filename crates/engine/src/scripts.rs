@@ -17,9 +17,9 @@ use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 
 use crate::console::scrub_warnings;
 use crate::console_redact::Secrets;
-use crate::secrets::secret_key;
 use crate::vars::{Ancestry, SendFiles, ancestry_of, effective_env};
 use crate::{CancellationToken, Engine, EngineError};
+use sendrook_storage::secret_key;
 
 /// The non-empty blocks of a request and of the collection and folders above it, in
 /// run order (collection first), each with its location as owner.

@@ -11,9 +11,9 @@ use sendrook_model::{
 use sendrook_template::tokenize;
 
 use crate::drafts::current;
-use crate::secrets::secret_key;
 use crate::sensitive::{HEADERS, QUERY};
 use crate::{Engine, EngineError};
+use sendrook_storage::secret_key;
 
 const CODE: &str = "secret.plaintext";
 /// Shorter values are never reported.

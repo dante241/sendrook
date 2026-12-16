@@ -321,7 +321,7 @@ async fn ac20_f_only_first_mib_of_body_is_scanned() {
 
 struct World {
     fx: Fx,
-    st: std::sync::Arc<sendrook_engine::MemoryStore>,
+    st: std::sync::Arc<sendrook_storage::MemoryStore>,
     ws: Workspace,
     dev: Id,
     req: Request,

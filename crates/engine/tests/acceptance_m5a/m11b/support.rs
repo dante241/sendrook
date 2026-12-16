@@ -18,14 +18,15 @@ use std::time::Duration;
 
 use sendrook_engine::plugins::embedded_manifest;
 use sendrook_engine::{
-    CancellationToken, Engine, EngineError, EngineShared, ExecutionResult, MemoryStore,
-    PluginLimits, SecretError, SecretStore, SharedOptions, TrashBin,
+    CancellationToken, Engine, EngineError, EngineShared, ExecutionResult, PluginLimits,
+    SharedOptions, TrashBin,
 };
 use sendrook_model::{
     Auth, BearerAuth, ConsoleEntry, ConsoleFilter, CookieRow, Diagnostic, EnvironmentSelection,
     HistoryEntry, HistoryQuery, Id, KeyValue, NewItem, ParentRef, PluginAuth, PluginCatalog,
     PluginGrants, PluginInfo, RequestEdit, SecretScope, SendContext, Variable, WorkspaceTemplate,
 };
+use sendrook_storage::{MemoryStore, SecretError, SecretStore};
 use sendrook_test_support::plugin_wasm;
 use serde_json::{Value, json};
 use tempfile::TempDir;

@@ -15,11 +15,12 @@ pub use drop::*;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use sendrook_engine::{MemoryStore, SecretError, SecretStore, SharedOptions};
+use sendrook_engine::SharedOptions;
 use sendrook_model::{
     Diagnostic, Id, ImportBatch, ImportItem, ImportItemKind, ImportReport, ImportSource, ParentRef,
     TreeNode, Workspace,
 };
+use sendrook_storage::{MemoryStore, SecretError, SecretStore};
 
 /// An empty saved workspace opened with the injected `store`.
 pub async fn empty_ws(store: &Arc<MemoryStore>) -> (Fx, Workspace) {

@@ -75,7 +75,7 @@ struct O {
     fx: Fx,
     req: Id,
     clock: Clock,
-    store: Arc<sendrook_engine::MemoryStore>,
+    store: Arc<sendrook_storage::MemoryStore>,
     ws: sendrook_model::Workspace,
 }
 

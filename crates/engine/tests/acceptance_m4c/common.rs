@@ -15,13 +15,14 @@ pub use drop::*;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use sendrook_engine::{MemoryStore, SecretError, SecretStore, SharedOptions};
+use sendrook_engine::SharedOptions;
 use sendrook_model::{
     Auth, Body, Collection, Diagnostic, DigestAuth, Example, ExampleBody, ExampleResponse,
     ExportFormat, Exported, Extra, HttpVersion, Id, ImportBatch, ImportItem, ImportItemKind,
     ImportReport, ImportSource, Item, MultipartPart, ParentRef, PartValue, RawLang, TreeNode,
     Workspace,
 };
+use sendrook_storage::{MemoryStore, SecretError, SecretStore};
 
 // ---------------------------------------------------------------- engine + batches
 

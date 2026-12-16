@@ -13,11 +13,11 @@ use std::sync::Arc;
 
 use common::*;
 use sendrook_engine::{
-    DataDirFs, Engine, EngineError, EngineShared, MemoryStore, MoveStep, SharedOptions,
-    WorkspaceRegistry,
+    DataDirFs, Engine, EngineError, EngineShared, MoveStep, SharedOptions, WorkspaceRegistry,
 };
 use sendrook_model::{CookieRow, Diagnostic, Id, RequestEdit, SecretScope};
 use sendrook_storage::History;
+use sendrook_storage::MemoryStore;
 use tempfile::TempDir;
 
 /// Fails the steps `fail` picks; every other step passes.
@@ -743,7 +743,7 @@ async fn a_missing_data_dir_setting_falls_back_with_a_warning() {
 #[test]
 fn without_a_data_folder_there_is_no_effective_folder() {
     let options = SharedOptions {
-        secret_store: Some(secrets() as Arc<dyn sendrook_engine::SecretStore>),
+        secret_store: Some(secrets() as Arc<dyn sendrook_storage::SecretStore>),
         data_dir: None,
         settings_path: None,
         ..SharedOptions::default()

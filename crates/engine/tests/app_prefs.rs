@@ -14,13 +14,12 @@ use common::{
     Fx, Reply, body_bytes, codes, collection, environment, err_code, find_file, request,
     save_workspace, serve, var, var_prompt, with_headers, workspace,
 };
-use sendrook_engine::{
-    Engine, EngineShared, MemoryStore, SecretStore, SharedOptions, WorkspaceRegistry, secret_key,
-};
+use sendrook_engine::{Engine, EngineShared, SharedOptions, WorkspaceRegistry};
 use sendrook_model::{
     ConflictKind, CookieRow, FileChangePolicy, Id, Item, Request, RequestEdit, SecretScope,
     SendContext, SnippetLang, UserSettings, Variable, Variables, from_yaml, to_yaml,
 };
+use sendrook_storage::{MemoryStore, SecretStore, secret_key};
 
 fn set_user(engine: &Engine, edit: impl FnOnce(&mut UserSettings)) {
     let snap = engine.user_settings_snapshot();

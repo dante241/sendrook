@@ -14,13 +14,12 @@ use common::{
     Fx, Reply, collection, completed, environment, err_code, err_of, kv, kv_off, raw_body, request,
     serve, serve_ok, var, with_headers, workspace, yaml,
 };
-use sendrook_engine::{
-    CancellationToken, Engine, EngineShared, MemoryStore, SecretStore, SharedOptions, secret_key,
-};
+use sendrook_engine::{CancellationToken, Engine, EngineShared, SharedOptions};
 use sendrook_model::{
     Auth, BasicAuth, ConsoleFilter, Extra, Id, Item, KvPart, Request, RequestEdit, ResponseRef,
     SecretScope, TemplateField, TemplateIssue, Variable, Workspace,
 };
+use sendrook_storage::{MemoryStore, SecretStore, secret_key};
 
 const CODE: &str = "secret.plaintext";
 const TOKEN: &str = "abcdefgh12345678";

@@ -33,11 +33,12 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use sendrook_engine::{CancellationToken, ExecutionResult, SecretError, SecretStore};
+use sendrook_engine::{CancellationToken, ExecutionResult};
 use sendrook_model::{
     Auth, ConsoleEntry, ConsoleFilter, ConsoleScriptLog, Diagnostic, HistoryEntry, HistoryQuery,
     Id, KeyValue, PluginAuth, PluginGrants, RequestEdit, SecretScope,
 };
+use sendrook_storage::{SecretError, SecretStore};
 use sendrook_test_support::trace;
 
 use crate::plugins_support::{Got, W, workspace_w};

@@ -28,7 +28,8 @@ use tokio::sync::mpsc;
 
 use crate::console_redact::MASK;
 use crate::drafts::Unsaved;
-use crate::{CancellationToken, Engine, EngineError, network, secret_key};
+use crate::{CancellationToken, Engine, EngineError, network};
+use sendrook_storage::secret_key;
 use wire::{AiChunk, NdjsonSplitter};
 
 /// Bytes of a response body a question may include.

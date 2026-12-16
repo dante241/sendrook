@@ -7,14 +7,12 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use proptest::prelude::*;
-use sendrook_engine::{
-    AgeFileStore, FallbackStore, SecretError, SecretStore, SharedOptions, UnavailableStore,
-    secret_key,
-};
+use sendrook_engine::{AgeFileStore, FallbackStore, SharedOptions};
 use sendrook_model::{
     Auth, Body, EnvironmentSelection, Extra, Id, Item, Request, RequestEdit, ResponseRef,
     SecretScope, SendContext, SnippetLang, Workspace, WorkspaceEvent,
 };
+use sendrook_storage::{SecretError, SecretStore, UnavailableStore, secret_key};
 use tokio::sync::broadcast::Receiver;
 
 use crate::common::*;
@@ -41,7 +39,7 @@ async fn event_where(
 /// Dev env with secret `token` (+ optional extra rows), one collection with `reqs`.
 struct World {
     fx: Fx,
-    store: Arc<sendrook_engine::MemoryStore>,
+    store: Arc<sendrook_storage::MemoryStore>,
     ws: Workspace,
     dev: Id,
     col: Id,
@@ -74,7 +72,7 @@ fn build(reqs: Vec<Request>, env_rows: Vec<sendrook_model::Variable>) -> Workspa
     )
 }
 
-async fn world_with(ws: Workspace, store: Arc<sendrook_engine::MemoryStore>) -> World {
+async fn world_with(ws: Workspace, store: Arc<sendrook_storage::MemoryStore>) -> World {
     let fx = open(&ws, opts(&store)).await;
     World {
         dev: ws.environments[0].id,

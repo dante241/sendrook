@@ -25,8 +25,8 @@ use crate::auth::effective_auth;
 use crate::drafts::current;
 use crate::headers::{MergedHeaders, merge_headers};
 use crate::leaks::scan;
-use crate::secrets::{SecretError, secret_key};
 use crate::{Engine, EngineError, Session, path_str, plugins};
+use sendrook_storage::{SecretError, secret_key};
 
 /// Produces the value of a dynamic variable (`$uuid`, `$timestamp`, `$randomInt`).
 pub type DynamicSource = Arc<dyn Fn(DynamicVar) -> String + Send + Sync>;

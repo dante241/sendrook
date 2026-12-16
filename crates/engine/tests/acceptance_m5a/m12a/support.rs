@@ -14,8 +14,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use sendrook_engine::{
-    AiLimits, CancellationToken, Engine, EngineError, EngineShared, MemoryStore, SecretStore,
-    SharedOptions,
+    AiLimits, CancellationToken, Engine, EngineError, EngineShared, SharedOptions,
 };
 use sendrook_model::{
     AiAsk, AiAuthScheme, AiEndpoint, AiEvent, AiGateway, AiPreview, AiProvider, AiResult,
@@ -23,6 +22,7 @@ use sendrook_model::{
     NewItem, ParentRef, RawLang, RequestEdit, ResponseView, SecretScope, SendContext,
     SettingsSnapshot, UserSettings, Variable, WorkspaceTemplate,
 };
+use sendrook_storage::{MemoryStore, SecretStore};
 use sendrook_test_support::ai::{Captured, EchoServer, FakeFormat, FakeProvider, FakeScript};
 use tempfile::TempDir;
 use tokio::sync::mpsc;
