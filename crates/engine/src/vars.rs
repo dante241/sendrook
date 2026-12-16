@@ -17,7 +17,8 @@ use sendrook_model::{
 };
 use sendrook_script::ScriptVars;
 use sendrook_template::{
-    ChainValue, DynamicVar, ResponseExpr, TemplateValues, analyze, references, resolve,
+    ChainValue, DynamicVar, FunctionValue, ResponseExpr, TemplateValues, analyze, references,
+    resolve,
 };
 
 use crate::auth::effective_auth;
@@ -25,7 +26,7 @@ use crate::drafts::current;
 use crate::headers::{MergedHeaders, merge_headers};
 use crate::leaks::scan;
 use crate::secrets::{SecretError, secret_key};
-use crate::{Engine, EngineError, Session, path_str};
+use crate::{Engine, EngineError, Session, path_str, plugins};
 
 /// Produces the value of a dynamic variable (`$uuid`, `$timestamp`, `$randomInt`).
 pub type DynamicSource = Arc<dyn Fn(DynamicVar) -> String + Send + Sync>;
@@ -689,6 +690,25 @@ pub(crate) fn interpolate(
     fills: &SecretFills,
     work: Option<&Working>,
 ) -> Result<Interpolated, EngineError> {
+    interpolate_with(
+        session, id, ctx, files, dynamic, responses, fills, work, None,
+    )
+}
+
+/// [`interpolate`] with the values of plugin template functions (see
+/// [`function_calls`]); `None` keeps their tokens literal.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn interpolate_with(
+    session: &Session,
+    id: Id,
+    ctx: &SendContext,
+    files: &SendFiles,
+    dynamic: Option<Dynamic>,
+    responses: &BTreeMap<String, ChainValue>,
+    fills: &SecretFills,
+    work: Option<&Working>,
+    functions: Option<FunctionValue>,
+) -> Result<Interpolated, EngineError> {
     let anc = ancestry_of(session, id).ok_or(EngineError::NotFound(id))?;
     let mut request = match work {
         Some(w) => w.request.clone(),
@@ -732,7 +752,7 @@ pub(crate) fn interpolate(
             dynamic: dynamic.map(|d| -> &mut dyn FnMut(DynamicVar) -> String { d }),
             process_env: &process_env,
             responses,
-            functions: None,
+            functions: functions.map(|f| -> &mut dyn FnMut(&str) -> Option<String> { f }),
         },
     );
     let mut warnings: Vec<Diagnostic> = out.issues.into_iter().map(|i| i.diagnostic).collect();
@@ -814,6 +834,31 @@ pub(crate) fn merged_headers(session: &Session, id: Id) -> Result<MergedHeaders,
     let anc = ancestry_of(session, id).ok_or(EngineError::NotFound(id))?;
     let request = current(session, id)?.request;
     Ok(request_headers(&anc, &request))
+}
+
+/// The plugin template functions a send of request `id` (the `work`ing copy if any)
+/// calls, without `$`, once per token in resolve order.
+pub(crate) fn function_calls(
+    session: &Session,
+    id: Id,
+    ctx: &SendContext,
+    files: &SendFiles,
+    fills: &SecretFills,
+    work: Option<&Working>,
+) -> Result<Vec<String>, EngineError> {
+    let anc = ancestry_of(session, id).ok_or(EngineError::NotFound(id))?;
+    let mut request = match work {
+        Some(w) => w.request.clone(),
+        None => current(session, id)?.request,
+    };
+    let (mut scopes, secret_rows) = scopes(session, &anc, ctx, files)?;
+    if let Some(w) = work {
+        scopes.local.clone_from(&w.local);
+    }
+    fill_secrets(&mut scopes, &secret_rows, fills);
+    request.headers = request_headers(&anc, &request).headers;
+    request.auth = effective_auth(&anc, &request).0;
+    Ok(references(&request, &scopes).functions)
 }
 
 /// What a send of request `id` needs beyond its own templates: its `response(…)`
@@ -1129,7 +1174,7 @@ impl Engine {
             variables,
             requests: request_names(ws, anc.collection.id, id),
             issues,
-            functions: vec![],
+            functions: plugins::functions::names(self),
         })
     }
 }

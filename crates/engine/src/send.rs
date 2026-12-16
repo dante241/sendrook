@@ -20,7 +20,7 @@ use sendrook_script::{
     Phase, ScriptInfo, ScriptJob, ScriptRequest, ScriptResponse, ScriptVars, SendRequestSpec,
     VarScope,
 };
-use sendrook_template::{ChainValue, DynamicVar};
+use sendrook_template::{ChainValue, DynamicVar, FunctionValue};
 use sendrook_workspace::WorkspaceError;
 use tokio::runtime::Handle;
 
@@ -38,9 +38,10 @@ use crate::secrets::SecretError;
 use crate::trust::ScriptGate;
 use crate::vars::{
     Ancestry, Dynamic, Interpolated, SecretFill, SecretFills, SendFiles, Working, ancestry,
-    ancestry_of, interpolate, merged_headers, request_headers, script_vars, uninterpolated,
+    ancestry_of, function_calls, interpolate, interpolate_with, merged_headers, request_headers,
+    script_vars, uninterpolated,
 };
-use crate::{CancellationToken, Engine, EngineError, Session, path_str};
+use crate::{CancellationToken, Engine, EngineError, Session, path_str, plugins};
 use crate::{cookies, network, oauth2};
 
 /// A GraphQL request whose operation is a subscription: it opens a session, a single
@@ -579,63 +580,41 @@ impl Engine {
             None => None,
         };
         let files = refreshed.as_ref().unwrap_or(files);
+        // Template functions run in their plugins before the send resolves, outside
+        // the session lock.
+        let (scoped, calls) = {
+            let s = self.session().await?;
+            let scoped = scoped_work(&s, id, scripted.as_ref().map(|r| &r.work), scope)?;
+            let work = scoped.as_ref().or(scripted.as_ref().map(|r| &r.work));
+            let calls = function_calls(&s, id, ctx, files, &fills, work)?;
+            (scoped, calls)
+        };
+        let mut computed = match plugins::functions::compute(self, id, ctx, calls, cancel).await {
+            Ok(computed) => computed,
+            Err(EngineError::PluginCancelled { .. }) => {
+                return Ok(Prepare::Cancelled(fill_values(&fills)));
+            }
+            Err(e) => return Err(e),
+        };
         let (resolved, root, origin, recording) = {
             let mut s = self.session().await?;
             let values = plan.values(id, &mut s.chain, &[], parsed);
             let dynamic: Option<Dynamic> = Some(&mut *dynamic);
-            let mut work = scripted.as_ref().map(|r| &r.work);
-            let kind = current(&s, id)?.request.kind;
-            let live = matches!(
-                kind,
-                RequestKind::Websocket
-                    | RequestKind::Sse
-                    | RequestKind::Socketio
-                    | RequestKind::Mqtt
-            );
-            let grpc = kind == RequestKind::Grpc;
-            let mcp = kind == RequestKind::Mcp;
-            let replaced;
-            let rescoped = scope.body.is_some() || scope.get.is_some() || !scope.auth;
-            if rescoped || live || grpc || mcp {
-                let mut request = match work {
-                    Some(w) => w.request.clone(),
-                    None => current(&s, id)?.request,
-                };
-                if let Some(body) = &scope.body {
-                    request.body = body.clone();
-                    request.method = "POST".into();
-                }
-                if let Some(url) = &scope.get {
-                    request.params.clear();
-                    request.apply(RequestEdit::Url(url.clone()));
-                    request.body = Body::None;
-                    request.method = "GET".into();
-                }
-                if !scope.auth {
-                    request.auth = Auth::None;
-                }
-                if live {
-                    request.body = Body::None;
-                    request.method = "GET".into();
-                }
-                // A call is a `POST` of the method path on the server URL.
-                if grpc {
-                    let method = (request.grpc.as_ref()).map_or("", |g| g.method.as_str());
-                    request.url = format!("{}/{method}", request.url.trim_end_matches('/'));
-                    request.body = Body::None;
-                    request.method = "POST".into();
-                }
-                // Each JSON-RPC message is a `POST` of its own body (HTTP).
-                if mcp {
-                    request.body = Body::None;
-                    request.method = "POST".into();
-                }
-                let local = work.map(|w| w.local.clone()).unwrap_or_default();
-                replaced = Working { request, local };
-                work = Some(&replaced);
-            }
+            let work = scoped.as_ref().or(scripted.as_ref().map(|r| &r.work));
+            let mut function = |name: &str| computed.next(name);
             let resolved = resolve(
-                self, &s, id, &user, ctx, files, dynamic, &values, &fills, false, work,
+                self,
+                &s,
+                id,
+                &user,
+                ctx,
+                files,
+                dynamic,
+                &values,
+                &fills,
+                false,
+                work,
+                Some(&mut function),
             )?;
             let origin = Origin {
                 workspace_id: s.workspace.id,
@@ -691,6 +670,8 @@ impl Engine {
         if let Some(r) = &scripted {
             warnings.extend(r.warnings.iter().cloned());
         }
+        warnings.append(&mut computed.warnings);
+        secrets.append(&mut computed.secrets);
         if let ScriptGate::Skip { count } = gate
             && count > 0
         {
@@ -751,7 +732,8 @@ impl Engine {
         };
         secrets.extend(applied.secrets);
         warnings.extend(applied.warnings);
-        let mut auth_logs = applied.script_logs;
+        let mut auth_logs = computed.logs;
+        auth_logs.extend(applied.script_logs);
         let rec = begin(&request, warnings.clone(), &secrets);
         // The pre-request output again, with what the console learned of this send.
         scrub_warnings(&mut warnings, rec.secrets());
@@ -1213,6 +1195,7 @@ impl Engine {
                 &fills,
                 false,
                 Some(&work),
+                None,
             )
             .map_err(info)?;
             let origin = Origin {
@@ -1532,6 +1515,7 @@ impl Engine {
             &SecretFills::new(),
             false,
             None,
+            None,
         )
     }
 
@@ -1575,6 +1559,7 @@ impl Engine {
             &fills,
             false,
             None,
+            None,
         )?;
         Ok((resolved, fill_values(&fills)))
     }
@@ -1595,6 +1580,7 @@ impl Engine {
             &BTreeMap::new(),
             &SecretFills::new(),
             true,
+            None,
             None,
         )
     }
@@ -1657,6 +1643,63 @@ fn undecoded_coding(response: &Response) -> Option<String> {
     (!coding.is_empty() && coding != "identity").then_some(coding)
 }
 
+/// The request a send of `id` resolves when `scope` or its kind changes it (from the
+/// `work`ing copy if any, else its draft): the scope's body, GET URL and auth, live
+/// kinds as `GET` without a body, a gRPC call or MCP message as a `POST`. `None` = as is.
+fn scoped_work(
+    session: &Session,
+    id: Id,
+    work: Option<&Working>,
+    scope: &SendScope,
+) -> Result<Option<Working>, EngineError> {
+    let kind = current(session, id)?.request.kind;
+    let live = matches!(
+        kind,
+        RequestKind::Websocket | RequestKind::Sse | RequestKind::Socketio | RequestKind::Mqtt
+    );
+    let grpc = kind == RequestKind::Grpc;
+    let mcp = kind == RequestKind::Mcp;
+    let rescoped = scope.body.is_some() || scope.get.is_some() || !scope.auth;
+    if !(rescoped || live || grpc || mcp) {
+        return Ok(None);
+    }
+    let mut request = match work {
+        Some(w) => w.request.clone(),
+        None => current(session, id)?.request,
+    };
+    if let Some(body) = &scope.body {
+        request.body = body.clone();
+        request.method = "POST".into();
+    }
+    if let Some(url) = &scope.get {
+        request.params.clear();
+        request.apply(RequestEdit::Url(url.clone()));
+        request.body = Body::None;
+        request.method = "GET".into();
+    }
+    if !scope.auth {
+        request.auth = Auth::None;
+    }
+    if live {
+        request.body = Body::None;
+        request.method = "GET".into();
+    }
+    // A call is a `POST` of the method path on the server URL.
+    if grpc {
+        let method = (request.grpc.as_ref()).map_or("", |g| g.method.as_str());
+        request.url = format!("{}/{method}", request.url.trim_end_matches('/'));
+        request.body = Body::None;
+        request.method = "POST".into();
+    }
+    // Each JSON-RPC message is a `POST` of its own body (HTTP).
+    if mcp {
+        request.body = Body::None;
+        request.method = "POST".into();
+    }
+    let local = work.map(|w| w.local.clone()).unwrap_or_default();
+    Ok(Some(Working { request, local }))
+}
+
 /// Request `id` (its draft if any) interpolated (see [`interpolate`]; with `literal`
 /// its tokens are kept as written), with settings merged user defaults → workspace →
 /// collection → folders → request → defaults, path params filled and relative paths
@@ -1675,6 +1718,7 @@ fn resolve(
     fills: &SecretFills,
     literal: bool,
     work: Option<&Working>,
+    functions: Option<FunctionValue>,
 ) -> Result<Resolved, EngineError> {
     let (saved, inherited) = located(session, id).ok_or(EngineError::NotFound(id))?;
     let anc = ancestry_of(session, id).ok_or(EngineError::NotFound(id))?;
@@ -1695,7 +1739,9 @@ fn resolve(
         auth_owner,
     } = match literal {
         true => uninterpolated(session, id)?,
-        false => interpolate(session, id, ctx, files, dynamic, responses, fills, work)?,
+        false => interpolate_with(
+            session, id, ctx, files, dynamic, responses, fills, work, functions,
+        )?,
     };
     let auth = request.auth.clone();
     let mut wire_auth = WireAuth::None;
