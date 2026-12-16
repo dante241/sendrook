@@ -16,7 +16,8 @@ use sendrook_model::{
 };
 
 use crate::drafts::current;
-use crate::send::{canonical_root, checked, percent_encode};
+use crate::paths::{canonical_root, checked};
+use crate::send::percent_encode;
 use crate::vars::{Ancestry, SendFiles, ancestry};
 use crate::{CancellationToken, Engine, EngineError, oauth2, plugins};
 

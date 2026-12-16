@@ -8,7 +8,7 @@ use sendrook_model::{
 };
 
 use super::{HistoryState, now_ms};
-use crate::monitor::label_in;
+use crate::run::label_in;
 use crate::{Engine, EngineError};
 
 /// Most recent runs of a monitor read to count its failure streak.
@@ -90,13 +90,16 @@ impl Engine {
     }
 
     /// Stores a monitor run and returns its failure streak: the runs of the monitor in a
-    /// row, newest first, that did not pass.
-    pub(crate) async fn insert_monitor_run(
+    /// row, newest first, that did not pass. `None` when the run is not stored (no data
+    /// folder, or history off: the caller still alerts).
+    pub async fn record_run_record(
         &self,
-        state: Arc<HistoryState>,
         record: RunRecord,
         now_unix_ms: u64,
-    ) -> Result<u32, EngineError> {
+    ) -> Result<Option<u32>, EngineError> {
+        let Ok(Some(state)) = self.run_store() else {
+            return Ok(None);
+        };
         let workspace_id = record.summary.workspace_id;
         let query = RunQuery {
             monitor_id: record.summary.monitor_id,
@@ -113,11 +116,11 @@ impl Engine {
         let streak = (runs.iter())
             .take_while(|r| r.outcome != RunRecordOutcome::Passed)
             .count();
-        Ok(u32::try_from(streak).unwrap_or(u32::MAX))
+        Ok(Some(u32::try_from(streak).unwrap_or(u32::MAX)))
     }
 
     /// The open run store; `None` without a data folder, an error when history is off.
-    pub(crate) fn run_store(&self) -> Result<Option<Arc<HistoryState>>, EngineError> {
+    fn run_store(&self) -> Result<Option<Arc<HistoryState>>, EngineError> {
         if let Some(state) = self.shared.history_state() {
             return Ok(Some(state));
         }

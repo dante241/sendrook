@@ -24,6 +24,9 @@ use crate::vars::{SendFiles, ancestry_of};
 use crate::{CancellationToken, Engine, EngineError, Session, root_of};
 use sendrook_storage::SecretError;
 
+/// Separator of the names in a target label.
+const LABEL_SEPARATOR: &str = " › ";
+
 /// A node of the workspace tree, in tree order.
 #[derive(Clone)]
 pub(crate) struct Node {
@@ -708,4 +711,35 @@ pub(crate) fn environment(
             .ok_or_else(|| EngineError::EnvNotFound(id.to_string()))
     })
     .transpose()
+}
+
+/// Label of `target` in `ws`: the workspace name, or the names from the collection down.
+pub(crate) fn label_in(ws: &Workspace, target: &RunTarget) -> Result<String, EngineError> {
+    fn walk<'a>(items: &'a [Item], id: Id, names: &mut Vec<&'a str>) -> bool {
+        items.iter().any(|item| {
+            let (item_id, name) = match item {
+                Item::Folder(f) => (f.id, f.name.as_str()),
+                Item::Request(r) => (r.id, r.name.as_str()),
+            };
+            names.push(name);
+            let found =
+                item_id == id || matches!(item, Item::Folder(f) if walk(&f.items, id, names));
+            if !found {
+                names.pop();
+            }
+            found
+        })
+    }
+    let id = match target {
+        RunTarget::Workspace => return Ok(ws.name.clone()),
+        RunTarget::Item(id) => *id,
+    };
+    (ws.collections.iter())
+        .find_map(|c| {
+            let mut names = vec![c.name.as_str()];
+            (c.id == id || walk(&c.items, id, &mut names)).then(|| names.join(LABEL_SEPARATOR))
+        })
+        .ok_or_else(|| EngineError::RunNotATarget {
+            path: id.to_string(),
+        })
 }

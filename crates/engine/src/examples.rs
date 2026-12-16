@@ -13,8 +13,9 @@ use sendrook_model::{
 use sendrook_workspace::{BodySource, FileIndex, MANIFEST, WorkspaceError};
 
 use crate::console_redact::Secrets;
+use crate::paths::checked;
 use crate::response::ResponseSnapshot;
-use crate::send::{checked, find};
+use crate::send::find;
 use crate::sensitive;
 use crate::{Engine, EngineError, undo};
 

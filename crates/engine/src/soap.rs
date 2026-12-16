@@ -13,7 +13,8 @@ use url::{Origin, Url};
 
 use crate::console_redact::{self, Secrets};
 use crate::drafts::current;
-use crate::send::{ExecutionResult, Ran, ScopeScripts, SendScope, canonical_root, checked};
+use crate::paths::{canonical_root, checked};
+use crate::send::{ExecutionResult, Ran, ScopeScripts, SendScope};
 use crate::vars::effective_env;
 use crate::{CancellationToken, Engine, EngineError};
 

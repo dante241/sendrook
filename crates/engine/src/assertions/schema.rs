@@ -13,7 +13,7 @@ use serde_json::Value;
 use super::openapi::{self, Spec};
 use super::{Files, Outcome, parse_body};
 use crate::Engine;
-use crate::send::{canonical_root, checked};
+use crate::paths::{canonical_root, checked};
 
 /// Most errors a failed row lists.
 const MAX_ERRORS: usize = 5;

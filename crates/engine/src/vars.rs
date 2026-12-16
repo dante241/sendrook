@@ -196,6 +196,16 @@ pub(crate) struct Ancestry<'a> {
     pub folders: Vec<&'a Folder>,
 }
 
+/// The collection or folder holding request `id` (for a request that exists only in
+/// the session, the one it is attached to).
+pub(crate) fn parent_of(s: &Session, id: Id) -> Option<Id> {
+    if let Some(unsaved) = s.drafts.1.get(&id) {
+        return unsaved.parent;
+    }
+    let anc = ancestry(&s.workspace, id)?;
+    Some(anc.folders.last().map_or(anc.collection.id, |f| f.id))
+}
+
 pub(crate) fn ancestry(ws: &Workspace, id: Id) -> Option<Ancestry<'_>> {
     fn walk<'a>(items: &'a [Item], id: Id, path: &mut Vec<&'a Folder>) -> bool {
         items.iter().any(|item| match item {

@@ -14,7 +14,8 @@ use sendrook_model::{
 use sendrook_spec::link::strip;
 use sendrook_workspace::{BodySource, FileIndex, MANIFEST, Opened};
 
-use crate::send::{canonical_root, checked, find};
+use crate::paths::{canonical_root, checked};
+use crate::send::find;
 use crate::{Engine, EngineError, Session, examples, publish, tree_of, undo, watch};
 
 /// A collection or an item, as removed from (or inserted into) its parent.

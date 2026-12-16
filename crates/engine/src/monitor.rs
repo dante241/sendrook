@@ -1,16 +1,14 @@
 //! Running a monitor once and recording the run, and the display label of a run target.
 
 use sendrook_model::{
-    Diagnostic, EnvironmentSelection, Id, Item, Monitor, RunKind, RunOptions, RunOutcome,
-    RunRecord, RunRecordOutcome, RunRecordReport, RunRecordSummary, RunReport, RunSource,
-    RunTarget, SendContext, UntrustedScripts, Workspace,
+    Diagnostic, EnvironmentSelection, Monitor, RunKind, RunOptions, RunOutcome, RunRecord,
+    RunRecordOutcome, RunRecordReport, RunRecordSummary, RunReport, RunSource, RunTarget,
+    SendContext, UntrustedScripts,
 };
 
 use crate::report::diagnostic;
+use crate::run::label_in;
 use crate::{CancellationToken, Engine, EngineError, mpsc};
-
-/// Separator of the names in a target label.
-const LABEL_SEPARATOR: &str = " › ";
 
 /// Cause of a failed run whose responses were all 2xx without errors: tests failed.
 const CAUSE_TESTS_FAILED: &str = "tests_failed";
@@ -138,12 +136,9 @@ impl Engine {
         let summary = record.summary.clone();
         let failed = summary.outcome != RunRecordOutcome::Passed;
         // History off still alerts: the run is returned unrecorded.
-        let (recorded, streak) = match self.run_store() {
-            Ok(Some(state)) => (
-                true,
-                self.insert_monitor_run(state, record, now_unix_ms).await?,
-            ),
-            Ok(None) | Err(_) => (false, u32::from(failed)),
+        let (recorded, streak) = match self.record_run_record(record, now_unix_ms).await? {
+            Some(s) => (true, s),
+            None => (false, u32::from(failed)),
         };
         Ok(MonitorRun {
             summary,
@@ -197,35 +192,4 @@ fn cause(report: &RunReport) -> String {
         .or_else(|| failing.find_map(|i| i.error.as_ref().map(|e| e.code.clone())))
         .or_else(|| (report.totals.tests_failed > 0).then(|| CAUSE_TESTS_FAILED.to_owned()))
         .unwrap_or_default()
-}
-
-/// Label of `target` in `ws`: the workspace name, or the names from the collection down.
-pub(crate) fn label_in(ws: &Workspace, target: &RunTarget) -> Result<String, EngineError> {
-    fn walk<'a>(items: &'a [Item], id: Id, names: &mut Vec<&'a str>) -> bool {
-        items.iter().any(|item| {
-            let (item_id, name) = match item {
-                Item::Folder(f) => (f.id, f.name.as_str()),
-                Item::Request(r) => (r.id, r.name.as_str()),
-            };
-            names.push(name);
-            let found =
-                item_id == id || matches!(item, Item::Folder(f) if walk(&f.items, id, names));
-            if !found {
-                names.pop();
-            }
-            found
-        })
-    }
-    let id = match target {
-        RunTarget::Workspace => return Ok(ws.name.clone()),
-        RunTarget::Item(id) => *id,
-    };
-    (ws.collections.iter())
-        .find_map(|c| {
-            let mut names = vec![c.name.as_str()];
-            (c.id == id || walk(&c.items, id, &mut names)).then(|| names.join(LABEL_SEPARATOR))
-        })
-        .ok_or_else(|| EngineError::RunNotATarget {
-            path: id.to_string(),
-        })
 }

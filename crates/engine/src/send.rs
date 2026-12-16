@@ -33,11 +33,12 @@ use crate::drafts::current;
 use crate::error::{SUBSCRIPTION_KIND, kind_name};
 use crate::graphql::{OperationType, operation_type};
 use crate::history::{Ended, Seen, Sending};
+use crate::paths::{canonical_root, checked};
 use crate::scripts::{self, Blocks, script_request, script_response};
 use crate::trust::ScriptGate;
 use crate::vars::{
-    Ancestry, Dynamic, Interpolated, SecretFill, SecretFills, SendFiles, Working, ancestry,
-    ancestry_of, function_calls, interpolate, interpolate_with, merged_headers, request_headers,
+    Ancestry, Dynamic, Interpolated, SecretFill, SecretFills, SendFiles, Working, ancestry_of,
+    function_calls, interpolate, interpolate_with, merged_headers, parent_of, request_headers,
     script_vars, uninterpolated,
 };
 use crate::{CancellationToken, Engine, EngineError, Session, path_str, plugins};
@@ -2070,45 +2071,6 @@ pub(crate) fn check_cert(
     Ok(())
 }
 
-/// Replaces `path` by its resolved form, or fails when that lies outside `root`. A path
-/// that cannot be resolved (unreadable, symlink loop) is kept for the transport to report.
-pub(crate) fn checked(root: &Path, path: &mut PathBuf) -> Result<(), EngineError> {
-    let Ok(real) = real_path(path, 0) else {
-        return Ok(());
-    };
-    if !real.starts_with(root) {
-        return Err(EngineError::PathOutside { path: real });
-    }
-    *path = real;
-    Ok(())
-}
-
-/// `path` with every symlink resolved, also when it or a link target does not exist:
-/// a dangling link resolves to where it points, a missing tail is appended to its
-/// resolved parent.
-fn real_path(path: &Path, hops: u8) -> io::Result<PathBuf> {
-    let err = match path.canonicalize() {
-        Err(e) if e.kind() == io::ErrorKind::NotFound && hops < 40 => e,
-        done => return done,
-    };
-    let parent = path.parent().ok_or(err)?;
-    if let Ok(target) = std::fs::read_link(path) {
-        return real_path(&parent.join(target), hops + 1);
-    }
-    let real_parent = real_path(parent, hops)?;
-    Ok(match path.file_name() {
-        Some(name) => real_parent.join(name),
-        // `<parent>/..`
-        None => real_parent
-            .parent()
-            .map_or_else(|| real_parent.clone(), Path::to_path_buf),
-    })
-}
-
-pub(crate) fn canonical_root(root: &Path) -> PathBuf {
-    root.canonicalize().unwrap_or_else(|_| root.to_path_buf())
-}
-
 /// `path` with symlinks resolved, and its part below the canonical `root`
 /// (`None` = outside the root).
 fn under_root(root: &Path, path: &Path) -> io::Result<(PathBuf, Option<PathBuf>)> {
@@ -2142,16 +2104,6 @@ fn located(s: &Session, id: Id) -> Option<(&Request, RequestSettings)> {
         inherited = inherited.overlay(&f.settings);
     }
     Some((request, inherited))
-}
-
-/// The collection or folder holding request `id` (for a request that exists only in
-/// the session, the one it is attached to).
-pub(crate) fn parent_of(s: &Session, id: Id) -> Option<Id> {
-    if let Some(unsaved) = s.drafts.1.get(&id) {
-        return unsaved.parent;
-    }
-    let anc = ancestry(&s.workspace, id)?;
-    Some(anc.folders.last().map_or(anc.collection.id, |f| f.id))
 }
 
 fn find_in(
