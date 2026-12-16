@@ -1,8 +1,9 @@
-//! Request history kept in SQLite, searchable by full text, the secret store ports and
-//! the saved cookie jars.
+//! Request history kept in SQLite, searchable by full text, the secret store ports,
+//! the saved cookie jars and the data folder move.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod cookies;
+pub mod data_dir;
 mod history;
 mod history_store;
 mod runs;
@@ -12,6 +13,7 @@ mod secrets;
 use std::path::PathBuf;
 
 pub use cookies::{CookieFiles, DirCookieFiles};
+pub use data_dir::{DataDirFs, MoveStep};
 pub use history::{History, NewEntry, StoredBody};
 pub use history_store::HistoryStore;
 pub use runs::{NewRun, RUN_KEEP_DAYS, RUN_KEEP_PER_GROUP};

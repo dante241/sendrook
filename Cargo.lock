@@ -7417,6 +7417,7 @@ version = "0.1.0"
 dependencies = [
  "rusqlite",
  "sendrook-model",
+ "sendrook-workspace",
  "serde_json",
  "tempfile",
  "thiserror 2.0.21",

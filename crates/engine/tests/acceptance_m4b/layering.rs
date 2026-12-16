@@ -73,7 +73,7 @@ fn id_of(names: &BTreeMap<String, String>, name: &str) -> String {
 }
 
 #[test]
-fn ac01_a_store_depends_on_model_only_and_never_on_tokio() {
+fn ac01_a_store_depends_on_model_and_workspace_only_and_never_on_tokio() {
     let (names, deps) = graph();
     let store = id_of(&names, "sendrook-storage");
     let direct: BTreeSet<&str> = deps[&store]
@@ -81,7 +81,10 @@ fn ac01_a_store_depends_on_model_only_and_never_on_tokio() {
         .map(|d| names[d].as_str())
         .filter(|n| n.starts_with("sendrook-"))
         .collect();
-    assert_eq!(direct, BTreeSet::from(["sendrook-model"]));
+    assert_eq!(
+        direct,
+        BTreeSet::from(["sendrook-model", "sendrook-workspace"])
+    );
 
     let mut seen = BTreeSet::new();
     let mut stack = vec![store];

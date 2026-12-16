@@ -1,20 +1,15 @@
-//! The data folder (`history.sqlite`, `cookies/`): the one in effect, a request to use
-//! another one (only recorded) and the move itself, done at the next start before the
-//! history store or a cookie jar opens: copy, verify, switch the settings, remove the
-//! old files. A failure before the switch removes what was copied and keeps the old
-//! folder.
+//! The data folder (`history.sqlite`, `cookies/`): the one in effect, a check of another
+//! one to move to, and the move itself, done at the next start before the history store
+//! or a cookie jar opens: copy, verify, switch the settings, remove the old files. A
+//! failure before the switch removes what was copied and keeps the old folder.
 
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, PoisonError};
 
-use sendrook_model::{DataDirMoved, DataDirNotice, Diagnostic, PendingDataDir, UserSettings};
-use sendrook_storage::History;
+use sendrook_model::{DataDirMoved, DataDirNotice, Diagnostic, UserSettings};
 
-use crate::{
-    Engine, EngineError, EngineShared, SharedOptions, WorkspaceRegistry, path_str, root_of,
-};
+use crate::History;
 
 const DB: &str = "history.sqlite";
 const DB_FILES: [&str; 3] = ["history.sqlite", "history.sqlite-wal", "history.sqlite-shm"];
@@ -36,18 +31,39 @@ pub trait DataDirFs: Send + Sync {
     fn before(&self, step: MoveStep, path: &Path) -> io::Result<()>;
 }
 
-/// The data folder in effect after start-up and what to tell the user about it.
-#[derive(Default)]
-pub(crate) struct Startup {
-    pub(crate) dir: Option<PathBuf>,
-    pub(crate) warnings: Vec<Diagnostic>,
-    pub(crate) notice: Option<DataDirNotice>,
+/// A data folder that cannot be used.
+#[derive(Debug, thiserror::Error)]
+pub enum DataDirError {
+    #[error("{path} cannot be used as the data folder: {reason}")]
+    Invalid { path: String, reason: String },
 }
 
-/// Resolves the data folder from `settings` and applies a pending move, rewriting the
-/// settings file on a switch or an abandoned move. Blocking.
-pub(crate) fn start(options: &SharedOptions, settings: &mut UserSettings) -> Startup {
-    let Some(default) = options.data_dir.clone() else {
+impl DataDirError {
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::Invalid { .. } => "settings.invalid_data_dir",
+        }
+    }
+}
+
+/// The data folder in effect after start-up and what to tell the user about it.
+#[derive(Debug, Default)]
+pub struct Startup {
+    pub dir: Option<PathBuf>,
+    pub warnings: Vec<Diagnostic>,
+    pub notice: Option<DataDirNotice>,
+}
+
+/// Resolves the data folder from `settings` (`default` when its `data_dir` is unset or
+/// unusable) and applies a pending move; `save` writes the settings on a switch or an
+/// abandoned move. `fs` is called before each step. Blocking.
+pub fn start(
+    default: Option<&Path>,
+    fs: Option<&dyn DataDirFs>,
+    settings: &mut UserSettings,
+    save: &dyn Fn(&UserSettings) -> io::Result<()>,
+) -> Startup {
+    let Some(default) = default.map(Path::to_path_buf) else {
         return Startup::default();
     };
     let mut warnings = Vec::new();
@@ -73,10 +89,7 @@ pub(crate) fn start(options: &SharedOptions, settings: &mut UserSettings) -> Sta
         let to = pending
             .target
             .map_or_else(|| default.clone(), PathBuf::from);
-        let mover = Mover {
-            fs: options.data_dir_fs.as_deref(),
-            settings_path: options.settings_path.as_deref(),
-        };
+        let mover = Mover { fs, save };
         match mover.run(&current, &to, &default, settings) {
             Ok(Some(cleanup)) => {
                 moved = Some(DataDirMoved {
@@ -109,7 +122,7 @@ pub(crate) fn start(options: &SharedOptions, settings: &mut UserSettings) -> Sta
 
 struct Mover<'a> {
     fs: Option<&'a dyn DataDirFs>,
-    settings_path: Option<&'a Path>,
+    save: &'a dyn Fn(&UserSettings) -> io::Result<()>,
 }
 
 /// What a copy created in the target, removed again when the move fails.
@@ -157,7 +170,7 @@ impl Mover<'_> {
             let mut next = settings.clone();
             next.pending_data_dir = None;
             // Not saved: the move is tried again at the next start.
-            if self.save(&next).is_ok() {
+            if (self.save)(&next).is_ok() {
                 *settings = next;
             }
         };
@@ -246,13 +259,12 @@ impl Mover<'_> {
 
     /// Records `to` (no key for `default`) and drops the pending move.
     fn switch(&self, to: &Path, default: &Path, settings: &mut UserSettings) -> Result<(), String> {
-        let path = self.settings_path.unwrap_or(to);
-        self.before(MoveStep::SwitchSettings, path)
+        self.before(MoveStep::SwitchSettings, to)
             .map_err(|e| e.to_string())?;
         let mut next = settings.clone();
         next.data_dir = (root_of(to) != root_of(default)).then(|| path_str(to));
         next.pending_data_dir = None;
-        self.save(&next).map_err(|e| e.to_string())?;
+        (self.save)(&next).map_err(|e| e.to_string())?;
         *settings = next;
         Ok(())
     }
@@ -281,15 +293,6 @@ impl Mover<'_> {
             }
         }
     }
-
-    fn save(&self, settings: &UserSettings) -> Result<(), EngineError> {
-        let Some(path) = self.settings_path else {
-            return Ok(());
-        };
-        let bytes = serde_json::to_vec_pretty(settings)
-            .map_err(|e| EngineError::Internal(e.to_string()))?;
-        Ok(sendrook_workspace::write_atomic(path, &bytes)?)
-    }
 }
 
 fn ignore_missing(r: io::Result<()>) -> io::Result<()> {
@@ -300,7 +303,7 @@ fn ignore_missing(r: io::Result<()>) -> io::Result<()> {
 }
 
 /// The `*.json` regular files (not symlinks) of `dir`; none when it is missing.
-fn jars(dir: &Path) -> io::Result<Vec<PathBuf>> {
+pub fn jars(dir: &Path) -> io::Result<Vec<PathBuf>> {
     let entries = match fs::read_dir(dir) {
         Ok(entries) => entries,
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
@@ -322,7 +325,7 @@ fn file_name(path: &Path) -> &std::ffi::OsStr {
 }
 
 /// `dir` already holds a database or cookie jars.
-fn occupied(dir: &Path) -> bool {
+pub fn occupied(dir: &Path) -> bool {
     fs::symlink_metadata(dir.join(DB)).is_ok() || fs::symlink_metadata(dir.join(COOKIES)).is_ok()
 }
 
@@ -349,70 +352,23 @@ fn resolved(path: &Path) -> PathBuf {
     }
 }
 
-impl EngineShared {
-    /// The data folder in effect (the `data_dir` setting when usable, else the default
-    /// one); `None` without a data folder.
-    pub fn data_dir(&self) -> Option<PathBuf> {
-        self.data_dir.clone()
-    }
-
-    /// Problems with the configured data folder found at start-up.
-    pub fn data_dir_warnings(&self) -> Vec<Diagnostic> {
-        self.data_dir_warnings.clone()
-    }
-
-    /// What happened to the data folder at start-up (a move, its failure, a fallback);
-    /// once, then `None`.
-    pub fn take_data_dir_notice(&self) -> Option<DataDirNotice> {
-        self.data_dir_notice
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .take()
-    }
+/// `dir` canonicalized, as is when that fails.
+fn root_of(dir: &Path) -> PathBuf {
+    dir.canonicalize().unwrap_or_else(|_| dir.to_path_buf())
 }
 
-impl WorkspaceRegistry {
-    /// Checks `target` (`None` = the default folder) and records it as the data folder
-    /// to move to at the next start; the running engines keep the current one.
-    pub async fn set_data_dir(
-        &self,
-        target: Option<PathBuf>,
-        expected_revision: u64,
-    ) -> Result<PendingDataDir, EngineError> {
-        let shared = self.shared();
-        let (default, current) = (shared.options.data_dir.clone(), shared.data_dir());
-        let checked = self
-            .blocking(move || check(target, default, current))
-            .await??;
-        let mut count = 0;
-        for root in self.live_roots() {
-            if let Some(engine) = self.live(&root) {
-                count += engine.dirty_requests().await.len();
-            }
-        }
-        if count > 0 {
-            return Err(EngineError::DataDirUnsaved { count });
-        }
-        let pending = PendingDataDir {
-            target: checked.as_deref().map(path_str),
-        };
-        let engine = Engine::with_shared(Arc::clone(shared));
-        let mut settings = engine.user_settings();
-        settings.pending_data_dir = Some(pending.clone());
-        self.blocking(move || engine.set_user_settings_checked(settings, expected_revision))
-            .await??;
-        Ok(pending)
-    }
+fn path_str(p: &Path) -> String {
+    p.to_string_lossy().into_owned()
 }
 
-/// `target` checked as a data folder (`None` = `default`): its absolute path, `None`
-/// for the default folder. Blocking.
-fn check(
+/// `target` checked as a data folder (`None` = `default`) against the folder in effect
+/// (`current`): its absolute path, `None` for the default folder. Blocking.
+pub fn check(
     target: Option<PathBuf>,
     default: Option<PathBuf>,
     current: Option<PathBuf>,
-) -> Result<Option<PathBuf>, EngineError> {
-    let invalid = |path: &Path, reason: &str| EngineError::InvalidDataDir {
+) -> Result<Option<PathBuf>, DataDirError> {
+    let invalid = |path: &Path, reason: &str| DataDirError::Invalid {
         path: path_str(path),
         reason: reason.to_owned(),
     };
@@ -439,7 +395,7 @@ fn check(
 
 /// `dir` can be created and a file written in it. The probe never opens an existing
 /// entry, so a link left under its name is removed, not followed.
-fn writable(dir: &Path) -> bool {
+pub fn writable(dir: &Path) -> bool {
     if fs::create_dir_all(dir).is_err() {
         return false;
     }
@@ -458,4 +414,78 @@ fn writable(dir: &Path) -> bool {
         Err(_) => false,
     };
     written && fs::remove_file(&probe).is_ok()
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::panic)]
+mod tests {
+    use super::*;
+
+    fn reason(r: Result<Option<PathBuf>, DataDirError>) -> String {
+        match r {
+            Err(DataDirError::Invalid { reason, .. }) => reason,
+            Ok(dir) => panic!("accepted: {dir:?}"),
+        }
+    }
+
+    #[test]
+    fn check_rejects_a_relative_target() {
+        let err = check(Some(PathBuf::from("rel/x")), None, None).unwrap_err();
+        assert_eq!(err.code(), "settings.invalid_data_dir");
+        assert_eq!(
+            reason(check(Some(PathBuf::from("rel/x")), None, None)),
+            "relative"
+        );
+    }
+
+    #[test]
+    fn check_rejects_an_occupied_folder() {
+        let tmp = tempfile::tempdir().unwrap();
+        let with_db = tmp.path().join("db");
+        fs::create_dir_all(&with_db).unwrap();
+        fs::write(with_db.join(DB), b"").unwrap();
+        let with_jars = tmp.path().join("jars");
+        fs::create_dir_all(with_jars.join(COOKIES)).unwrap();
+        for dir in [with_db, with_jars] {
+            assert_eq!(reason(check(Some(dir), None, None)), "not_empty");
+        }
+        let empty = tmp.path().join("empty");
+        assert_eq!(
+            check(Some(empty.clone()), None, None).unwrap(),
+            Some(root_of(&empty))
+        );
+    }
+
+    #[test]
+    fn writable_leaves_no_probe_file() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("new");
+        assert!(writable(&dir));
+        assert!(dir.is_dir());
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn jars_lists_only_json_files_and_none_for_a_missing_dir() {
+        let tmp = tempfile::tempdir().unwrap();
+        assert!(jars(&tmp.path().join("missing")).unwrap().is_empty());
+        fs::write(tmp.path().join("a.json"), b"{}").unwrap();
+        fs::write(tmp.path().join("b.txt"), b"").unwrap();
+        fs::create_dir_all(tmp.path().join("c.json")).unwrap();
+        assert_eq!(jars(tmp.path()).unwrap(), vec![tmp.path().join("a.json")]);
+    }
+
+    #[test]
+    fn start_without_default_is_empty_startup() {
+        let mut settings = UserSettings {
+            pending_data_dir: Some(sendrook_model::PendingDataDir { target: None }),
+            ..UserSettings::default()
+        };
+        let before = settings.clone();
+        let startup = start(None, None, &mut settings, &|_| panic!("saved"));
+        assert_eq!(startup.dir, None);
+        assert!(startup.warnings.is_empty());
+        assert_eq!(startup.notice, None);
+        assert_eq!(settings, before);
+    }
 }

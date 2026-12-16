@@ -1675,6 +1675,15 @@ impl From<sendrook_git::GitError> for EngineError {
     }
 }
 
+impl From<sendrook_storage::data_dir::DataDirError> for EngineError {
+    fn from(e: sendrook_storage::data_dir::DataDirError) -> Self {
+        use sendrook_storage::data_dir::DataDirError as D;
+        match e {
+            D::Invalid { path, reason } => Self::InvalidDataDir { path, reason },
+        }
+    }
+}
+
 impl From<sendrook_storage::StoreError> for EngineError {
     fn from(e: sendrook_storage::StoreError) -> Self {
         use sendrook_storage::StoreError as S;

@@ -406,7 +406,7 @@ fn keep_unknown_fields(state: &mut WindowLocalState, mut stored: WindowLocalStat
 }
 
 /// Writes `s` to `path` atomically.
-fn save_user_settings(path: &Path, s: &UserSettings) -> Result<(), EngineError> {
+pub(crate) fn save_user_settings(path: &Path, s: &UserSettings) -> Result<(), EngineError> {
     let bytes = serde_json::to_vec_pretty(s).map_err(|e| EngineError::Internal(e.to_string()))?;
     Ok(sendrook_workspace::write_atomic(path, &bytes)?)
 }

@@ -12,12 +12,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use common::*;
-use sendrook_engine::{
-    DataDirFs, Engine, EngineError, EngineShared, MoveStep, SharedOptions, WorkspaceRegistry,
-};
+use sendrook_engine::{Engine, EngineError, EngineShared, SharedOptions, WorkspaceRegistry};
 use sendrook_model::{CookieRow, Diagnostic, Id, RequestEdit, SecretScope};
-use sendrook_storage::History;
 use sendrook_storage::MemoryStore;
+use sendrook_storage::{DataDirFs, History, MoveStep};
 use tempfile::TempDir;
 
 /// Fails the steps `fail` picks; every other step passes.

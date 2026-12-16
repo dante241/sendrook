@@ -11,7 +11,6 @@ mod config;
 mod console;
 mod console_redact;
 mod cookies;
-mod data_dir;
 mod docs;
 mod drafts;
 mod error;
@@ -67,10 +66,10 @@ use std::sync::{Arc, PoisonError, RwLock};
 use std::time::{Duration, SystemTime};
 
 use sendrook_model::{
-    Item, NetworkSettings, NodeKind, TreeNode, Workspace, WorkspaceEvent, WorkspaceSnapshot,
-    WorkspaceTemplate, WorkspaceTree,
+    DataDirNotice, Diagnostic, Item, NetworkSettings, NodeKind, PendingDataDir, TreeNode,
+    Workspace, WorkspaceEvent, WorkspaceSnapshot, WorkspaceTemplate, WorkspaceTree,
 };
-use sendrook_storage::SecretStores;
+use sendrook_storage::{DataDirFs, SecretStores};
 use sendrook_workspace::{FileIndex, Opened};
 use tokio::runtime::{Handle, Runtime};
 use tokio::sync::{MappedMutexGuard, Mutex, MutexGuard, broadcast};
@@ -79,7 +78,6 @@ pub use ai::{
     AI_ARTIFACTS_MAX, AI_ASSERTIONS_MAX, AI_BODY_LIMIT, AI_ERROR_BODY_LIMIT, AI_MAX_TOKENS,
     AI_MESSAGE_LIMIT, AI_NDJSON_LINE_LIMIT, AI_PREVIEWS_MAX, ANTHROPIC_VERSION, AiLimits,
 };
-pub use data_dir::{DataDirFs, MoveStep};
 pub use error::{ERROR_CODES, EngineError, WARNING_CODES};
 pub use graphql::{OperationType, operation_type};
 pub use grpc::GrpcReply;
@@ -268,7 +266,18 @@ impl EngineShared {
             }
             (load_error, _) => load_error,
         };
-        let startup = data_dir::start(&options, &mut user);
+        let save = |s: &sendrook_model::UserSettings| {
+            options.settings_path.as_deref().map_or(Ok(()), |path| {
+                settings::save_user_settings(path, s)
+                    .map_err(|e| std::io::Error::other(e.to_string()))
+            })
+        };
+        let startup = sendrook_storage::data_dir::start(
+            options.data_dir.as_deref(),
+            options.data_dir_fs.as_deref(),
+            &mut user,
+            &save,
+        );
         let console = Arc::new(console::ConsoleStore::default());
         let history_changes = broadcast::channel(16).0;
         let (history, history_off) = history::open(
@@ -777,6 +786,62 @@ pub fn new_workspace_dir(parent: &Path, name: &str) -> Result<PathBuf, EngineErr
         return Err(EngineError::WorkspaceInvalidName);
     }
     Ok(parent.join(name))
+}
+
+impl EngineShared {
+    /// The data folder in effect (the `data_dir` setting when usable, else the default
+    /// one); `None` without a data folder.
+    pub fn data_dir(&self) -> Option<PathBuf> {
+        self.data_dir.clone()
+    }
+
+    /// Problems with the configured data folder found at start-up.
+    pub fn data_dir_warnings(&self) -> Vec<Diagnostic> {
+        self.data_dir_warnings.clone()
+    }
+
+    /// What happened to the data folder at start-up (a move, its failure, a fallback);
+    /// once, then `None`.
+    pub fn take_data_dir_notice(&self) -> Option<DataDirNotice> {
+        self.data_dir_notice
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take()
+    }
+}
+
+impl WorkspaceRegistry {
+    /// Checks `target` (`None` = the default folder) and records it as the data folder
+    /// to move to at the next start; the running engines keep the current one.
+    pub async fn set_data_dir(
+        &self,
+        target: Option<PathBuf>,
+        expected_revision: u64,
+    ) -> Result<PendingDataDir, EngineError> {
+        let shared = self.shared();
+        let (default, current) = (shared.options.data_dir.clone(), shared.data_dir());
+        let checked = self
+            .blocking(move || sendrook_storage::data_dir::check(target, default, current))
+            .await??;
+        let mut count = 0;
+        for root in self.live_roots() {
+            if let Some(engine) = self.live(&root) {
+                count += engine.dirty_requests().await.len();
+            }
+        }
+        if count > 0 {
+            return Err(EngineError::DataDirUnsaved { count });
+        }
+        let pending = PendingDataDir {
+            target: checked.as_deref().map(path_str),
+        };
+        let engine = Engine::with_shared(Arc::clone(shared));
+        let mut settings = engine.user_settings();
+        settings.pending_data_dir = Some(pending.clone());
+        self.blocking(move || engine.set_user_settings_checked(settings, expected_revision))
+            .await??;
+        Ok(pending)
+    }
 }
 
 pub(crate) fn root_of(dir: &Path) -> PathBuf {

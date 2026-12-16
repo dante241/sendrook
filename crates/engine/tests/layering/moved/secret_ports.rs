@@ -200,8 +200,8 @@ fn moved_secret_ports_test_support_builds_memory_stores() {
 fn moved_secret_ports_cli_adds_no_storage_dep() {
     assert_eq!(
         allowed().get("sendrook-storage"),
-        Some(&BTreeSet::from(["sendrook-model"])),
-        "allowed()[\"sendrook-storage\"] must stay {{sendrook-model}}"
+        Some(&BTreeSet::from(["sendrook-model", "sendrook-workspace"])),
+        "allowed()[\"sendrook-storage\"] must stay {{sendrook-model, sendrook-workspace}}"
     );
     let meta = cargo_metadata(true);
     assert!(

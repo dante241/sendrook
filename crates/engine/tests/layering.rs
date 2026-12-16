@@ -13,6 +13,8 @@ mod cycles;
 mod m11b;
 #[path = "layering/m12r.rs"]
 mod m12r;
+// The data folder tests set settings fields one by one, mirroring the steps they check.
+#[allow(clippy::field_reassign_with_default)]
 #[path = "layering/moved.rs"]
 mod moved;
 #[path = "layering/ratchet.rs"]
@@ -157,7 +159,10 @@ fn allowed() -> BTreeMap<&'static str, BTreeSet<&'static str>> {
         ("sendrook-import", BTreeSet::from(["sendrook-model"])),
         ("sendrook-i18n", BTreeSet::from(["sendrook-model"])),
         ("sendrook-template", BTreeSet::from(["sendrook-model"])),
-        ("sendrook-storage", BTreeSet::from(["sendrook-model"])),
+        (
+            "sendrook-storage",
+            BTreeSet::from(["sendrook-model", "sendrook-workspace"]),
+        ),
         ("sendrook-script", BTreeSet::from(["sendrook-model"])),
         ("sendrook-soap", BTreeSet::from(["sendrook-model"])),
         ("sendrook-git", BTreeSet::from(["sendrook-model"])),
@@ -592,11 +597,11 @@ fn package<'a>(meta: &'a serde_json::Value, name: &str) -> &'a serde_json::Value
 }
 
 #[test]
-fn ac01a_store_depends_only_on_model_and_reaches_no_tokio() {
+fn ac01a_store_depends_only_on_model_and_workspace_and_reaches_no_tokio() {
     let allowed = allowed();
     assert_eq!(
         allowed["sendrook-storage"],
-        BTreeSet::from(["sendrook-model"])
+        BTreeSet::from(["sendrook-model", "sendrook-workspace"])
     );
     assert!(FORBIDDEN_IN_PURE.contains(&("sendrook-storage", "tokio")));
 
@@ -606,10 +611,11 @@ fn ac01a_store_depends_only_on_model_and_reaches_no_tokio() {
     assert!(closure.contains("rusqlite"), "closure: {closure:?}");
     let workspace: Vec<_> = closure
         .iter()
-        .filter(|n| n.starts_with("sendrook-") && *n != "sendrook-model")
+        .filter(|n| n.starts_with("sendrook-"))
         .collect();
-    assert!(
-        workspace.is_empty(),
+    assert_eq!(
+        workspace,
+        ["sendrook-model", "sendrook-workspace"],
         "sendrook-storage reaches {workspace:?}"
     );
     assert!(!closure.contains("tokio"), "sendrook-storage reaches tokio");

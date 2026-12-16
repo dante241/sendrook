@@ -31,6 +31,7 @@ graph TD
   ENG --> WS & HTTP & AUTH & SCR & STORE & TPL & IMP & GIT
   WS & HTTP & AUTH & SCR & STORE & TPL & IMP & GIT --> MODEL
   HTTP --> AUTH
+  STORE --> WS
 ```
 
 - M3B (M3B-CONTEXT D1): `sendrook-auth` là crate **thuần** (không IO/async; giờ, nonce, entropy là tham số), không phải infra như bản đầu. `sendrook-http` phụ thuộc nó để tính Digest/SigV4 mỗi hop (`ResolvedRequest.auth: WireAuth`) — vẫn chỉ đi xuống (AR-01). Token OAuth2 do engine lấy qua `sendrook_http::send`. Cookie jar (`sendrook_http::CookieJar`) nằm trong http, file jar do engine lưu ở app-data (chưa có `sendrook-storage`); secret store (keychain/age) nằm ở engine (`secrets.rs`), xem AR-80.
@@ -64,7 +65,7 @@ Một hàng mỗi package của workspace; cột 3 là dependency `sendrook-*` t
 | sendrook-i18n | L1 | sendrook-model |
 | sendrook-soap | L1 | sendrook-model |
 | sendrook-http | L2 | sendrook-model, sendrook-auth |
-| sendrook-storage | L2 | sendrook-model |
+| sendrook-storage | L2 | sendrook-model, sendrook-workspace |
 | sendrook-workspace | L2 | sendrook-model |
 | sendrook-script | L2 | sendrook-model |
 | sendrook-git | L2 | sendrook-model |
