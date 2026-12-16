@@ -65,7 +65,7 @@ fn ac32_c_boon_is_a_direct_dependency_of_the_engine_and_spec_only() {
     assert_eq!(users, BTreeSet::from(["sendrook-engine", "sendrook-spec"]));
 }
 
-// ---- the mock server: hyper `server` + `http1` on the engine only ----
+// ---- hyper `server` + `http1`: the engine's mock server and the test-support fixtures ----
 
 #[test]
 fn only_the_engine_has_a_normal_hyper_dependency_with_server() {
@@ -95,7 +95,10 @@ fn only_the_engine_has_a_normal_hyper_dependency_with_server() {
             users.insert(name);
         }
     }
-    assert_eq!(users, BTreeSet::from(["sendrook-engine"]));
+    assert_eq!(
+        users,
+        BTreeSet::from(["sendrook-engine", "sendrook-test-support"])
+    );
 }
 
 #[test]
@@ -197,6 +200,10 @@ fn allowed() -> BTreeMap<&'static str, BTreeSet<&'static str>> {
         (
             "sendrook-app",
             BTreeSet::from(["sendrook-engine", "sendrook-model"]),
+        ),
+        (
+            "sendrook-test-support",
+            BTreeSet::from(["sendrook-model", "sendrook-soap"]),
         ),
     ])
 }
@@ -779,7 +786,7 @@ fn ac04b_rquickjs_is_a_workspace_dependency_without_parallel() {
     }
 }
 
-// ---- AC-04.c: sendrook-soap sits right above the model, used by the engine only ----
+// ---- AC-04.c: sendrook-soap sits right above the model, used by the engine and test-support ----
 
 /// Direct normal (non-dev, non-build) dependency names of `pkg`.
 fn normal_deps<'a>(meta: &'a serde_json::Value, pkg: &str) -> BTreeSet<&'a str> {
@@ -806,7 +813,7 @@ fn ac04_c_soap_in_the_layering_matrix_used_by_the_engine_only() {
         .filter(|(_, deps)| deps.contains("sendrook-soap"))
         .map(|(name, _)| *name)
         .collect();
-    assert_eq!(users, ["sendrook-engine"]);
+    assert_eq!(users, ["sendrook-engine", "sendrook-test-support"]);
 
     let meta = cargo_metadata(true);
     assert!(

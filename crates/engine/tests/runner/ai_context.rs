@@ -31,12 +31,12 @@
 //! - AC-19.c: the user message of `body_text` = `context_text + "\n\nQuestion: " + question`
 //! - AC-19.d: question `"   "` → `ai.question_empty`
 
-use sendrook_engine::fixture::ai::{EchoServer, FakeFormat, FakeProvider, FakeScript, closed_port};
 use sendrook_engine::{AI_BODY_LIMIT, CancellationToken};
 use sendrook_model::{
     AiAsk, AiPreview, AiProvider, AssertOp, AssertTarget, Assertion, Auth, ConsoleFilter, Extra,
     Id, ParentRef, PluginAuth, RequestEdit, RequestKind, SendContext,
 };
+use sendrook_test_support::ai::{EchoServer, FakeFormat, FakeProvider, FakeScript, closed_port};
 use serde_json::Value;
 
 use crate::ai_support::{

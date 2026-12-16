@@ -18,10 +18,10 @@
 
 use std::collections::BTreeMap;
 
-use sendrook_engine::fixture::plugin_wasm;
 use sendrook_engine::plugins::embedded_manifest;
 use sendrook_engine::{EngineError, ExecutionResult};
 use sendrook_model::{ConsoleScriptLog, Diagnostic};
+use sendrook_test_support::plugin_wasm;
 use serde_json::{Value, json};
 
 use crate::plugins_support::{M, W, workspace_w};

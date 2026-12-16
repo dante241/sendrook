@@ -11,12 +11,12 @@ use std::process::Output;
 use std::time::Duration;
 
 use assert_cmd::Command;
-use sendrook_engine::fixture::graphql_ws::{self, GqlFixture, GqlOptions};
-use sendrook_engine::fixture::sio::{self, SioFixture, SioOptions};
 use sendrook_model::{
     Auth, Body, Environment, Extra, GraphqlWsSpec, Id, KeyValue, Request, RequestKind,
     RequestSettings, SavedEmit, SocketioSpec, Variable, to_yaml,
 };
+use sendrook_test_support::graphql_ws::{self, GqlFixture, GqlOptions};
+use sendrook_test_support::sio::{self, SioFixture, SioOptions};
 use serde_json::Value;
 use tempfile::TempDir;
 

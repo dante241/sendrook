@@ -23,7 +23,6 @@ use std::thread;
 use std::time::Duration;
 
 use assert_cmd::Command;
-use sendrook_engine::fixture::plugin_wasm;
 use sendrook_engine::{
     CancellationToken, Engine, EngineShared, MemoryStore, SecretStore, SharedOptions,
 };
@@ -31,6 +30,7 @@ use sendrook_model::{
     Auth, BearerAuth, Environment, EnvironmentSelection, Extra, Id, KeyValue, PluginAuth,
     PluginGrants, Request, RequestKind, SendContext, Variable, to_yaml,
 };
+use sendrook_test_support::plugin_wasm;
 use serde_json::Value;
 use tempfile::TempDir;
 

@@ -1,4 +1,4 @@
-//! Machine E and workspace W of the assistant runner tests, over `sendrook_engine::fixture::ai`.
+//! Machine E and workspace W of the assistant runner tests, over `sendrook_test_support::ai`.
 
 use std::sync::Arc;
 

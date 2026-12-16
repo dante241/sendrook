@@ -35,7 +35,6 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use sendrook_engine::fixture::ai::{Captured, EchoServer, FakeFormat, FakeProvider, FakeScript};
 use sendrook_engine::{
     AI_NDJSON_LINE_LIMIT, AiLimits, CancellationToken, Engine, EngineError, EngineShared,
     MemoryStore, SecretStore, SharedOptions, UnavailableStore,
@@ -44,6 +43,7 @@ use sendrook_model::{
     AiAuthScheme, AiEvent, AiPreview, AiProvider, AiResult, ParentRef, RequestEdit, RequestKind,
     SecretScope, SettingsSnapshot, UserSettings, WorkspaceTemplate,
 };
+use sendrook_test_support::ai::{Captured, EchoServer, FakeFormat, FakeProvider, FakeScript};
 use tokio::sync::mpsc;
 
 use crate::ai_support::{

@@ -1,4 +1,4 @@
-//! Fixture chung of the assistant suite, over `sendrook_engine::fixture::{ai, trace}`:
+//! Fixture chung of the assistant suite, over `sendrook_test_support::{ai, trace}`:
 //! machine E (settings at `<tmp>/cfg/settings.json`, history in `<tmp>/data`, a memory
 //! secret store whose values can be read back, assistant limits `{head 300 ms, total
 //! 3 s, reply 1024 bytes, preview 60 s}`), "turn X on with base B" (idle timeout 1 s,
@@ -13,7 +13,6 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use sendrook_engine::fixture::ai::{Captured, EchoServer, FakeFormat, FakeProvider, FakeScript};
 use sendrook_engine::{
     AiLimits, CancellationToken, Engine, EngineError, EngineShared, MemoryStore, SecretStore,
     SharedOptions,
@@ -24,6 +23,7 @@ use sendrook_model::{
     NewItem, ParentRef, RawLang, RequestEdit, ResponseView, SecretScope, SendContext,
     SettingsSnapshot, UserSettings, Variable, WorkspaceTemplate,
 };
+use sendrook_test_support::ai::{Captured, EchoServer, FakeFormat, FakeProvider, FakeScript};
 use tempfile::TempDir;
 use tokio::sync::mpsc;
 

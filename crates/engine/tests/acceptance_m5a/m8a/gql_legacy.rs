@@ -1,8 +1,8 @@
 //! AC-06.a–f: protocol choice and the legacy `graphql-ws` (subscriptions-transport-ws)
 //! dialect.
 
-use sendrook_engine::fixture::graphql_ws::GqlOptions;
 use sendrook_model::{CloseBy, GraphqlWsProtocol, MessageDir, MessageKind};
+use sendrook_test_support::graphql_ws::GqlOptions;
 use serde_json::json;
 
 use super::support::*;

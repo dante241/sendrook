@@ -29,13 +29,13 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use sendrook_engine::fixture::ai::{EchoServer, FakeProvider, FakeScript};
 use sendrook_engine::{CancellationToken, Engine};
 use sendrook_model::{
     AiArtifact, AiArtifactKind, AiAsk, AiEvent, AiProvider, AiResult, AiSegment, AssertOp,
     AssertTarget, Assertion, Request, RequestEdit, RequestKind, Scripts, SendContext, TestSource,
     TrustDecision,
 };
+use sendrook_test_support::ai::{EchoServer, FakeProvider, FakeScript};
 use tokio::sync::mpsc;
 
 use crate::ai_support::{ANT_KEY, Machine, Shop, TOKEN, ask, leaky_server, machine};

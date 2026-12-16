@@ -9,7 +9,6 @@ pub mod load_fx;
 pub mod load_report;
 /// The mock server workspaces, scenario E, raw HTTP client and port checks, shared with
 /// the acceptance suite.
-#[cfg(feature = "fixture")]
 #[allow(unused_imports)]
 #[path = "../../acceptance_m5a/m9b/support.rs"]
 pub mod mock;

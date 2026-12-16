@@ -3,8 +3,8 @@
 
 use std::time::Duration;
 
-use sendrook_engine::fixture::mqtt::MqttOptions;
 use sendrook_model::{Auth, MessageDir, MessageKind, MqttVersion, RequestEdit};
+use sendrook_test_support::mqtt::MqttOptions;
 
 use super::support::*;
 

@@ -147,6 +147,10 @@ fn ac23_a_layering_matrix() {
         ),
         ("sendrook-cli", set(&["sendrook-engine", "sendrook-model"])),
         ("sendrook-app", set(&["sendrook-engine", "sendrook-model"])),
+        (
+            "sendrook-test-support",
+            set(&["sendrook-model", "sendrook-soap"]),
+        ),
     ];
     for (pkg, allowed) in expected {
         let actual = direct_internal(&graph, &names, pkg);

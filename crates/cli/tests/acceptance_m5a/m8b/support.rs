@@ -3,7 +3,7 @@
 //! `Local` (`mqttUrl`, `mqttWsUrl`, `soapBase`, `device` = `sendrook-1`, plain variable
 //! `brokerPass` = `plain-pass`), collection `Protocols` with `Sensors`, `Sensors 311`,
 //! `Sensors ws`, `CurrencyConverter`, `CurrencyConverter 12`, `CurrencyConverter file`
-//! and the sample WSDL in `wsdl/`, against `sendrook_engine::fixture::{mqtt, soap}`.
+//! and the sample WSDL in `wsdl/`, against `sendrook_test_support::{mqtt, soap}`.
 //! HOME and the data folders point into temp dirs.
 
 #![allow(dead_code)]
@@ -14,14 +14,14 @@ use std::process::Output;
 use std::time::Duration;
 
 use assert_cmd::Command;
-use sendrook_engine::fixture::mqtt::{self, MqttFixture, MqttOptions};
-use sendrook_engine::fixture::soap::{self, SoapFixture, SoapOptions};
 use sendrook_model::{
     Auth, BasicAuth, Body, Environment, Extra, Id, MessageFormat, MqttSpec, MqttSubscription,
     MqttVersion, MqttWill, RawLang, Request, RequestKind, RequestSettings, SavedPublish, SoapSpec,
     SoapVersion, Variable, to_yaml,
 };
 use sendrook_soap::fixture::{COMMON_XSD, CURRENCY_WSDL, TYPES_XSD};
+use sendrook_test_support::mqtt::{self, MqttFixture, MqttOptions};
+use sendrook_test_support::soap::{self, SoapFixture, SoapOptions};
 use tempfile::TempDir;
 
 pub const SENSORS_FILE: &str = "collections/protocols/sensors.req.yaml";

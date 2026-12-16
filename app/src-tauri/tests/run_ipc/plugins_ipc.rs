@@ -22,8 +22,8 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use sendrook_engine::fixture::plugin_wasm;
 use sendrook_model::Id;
+use sendrook_test_support::plugin_wasm;
 use serde_json::{Value, json};
 use tauri::Manager;
 

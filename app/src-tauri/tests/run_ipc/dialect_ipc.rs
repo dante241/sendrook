@@ -1,6 +1,6 @@
 //! IPC of Socket.IO and GraphQL subscription sessions: `session_open`, `session_emit`
 //! and `session_close` against the engine fixture servers
-//! (`sendrook_engine::fixture::{graphql_ws, sio}`), their `session://<tab_id>` events
+//! (`sendrook_test_support::{graphql_ws, sio}`), their `session://<tab_id>` events
 //! (`SessionEvent` JSON) in the window that owns the tab, and the `{code, message,
 //! detail}` errors of `session_emit`.
 
@@ -9,12 +9,12 @@ use std::path::Path;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use sendrook_engine::fixture::graphql_ws::{self, GqlFixture, GqlOptions};
-use sendrook_engine::fixture::sio::{self, SioFixture, SioOptions};
 use sendrook_model::{
     Auth, Body, Collection, Environment, Extra, GraphqlWsSpec, Id, Request, RequestKind,
     RequestSettings, SocketioSpec, Variable, to_yaml,
 };
+use sendrook_test_support::graphql_ws::{self, GqlFixture, GqlOptions};
+use sendrook_test_support::sio::{self, SioFixture, SioOptions};
 use serde_json::{Value, json};
 use tauri::Manager;
 

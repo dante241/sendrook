@@ -5,59 +5,44 @@
 const FIXTURES: &[(&str, &str)] = &[
     (
         "auth_const",
-        include_str!("../../../plugin/tests/fixtures/auth_const.wat"),
+        include_str!("../../plugin/tests/fixtures/auth_const.wat"),
     ),
     (
         "auth_http",
-        include_str!("../../../plugin/tests/fixtures/auth_http.wat"),
+        include_str!("../../plugin/tests/fixtures/auth_http.wat"),
     ),
     (
         "auth_vars",
-        include_str!("../../../plugin/tests/fixtures/auth_vars.wat"),
+        include_str!("../../plugin/tests/fixtures/auth_vars.wat"),
     ),
     (
         "fn_const",
-        include_str!("../../../plugin/tests/fixtures/fn_const.wat"),
+        include_str!("../../plugin/tests/fixtures/fn_const.wat"),
     ),
     (
         "import_const",
-        include_str!("../../../plugin/tests/fixtures/import_const.wat"),
+        include_str!("../../plugin/tests/fixtures/import_const.wat"),
     ),
     (
         "theme_only",
-        include_str!("../../../plugin/tests/fixtures/theme_only.wat"),
+        include_str!("../../plugin/tests/fixtures/theme_only.wat"),
     ),
-    (
-        "loop",
-        include_str!("../../../plugin/tests/fixtures/loop.wat"),
-    ),
-    (
-        "grow",
-        include_str!("../../../plugin/tests/fixtures/grow.wat"),
-    ),
-    (
-        "wasi",
-        include_str!("../../../plugin/tests/fixtures/wasi.wat"),
-    ),
+    ("loop", include_str!("../../plugin/tests/fixtures/loop.wat")),
+    ("grow", include_str!("../../plugin/tests/fixtures/grow.wat")),
+    ("wasi", include_str!("../../plugin/tests/fixtures/wasi.wat")),
     (
         "bad_ptr",
-        include_str!("../../../plugin/tests/fixtures/bad_ptr.wat"),
+        include_str!("../../plugin/tests/fixtures/bad_ptr.wat"),
     ),
     (
         "bad_json",
-        include_str!("../../../plugin/tests/fixtures/bad_json.wat"),
+        include_str!("../../plugin/tests/fixtures/bad_json.wat"),
     ),
-    (
-        "fail",
-        include_str!("../../../plugin/tests/fixtures/fail.wat"),
-    ),
-    (
-        "trap",
-        include_str!("../../../plugin/tests/fixtures/trap.wat"),
-    ),
+    ("fail", include_str!("../../plugin/tests/fixtures/fail.wat")),
+    ("trap", include_str!("../../plugin/tests/fixtures/trap.wat")),
     (
         "no_export",
-        include_str!("../../../plugin/tests/fixtures/no_export.wat"),
+        include_str!("../../plugin/tests/fixtures/no_export.wat"),
     ),
 ];
 

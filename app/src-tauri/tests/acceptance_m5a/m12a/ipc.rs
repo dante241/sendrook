@@ -20,7 +20,7 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
 
-use sendrook_engine::fixture::ai::{FakeFormat, FakeProvider, FakeScript, Stall};
+use sendrook_test_support::ai::{FakeFormat, FakeProvider, FakeScript, Stall};
 use serde_json::{Value, json};
 
 use crate::support::{

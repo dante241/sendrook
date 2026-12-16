@@ -8,8 +8,6 @@
 
 use std::time::{Duration, Instant};
 
-use sendrook_engine::fixture::graphql_ws::{self, GqlOptions};
-use sendrook_engine::fixture::sio::{self, SioOptions};
 use sendrook_engine::{CancellationToken, EngineShared};
 use sendrook_model::{
     Body, CloseBy, GraphqlWsSpec, HistoryEntry, HistoryQuery, HistorySummary, Id, Item, MessageDir,
@@ -17,6 +15,8 @@ use sendrook_model::{
     SioEmit, SocketioSpec, TextMode,
 };
 use sendrook_script::Limits;
+use sendrook_test_support::graphql_ws::{self, GqlOptions};
+use sendrook_test_support::sio::{self, SioOptions};
 use serde_json::Value;
 use tempfile::TempDir;
 use tokio::sync::mpsc;

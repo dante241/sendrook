@@ -2,7 +2,7 @@
 //! (environment `Local` selected, collection `Realtime` with `Prices`, `Prices legacy`,
 //! `Prices once`, `SIO Notifications`, `SIO root`, plus the plain WebSocket request
 //! `Socket` on the Socket.IO server) written in the on-disk layout of a temp folder over
-//! the engine fixtures (`sendrook_engine::fixture::{sio, graphql_ws}`), opened and trusted
+//! the engine fixtures (`sendrook_test_support::{sio, graphql_ws}`), opened and trusted
 //! through IPC on the app's `MockRuntime` harness. The app has no secret store, so `apiKey`
 //! is the plain value `k-plain`.
 
@@ -14,12 +14,12 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use sendrook_engine::fixture::graphql_ws::{self, GqlFixture, GqlOptions};
-use sendrook_engine::fixture::sio::{self, SioFixture, SioOptions};
 use sendrook_model::{
     Auth, Body, Collection, Environment, Extra, GraphqlWsSpec, Id, KeyValue, Request, RequestKind,
     RequestSettings, SavedEmit, SocketioSpec, Variable, to_yaml,
 };
+use sendrook_test_support::graphql_ws::{self, GqlFixture, GqlOptions};
+use sendrook_test_support::sio::{self, SioFixture, SioOptions};
 use serde_json::{Value, json};
 use tauri::Manager;
 

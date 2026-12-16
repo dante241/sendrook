@@ -16,7 +16,7 @@ fn sent_publish(topic: &str) -> impl Fn(&sendrook_model::SessionMessage) -> bool
     }
 }
 
-fn publishes(fx: &Fx, topic: &str) -> Vec<sendrook_engine::fixture::mqtt::MqttRecord> {
+fn publishes(fx: &Fx, topic: &str) -> Vec<sendrook_test_support::mqtt::MqttRecord> {
     fx.packets("PUBLISH")
         .into_iter()
         .filter(|p| p.topic.as_deref() == Some(topic))

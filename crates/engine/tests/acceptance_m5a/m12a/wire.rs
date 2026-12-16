@@ -29,9 +29,9 @@ use std::collections::BTreeMap;
 
 use sendrook_engine::ai::wire::{self, AiChunk, NdjsonSplitter};
 use sendrook_engine::ai::{prompt, wire::decode_sse};
-use sendrook_engine::fixture::ai::{FakeScript, closed_port};
 use sendrook_engine::{AI_MAX_TOKENS, AI_MESSAGE_LIMIT, AI_NDJSON_LINE_LIMIT, ANTHROPIC_VERSION};
 use sendrook_model::{AiAuthScheme, AiProvider};
+use sendrook_test_support::ai::{FakeScript, closed_port};
 use serde_json::{Value, json};
 
 use super::support::{

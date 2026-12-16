@@ -45,10 +45,10 @@ futures-util.workspace = true
 hyper = { workspace = true, features = ["server", "http1"] }
 hyper-util = { workspace = true, features = ["server", "tokio"] }
 rcgen.workspace = true
-sendrook-engine = { workspace = true, features = ["fixture"] }
 sendrook-grpc = { workspace = true, features = ["fixture"] }
 sendrook-mcp = { workspace = true, features = ["fixture"] }
 sendrook-soap = { workspace = true, features = ["fixture"] }
+sendrook-test-support.workspace = true
 tauri = { workspace = true, features = ["test"] }
 tempfile.workspace = true
 tokio = { workspace = true, features = ["full"] }

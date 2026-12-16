@@ -31,7 +31,7 @@ async fn send(fx: &Fx, id: Id) -> (Response, Vec<Diagnostic>) {
 }
 
 /// The only POST the SOAP fixture got.
-fn one_post(fx: &Fx) -> sendrook_engine::fixture::soap::RecordedRequest {
+fn one_post(fx: &Fx) -> sendrook_test_support::soap::RecordedRequest {
     let posts = fx.soap_hits("POST", "/currency.asmx");
     assert_eq!(posts.len(), 1, "{posts:?}");
     posts.into_iter().next().unwrap()

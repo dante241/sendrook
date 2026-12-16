@@ -23,10 +23,6 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use sendrook_engine::fixture::ai::{
-    Captured, EchoServer, FakeFormat, FakeProvider, FakeScript, Recorder, closed_port,
-};
-use sendrook_engine::fixture::trace;
 use sendrook_engine::{
     ANTHROPIC_VERSION, AiLimits, CancellationToken, Engine, EngineError, EngineShared, MemoryStore,
     SharedOptions,
@@ -36,6 +32,10 @@ use sendrook_model::{
     RequestEdit, RequestKind, SecretScope, SendContext, SettingsSnapshot, UserSettings,
     WorkspaceTemplate,
 };
+use sendrook_test_support::ai::{
+    Captured, EchoServer, FakeFormat, FakeProvider, FakeScript, Recorder, closed_port,
+};
+use sendrook_test_support::trace;
 use serde_json::Value;
 
 use crate::ai_support::{ANT_KEY, Machine, TOKEN, machine};

@@ -10,13 +10,13 @@
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use futures_util::{SinkExt, StreamExt};
-use sendrook_engine::fixture::sio::{self, SioFixture, SioOptions};
 use sendrook_engine::{CancellationToken, EngineShared, SessionHandle};
 use sendrook_model::{
     CloseBy, ErrorInfo, Id, Item, MessageDir, MessageKind, Request, RequestKind, SendContext,
     SessionEvent, SessionMessage, SocketioSpec, TrustDecision,
 };
 use sendrook_script::Limits;
+use sendrook_test_support::sio::{self, SioFixture, SioOptions};
 use tempfile::TempDir;
 use tokio::net::TcpListener;
 use tokio::sync::mpsc;

@@ -6,13 +6,13 @@
 //! (`POST {{soapBase}}/currency.asmx`), env `Local` (`soapBase` = the SOAP fixture,
 //! which records every request and answers `From>XXX<` with a 500 Fault).
 
-use sendrook_engine::fixture::soap::{self, RecordedRequest, SoapFixture, SoapOptions};
 use sendrook_engine::{CancellationToken, Engine, EngineShared, mpsc};
 use sendrook_model::{
     AutoHeader, Body, Diagnostic, HistoryQuery, Id, Item, KeyValue, RawLang, Request, RequestKind,
     RunOptions, RunTarget, SendContext, SoapSpec, SoapVersion,
 };
 use sendrook_script::Limits;
+use sendrook_test_support::soap::{self, RecordedRequest, SoapFixture, SoapOptions};
 use tempfile::TempDir;
 
 use crate::support::{

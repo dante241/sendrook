@@ -15,9 +15,9 @@
 //! | AC-34.d | `ac34_d_connection_errors` |
 //! | AC-34.e | `ac34_e_unsafe_settings_refuse_the_connection` |
 
-use sendrook_engine::fixture::ai::{FakeProvider, FakeScript, Recorder, closed_port};
-use sendrook_engine::fixture::trace;
 use sendrook_model::{AiConnection, AiModels, AiProvider};
+use sendrook_test_support::ai::{FakeProvider, FakeScript, Recorder, closed_port};
+use sendrook_test_support::trace;
 use serde_json::Value;
 
 use super::support::{

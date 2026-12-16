@@ -22,12 +22,12 @@
 //! | AC-18.e | `ac18_e_added_test_is_skipped_when_untrusted` |
 
 use sendrook_engine::ai::output;
-use sendrook_engine::fixture::ai::FakeProvider;
 use sendrook_model::{
     AiArtifact, AiArtifactKind, AiProvider, AiSegment, AssertOp, AssertTarget, Assertion,
     RequestEdit, RequestKind, Scripts, TestSource, TrustDecision,
 };
 use sendrook_script::{CHECK_LIMIT, check};
+use sendrook_test_support::ai::FakeProvider;
 
 use super::support::{
     MOCKUP_ROWS, W, ask, codes, fail, has, must, reply, send_preview, workspace_w,

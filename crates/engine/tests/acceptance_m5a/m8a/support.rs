@@ -1,7 +1,7 @@
 //! The `dialects-api` workspace of the "Fixture chung" (env `Local` with `gqlUrl`,
 //! `sioUrl` and the secret `apiKey` = `k-7d1e`; collection `Realtime` with `Prices`,
 //! `Prices legacy`, `Prices once`, `SIO Notifications`, `SIO root`) open and trusted on an
-//! engine over an in-memory secret store, against `sendrook_engine::fixture`. The HTTP
+//! engine over an in-memory secret store, against `sendrook_test_support`. The HTTP
 //! server and the CONNECT proxy come from the binary's shared `crate::support`.
 
 #![allow(dead_code)]
@@ -12,8 +12,6 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use sendrook_engine::fixture::graphql_ws::{self, GqlFixture, GqlOptions};
-use sendrook_engine::fixture::sio::{self, SioFixture, SioOptions};
 use sendrook_engine::{
     CancellationToken, Engine, EngineError, EngineShared, MemoryStore, SecretStore, SessionHandle,
     SharedOptions,
@@ -26,6 +24,8 @@ use sendrook_model::{
     SessionHandshake, SessionMessage, SioEmit, SocketioSpec, TextMode, TrustDecision, Variable,
     Workspace,
 };
+use sendrook_test_support::graphql_ws::{self, GqlFixture, GqlOptions};
+use sendrook_test_support::sio::{self, SioFixture, SioOptions};
 use serde_json::Value;
 use tempfile::TempDir;
 use tokio::sync::mpsc;

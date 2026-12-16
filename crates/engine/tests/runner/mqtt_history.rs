@@ -10,11 +10,11 @@
 
 use std::time::{Duration, Instant};
 
-use sendrook_engine::fixture::mqtt::{MqttFixture, MqttOptions};
 use sendrook_model::{
     Auth, CloseBy, HistoryQuery, HistorySummary, Id, MessageDir, MessageFormat, MessageKind,
     MqttPublish, OutgoingMessage, SessionEvent, SessionMessage, TextMode,
 };
+use sendrook_test_support::mqtt::{MqttFixture, MqttOptions};
 use serde_json::Value;
 
 use crate::mqtt_connect::{Lab, Live, PASSWORD, WAIT, broker, eventually, lab, sensors};

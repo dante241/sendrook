@@ -1,9 +1,9 @@
 //! AC-08.a–e: dialect sessions open through the shared send path: URL rewrite, TLS, proxy,
 //! pre-request script, skipped post-response script.
 
-use sendrook_engine::fixture::graphql_ws::GqlOptions;
-use sendrook_engine::fixture::sio::SioOptions;
 use sendrook_model::{Id, RequestEdit};
+use sendrook_test_support::graphql_ws::GqlOptions;
+use sendrook_test_support::sio::SioOptions;
 
 use super::support::*;
 

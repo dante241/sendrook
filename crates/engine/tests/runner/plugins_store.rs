@@ -8,13 +8,13 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use sendrook_engine::fixture::plugin_wasm;
 use sendrook_engine::plugins::embedded_manifest;
 use sendrook_engine::{Engine, EngineError, EngineShared, SharedOptions};
 use sendrook_model::{
     Diagnostic, PluginCatalog, PluginGrants, PluginInfo, PluginLimitsInfo, PluginPreview,
     PluginReplaces, PluginStatus,
 };
+use sendrook_test_support::plugin_wasm;
 use serde_json::{Value, json};
 
 use crate::plugins_support::{ALL, M, workspace_w};

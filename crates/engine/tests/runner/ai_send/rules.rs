@@ -4,15 +4,15 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use sendrook_engine::fixture::ai::{
-    EchoServer, FakeProvider, FakeScript, Recorder, Stall, closed_port,
-};
-use sendrook_engine::fixture::trace;
 use sendrook_engine::{CancellationToken, Engine, MemoryStore};
 use sendrook_model::{
     AiEvent, AiProvider, ConsoleFilter, CookieRow, HistoryQuery, NewItem, ParentRef, ProxyMode,
     RequestEdit, RequestKind, SecretScope, SendContext,
 };
+use sendrook_test_support::ai::{
+    EchoServer, FakeProvider, FakeScript, Recorder, Stall, closed_port,
+};
+use sendrook_test_support::trace;
 use tokio::sync::mpsc;
 
 use super::{

@@ -18,7 +18,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::PathBuf;
 
-use sendrook_engine::fixture::plugin_wasm;
+use sendrook_test_support::plugin_wasm;
 use serde_json::{Value, json};
 use tauri::Manager;
 

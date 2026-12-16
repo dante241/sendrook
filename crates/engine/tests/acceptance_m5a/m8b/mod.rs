@@ -1,6 +1,6 @@
 //! MQTT and SOAP acceptance of the engine, black-box through the public API
 //! (`sendrook_model`, `sendrook_http::stream_connect`, `Engine`, `sendrook_soap`) against
-//! `sendrook_engine::fixture::{mqtt, soap}` and the `mqtt-soap-api` workspace of
+//! `sendrook_test_support::{mqtt, soap}` and the `mqtt-soap-api` workspace of
 //! `support.rs`.
 //!
 //! Run: `cargo test -p sendrook-engine --features acceptance --test acceptance_m5a m8b::`.

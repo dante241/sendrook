@@ -2,11 +2,11 @@
 
 use std::time::Duration;
 
-use sendrook_engine::fixture::sio::SioOptions;
 use sendrook_model::{
     Extra, GrpcSource, GrpcSpec, McpCall, McpCallKind, McpSpec, McpTransport, MessageDir,
     MessageFormat, MessageKind, OutgoingMessage, Request, RequestKind, SessionEvent,
 };
+use sendrook_test_support::sio::SioOptions;
 
 use super::support::*;
 

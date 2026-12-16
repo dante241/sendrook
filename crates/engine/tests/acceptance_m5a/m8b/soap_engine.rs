@@ -2,9 +2,9 @@
 //! pipeline, cache, auth per origin, proxy, files under the root, errors).
 //! (AC-20.j: [manual], a real public WSDL.)
 
-use sendrook_engine::fixture::soap::SoapOptions;
 use sendrook_model::{Auth, RequestEdit, SendContext, SoapServices, SoapVersion};
 use sendrook_soap::envelope::skeleton;
+use sendrook_test_support::soap::SoapOptions;
 
 use super::support::*;
 use crate::support::{Reply, proxy, serve};

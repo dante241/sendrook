@@ -2,7 +2,7 @@
 //! `sendrook init dialects-api` (a workspace created on this machine is trusted): env
 //! `Local` (`gqlUrl`, `sioUrl`, plain variable `apiKey` = `k-plain`), collection `Realtime`
 //! with `Prices`, `Prices legacy`, `Prices once`, `SIO Notifications`, `SIO root`, against
-//! `sendrook_engine::fixture`. HOME and the data folders point into temp dirs.
+//! `sendrook_test_support`. HOME and the data folders point into temp dirs.
 
 #![allow(dead_code)]
 
@@ -12,12 +12,12 @@ use std::process::Output;
 use std::time::Duration;
 
 use assert_cmd::Command;
-use sendrook_engine::fixture::graphql_ws::{self, GqlFixture, GqlOptions};
-use sendrook_engine::fixture::sio::{self, SioFixture, SioOptions};
 use sendrook_model::{
     Auth, Body, Environment, Extra, GraphqlWsProtocol, GraphqlWsSpec, Id, KeyValue, Request,
     RequestKind, RequestSettings, SavedEmit, SocketioSpec, Variable, to_yaml,
 };
+use sendrook_test_support::graphql_ws::{self, GqlFixture, GqlOptions};
+use sendrook_test_support::sio::{self, SioFixture, SioOptions};
 use tempfile::TempDir;
 
 pub const PRICES_FILE: &str = "collections/realtime/prices.req.yaml";

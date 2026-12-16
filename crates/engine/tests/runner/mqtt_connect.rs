@@ -9,8 +9,6 @@
 
 use std::time::Duration;
 
-use sendrook_engine::fixture::RecordedHandshake;
-use sendrook_engine::fixture::mqtt::{self, MqttFixture, MqttOptions, MqttRecord};
 use sendrook_engine::{CancellationToken, EngineError, EngineShared, SessionHandle};
 use sendrook_model::{
     Auth, HostClientCert, Id, Item, MessageDir, MessageKind, MqttSpec, MqttSubscription,
@@ -18,6 +16,8 @@ use sendrook_model::{
     SecretScope, SendContext, SessionEvent, SessionHandshake, SessionMessage, TrustDecision,
 };
 use sendrook_script::Limits;
+use sendrook_test_support::RecordedHandshake;
+use sendrook_test_support::mqtt::{self, MqttFixture, MqttOptions, MqttRecord};
 use tempfile::TempDir;
 use tokio::sync::mpsc;
 

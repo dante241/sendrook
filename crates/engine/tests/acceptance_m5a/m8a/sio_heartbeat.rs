@@ -2,8 +2,8 @@
 
 use std::time::{Duration, Instant};
 
-use sendrook_engine::fixture::sio::SioOptions;
 use sendrook_model::{MessageDir, MessageKind, SessionEvent};
+use sendrook_test_support::sio::SioOptions;
 
 use super::support::*;
 

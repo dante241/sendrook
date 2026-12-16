@@ -7,9 +7,9 @@
 
 use std::time::{Duration, Instant};
 
-use sendrook_engine::fixture::sio::SioOptions;
 use sendrook_engine::{EngineError, SessionHandle};
 use sendrook_model::{MessageDir, MessageKind, SessionEvent, SessionMessage, SioEmit};
+use sendrook_test_support::sio::SioOptions;
 use serde_json::{Value, json};
 use tokio_tungstenite::tungstenite::Message as WsMessage;
 

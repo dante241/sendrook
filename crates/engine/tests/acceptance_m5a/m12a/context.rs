@@ -14,11 +14,11 @@
 //! | AC-11.b | `ac11_b_failed_tests_and_error_status` |
 //! | AC-11.c | `ac11_c_no_error_sections_unless_asked_and_present` |
 
-use sendrook_engine::fixture::ai::closed_port;
 use sendrook_model::{
     AiAsk, AiPreview, AiProvider, AssertOp, AssertTarget, Assertion, Auth, ConsoleFilter, Id,
     RequestEdit,
 };
+use sendrook_test_support::ai::closed_port;
 
 use super::support::{ANT_KEY, JWT, SECRET, W, ask, header, must, only, ready, workspace_w};
 

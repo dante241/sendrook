@@ -7,7 +7,6 @@
 //! every handshake). Collection `Queries` holds GraphQL documents that are not
 //! subscriptions (`POST {{baseUrl}}/echo`).
 
-use sendrook_engine::fixture::sio::{self, SioFixture, SioOptions};
 use sendrook_engine::{CancellationToken, mpsc};
 use sendrook_model::{
     Body, Diagnostic, EnvironmentSelection, ExportFormat, Extra, GraphqlWsProtocol, GraphqlWsSpec,
@@ -15,6 +14,7 @@ use sendrook_model::{
     RequestKind, RunOptions, RunRecordReport, RunReport, RunTarget, SavedEmit, Schedule,
     SendContext, SnippetLang, SocketioSpec,
 };
+use sendrook_test_support::sio::{self, SioFixture, SioOptions};
 use serde_json::Value;
 
 use crate::support::ops::now_ms;

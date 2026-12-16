@@ -12,12 +12,12 @@ use std::process::Output;
 use std::time::Duration;
 
 use assert_cmd::Command;
-use sendrook_engine::fixture::mqtt::{self, MqttFixture, MqttOptions};
-use sendrook_engine::fixture::soap::{self, SoapFixture, SoapOptions};
 use sendrook_model::{
     Auth, BasicAuth, Body, Environment, Extra, Id, MqttSpec, MqttSubscription, MqttWill, RawLang,
     Request, RequestKind, RequestSettings, SavedPublish, SoapSpec, Variable, to_yaml,
 };
+use sendrook_test_support::mqtt::{self, MqttFixture, MqttOptions};
+use sendrook_test_support::soap::{self, SoapFixture, SoapOptions};
 use serde_json::Value;
 use tempfile::TempDir;
 

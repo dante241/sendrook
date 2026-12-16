@@ -26,6 +26,7 @@ const LAYERS: &[(&str, &str)] = &[
     ("sendrook-engine", "L4"),
     ("sendrook-cli", "L6b"),
     ("sendrook-app", "L6b"),
+    ("sendrook-test-support", "dev"),
 ];
 
 const TABLE_HEADING: &str = "## Crate → được phép phụ thuộc";

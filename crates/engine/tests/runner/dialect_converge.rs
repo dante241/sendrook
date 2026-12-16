@@ -3,14 +3,14 @@
 //! override with query rows, URLs that are not ASCII and plaintext secrets in the
 //! dialect specs. The workspace and session helpers are `sio_session`'s.
 
-use sendrook_engine::fixture::graphql_ws::{self, GqlOptions};
-use sendrook_engine::fixture::sio::SioOptions;
 use sendrook_engine::{CancellationToken, EngineError};
 use sendrook_model::{
     ApiKeyAuth, Auth, AuthPlacement, Body, CloseBy, Extra, GraphqlWsProtocol, GraphqlWsSpec,
     KeyValue, MessageDir, MessageKind, Request, RequestKind, SendContext, SessionEvent,
     TemplateField,
 };
+use sendrook_test_support::graphql_ws::{self, GqlOptions};
+use sendrook_test_support::sio::SioOptions;
 use tokio::sync::mpsc;
 use tokio_tungstenite::tungstenite::Message as WsMessage;
 use tokio_tungstenite::tungstenite::protocol::CloseFrame;

@@ -15,7 +15,7 @@ use tokio_tungstenite::tungstenite::{Error as WsError, Message};
 use tokio_util::bytes::{Bytes, BytesMut};
 
 use super::{Link, MqttFixture, MqttOptions, MqttRecord, header, spawn};
-use crate::fixture::Io;
+use crate::Io;
 
 const WAIT: Duration = Duration::from_secs(5);
 const QUIET: Duration = Duration::from_millis(300);

@@ -3,7 +3,7 @@
 //! with `Sensors`, `Sensors 311`, `Sensors ws`, `CurrencyConverter`,
 //! `CurrencyConverter 12`, `CurrencyConverter file`; the sample WSDL copied to `wsdl/`)
 //! open and trusted on an engine over an in-memory secret store, against
-//! `sendrook_engine::fixture::{mqtt, soap}`. Proxy, HTTP server and TLS material come from
+//! `sendrook_test_support::{mqtt, soap}`. Proxy, HTTP server and TLS material come from
 //! the binary's shared `crate::support`.
 
 #![allow(dead_code)]
@@ -14,8 +14,6 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use sendrook_engine::fixture::mqtt::{self, MqttFixture, MqttOptions, MqttRecord};
-use sendrook_engine::fixture::soap::{self, SoapFixture, SoapOptions};
 use sendrook_engine::{
     CancellationToken, Engine, EngineError, EngineShared, MemoryStore, SecretStore, SessionHandle,
     SharedOptions,
@@ -30,6 +28,8 @@ use sendrook_model::{
 };
 use sendrook_soap::fixture::{COMMON_XSD, CURRENCY_WSDL, TYPES_XSD};
 use sendrook_soap::wsdl::{Loader, Location, Wsdl};
+use sendrook_test_support::mqtt::{self, MqttFixture, MqttOptions, MqttRecord};
+use sendrook_test_support::soap::{self, SoapFixture, SoapOptions};
 use serde_json::Value;
 use tempfile::TempDir;
 use tokio::sync::mpsc;

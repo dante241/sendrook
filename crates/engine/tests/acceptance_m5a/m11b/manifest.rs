@@ -22,11 +22,11 @@
 
 use std::collections::BTreeMap;
 
-use sendrook_engine::fixture::plugin_wasm;
 use sendrook_engine::plugins::{
     PluginError, embedded_manifest, glob_valid, host_allowed, parse_manifest, validate_module,
 };
 use sendrook_model::PluginManifest;
+use sendrook_test_support::plugin_wasm;
 use serde_json::{Value, json};
 
 use super::support::{args, manifest_of, wat_str};

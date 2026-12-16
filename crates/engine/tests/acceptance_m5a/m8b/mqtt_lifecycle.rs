@@ -3,8 +3,8 @@
 
 use std::time::{Duration, Instant};
 
-use sendrook_engine::fixture::mqtt::MqttOptions;
 use sendrook_model::{CloseBy, MessageDir, MessageKind};
+use sendrook_test_support::mqtt::MqttOptions;
 
 use super::support::*;
 
@@ -15,7 +15,7 @@ fn no_ping_resp() -> MqttOptions {
     }
 }
 
-fn slow_publishes(fx: &Fx) -> Vec<sendrook_engine::fixture::mqtt::MqttRecord> {
+fn slow_publishes(fx: &Fx) -> Vec<sendrook_test_support::mqtt::MqttRecord> {
     fx.packets("PUBLISH")
         .into_iter()
         .filter(|p| p.topic.as_deref() == Some("sensors/slow"))

@@ -74,6 +74,7 @@ Một hàng mỗi package của workspace; cột 3 là dependency `sendrook-*` t
 | sendrook-engine | L4 | sendrook-model, sendrook-workspace, sendrook-http, sendrook-import, sendrook-i18n, sendrook-template, sendrook-auth, sendrook-store, sendrook-script, sendrook-grpc, sendrook-mcp, sendrook-soap, sendrook-spec, sendrook-git, sendrook-plugin |
 | sendrook-cli | L6b | sendrook-engine, sendrook-model |
 | sendrook-app | L6b | sendrook-engine, sendrook-model |
+| sendrook-test-support | dev | sendrook-model, sendrook-soap |
 
 Hạng dùng khi so cạnh: L0 = 0 … L5 = 5, L6a = 6, L6b = 7, dev = 8. Một cạnh chỉ được tới hạng ≤ hạng của crate; bằng hạng chỉ cho L1/L2. app/cli → `platform` hợp lệ vì L6b > L6a.
 

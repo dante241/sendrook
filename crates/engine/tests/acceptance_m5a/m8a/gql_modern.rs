@@ -3,8 +3,8 @@
 
 use std::time::{Duration, Instant};
 
-use sendrook_engine::fixture::graphql_ws::GqlOptions;
 use sendrook_model::{CloseBy, MessageDir, MessageKind};
+use sendrook_test_support::graphql_ws::GqlOptions;
 use serde_json::json;
 
 use super::support::*;

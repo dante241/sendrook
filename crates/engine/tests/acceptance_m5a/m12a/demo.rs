@@ -6,8 +6,8 @@
 //! |---|---|
 //! | AC-31.a | `ac31_a_describe_open_send_assert` |
 
-use sendrook_engine::fixture::ai::FakeProvider;
 use sendrook_model::{AiArtifactKind, AiProvider, AiSegment, Assertion, RequestEdit, TestSource};
+use sendrook_test_support::ai::FakeProvider;
 
 use super::support::{MOCKUP_ROWS, ask, done, must, reply, send_preview, workspace_w};
 

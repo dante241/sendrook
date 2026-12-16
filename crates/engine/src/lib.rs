@@ -17,8 +17,6 @@ mod error;
 mod examples;
 mod export;
 mod export_collection;
-#[cfg(feature = "fixture")]
-pub mod fixture;
 mod git;
 mod graphql;
 mod grpc;

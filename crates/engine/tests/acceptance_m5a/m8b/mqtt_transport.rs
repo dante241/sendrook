@@ -8,9 +8,9 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use sendrook_engine::CancellationToken;
-use sendrook_engine::fixture::mqtt::MqttOptions;
 use sendrook_http::{ProxyConfig, ResolvedClientCert, SendOptions, StreamConn, resolver};
 use sendrook_model::{EffectiveSettings, HostClientCert, NetworkSettings, ProxyMode};
+use sendrook_test_support::mqtt::MqttOptions;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 use url::Url;

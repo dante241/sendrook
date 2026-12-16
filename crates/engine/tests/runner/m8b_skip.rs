@@ -6,8 +6,6 @@
 //! `CurrencyConverter`, `CurrencyConverter 12`, `CurrencyConverter file` (`kind: soap`,
 //! `POST <soap fixture>/currency.asmx`, which records every request).
 
-use sendrook_engine::fixture::mqtt::{self, MqttFixture, MqttOptions};
-use sendrook_engine::fixture::soap::{self, SoapFixture, SoapOptions};
 use sendrook_engine::{CancellationToken, mpsc};
 use sendrook_model::{
     Body, Diagnostic, EnvironmentSelection, ExportFormat, Id, Item, LoadConfig, LoadOptions,
@@ -15,6 +13,8 @@ use sendrook_model::{
     RequestKind, RunOptions, RunRecordReport, RunReport, RunTarget, SavedPublish, Schedule,
     SnippetLang, SoapSpec, SoapVersion,
 };
+use sendrook_test_support::mqtt::{self, MqttFixture, MqttOptions};
+use sendrook_test_support::soap::{self, SoapFixture, SoapOptions};
 
 use crate::support::ops::now_ms;
 use crate::support::{Team, TeamOptions, collection, err_of, request, team_with, with_code};

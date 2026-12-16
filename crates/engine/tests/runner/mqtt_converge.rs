@@ -6,13 +6,13 @@
 
 use std::time::Duration;
 
-use sendrook_engine::fixture::mqtt::{MqttOptions, MqttRecord};
 use sendrook_model::{MessageFormat, MqttPublish, MqttSubscription, OutgoingMessage, SessionEvent};
+use sendrook_test_support::mqtt::{MqttOptions, MqttRecord};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 use crate::mqtt_connect::{broker, connects, err_of, eventually, lab, sensors, sensors_311, spec};
 
-fn subscribes(fx: &sendrook_engine::fixture::mqtt::MqttFixture) -> Vec<MqttRecord> {
+fn subscribes(fx: &sendrook_test_support::mqtt::MqttFixture) -> Vec<MqttRecord> {
     (fx.packets().into_iter())
         .filter(|p| p.packet == "SUBSCRIBE")
         .collect()

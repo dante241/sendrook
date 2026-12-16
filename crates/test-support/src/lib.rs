@@ -1,4 +1,5 @@
-//! Socket.IO and graphql-ws servers for tests (feature `fixture`).
+#![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+//! Test fixtures: Socket.IO and graphql-ws servers, and the fixture modules below.
 //!
 //! Both servers share [`Server`]: a thread with its own runtime, a listener on
 //! `127.0.0.1`, optional TLS for `localhost`, and a record of every handshake,

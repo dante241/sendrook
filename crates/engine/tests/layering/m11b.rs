@@ -122,31 +122,18 @@ fn ac03_b_only_sendrook_plugin_depends_on_wasmtime_and_wasmparser() {
 }
 
 #[test]
-fn ac03_b_engine_has_wat_only_as_an_optional_fixture_dependency() {
+fn ac03_b_wat_is_a_normal_dependency_of_test_support_only() {
     let meta = cargo_metadata(true);
     assert_eq!(
         normal_users(&meta, "wat"),
-        BTreeSet::from(["sendrook-engine"])
+        BTreeSet::from(["sendrook-test-support"])
     );
-    let wat = dependency(&meta, "sendrook-engine", "wat");
-    assert_eq!(wat["optional"], true, "{wat}");
-    let fixture: Vec<&str> = package(&meta, "sendrook-engine")["features"]["fixture"]
-        .as_array()
-        .expect("engine feature `fixture`")
-        .iter()
-        .filter_map(|f| f.as_str())
-        .collect();
-    assert!(
-        fixture.iter().any(|f| *f == "dep:wat" || *f == "wat"),
-        "feature fixture: {fixture:?}"
-    );
+    let wat = dependency(&meta, "sendrook-test-support", "wat");
+    assert_eq!(wat["optional"], false, "{wat}");
     let features = package(&meta, "sendrook-engine")["features"]
         .as_object()
         .expect("engine features");
-    for (name, list) in features
-        .iter()
-        .filter(|(name, _)| name.as_str() != "fixture")
-    {
+    for (name, list) in features {
         let turns_on_wat = list
             .as_array()
             .expect("feature list")

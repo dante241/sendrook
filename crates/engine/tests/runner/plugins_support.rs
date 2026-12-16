@@ -13,7 +13,6 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use sendrook_engine::fixture::plugin_wasm;
 use sendrook_engine::{
     CancellationToken, Engine, EngineShared, MemoryStore, PluginLimits, SecretStore, SharedOptions,
     TrashBin,
@@ -23,6 +22,7 @@ use sendrook_model::{
     PluginAuth, PluginGrants, PluginInfo, RequestEdit, SecretScope, SendContext, Variable,
     WorkspaceTemplate,
 };
+use sendrook_test_support::plugin_wasm;
 use serde_json::{Value, json};
 use tempfile::TempDir;
 

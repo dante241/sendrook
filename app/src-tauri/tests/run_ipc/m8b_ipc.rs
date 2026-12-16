@@ -8,14 +8,14 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
-use sendrook_engine::fixture::mqtt::{self, MqttFixture, MqttOptions, MqttRecord};
-use sendrook_engine::fixture::sio::{self, SioOptions};
-use sendrook_engine::fixture::soap::{self, SoapFixture, SoapOptions};
 use sendrook_grpc::fixture::FixtureOptions;
 use sendrook_model::{
     Extra, GrpcSource, GrpcSpec, Id, McpCall, McpCallKind, McpSpec, McpTransport, MqttSubscription,
     Request, RequestKind, SoapSpec, to_yaml,
 };
+use sendrook_test_support::mqtt::{self, MqttFixture, MqttOptions, MqttRecord};
+use sendrook_test_support::sio::{self, SioOptions};
+use sendrook_test_support::soap::{self, SoapFixture, SoapOptions};
 use serde_json::{Value, json};
 use tauri::Manager;
 

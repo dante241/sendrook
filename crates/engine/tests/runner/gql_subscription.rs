@@ -5,7 +5,6 @@
 
 use std::time::{Duration, Instant};
 
-use sendrook_engine::fixture::graphql_ws::{self, GqlFixture, GqlOptions};
 use sendrook_engine::{CancellationToken, EngineShared, SessionHandle};
 use sendrook_model::{
     Body, CloseBy, ErrorInfo, GraphqlWsProtocol, GraphqlWsSpec, Item, MessageDir, MessageFormat,
@@ -13,6 +12,7 @@ use sendrook_model::{
     SessionHandshake, SessionMessage, TrustDecision, Variable,
 };
 use sendrook_script::Limits;
+use sendrook_test_support::graphql_ws::{self, GqlFixture, GqlOptions};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 use tokio::sync::mpsc;

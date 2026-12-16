@@ -41,7 +41,6 @@ jaq-core.workspace = true
 jaq-json.workspace = true
 jaq-std.workspace = true
 prost-reflect.workspace = true
-rcgen = { workspace = true, optional = true }
 regex.workspace = true
 ring.workspace = true
 rumqttc.workspace = true
@@ -51,13 +50,11 @@ similar.workspace = true
 sys-locale.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["process"] }
-tokio-rustls = { workspace = true, optional = true }
 tokio-tungstenite.workspace = true
 tokio-util.workspace = true
 tracing.workspace = true
 url.workspace = true
 uuid.workspace = true
-wat = { workspace = true, optional = true }
 
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true
@@ -79,21 +76,17 @@ rcgen.workspace = true
 rustls = { workspace = true, features = ["ring"] }
 sendrook-grpc = { workspace = true, features = ["fixture"] }
 sendrook-mcp = { workspace = true, features = ["fixture"] }
+sendrook-soap = { workspace = true, features = ["fixture"] }
+sendrook-spec = { workspace = true, features = ["fixture"] }
+sendrook-test-support.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["full", "test-util"] }
 tokio-rustls = { workspace = true, features = ["ring"] }
 tokio-tungstenite = { workspace = true, features = ["handshake"] }
+wat.workspace = true
 
 [features]
-fixture = [
-  "tokio-tungstenite/handshake",
-  "dep:rcgen",
-  "dep:tokio-rustls",
-  "sendrook-soap/fixture",
-  "sendrook-spec/fixture",
-  "dep:wat",
-]
-acceptance = ["fixture"]
+acceptance = []
 
 [[test]]
 name = "acceptance_m1"

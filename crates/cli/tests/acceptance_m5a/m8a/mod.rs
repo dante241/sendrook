@@ -1,6 +1,6 @@
 //! GraphQL subscription and Socket.IO acceptance of the CLI, black-box through the
 //! `sendrook` binary: `sendrook send` refuses both with a setup error.
-//! Fixture: `support.rs` (the `dialects-api` workspace, `sendrook_engine::fixture`).
+//! Fixture: `support.rs` (the `dialects-api` workspace, `sendrook_test_support`).
 //!
 //! Run: `cargo test -p sendrook-cli --features acceptance --test acceptance_m5a m8a::`.
 //!

@@ -1,7 +1,6 @@
 //! The WSDL of a SOAP request: services, ports and operations loaded through the
 //! engine (each document fetched like the request, cached) and the sample envelope.
 
-use sendrook_engine::fixture::soap::{self, SoapFixture, SoapOptions};
 use sendrook_engine::{CancellationToken, Engine, EngineError, EngineShared};
 use sendrook_i18n::Translator;
 use sendrook_model::{
@@ -13,6 +12,7 @@ use sendrook_soap::envelope;
 use sendrook_soap::error::SoapError;
 use sendrook_soap::fixture::{COMMON_XSD, CURRENCY_WSDL, TYPES_XSD};
 use sendrook_soap::wsdl::{Loader, Location};
+use sendrook_test_support::soap::{self, SoapFixture, SoapOptions};
 use tempfile::TempDir;
 
 use crate::support::{

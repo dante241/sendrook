@@ -9,11 +9,11 @@
 use std::time::Duration;
 
 use sendrook_engine::EngineError;
-use sendrook_engine::fixture::mqtt::{MqttFixture, MqttOptions, MqttRecord};
 use sendrook_model::{
     CloseBy, MessageDir, MessageFormat, MessageKind, MqttPublish, MqttSubscribe, OutgoingMessage,
     Request, SessionEvent, SessionMessage,
 };
+use sendrook_test_support::mqtt::{MqttFixture, MqttOptions, MqttRecord};
 
 use crate::mqtt_connect::{Lab, Live, broker, eventually, lab, sensors, sensors_311, spec};
 

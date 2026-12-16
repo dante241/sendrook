@@ -10,9 +10,6 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use sendrook_engine::fixture::RecordedHandshake;
-use sendrook_engine::fixture::graphql_ws::{self, GqlFixture, GqlOptions};
-use sendrook_engine::fixture::sio::{self, SioFixture, SioOptions};
 use sendrook_engine::{CancellationToken, EngineError, EngineShared, SessionHandle};
 use sendrook_model::{
     Body, GraphqlWsProtocol, GraphqlWsSpec, Id, Item, McpCallKind, MessageFormat, NetworkSettings,
@@ -20,6 +17,9 @@ use sendrook_model::{
     SocketioSpec, TrustDecision, Variable,
 };
 use sendrook_script::Limits;
+use sendrook_test_support::RecordedHandshake;
+use sendrook_test_support::graphql_ws::{self, GqlFixture, GqlOptions};
+use sendrook_test_support::sio::{self, SioFixture, SioOptions};
 use tempfile::TempDir;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};

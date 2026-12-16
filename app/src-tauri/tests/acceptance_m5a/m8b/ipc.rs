@@ -5,12 +5,12 @@
 use std::thread;
 use std::time::Duration;
 
-use sendrook_engine::fixture::sio::{self, SioOptions};
 use sendrook_grpc::fixture::FixtureOptions;
 use sendrook_model::{
     Extra, GrpcSource, GrpcSpec, McpCall, McpCallKind, McpSpec, McpTransport, RequestKind,
     SocketioSpec,
 };
+use sendrook_test_support::sio::{self, SioOptions};
 use serde_json::{Value, json};
 
 use super::support::*;

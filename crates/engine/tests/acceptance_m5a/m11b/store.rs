@@ -32,8 +32,8 @@
 use std::fs;
 use std::time::Instant;
 
-use sendrook_engine::fixture::plugin_wasm;
 use sendrook_model::{PluginCatalog, PluginInfo, PluginLimitsInfo, PluginReplaces, PluginStatus};
+use sendrook_test_support::plugin_wasm;
 use serde_json::{Value, json};
 
 use super::support::*;

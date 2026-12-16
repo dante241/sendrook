@@ -34,10 +34,10 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use sendrook_engine::fixture::ai::{FakeProvider, FakeScript, Recorder, Stall};
-use sendrook_engine::fixture::trace;
 use sendrook_engine::{CancellationToken, SecretStore, UnavailableStore};
 use sendrook_model::{AiAuthScheme, AiEvent, AiProvider, CookieRow, ProxyMode, WorkspaceTemplate};
+use sendrook_test_support::ai::{FakeProvider, FakeScript, Recorder, Stall};
+use sendrook_test_support::trace;
 use tokio::sync::mpsc;
 
 use super::support::{

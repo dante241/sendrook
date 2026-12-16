@@ -2,7 +2,7 @@
 //! selected, collection `Protocols` with `Sensors`, `Sensors 311`, `Sensors ws`,
 //! `CurrencyConverter`, `CurrencyConverter 12`, `CurrencyConverter file`, the WSDL sample
 //! copied to `wsdl/`) written in the on-disk layout of a temp folder over the engine
-//! fixtures (`sendrook_engine::fixture::{mqtt, soap}`), opened and trusted through IPC on
+//! fixtures (`sendrook_test_support::{mqtt, soap}`), opened and trusted through IPC on
 //! the app's `MockRuntime` harness. The app has no secret store, so `brokerPass` is the
 //! plain value `plain-pass`.
 
@@ -14,13 +14,13 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use sendrook_engine::fixture::mqtt::{self, MqttFixture, MqttOptions, MqttRecord};
-use sendrook_engine::fixture::soap::{self, SoapFixture, SoapOptions};
 use sendrook_model::{
     Auth, BasicAuth, Body, Collection, Environment, Extra, Id, MqttSpec, MqttSubscription,
     MqttVersion, MqttWill, RawLang, Request, RequestKind, RequestSettings, SavedPublish, SoapSpec,
     SoapVersion, Variable, to_yaml,
 };
+use sendrook_test_support::mqtt::{self, MqttFixture, MqttOptions, MqttRecord};
+use sendrook_test_support::soap::{self, SoapFixture, SoapOptions};
 use serde_json::{Value, json};
 use tauri::Manager;
 

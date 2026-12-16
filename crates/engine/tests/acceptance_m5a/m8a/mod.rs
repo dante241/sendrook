@@ -1,6 +1,6 @@
 //! GraphQL subscription and Socket.IO acceptance of the engine, black-box through the
 //! public API (`sendrook_model`, `sendrook_workspace`, `Engine`, `operation_type`) against
-//! `sendrook_engine::fixture` and the `dialects-api` workspace of `support.rs`.
+//! `sendrook_test_support` and the `dialects-api` workspace of `support.rs`.
 //!
 //! Run: `cargo test -p sendrook-engine --features acceptance --test acceptance_m5a m8a::`.
 //!

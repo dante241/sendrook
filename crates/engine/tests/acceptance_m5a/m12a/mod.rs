@@ -2,7 +2,7 @@
 //! (`sendrook_model` assistant types, `sendrook_engine::ai::{wire, output, prompt}`,
 //! `sendrook_script::check`, `Engine::{ai_prepare, ai_send, ai_key_state, ai_models,
 //! ai_test_connection, open_unsaved}`) on machine E, workspace W, server S and provider
-//! P of `support.rs` (over `sendrook_engine::fixture::{ai, trace}`).
+//! P of `support.rs` (over `sendrook_test_support::{ai, trace}`).
 //!
 //! Run: `cargo test -p sendrook-engine --features acceptance --test acceptance_m5a m12a::`.
 //!

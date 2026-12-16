@@ -7087,6 +7087,7 @@ dependencies = [
  "sendrook-mcp",
  "sendrook-model",
  "sendrook-soap",
+ "sendrook-test-support",
  "serde",
  "serde_json",
  "specta",
@@ -7133,6 +7134,7 @@ dependencies = [
  "sendrook-mcp",
  "sendrook-model",
  "sendrook-soap",
+ "sendrook-test-support",
  "serde-saphyr",
  "serde_json",
  "tempfile",
@@ -7183,6 +7185,7 @@ dependencies = [
  "sendrook-spec",
  "sendrook-store",
  "sendrook-template",
+ "sendrook-test-support",
  "sendrook-workspace",
  "serde_json",
  "serde_json_path",
@@ -7399,6 +7402,30 @@ name = "sendrook-template"
 version = "0.1.0"
 dependencies = [
  "sendrook-model",
+]
+
+[[package]]
+name = "sendrook-test-support"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "bytes",
+ "futures-util",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "rcgen",
+ "rumqttc",
+ "rustls",
+ "sendrook-model",
+ "sendrook-soap",
+ "serde_json",
+ "tokio",
+ "tokio-rustls",
+ "tokio-tungstenite",
+ "tokio-util",
+ "tracing",
+ "wat",
 ]
 
 [[package]]
