@@ -5,16 +5,16 @@ description: Sendrook Rust workspace architecture recipes — add a crate, move 
 
 # Sendrook architecture recipes
 
-Rules (what is allowed) live in `.omp/rules/` — index: `rule://architecture-index`. Contract: `ARCHITECTURE.md` (root; until moved: `agents/planning/sendrook/ARCHITECTURE.md`). This skill is the HOW. Sources of the patterns: TablePro `core/ARCHITECTURE.md` (crate graph, driver contract, platform seams) and HireTrust `jobnow/backend` (ports per context, bridge adapter, composition root, depguard).
+Rules (what is allowed) live in `.omp/rules/` — index: `rule://architecture-index`. Contract: `ARCHITECTURE.md` at the repo root. This skill is the HOW. Sources of the patterns: TablePro `core/ARCHITECTURE.md` (crate graph, driver contract, platform seams) and HireTrust `jobnow/backend` (ports per context, bridge adapter, composition root, depguard).
 
 ## Invariants every recipe keeps
 - No behaviour change in a structural commit: move code, re-export, fix imports. Logic changes go in a separate commit.
 - One commit per recipe run; verify-gate after each (bottom of this file).
-- `crates/engine/tests/layering.rs::allowed()` and the ARCHITECTURE.md crate table change together with any `sendrook-*` edge.
+- `crates/engine/tests/layering.rs::allowed()`, `LAYERS` in `crates/engine/tests/layering/arch.rs` and the ARCHITECTURE.md crate table change together with any `sendrook-*` edge.
 - Confirm edges with `lsp references` (or `codegraph callers`) before moving; grep `crate::` misses `use super::` and re-exports.
 
 ## 1. Add a crate
-1. Pick the layer (L0 model · L1 pure · L2 infra · L3 protocol · L4 engine · L5 feature · L6 root) and the minimal inward deps.
+1. Pick the layer (L0 model · L1 pure · L2 infra · L3 protocol · L4 engine · L5 feature · L6a platform · L6b root · dev test-support) and the minimal inward deps.
 2. `crates/<name>/Cargo.toml`: `name = "sendrook-<name>"`, `version/edition/rust-version/license/repository.workspace = true`, deps via `.workspace = true`.
 3. Root `Cargo.toml` `[workspace.dependencies]`: `sendrook-<name> = { path = "crates/<name>", version = "0.1.0" }`.
 4. Layout:
@@ -23,8 +23,8 @@ Rules (what is allowed) live in `.omp/rules/` — index: `rule://architecture-in
    src/ports.rs  traits this crate needs from outside (declared HERE, implemented elsewhere)
    src/error.rs  thiserror enum, fn code(&self) -> &'static str
    ```
-5. `layering.rs`: add the crate to `allowed()`; pure crate → add `("sendrook-<name>", "tokio")` to `FORBIDDEN_IN_PURE`.
-6. ARCHITECTURE.md: add the row (crate · layer · may depend on · one-line purpose); `.omp/rules/architecture-index.md`: add the glob to the right row (and the rule's `scope` if a new tier).
+5. `layering.rs`: add the crate to `allowed()`; pure crate → add `("sendrook-<name>", "tokio")` to `FORBIDDEN_IN_PURE`; `layering/arch.rs`: add it to `LAYERS`.
+6. ARCHITECTURE.md: add the row to `## Crate → được phép phụ thuộc` (crate · layer · may depend on); `.omp/rules/architecture-index.md`: add the glob to the right row (and the rule's `scope` if a new tier).
 
 ## 2. Move a module out of `crates/engine`
 1. Measure the module's edges:

@@ -1,6 +1,6 @@
 # Knowledge map — Sendrook
 
-Long-lived notes on how the code works. Anchored by symbol names (no line numbers). Rules live in `agents/planning/sendrook/ARCHITECTURE.md`; link, don't copy.
+Long-lived notes on how the code works. Anchored by symbol names (no line numbers). Rules live in `ARCHITECTURE.md`; link, don't copy.
 
 | Area | File | Covers |
 |---|---|---|

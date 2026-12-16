@@ -128,7 +128,7 @@ Mọi thay đổi đáng kể ghi vào đây — format [Keep a Changelog](https
 - Workspace YAML (1 request = 1 file), tên file ổn định theo id, ghi atomic, giữ field lạ, chặn ghi khi `format_version` mới hơn.
 - HTTP transport: codec HTTP/1.1 riêng giữ đúng casing/thứ tự header, HTTP/2, TLS (tắt verify, client cert), redirect theo chuẩn Fetch, proxy HTTP/CONNECT/SOCKS5, giải nén gzip/deflate/br, body lớn ghi ra file, timeout và huỷ.
 - Engine dùng chung cho CLI và GUI sau này: kế thừa setting workspace → collection → folder → request.
-- Kế hoạch Sendrook: roadmap M0–M6 và kiến trúc hệ thống đã chốt (`agents/planning/sendrook/ARCHITECTURE.md`).
+- Kế hoạch Sendrook: roadmap M0–M6 và kiến trúc hệ thống đã chốt (`ARCHITECTURE.md`).
 
 ### Changed
 - Nhân bản request, folder hoặc collection đã liên kết với spec thì bản sao không còn liên kết (không được đồng bộ). Xuất HAR / OpenAPI bỏ qua thông tin liên kết spec mà không cảnh báo. Import OpenAPI giờ hiểu `$ref` có ký tự mã hoá `%XX` (ví dụ `#/paths/~1pets~1%7Bid%7D`) thay vì bỏ qua.

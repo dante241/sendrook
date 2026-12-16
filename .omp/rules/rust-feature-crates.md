@@ -1,6 +1,6 @@
 ---
 description: "L5 feature crates (ai, mock, load, monitor): sit above engine, optional, nothing depends on them; auto-loads when editing them"
-scope: "tool:edit(crates/ai/**), tool:write(crates/ai/**), tool:edit(crates/mock/**), tool:write(crates/mock/**), tool:edit(crates/load/**), tool:write(crates/load/**), tool:edit(crates/monitor/**), tool:write(crates/monitor/**)"
+scope: "tool:edit(crates/ai/**), tool:write(crates/ai/**), tool:edit(crates/mock/**), tool:write(crates/mock/**), tool:edit(crates/load/**), tool:write(crates/load/**), tool:edit(crates/monitor/**), tool:write(crates/monitor/**), tool:edit(crates/report/**), tool:write(crates/report/**)"
 condition: ".*"
 ---
 # L5 feature crates — optional products on top of the engine

@@ -62,7 +62,7 @@ settings:
   timeout_ms: 5000
 ```
 
-Settings (`timeout_ms`, `follow_redirects`, `max_redirects`, `verify_tls`, `proxy` as `http://…` or `socks5://…`, `client_cert`, `spill_bytes`) can be set on the workspace, collection, folder or request; the closest one wins. Full rules: `agents/planning/sendrook/ARCHITECTURE.md`.
+Settings (`timeout_ms`, `follow_redirects`, `max_redirects`, `verify_tls`, `proxy` as `http://…` or `socks5://…`, `client_cert`, `spill_bytes`) can be set on the workspace, collection, folder or request; the closest one wins. Full rules: `ARCHITECTURE.md`.
 
 ## Crates
 

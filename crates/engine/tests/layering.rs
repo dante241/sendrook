@@ -4,8 +4,22 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::process::Command;
 
+#[path = "layering/arch.rs"]
+mod arch;
+#[path = "layering/cycles.rs"]
+mod cycles;
 #[path = "layering/m11b.rs"]
 mod m11b;
+#[path = "layering/m12r.rs"]
+mod m12r;
+#[path = "layering/moved.rs"]
+mod moved;
+#[path = "layering/ratchet.rs"]
+mod ratchet;
+#[path = "layering/spawns.rs"]
+mod spawns;
+#[path = "layering/statics.rs"]
+mod statics;
 
 // ---- runner window hooks of the engine: signatures pinned by fn-pointer coercion ----
 

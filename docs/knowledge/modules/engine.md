@@ -1,6 +1,6 @@
 # sendrook-engine
 
-The one place that changes what is sent or what is on disk; CLI and Tauri app are thin callers. Rules: `agents/planning/sendrook/ARCHITECTURE.md` (layering, send pipeline, concurrency + runtime). `crates/engine/tests/layering.rs` enforces who may depend on whom.
+The one place that changes what is sent or what is on disk; CLI and Tauri app are thin callers. Rules: `ARCHITECTURE.md` (layering, send pipeline, concurrency + runtime). `crates/engine/tests/layering.rs` enforces who may depend on whom.
 
 ## Shape
 - `EngineShared` (one per process, `EngineShared::new(SharedOptions)`): the tokio runtime (`OwnedRuntime`, shut down with `shutdown_background` so dropping inside async never panics), user settings (`SettingsState`: settings + `revision` + load error), the request console (`ConsoleStore`), the network cache (`NetworkCache`), `SharedOptions { settings_path, transform_worker, transform_deadline (30 s), dynamic_values, secret_store, data_dir, auth_clock, auth_entropy, proxy_resolver, network }` (`dynamic_values: Option<DynamicSource>` injects `$uuid`/`$timestamp`/`$randomInt` values for tests; `None` = uuid v4, Unix seconds, `fastrand` 0..=1000; the auth/secret/network fields are described in [Auth, secrets, OAuth2, cookies, network](#auth-secrets-oauth2-cookies-network)).

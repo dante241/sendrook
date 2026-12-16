@@ -1,6 +1,6 @@
 # app/ui (Svelte 5 frontend)
 
-Vite SPA, Svelte 5 runes, TypeScript, pnpm. Shows state and calls commands; never computes what is sent or written (rule: `agents/planning/sendrook/ARCHITECTURE.md`, IPC contract). Commands and payload types come from the generated `src/lib/bindings.ts` (see [app.md](app.md)).
+Vite SPA, Svelte 5 runes, TypeScript, pnpm. Shows state and calls commands; never computes what is sent or written (rule: `ARCHITECTURE.md`, IPC contract). Commands and payload types come from the generated `src/lib/bindings.ts` (see [app.md](app.md)).
 
 ## Layout
 | Path | Role |

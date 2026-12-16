@@ -1,6 +1,6 @@
 # sendrook-app (Tauri shell)
 
-`app/src-tauri`: thin adapter over `sendrook-engine`. Every command is a ≤ 20-line wrapper; logic lives in the engine. Rules: `agents/planning/sendrook/ARCHITECTURE.md` (IPC contract, security, i18n).
+`app/src-tauri`: thin adapter over `sendrook-engine`. Every command is a ≤ 20-line wrapper; logic lives in the engine. Rules: `ARCHITECTURE.md` (IPC contract, security, i18n).
 
 ## Startup
 ```mermaid
