@@ -1072,9 +1072,9 @@ describe('Assistant screens', () => {
   const one = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
   const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
   const D67 = 'D67: no window action buttons; the Assistant opens from View menu, ⌘⇧A, palette';
-  const PANEL = ['assistant header', 'assistant conversation', 'assistant preview', 'assistant composer'];
+  const PANEL = ['assistant header', 'assistant conversation', 'assistant preview', 'assistant composer', 'assistant mcp card'];
 
-  it('AC-29.a: assistant-light and assistant-dark score the four panel regions, masking only native chrome, the M12B card and the D46 button', () => {
+  it('AC-29.a: assistant-light and assistant-dark score the five panel regions, masking only native chrome and the D46 button', () => {
     const got = pairs().filter((p) => p.screen === 'assistant');
     expect(got.map(({ id, theme, lang, artboard }) => ({ id, theme, lang, artboard }))).toEqual([
       { id: 'assistant-light', theme: 'light', lang: 'en', artboard: 'tools/fidelity/refs/Assistant.png' },
@@ -1091,7 +1091,7 @@ describe('Assistant screens', () => {
       expect([header.app[1], header.ref[1]], pair.id).toEqual([44, 44]);
       for (const r of regions) expect([r.app[2], r.app[3]], `${pair.id} ${r.name}`).toEqual([r.ref[2], r.ref[3]]);
       // The light field border (3:1 contrast token) is masked as four 1 px strips, D49; dark meets the gate without.
-      const phases = pair.theme === 'light' ? ['D46', 'D49', 'M12B', 'native'] : ['D46', 'M12B', 'native'];
+      const phases = pair.theme === 'light' ? ['D46', 'D49', 'native'] : ['D46', 'native'];
       expect([...new Set(pair.masks.map((m) => m.phase))].sort(), pair.id).toEqual(phases);
       const border = pair.masks.filter((m) => m.phase === 'D49');
       expect(border.length, pair.id).toBe(pair.theme === 'light' ? 4 : 0);
@@ -1105,9 +1105,19 @@ describe('Assistant screens', () => {
       const review = pair.masks.filter((m) => m.phase === 'D46');
       expect(review.map((m) => m.reason), pair.id).toEqual(['disabled while the question is empty (AC-24.e) vs enabled in the artboard, D46']);
       for (const m of pair.masks) expect(m.reason, pair.id).toBeTruthy();
-      // The MCP server card of the mockup sits under the composer, below the panel body.
-      const card = pair.masks.filter((m) => m.phase === 'M12B');
-      expect(card.map((m) => m.reason?.includes('MCP server')), pair.id).toEqual([true]);
+      // The composer and the MCP server card under it are not moved; the body above them is 120 px on both sides.
+      const box = (name: string) => regions.find((r) => r.name === name)!;
+      expect([box('assistant composer').app, box('assistant composer').ref], pair.id).toEqual([
+        [1037, 618, 372, 112],
+        [1037, 618, 372, 112],
+      ]);
+      expect([box('assistant mcp card').app, box('assistant mcp card').ref], pair.id).toEqual([
+        [1037, 730, 372, 117],
+        [1037, 730, 372, 117],
+      ]);
+      const body = (pair.exempt ?? []).find((e) => e.name === 'panel body below the preview')!;
+      expect([body.app, body.ref], pair.id).toEqual([[[1037, 498, 372, 120]], [[1037, 498, 372, 120]]]);
+      expect((pair.exempt ?? []).map((e) => e.name), pair.id).not.toContain('MCP server card');
       for (const e of pair.exempt ?? []) expect(e.reason, `${pair.id} ${e.name}`).toBeTruthy();
       // Every window pixel, on either side, lies in a region or an exempt area.
       for (const side of ['app', 'ref'] as const) {
@@ -1203,7 +1213,10 @@ describe('Assistant screens', () => {
     expect((one('assistant-preview-details') as HTMLDetailsElement | null)?.open).toBe(false);
     expect((one('assistant-include-body') as HTMLInputElement | null)?.checked).toBe(true);
     expect((one('assistant-question') as HTMLTextAreaElement | null)?.value).toBe('');
-    expect(one('assistant-footer')?.childElementCount).toBe(0);
+    const footer = one('assistant-footer');
+    expect([...(footer?.children ?? [])].map((c) => (c as HTMLElement).dataset.testid)).toEqual(['mcp-server-card']);
+    expect(text(footer?.querySelector('[data-testid="mcp-server-state"]'))).toBe('Connected: Claude Desktop');
+    expect((footer?.querySelector('[data-testid="mcp-server-switch"]') as HTMLInputElement | null)?.checked).toBe(true);
     expect(document.activeElement === document.body || document.activeElement === null).toBe(true);
   }, 60_000);
 

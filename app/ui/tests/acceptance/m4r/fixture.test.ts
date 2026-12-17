@@ -87,7 +87,8 @@ const SCREENS: [string, string][] = [
   ['extensions-template', 'ext-template-preview'],
   ['extensions-no-plugins', 'ext-gallery'],
   ['auth-plugin-missing', 'auth-plugin-banner'],
-  // The AI assistant: a reviewed artifact after a send; the panel while the assistant is off; its Settings section.
+  // The AI assistant: a reviewed artifact after a send, the MCP server card under it connected to Claude Desktop;
+  // the panel while the assistant is off; its Settings section.
   ['assistant', 'assistant-artifact'],
   ['assistant-checks', 'assistant-artifact'],
   ['assistant-off', 'assistant-off'],

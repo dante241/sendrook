@@ -59104,7 +59104,7 @@
     "name": "assistant composer",
     "app": [
      1037,
-     730,
+     618,
      372,
      112
     ],
@@ -59114,7 +59114,23 @@
      372,
      112
     ],
-    "reason": "composer (its top hairline, the question field, Include response body and Review and Send) bottom-aligned: the app panel ends with it (the MCP server card is M12B), the mockup puts the card under it"
+    "reason": "composer (its top hairline, the question field, Include response body and Review and Send) above the MCP server card, not moved"
+   },
+   {
+    "name": "assistant mcp card",
+    "app": [
+     1037,
+     730,
+     372,
+     117
+    ],
+    "ref": [
+     1037,
+     730,
+     372,
+     117
+    ],
+    "reason": "the MCP server card at the panel bottom (MCP server with its address and switch, Connected: Claude Desktop with its hint, Activity\u2026) and its margins, not moved"
    }
   ],
   "exempt": [
@@ -59181,7 +59197,7 @@
       1037,
       498,
       372,
-      232
+      120
      ]
     ],
     "ref": [
@@ -59192,27 +59208,7 @@
       120
      ]
     ],
-    "reason": "empty scrolling body: the app composer sits at the panel bottom (no MCP server card yet), the mockup one above the card"
-   },
-   {
-    "name": "MCP server card",
-    "app": [
-     [
-      1037,
-      842,
-      372,
-      5
-     ]
-    ],
-    "ref": [
-     [
-      1037,
-      730,
-      372,
-      117
-     ]
-    ],
-    "reason": "the MCP server card and its margins land with M12B; the app `assistant-footer` is empty, so the app panel's rounded bottom edge sits where the mockup's card starts"
+    "reason": "empty scrolling body between the preview and the composer, the composer above the MCP server card on both sides"
    }
   ],
   "masks": [
@@ -59287,14 +59283,6 @@
     "h": 1,
     "reason": "window border",
     "phase": "native"
-   },
-   {
-    "x": 1049,
-    "y": 735,
-    "w": 348,
-    "h": 100,
-    "reason": "MCP server card (MCP server switch, Connected client, Activity\u2026): lands with M12B",
-    "phase": "M12B"
    },
    {
     "x": 1300,
@@ -59407,7 +59395,7 @@
     "name": "assistant composer",
     "app": [
      1037,
-     730,
+     618,
      372,
      112
     ],
@@ -59417,7 +59405,23 @@
      372,
      112
     ],
-    "reason": "composer (its top hairline, the question field, Include response body and Review and Send) bottom-aligned: the app panel ends with it (the MCP server card is M12B), the mockup puts the card under it"
+    "reason": "composer (its top hairline, the question field, Include response body and Review and Send) above the MCP server card, not moved"
+   },
+   {
+    "name": "assistant mcp card",
+    "app": [
+     1037,
+     730,
+     372,
+     117
+    ],
+    "ref": [
+     1037,
+     730,
+     372,
+     117
+    ],
+    "reason": "the MCP server card at the panel bottom (MCP server with its address and switch, Connected: Claude Desktop with its hint, Activity\u2026) and its margins, not moved"
    }
   ],
   "exempt": [
@@ -59484,7 +59488,7 @@
       1037,
       498,
       372,
-      232
+      120
      ]
     ],
     "ref": [
@@ -59495,27 +59499,7 @@
       120
      ]
     ],
-    "reason": "empty scrolling body: the app composer sits at the panel bottom (no MCP server card yet), the mockup one above the card"
-   },
-   {
-    "name": "MCP server card",
-    "app": [
-     [
-      1037,
-      842,
-      372,
-      5
-     ]
-    ],
-    "ref": [
-     [
-      1037,
-      730,
-      372,
-      117
-     ]
-    ],
-    "reason": "the MCP server card and its margins land with M12B; the app `assistant-footer` is empty, so the app panel's rounded bottom edge sits where the mockup's card starts"
+    "reason": "empty scrolling body between the preview and the composer, the composer above the MCP server card on both sides"
    }
   ],
   "masks": [
@@ -59590,14 +59574,6 @@
     "h": 1,
     "reason": "window border",
     "phase": "native"
-   },
-   {
-    "x": 1049,
-    "y": 735,
-    "w": 348,
-    "h": 100,
-    "reason": "MCP server card (MCP server switch, Connected client, Activity\u2026): lands with M12B",
-    "phase": "M12B"
    },
    {
     "x": 1300,

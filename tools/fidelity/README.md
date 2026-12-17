@@ -182,12 +182,13 @@ artboard and no pair.
 
 The `assistant-light` and `assistant-dark` pairs (refs `Assistant`, `AssistantDark`, `render-refs.sh Assistant
 AssistantDark`) score only the Assistant panel of the `assistant` fixture (the main window under it is scored by
-the main pairs): four regions measured on the mockup and fixture DOM, `assistant header` (panel top at the app's
+the main pairs): five regions measured on the mockup and fixture DOM, `assistant header` (panel top at the app's
 `--h-pane`, 44 px, as in the mockup), `assistant conversation` and `assistant preview` (not moved; the app
-preview box is 22 px taller for its closed Request details disclosure, which holds Show request JSON, D48) and
-`assistant composer`, bottom-aligned because the app panel ends with it while the mockup puts the MCP server card
-(M12B) under it. The body between preview and composer and the card are exempt. Masks: the native chrome, the
-panel's backdrop vibrancy over the D62 Send button (`native`, D47, manual AC-29.d), the MCP server card (M12B),
+preview box is 22 px taller for its closed Request details disclosure, which holds Show request JSON, D48),
+`assistant composer` (`[1037,618,372,112]`) and `assistant mcp card` (`[1037,730,372,117]`), the MCP server
+card at the panel bottom, both not moved. The fixture's card is enabled and running on 7731 with Claude Desktop
+connected. The 120 px body between preview and composer is exempt on both sides. Masks: the native chrome, the
+panel's backdrop vibrancy over the D62 Send button (`native`, D47, manual AC-29.d),
 the Review and Send button, disabled under the empty question (D46, AC-24.e) and, light only, the four 1 px
 strips of the question field's border (`--field-border` 3:1 vs the artboard's .20, D49). The responsive-only
 screens `assistant-off`, `assistant-checks` (the reply with a passing, a failing and a not evaluated check under the cut-reply warning) and `settings-assistant` (+ `-vi`) have no pair.
