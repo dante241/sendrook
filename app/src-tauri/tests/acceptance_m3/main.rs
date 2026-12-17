@@ -47,6 +47,7 @@ pub(crate) fn harness() -> Harness {
         sendrook_app::AppOptions {
             data_dir: data.path().to_path_buf(),
             transform_worker: Some(PathBuf::from(env!("CARGO_BIN_EXE_sendrook-app"))),
+            secret_stores: sendrook_test_support::memory_stores(),
         },
     )
     .build(tauri::generate_context!())

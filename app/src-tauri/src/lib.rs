@@ -22,6 +22,7 @@ use sendrook_model::{
     UntrustedScripts, UserSettings, WorkspaceEvent,
 };
 use sendrook_monitor::MonitorEngine;
+use sendrook_platform::SecretStores;
 use sendrook_platform::protocols;
 use sendrook_platform::secrets::PlatformSecretStores;
 use sendrook_platform::shell::ShellPath;
@@ -29,10 +30,12 @@ use tauri::{AppHandle, Manager, Runtime};
 use tokio::sync::broadcast;
 use tokio::sync::broadcast::error::RecvError;
 
-/// Where the app keeps its files, and the jq worker executable (`None` = this exe).
+/// Where the app keeps its files, the jq worker executable (`None` = this exe), and the
+/// secret stores its engines read and write.
 pub struct AppOptions {
     pub data_dir: PathBuf,
     pub transform_worker: Option<PathBuf>,
+    pub secret_stores: Arc<dyn SecretStores>,
 }
 
 /// State shared by every command.
@@ -524,7 +527,7 @@ fn app_state(
         data_dir: Some(options.data_dir.clone()),
         command_path_fn: Some(Arc::new(move || shell.get())),
         protocols: protocols::registry(),
-        ..SharedOptions::new(Arc::new(PlatformSecretStores::new()))
+        ..SharedOptions::new(options.secret_stores)
     })?;
     let data_dir = shared.data_dir().unwrap_or(options.data_dir);
     let state = AppState {
@@ -578,6 +581,7 @@ pub fn run() -> anyhow::Result<()> {
     let options = AppOptions {
         data_dir,
         transform_worker: None,
+        secret_stores: Arc::new(PlatformSecretStores::new()),
     };
     let trash: Arc<dyn TrashBin> = Arc::new(OsTrash::new());
     build_app_with(tauri::Builder::default(), options, Some(trash), shell)

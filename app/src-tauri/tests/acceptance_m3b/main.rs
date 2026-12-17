@@ -4,11 +4,10 @@
 //! servers recording every request, temp workspaces and data dir) plus static
 //! checks of the IPC contract. Tests are named after the acceptance clause code.
 //!
-//! The app builds its engine from `AppOptions { data_dir, transform_worker }`
-//! only: there is no seam to inject a `SecretStore`, nor to stop
-//! `auth_oauth2_authorize` from opening `authorize_url`/`verification_uri` in
-//! the system browser. So these tests never call an IPC path that reads or
-//! writes the OS keychain or opens a browser; those parts live in the engine
+//! The app's engine gets in-memory secret stores here (`AppOptions::secret_stores`),
+//! but there is no seam to stop `auth_oauth2_authorize` from opening
+//! `authorize_url`/`verification_uri` in the system browser. So these tests never
+//! call an IPC path that opens a browser; that part and the secret-store paths live in the engine
 //! suite (`crates/engine/tests/acceptance_m3b/`, `MemoryStore`, loopback driven
 //! by HTTP GET) — see "Not covered here" below.
 //!
@@ -83,6 +82,7 @@ pub(crate) fn harness() -> Harness {
         sendrook_app::AppOptions {
             data_dir: data.path().to_path_buf(),
             transform_worker: Some(PathBuf::from(env!("CARGO_BIN_EXE_sendrook-app"))),
+            secret_stores: sendrook_test_support::memory_stores(),
         },
     )
     .build(tauri::generate_context!())

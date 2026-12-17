@@ -1895,6 +1895,7 @@ fn test_app() -> (tempfile::TempDir, tauri::App<MockRuntime>) {
     let options = AppOptions {
         data_dir: data.path().to_path_buf(),
         transform_worker: None,
+        secret_stores: sendrook_test_support::memory_stores(),
     };
     let app = sendrook_app::build_app(mock_builder(), options)
         .build(mock_context(noop_assets()))

@@ -74,6 +74,7 @@ fn harness(settings: Option<Value>) -> Harness {
         sendrook_app::AppOptions {
             data_dir: data.path().to_path_buf(),
             transform_worker: Some(PathBuf::from(env!("CARGO_BIN_EXE_sendrook-app"))),
+            secret_stores: sendrook_test_support::memory_stores(),
         },
     )
     .build(context())
@@ -567,6 +568,7 @@ fn settings_only(data: &Path) -> (App<MockRuntime>, Window) {
         sendrook_app::AppOptions {
             data_dir: data.to_path_buf(),
             transform_worker: Some(PathBuf::from(env!("CARGO_BIN_EXE_sendrook-app"))),
+            secret_stores: sendrook_test_support::memory_stores(),
         },
     )
     .build(context)

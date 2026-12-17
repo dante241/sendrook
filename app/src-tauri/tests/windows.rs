@@ -240,6 +240,7 @@ fn build(builder: tauri::Builder<MockRuntime>, data: &Path) -> App<MockRuntime> 
         sendrook_app::AppOptions {
             data_dir: data.to_path_buf(),
             transform_worker: None,
+            secret_stores: sendrook_test_support::memory_stores(),
         },
     )
     .build(tauri::generate_context!())

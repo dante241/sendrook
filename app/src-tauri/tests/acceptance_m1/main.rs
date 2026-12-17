@@ -84,6 +84,7 @@ fn harness_with(builder: tauri::Builder<MockRuntime>) -> Harness {
     let options = sendrook_app::AppOptions {
         data_dir: data.path().to_path_buf(),
         transform_worker: Some(env!("CARGO_BIN_EXE_sendrook-app").into()),
+        secret_stores: sendrook_test_support::memory_stores(),
     };
     let app = sendrook_app::build_app(builder, options)
         .build(tauri::generate_context!())

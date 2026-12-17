@@ -29,6 +29,7 @@ fn windowless(data: &Path) -> App<MockRuntime> {
     let options = sendrook_app::AppOptions {
         data_dir: data.to_path_buf(),
         transform_worker: None,
+        secret_stores: sendrook_test_support::memory_stores(),
     };
     let context = tauri::test::mock_context(tauri::test::noop_assets());
     let app = sendrook_app::build_app(tauri::test::mock_builder(), options)
