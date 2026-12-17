@@ -15,6 +15,7 @@ use serde_json::Value;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
+use crate::client::VERSION_KEY;
 use crate::error::McpError;
 use crate::transport::{Incoming, MAX_MESSAGE_BYTES, Transport};
 
@@ -142,6 +143,13 @@ impl Transport for HttpTransport {
             };
             if let Some(name) = name {
                 extra.push(("Mcp-Name", name.to_owned()));
+            }
+            // A modern request names its version in `_meta`; the header must match it,
+            // the probe included, before any handshake set one.
+            if self.version.is_none()
+                && let Some(version) = params["_meta"][VERSION_KEY].as_str()
+            {
+                extra.push(("MCP-Protocol-Version", version.to_owned()));
             }
         }
         let mut req = self.request("POST", extra);
