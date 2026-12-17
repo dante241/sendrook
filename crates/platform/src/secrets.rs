@@ -16,8 +16,9 @@ use sendrook_storage::{OneStore, SecretError, SecretStore, SecretStores, Unavail
 mod tests;
 
 /// Highest scrypt log2(N) accepted when opening a secrets file; files are written
-/// with the device's ~1 s factor, which sits well below this on current machines.
-const MAX_SCRYPT_WORK_FACTOR: u8 = 24;
+/// with the device's ~1 s factor (about 17–20), which sits below this. 22 with r = 8
+/// needs about 4 GiB, so a foreign file cannot drive the app out of memory.
+const MAX_SCRYPT_WORK_FACTOR: u8 = 22;
 
 /// Secrets in an age file encrypted with a passphrase (scrypt); the plaintext is a
 /// JSON object of key → value and never touches the disk.
