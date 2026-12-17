@@ -154,3 +154,17 @@ settings-assistant-key-remove = Gỡ
 settings-assistant-key-needs-workspace = Mở một workspace để lưu khoá
 settings-assistant-base-url = URL gốc
 settings-assistant-base-url-hint = Để trống để dùng API chính thức, hoặc nhập URL gateway của bạn
+
+# Cài đặt › Trợ lý › MCP server: công tắc, cổng, token truy cập và đoạn cấu hình cho ứng dụng AI.
+settings-assistant-mcp = MCP server
+settings-assistant-mcp-enabled = Cho phép ứng dụng AI dùng Sendrook
+settings-assistant-mcp-port = Cổng
+settings-assistant-mcp-token = Token truy cập
+settings-assistant-mcp-token-copy = Sao chép token
+settings-assistant-mcp-token-reset = Đặt lại token
+settings-assistant-mcp-reset-confirm = Đặt lại token? Các ứng dụng AI đang kết nối phải dùng token mới.
+settings-assistant-mcp-snippet-http = Claude Code (HTTP)
+settings-assistant-mcp-snippet-desktop = Claude Desktop (stdio)
+settings-assistant-mcp-copy = Sao chép
+# Đứng thay cho nơi cài lệnh sendrook trong đoạn cấu hình Claude Desktop.
+settings-assistant-mcp-cli-path = <đường dẫn tới CLI sendrook>

@@ -157,3 +157,17 @@ settings-assistant-key-remove = Remove
 settings-assistant-key-needs-workspace = Open a workspace to save the key
 settings-assistant-base-url = Base URL
 settings-assistant-base-url-hint = Leave empty for the official API, or enter your gateway URL
+
+# Settings › Assistant › MCP server: switch, port, access token and the snippets for AI apps.
+settings-assistant-mcp = MCP server
+settings-assistant-mcp-enabled = Let AI apps use Sendrook
+settings-assistant-mcp-port = Port
+settings-assistant-mcp-token = Access token
+settings-assistant-mcp-token-copy = Copy token
+settings-assistant-mcp-token-reset = Reset token
+settings-assistant-mcp-reset-confirm = Reset the token? Connected AI apps must use the new one.
+settings-assistant-mcp-snippet-http = Claude Code (HTTP)
+settings-assistant-mcp-snippet-desktop = Claude Desktop (stdio)
+settings-assistant-mcp-copy = Copy
+# Stands in the Claude Desktop snippet for where the sendrook command is installed.
+settings-assistant-mcp-cli-path = <path to sendrook CLI>

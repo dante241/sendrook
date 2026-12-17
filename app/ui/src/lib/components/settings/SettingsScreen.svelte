@@ -79,6 +79,7 @@
         'settings-assistant-models',
         'settings-assistant-test',
         'settings-assistant-idle',
+        'settings-assistant-mcp',
       ],
     },
   ];

@@ -20,11 +20,13 @@
   import Table from '../../ui/Table.svelte';
   import Tag from '../../ui/Tag.svelte';
   import TextField from '../../ui/TextField.svelte';
+  import McpServerSettings from './McpServerSettings.svelte';
 
   // Settings › Assistant: the provider kind and only that kind's fields, its model list, Test Connection and
   // the stream idle timeout. Every settings change goes to `onchange`; the API key goes to the keychain
   // through `secret_set` and never into settings. `ai_models` and `ai_test_connection` run only when their
-  // button is pressed. The header-name check here only warns early; the engine checks again.
+  // button is pressed. The header-name check here only warns early; the engine checks again. The MCP server
+  // card closes the section and saves its own settings.
   let { settings, onchange }: { settings: UserSettings; onchange: (ai: AiSettings_Serialize) => void } = $props();
 
   const uid = $props.id();
@@ -512,6 +514,8 @@
       </span>
     </FormRow>
   </Card>
+
+  <McpServerSettings />
 </section>
 
 <style>
