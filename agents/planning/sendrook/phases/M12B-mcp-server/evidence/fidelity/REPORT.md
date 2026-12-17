@@ -96,7 +96,7 @@ Boxes are `x,y,w,h` in window pixels; outside every region only the exempt areas
 
 Exempt — window behind the panel (app 0,0,1037,854 + 1409,0,7,854 + 1037,0,372,44 + 1037,847,372,7; ref 0,0,1037,854 + 1409,0,7,854 + 1037,0,372,44 + 1037,847,372,7): the main window under the panel is scored by main-light and main-dark (D62 layout, D67 toolbar); this pair scores the Assistant panel only
 
-Exempt — panel body below the preview (app 1037,498,372,120; ref 1037,498,372,120): empty scrolling body between the preview and the composer, the composer above the MCP server card on both sides
+Exempt — panel body below the preview (app 1037,498,372,120; ref 1037,498,372,120): empty scrolling body between the preview and the composer, the composer above the server card on both sides
 
 ### assistant-dark
 
@@ -110,4 +110,4 @@ Exempt — panel body below the preview (app 1037,498,372,120; ref 1037,498,372,
 
 Exempt — window behind the panel (app 0,0,1037,854 + 1409,0,7,854 + 1037,0,372,44 + 1037,847,372,7; ref 0,0,1037,854 + 1409,0,7,854 + 1037,0,372,44 + 1037,847,372,7): the main window under the panel is scored by main-light and main-dark (D62 layout, D67 toolbar); this pair scores the Assistant panel only
 
-Exempt — panel body below the preview (app 1037,498,372,120; ref 1037,498,372,120): empty scrolling body between the preview and the composer, the composer above the MCP server card on both sides
+Exempt — panel body below the preview (app 1037,498,372,120; ref 1037,498,372,120): empty scrolling body between the preview and the composer, the composer above the server card on both sides
