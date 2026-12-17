@@ -135,7 +135,7 @@ fn moved_platform_is_scoped_to_the_composition_root_rule() {
 
 /// The manifest inherits its package metadata from the workspace, the
 /// workspace declares the crate as a dependency key, and the dependency lists
-/// of the M2 contract tests know the new crate.
+/// in `m2_model.rs` and the app's `contract.rs` know the new crate.
 #[test]
 fn moved_platform_manifest_inherits_the_workspace_package_fields() {
     let manifest = read("crates/platform/Cargo.toml");

@@ -363,7 +363,7 @@ async fn moved_proto_mqtt_m7_empty_registry_refuses_an_mqtt_session() {
     assert_eq!(err.code(), "send.kind_unsupported");
 }
 
-/// The M2 dependency pins know the new crate.
+/// The dependency pins in `m2_model.rs` and the app's `contract.rs` know the new crate.
 #[test]
 fn moved_proto_mqtt_m6_dependency_pins_list_the_crate() {
     for (file, list) in [

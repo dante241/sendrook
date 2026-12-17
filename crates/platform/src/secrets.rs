@@ -15,6 +15,10 @@ use sendrook_storage::{OneStore, SecretError, SecretStore, SecretStores, Unavail
 #[cfg(test)]
 mod tests;
 
+/// Highest scrypt log2(N) accepted when opening a secrets file; files are written
+/// with the device's ~1 s factor, which sits well below this on current machines.
+const MAX_SCRYPT_WORK_FACTOR: u8 = 24;
+
 /// Secrets in an age file encrypted with a passphrase (scrypt); the plaintext is a
 /// JSON object of key → value and never touches the disk.
 pub struct AgeFileStore {
@@ -30,7 +34,12 @@ impl AgeFileStore {
         let passphrase = SecretString::from(passphrase.to_owned());
         let values = match fs::read(path) {
             Ok(bytes) => {
-                let identity = age::scrypt::Identity::new(passphrase.clone());
+                let mut identity = age::scrypt::Identity::new(passphrase.clone());
+                // age's default ceiling is "this device's ~1 s factor + 4", measured at
+                // open time; under heavy load that measurement drops and the user's own
+                // file is refused as excessive work. A fixed ceiling keeps the cost of a
+                // hostile file bounded without depending on current load.
+                identity.set_max_work_factor(MAX_SCRYPT_WORK_FACTOR);
                 let plain = age::decrypt(&identity, &bytes).map_err(|e| match e {
                     DecryptError::DecryptionFailed
                     | DecryptError::KeyDecryptionFailed
