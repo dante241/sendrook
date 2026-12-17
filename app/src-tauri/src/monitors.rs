@@ -71,6 +71,11 @@ impl Scheduler {
         *lock(&self.notifier) = Some(notifier);
     }
 
+    /// The notifier in use; `None` before the app's setup installs one.
+    pub(crate) fn notifier(&self) -> Option<Arc<dyn Notifier>> {
+        lock(&self.notifier).clone()
+    }
+
     /// When monitor `id` runs next; `None` when it is disabled or unknown.
     pub fn next_of(&self, id: Id) -> Option<u64> {
         lock(&self.entries).get(&id).and_then(|e| e.next)

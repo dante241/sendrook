@@ -60,6 +60,10 @@ pub async fn settings_set<R: Runtime>(
         .map_err(error_info)?;
     let saved = &snapshot.settings;
     state.monitors.reload(saved.monitors.clone(), now_ms());
+    // The MCP server listener follows at once; a listener that fails shows in its status.
+    (state.mcp_server)
+        .apply(&saved.mcp_server, state.mcp_port_override)
+        .await;
     apply_shell(&app, &snapshot.settings, saved.language != before.language).map_err(internal)?;
     emit(&app, "settings://changed", &snapshot).map_err(internal)?;
     if saved.color_theme != before.color_theme {

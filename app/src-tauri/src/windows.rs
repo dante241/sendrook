@@ -383,8 +383,8 @@ pub(crate) struct Windows {
     /// The mock servers of each engine, made on first use.
     mocks: Mutex<Vec<(Weak<Engine>, Arc<Mocks>)>>,
     sends: Mutex<u64>,
-    /// The main window focused last.
-    last_main: Mutex<Option<String>>,
+    /// The main windows in focus order, the one focused last at the end.
+    main_focus: Mutex<Vec<String>>,
     /// The main or load test window focused last (receives monitor failure cards).
     last_focused: Mutex<Option<String>>,
     /// Run slot of each runner window, by label.
@@ -393,6 +393,13 @@ pub(crate) struct Windows {
     loads: Mutex<HashMap<String, LoadSlot>>,
     /// Live sessions, by window label and tab.
     sessions: Mutex<HashMap<(String, String), SessionSlot>>,
+}
+
+impl Windows {
+    /// The main window focused last.
+    fn last_main(&self) -> Option<String> {
+        lock(&self.main_focus).last().cloned()
+    }
 }
 
 /// Whether `label` names a main (workspace) window.
@@ -461,11 +468,34 @@ pub(crate) fn any_focused<R: Runtime>(app: &AppHandle<R>) -> bool {
     windows.values().any(|w| w.is_focused().unwrap_or(false))
 }
 
+/// The booted main window a permission question about the workspace of `engine` goes
+/// to: of the booted main windows, those showing `engine` come first, then by focus
+/// (the one focused last first, never focused ones after them by label); `None`
+/// without one.
+pub(crate) fn ask_target<R: Runtime>(
+    app: &AppHandle<R>,
+    engine: Option<&Arc<Engine>>,
+) -> Option<String> {
+    let state = app.state::<AppState>();
+    let open = app.webview_windows();
+    let focus = lock(&state.windows.main_focus).clone();
+    let bound = lock(&state.windows.bound);
+    bound
+        .iter()
+        .filter(|(l, b)| b.booted && is_main(l) && open.contains_key(*l))
+        .min_by_key(|(l, b)| {
+            let shows = engine.is_some_and(|e| Arc::ptr_eq(&b.engine, e));
+            let rank = focus.iter().rev().position(|f| f == *l);
+            (!shows, rank.unwrap_or(usize::MAX), (*l).clone())
+        })
+        .map(|(l, _)| l.clone())
+}
+
 /// Sends `command` as `menu://command` to the main window focused last (any main window
 /// when that one is gone); nothing without a main window.
 pub(crate) fn run_command<R: Runtime>(app: &AppHandle<R>, command: String) -> tauri::Result<()> {
     let open = main_windows(app);
-    let last = lock(&app.state::<AppState>().windows.last_main).clone();
+    let last = app.state::<AppState>().windows.last_main();
     let Some(label) = last
         .filter(|l| open.contains(l))
         .or_else(|| open.into_iter().next())
@@ -493,19 +523,20 @@ fn transfer_failed() -> ErrorInfo {
 }
 
 impl AppState {
-    /// Engine and window key of `label`; `main` starts on the idle engine, any other
+    /// Engine and window key of `label`; a main window the app did not create (`main`
+    /// from the config) starts on the idle engine with its label as key, any other
     /// window must have been created by the app.
     fn binding(&self, label: &str) -> Result<(Arc<Engine>, String), ErrorInfo> {
         let mut bound = lock(&self.windows.bound);
         if let Some(b) = bound.get(label) {
             return Ok((Arc::clone(&b.engine), b.key.clone()));
         }
-        if label != MAIN {
+        if !is_main(label) {
             return Err(internal(format!("unknown window {label}")));
         }
         let engine = Arc::clone(&self.idle);
-        bound.insert(label.to_owned(), binding(Arc::clone(&engine), MAIN.into()));
-        Ok((engine, MAIN.into()))
+        bound.insert(label.to_owned(), binding(Arc::clone(&engine), label.into()));
+        Ok((engine, label.into()))
     }
 
     /// Whether a window other than `label` is bound to `engine`.
@@ -722,7 +753,7 @@ impl AppState {
         if is_main(label) {
             return Ok(self.binding(label)?.0);
         }
-        let last = lock(&self.windows.last_main).clone();
+        let last = self.windows.last_main();
         let bound = lock(&self.windows.bound);
         let mut mains: Vec<(&String, &Binding)> =
             bound.iter().filter(|(l, _)| is_main(l)).collect();
@@ -1102,10 +1133,12 @@ impl AppState {
         entry.view = Some(view.clone());
     }
 
-    /// Cancels the run, load test or assistant stream of `label` and drops its slot,
-    /// unbinds it, drops the responses of its tabs and, for a secondary window,
-    /// its entry in `local.yaml`. A second call finds nothing to do.
+    /// Denies the permission question asked of `label`, cancels its run, load test or
+    /// assistant stream and drops its slot, unbinds it, drops the responses of its tabs
+    /// and, for a secondary window, its entry in `local.yaml`. A second call finds
+    /// nothing to do.
     async fn release(&self, label: &str) -> Result<(), ErrorInfo> {
+        self.mcp_asks.release(label);
         self.ai_streams.release(label);
         if let Some(cancel) = lock(&self.windows.runs)
             .remove(label)
@@ -1728,7 +1761,7 @@ pub(crate) fn reveal_request<R: Runtime>(
     let (app, engine) = (window.app_handle(), engine(window)?);
     let state = window.state::<AppState>();
     let mains = state.mains_of(&engine);
-    let last = lock(&state.windows.last_main).clone();
+    let last = state.windows.last_main();
     let Some(label) = last
         .filter(|l| mains.contains(l))
         .or_else(|| mains.into_iter().next())
@@ -2018,6 +2051,7 @@ pub(crate) fn on_window_event<R: Runtime>(window: &tauri::Window<R>, event: &tau
                 *last = None;
             }
             drop(last);
+            lock(&state.windows.main_focus).retain(|l| l != window.label());
             let (app, label) = (window.app_handle().clone(), window.label().to_owned());
             tauri::async_runtime::spawn(async move {
                 let _ = app.state::<AppState>().release(&label).await;
@@ -2025,7 +2059,10 @@ pub(crate) fn on_window_event<R: Runtime>(window: &tauri::Window<R>, event: &tau
         }
         tauri::WindowEvent::Focused(true) if is_main(window.label()) => {
             let state = window.state::<AppState>();
-            *lock(&state.windows.last_main) = Some(window.label().to_owned());
+            let mut focus = lock(&state.windows.main_focus);
+            focus.retain(|l| l != window.label());
+            focus.push(window.label().to_owned());
+            drop(focus);
             *lock(&state.windows.last_focused) = Some(window.label().to_owned());
         }
         tauri::WindowEvent::Focused(true) if is_load_test(window.label()) => {

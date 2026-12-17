@@ -17,7 +17,9 @@ use sendrook_engine::i18n::Translator;
 use sendrook_engine::{
     Engine, EngineError, EngineShared, OsTrash, SharedOptions, TrashBin, WorkspaceRegistry,
 };
-use sendrook_mcp_server::{Activity, McpServer, PERMISSION_TIMEOUT, Toolbox, Tools};
+use sendrook_mcp_server::{
+    Activity, McpServer, McpServerEvent, PERMISSION_TIMEOUT, Toolbox, Tools,
+};
 use sendrook_model::{
     AiEvent, ApiDesignOpen, ConsoleChanged, ErrorInfo, HistoryChanged, LoadProgress, LoadTestOpen,
     McpAsk, McpAskClosed, MockDef, MockEvent, MonitorFailed, MonitorRan, PromptField,
@@ -87,7 +89,6 @@ pub struct AppState {
     /// The permission questions of the MCP server tools.
     pub(crate) mcp_asks: Arc<mcp_asks::AppAsker>,
     /// The port replacing the settings port of the MCP server.
-    #[expect(dead_code, reason = "read once the server starts with the app")]
     pub(crate) mcp_port_override: Option<u16>,
 }
 
@@ -508,6 +509,7 @@ fn build_app_with<R: Runtime>(
             forward(app.clone(), engine.subscribe_console(), "console://changed");
             let history = engine.shared().subscribe_history();
             forward(app.clone(), history, "history://changed");
+            start_mcp_server(app);
             Ok(())
         })
         .build();
@@ -552,6 +554,31 @@ fn build_app_with<R: Runtime>(
             monitors::start(app.handle());
             Ok(())
         })
+}
+
+/// Lets the MCP server ask the app's windows, passes its events on to every window as
+/// `mcp-server://status` and `mcp-server://activity`, and starts its listener when the
+/// user settings enable it.
+fn start_mcp_server<R: Runtime>(app: &AppHandle<R>) {
+    let state = app.state::<AppState>();
+    let settings = state.idle.user_settings();
+    state.mcp_asks.attach(app.clone());
+    let mut events = state.mcp_server.subscribe();
+    let to = app.clone();
+    tauri::async_runtime::spawn(async move {
+        loop {
+            let _ = match events.recv().await {
+                Ok(McpServerEvent::Status(s)) => windows::emit(&to, "mcp-server://status", s),
+                Ok(McpServerEvent::Activity(a)) => windows::emit(&to, "mcp-server://activity", a),
+                Err(RecvError::Lagged(_)) => Ok(()),
+                Err(RecvError::Closed) => break,
+            };
+        }
+    });
+    let apply = state
+        .mcp_server
+        .apply(&settings.mcp_server, state.mcp_port_override);
+    tauri::async_runtime::block_on(apply);
 }
 
 fn app_state(
@@ -660,5 +687,6 @@ pub fn run() -> anyhow::Result<()> {
 pub fn on_exit<R: Runtime>(app: &AppHandle<R>) {
     let state = app.state::<AppState>();
     state.monitors.stop();
+    tauri::async_runtime::block_on(state.mcp_server.stop());
     state.idle.shared().remove_response_files();
 }

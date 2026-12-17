@@ -12,7 +12,8 @@ use tauri::{AppHandle, Runtime, State, WebviewWindow};
 use crate::windows::{emit, engine};
 use crate::{AppState, error_info, internal};
 
-/// The engine of the open workspace at `path`, else of the calling window.
+/// The engine of the workspace at `path` (opened when no window has it open; a folder
+/// that does not open is `engine.no_workspace`), else of the calling window.
 async fn trust_engine<R: Runtime>(
     window: &WebviewWindow<R>,
     state: &AppState,
@@ -22,11 +23,12 @@ async fn trust_engine<R: Runtime>(
         return engine(window);
     };
     let path = Path::new(&path);
-    if !state.registry.is_live(path) {
-        return Err(error_info(EngineError::NoWorkspace));
+    let live = state.registry.is_live(path);
+    match state.registry.open(path).await {
+        Ok((engine, _)) => Ok(engine),
+        Err(e) if live => Err(error_info(e)),
+        Err(_) => Err(error_info(EngineError::NoWorkspace)),
     }
-    let (engine, _) = state.registry.open(path).await.map_err(error_info)?;
-    Ok(engine)
 }
 
 /// Trust state, script census and origin of the workspace at `path` (else the window's).

@@ -22,6 +22,7 @@ mod gate;
 mod git_ipc;
 mod load;
 mod loadtest_window;
+mod mcp_server_ipc;
 mod mock_ipc;
 mod monitors;
 mod plugins_ipc;
