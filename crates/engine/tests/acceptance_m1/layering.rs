@@ -166,6 +166,7 @@ fn ac23_a_layering_matrix() {
             set(&[
                 "sendrook-engine",
                 "sendrook-load",
+                "sendrook-mcp-server",
                 "sendrook-mock",
                 "sendrook-model",
                 "sendrook-platform",
@@ -193,6 +194,16 @@ fn ac23_a_layering_matrix() {
             ]),
         ),
         (
+            "sendrook-mcp-server",
+            set(&[
+                "sendrook-engine",
+                "sendrook-model",
+                "sendrook-mcp",
+                "sendrook-http",
+                "sendrook-storage",
+            ]),
+        ),
+        (
             "sendrook-monitor",
             set(&["sendrook-engine", "sendrook-model"]),
         ),
@@ -206,6 +217,7 @@ fn ac23_a_layering_matrix() {
                 "sendrook-ai",
                 "sendrook-engine",
                 "sendrook-load",
+                "sendrook-mcp-server",
                 "sendrook-mock",
                 "sendrook-model",
                 "sendrook-monitor",

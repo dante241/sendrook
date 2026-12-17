@@ -154,7 +154,10 @@ fn moved_mock_m5_only_the_mock_has_a_normal_hyper_server_dependency() {
             users.insert(p["name"].as_str().expect("package name"));
         }
     }
-    assert_eq!(users, BTreeSet::from([MOCK, "sendrook-test-support"]));
+    assert_eq!(
+        users,
+        BTreeSet::from([MOCK, "sendrook-test-support", "sendrook-mcp-server"])
+    );
 
     let layering = read("crates/engine/tests/layering.rs");
     assert!(

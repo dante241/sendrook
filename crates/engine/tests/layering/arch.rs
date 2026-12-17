@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use super::{allowed, cargo_metadata, normal_deps, tampered, violations};
 
 /// Layer of each workspace crate, as written in the "Lớp" column of the architecture table.
-const LAYERS: &[(&str, &str)] = &[
+pub(super) const LAYERS: &[(&str, &str)] = &[
     ("sendrook-model", "L0"),
     ("sendrook-template", "L1"),
     ("sendrook-auth", "L1"),
@@ -31,6 +31,7 @@ const LAYERS: &[(&str, &str)] = &[
     ("sendrook-mock", "L5"),
     ("sendrook-monitor", "L5"),
     ("sendrook-report", "L5"),
+    ("sendrook-mcp-server", "L5"),
     ("sendrook-platform", "L6a"),
     ("sendrook-cli", "L6b"),
     ("sendrook-app", "L6b"),
@@ -66,21 +67,21 @@ fn repo_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-fn architecture_doc() -> String {
+pub(super) fn architecture_doc() -> String {
     let path = repo_root().join("ARCHITECTURE.md");
     std::fs::read_to_string(&path)
         .unwrap_or_else(|e| panic!("{} must exist at the repo root: {e}", path.display()))
 }
 
 /// One parsed row of the crate table: layer and allowed `sendrook-*` dependencies.
-type Table = BTreeMap<String, (String, BTreeSet<String>)>;
+pub(super) type Table = BTreeMap<String, (String, BTreeSet<String>)>;
 
 fn cell(raw: &str) -> String {
     raw.trim().trim_matches('`').trim().to_owned()
 }
 
 /// Rows of the `| Crate | Lớp | Được phép phụ thuộc |` table under [`TABLE_HEADING`].
-fn crate_table(doc: &str) -> Table {
+pub(super) fn crate_table(doc: &str) -> Table {
     let mut lines = doc.lines().skip_while(|l| l.trim() != TABLE_HEADING);
     assert!(
         lines.next().is_some(),
@@ -226,7 +227,6 @@ fn ac01_d_layers_match_the_table_and_edges_point_inward() {
         allowed.keys().collect::<BTreeSet<_>>(),
         "LAYERS and allowed() list different crates"
     );
-    assert!(!layers.contains_key("sendrook-mcp-server"));
     assert_eq!(layers["sendrook-soap"], "L1");
 
     let table = crate_table(&architecture_doc());
@@ -443,7 +443,7 @@ const TIER_RULES: &[&str] = &[
 ];
 
 /// The `scope:` frontmatter value of `.omp/rules/<rule>.md`.
-fn rule_scope(rule: &str) -> String {
+pub(super) fn rule_scope(rule: &str) -> String {
     let path = repo_root().join(format!(".omp/rules/{rule}.md"));
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     text.lines()

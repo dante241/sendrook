@@ -191,7 +191,7 @@ fn ac02_c_engine_has_no_keychain_age_sqlite_cron_or_mqtt_dependency() {
 }
 
 #[test]
-fn ac02_c_only_mock_and_test_support_run_a_hyper_server() {
+fn ac02_c_only_mock_test_support_and_mcp_server_run_a_hyper_server() {
     let meta = cargo_metadata(true);
     let users = normal_users(&meta, |d| {
         d["name"] == "hyper"
@@ -205,7 +205,8 @@ fn ac02_c_only_mock_and_test_support_run_a_hyper_server() {
         users,
         BTreeSet::from([
             "sendrook-mock".to_owned(),
-            "sendrook-test-support".to_owned()
+            "sendrook-test-support".to_owned(),
+            "sendrook-mcp-server".to_owned()
         ])
     );
 }

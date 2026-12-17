@@ -496,6 +496,7 @@ const LATER_RUST_DEPS: &[&str] = &[
     "sendrook-report",
     "sendrook-ai",
     "sendrook-proto-mqtt",
+    "sendrook-mcp-server",
 ];
 
 /// `(key, line)` of every entry of the root `[workspace.dependencies]` table.

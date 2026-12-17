@@ -70,7 +70,10 @@ impl StdioTransport {
 
 /// The next line of `reader` without its end: its first `keep` bytes and its full
 /// length (the rest is read and dropped); `None` at the end or on a read error.
-async fn read_line<R: AsyncBufRead + Unpin>(reader: &mut R, keep: usize) -> Option<(Vec<u8>, u64)> {
+pub(crate) async fn read_line<R: AsyncBufRead + Unpin>(
+    reader: &mut R,
+    keep: usize,
+) -> Option<(Vec<u8>, u64)> {
     let mut line = Vec::new();
     let mut bytes = 0u64;
     let mut any = false;

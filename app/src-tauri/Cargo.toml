@@ -19,6 +19,7 @@ sendrook-engine.workspace = true
 sendrook-model = { workspace = true, features = ["specta", "gen"] }
 sendrook-ai.workspace = true
 sendrook-load.workspace = true
+sendrook-mcp-server.workspace = true
 sendrook-mock.workspace = true
 sendrook-monitor.workspace = true
 sendrook-report.workspace = true
@@ -47,6 +48,7 @@ objc2-foundation = { workspace = true, features = ["NSNotification", "NSOperatio
 tauri-build.workspace = true
 
 [dev-dependencies]
+boon.workspace = true
 futures-util.workspace = true
 hyper = { workspace = true, features = ["server", "http1"] }
 hyper-util = { workspace = true, features = ["server", "tokio"] }

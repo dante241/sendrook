@@ -42,6 +42,7 @@ mod m10;
 mod m11a;
 mod m11b;
 mod m12a;
+mod m12b;
 mod m12r;
 mod m5b;
 mod m5c;

@@ -33,9 +33,9 @@ pub const PROBE_TIMEOUT: Duration = Duration::from_secs(3);
 /// Most entries one `list` returns, and most pages it asks for.
 pub const LIST_CAP: usize = 1000;
 
-const VERSION_KEY: &str = "io.modelcontextprotocol/protocolVersion";
-const CLIENT_INFO_KEY: &str = "io.modelcontextprotocol/clientInfo";
-const CAPABILITIES_KEY: &str = "io.modelcontextprotocol/clientCapabilities";
+pub(crate) const VERSION_KEY: &str = "io.modelcontextprotocol/protocolVersion";
+pub(crate) const CLIENT_INFO_KEY: &str = "io.modelcontextprotocol/clientInfo";
+pub(crate) const CAPABILITIES_KEY: &str = "io.modelcontextprotocol/clientCapabilities";
 /// Stderr kept for `mcp.server_exited`.
 const STDERR_TAIL: usize = 4 * 1024;
 

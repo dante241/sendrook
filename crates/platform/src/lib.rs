@@ -6,4 +6,4 @@ pub mod protocols;
 pub mod secrets;
 pub mod shell;
 
-pub use sendrook_storage::SecretStores;
+pub use sendrook_storage::{SecretStore, SecretStores, UnavailableStore};

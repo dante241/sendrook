@@ -15,6 +15,7 @@
 #![allow(clippy::disallowed_methods)]
 
 mod m11b;
+mod m12b;
 mod m5b;
 mod m5c;
 mod m6a;

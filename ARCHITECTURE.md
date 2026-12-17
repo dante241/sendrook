@@ -19,6 +19,7 @@ graph TD
     LOAD[load]
     MON[monitor]
     REP[report]
+    MCPS[mcp-server<br/>local MCP server]
   end
   ENG[L4 sendrook-engine<br/>pipeline + facade API]
   subgraph L3[L3 giao thức]
@@ -47,8 +48,9 @@ graph TD
   TS[dev sendrook-test-support<br/>chỉ dev-dependency]
   APP & CLI --> ENG & PLAT
   APP --> AI & MON
-  APP & CLI --> MOCK & LOAD & REP
-  AI & MOCK & LOAD & MON & REP --> ENG
+  APP & CLI --> MOCK & LOAD & REP & MCPS
+  AI & MOCK & LOAD & MON & REP & MCPS --> ENG
+  MCPS --> MCP & HTTP & STORE
   PLAT --> STORE & PROC & MQTT
   ENG --> GRPC & MCP
   ENG --> HTTP & STORE & WS & SCR & GIT & PLUG & PROC
@@ -70,7 +72,7 @@ graph TD
 
 | ID | Luật |
 |---|---|
-| AR-01 | Thứ tự từ trong ra: **L0** `model` · **L1** thuần: `template`, `auth`, `import`, `spec`, `i18n`, `soap` · **L2** infra: `http`, `storage`, `workspace`, `script`, `git`, `plugin`, `process` · **L3** giao thức: `proto-*`, `grpc`, `mcp` (client) · **L4** `engine` · **L5** tính năng: `ai`, `mock`, `load`, `monitor`, `report` (`mcp-server` là chỗ dành sẵn, chưa có crate) · **L6a** `platform` · **L6b** composition root: `app/src-tauri`, `cli` · **dev** `sendrook-test-support` (chỉ được là dev-dependency). Phụ thuộc chỉ đi vào trong. Các crate L3 không phụ thuộc lẫn nhau, cũng không phụ thuộc engine hay storage. Cạnh cùng lớp chỉ có ở L1/L2 (vd `spec → import`, `http → auth`). Không vòng. |
+| AR-01 | Thứ tự từ trong ra: **L0** `model` · **L1** thuần: `template`, `auth`, `import`, `spec`, `i18n`, `soap` · **L2** infra: `http`, `storage`, `workspace`, `script`, `git`, `plugin`, `process` · **L3** giao thức: `proto-*`, `grpc`, `mcp` (client) · **L4** `engine` · **L5** tính năng: `ai`, `mock`, `load`, `monitor`, `report`, `mcp-server` (MCP server cục bộ; được phụ thuộc thêm `mcp` ở L3) · **L6a** `platform` · **L6b** composition root: `app/src-tauri`, `cli` · **dev** `sendrook-test-support` (chỉ được là dev-dependency). Phụ thuộc chỉ đi vào trong. Các crate L3 không phụ thuộc lẫn nhau, cũng không phụ thuộc engine hay storage. Cạnh cùng lớp chỉ có ở L1/L2 (vd `spec → import`, `http → auth`). Không vòng. |
 | AR-02 | `sendrook-model`, `sendrook-template`, `sendrook-import`, `sendrook-auth` **không IO, không async, không tokio**: input → output thuần, test bằng unit test thường. `sendrook-auth` (M3B) nhận giờ/nonce/entropy làm tham số, test bằng vector RFC/AWS; chỉ phụ thuộc `sendrook-model`. |
 | AR-03 | app và cli được phụ thuộc engine, các crate L5 chúng dùng, và `platform`. Không còn giới hạn "chỉ engine". Ngoài ra chỉ `model` (cho type); không gọi thẳng `http`/`workspace`/`storage`/`process`. |
 | AR-04 | Frontend (Svelte) **không chứa nghiệp vụ**: không nội suy biến, không dựng request, không chạy script, không parse import. Chỉ sửa model và hiển thị. Cùng một collection gửi qua GUI và qua CLI phải ra cùng một wire request. |
@@ -108,11 +110,12 @@ Một hàng mỗi package của workspace; cột 3 là dependency `sendrook-*` t
 | sendrook-ai | L5 | sendrook-engine, sendrook-model, sendrook-http, sendrook-import, sendrook-script |
 | sendrook-load | L5 | sendrook-engine, sendrook-model |
 | sendrook-mock | L5 | sendrook-engine, sendrook-model, sendrook-spec, sendrook-workspace |
+| sendrook-mcp-server | L5 | sendrook-engine, sendrook-model, sendrook-mcp, sendrook-http, sendrook-storage |
 | sendrook-monitor | L5 | sendrook-engine, sendrook-model |
 | sendrook-report | L5 | sendrook-engine, sendrook-model |
 | sendrook-platform | L6a | sendrook-model, sendrook-storage, sendrook-process, sendrook-proto-mqtt |
-| sendrook-cli | L6b | sendrook-engine, sendrook-load, sendrook-mock, sendrook-model, sendrook-platform, sendrook-report |
-| sendrook-app | L6b | sendrook-ai, sendrook-engine, sendrook-load, sendrook-mock, sendrook-model, sendrook-monitor, sendrook-platform, sendrook-report |
+| sendrook-cli | L6b | sendrook-engine, sendrook-load, sendrook-mcp-server, sendrook-mock, sendrook-model, sendrook-platform, sendrook-report |
+| sendrook-app | L6b | sendrook-ai, sendrook-engine, sendrook-load, sendrook-mcp-server, sendrook-mock, sendrook-model, sendrook-monitor, sendrook-platform, sendrook-report |
 | sendrook-test-support | dev | sendrook-model, sendrook-soap, sendrook-storage |
 
 Hạng dùng khi so cạnh: L0 = 0 … L5 = 5, L6a = 6, L6b = 7, dev = 8. Một cạnh chỉ được tới hạng ≤ hạng của crate; bằng hạng chỉ cho L1/L2. app/cli → `platform` hợp lệ vì L6b > L6a.
@@ -123,7 +126,7 @@ Chỗ nối với hệ điều hành (kiểu `core/ARCHITECTURE.md` của TableP
 
 | Port (khai ở) | Adapter | Nơi dựng |
 |---|---|---|
-| `SecretStore`, `SecretStores` (`storage`) | `KeyringStore` / `keychain()` (keychain theo OS), `AgeFileStore` + `FallbackStore` (file `secrets.age`), `PlatformSecretStores`, `stores_for_mode` (`platform`); `MemoryStore`, `UnavailableStore` (`storage`, cho test và máy không có store) | `app/src-tauri` (`AppOptions::secret_stores`, bản chạy thật là `PlatformSecretStores::new()`; test app dùng store trong bộ nhớ), `cli` (`stores_for_mode`); truyền vào `SharedOptions::new(stores)` |
+| `SecretStore`, `SecretStores` (`storage`) | `KeyringStore` / `keychain()` (keychain theo OS), `AgeFileStore` + `FallbackStore` (file `secrets.age`), `PlatformSecretStores`, `stores_for_mode` (`platform`); `MemoryStore`, `UnavailableStore` (`storage`, cho test và máy không có store) | `app/src-tauri` (`AppOptions::secret_stores`, bản chạy thật là `PlatformSecretStores::new()`; test app dùng store trong bộ nhớ), `cli` (`stores_for_mode`); truyền vào `SharedOptions::new(stores)`. Store máy (keychain, không theo workspace) cho token MCP server: `McpAppOptions.secrets` ở app, `sendrook_mcp_server::read_token` ở cli |
 | `Protocol`, `ProtocolRegistry` (`model`, `protocol_api`) | `MqttProtocol` (`proto-mqtt`), danh sách ở `sendrook_platform::protocols::registry()` | `app/src-tauri`, `cli`; truyền vào `SharedOptions.protocols` |
 | `HistoryStore` (`storage`) | `History` (SQLite, `storage`) | engine (`EngineShared::new`) mở qua `sendrook_storage::History::open` ở data dir đang dùng. Ngoại lệ của AR-06: adapter gắn với data dir vẫn do engine mở qua hàm của `storage` vì data dir đổi được lúc chạy; không thêm adapter loại này mà không có port trong `SharedOptions`. Test thay bằng `Engine::with_history_store`. |
 | `CookieFiles` (`storage`) | `DirCookieFiles` (`storage`) | engine (`cookies.rs`) mở theo data dir đang dùng, cùng ngoại lệ như `History` |
@@ -252,7 +255,7 @@ sequenceDiagram
 
 | ID | Luật |
 |---|---|
-| AR-80 | Biến `secret: true`: giá trị ở OS keychain (`keyring-core` + store từng OS: `apple-native-keyring-store`, `windows-native-keyring-store`, `zbus-secret-service-keyring-store`; service `sendrook`), key = `sendrook/<workspace_id>/<scope_id>/<var_key>` với `<scope_id>` = id environment \| id collection \| id folder \| `globals` (M3B D5 mở rộng `<env_id>` cho mọi scope); secret cấp máy theo host: `sendrook/app/client_cert/<host>`, `sendrook/app/proxy/<host>`; khoá API của trợ lý AI theo kind: `sendrook/app/ai/<provider>` (`gateway` \| `anthropic` \| `openai`; Ollama không có khoá) — đọc/ghi qua store của workspace đang mở, nên máy không có keychain OS thì khoá nằm trong `secrets.age` của từng workspace và ô khoá cần một workspace mở; token OAuth2: `sendrook/<workspace_id>/oauth2/<owner_id>/<env_id\|none>`. File YAML không bao giờ chứa giá trị (hàng secret ghi `value: ""`). Máy không có keychain → file mã hoá `.sendrook/secrets.age` (age, passphrase). Engine nhận store qua `SharedOptions.secret_store` (trait `SecretStore`), không bao giờ dùng default store toàn cục của `keyring-core`. Các port `SecretStore`, `HistoryStore`, `DataDirFs` nằm ở `storage`. Keychain theo từng OS và age fallback nằm ở crate `platform`. Engine không còn default secret store; app và cli tự dựng rồi truyền vào. |
+| AR-80 | Biến `secret: true`: giá trị ở OS keychain (`keyring-core` + store từng OS: `apple-native-keyring-store`, `windows-native-keyring-store`, `zbus-secret-service-keyring-store`; service `sendrook`), key = `sendrook/<workspace_id>/<scope_id>/<var_key>` với `<scope_id>` = id environment \| id collection \| id folder \| `globals` (M3B D5 mở rộng `<env_id>` cho mọi scope); secret cấp máy theo host: `sendrook/app/client_cert/<host>`, `sendrook/app/proxy/<host>`; khoá API của trợ lý AI theo kind: `sendrook/app/ai/<provider>` (`gateway` \| `anthropic` \| `openai`; Ollama không có khoá) — đọc/ghi qua store của workspace đang mở, nên máy không có keychain OS thì khoá nằm trong `secrets.age` của từng workspace và ô khoá cần một workspace mở; token OAuth2: `sendrook/<workspace_id>/oauth2/<owner_id>/<env_id\|none>`; token truy cập của MCP server cục bộ: `sendrook/app/mcp_server/token`, chỉ ở store máy (không qua store của workspace). File YAML không bao giờ chứa giá trị (hàng secret ghi `value: ""`). Máy không có keychain → file mã hoá `.sendrook/secrets.age` (age, passphrase). Engine nhận store qua `SharedOptions.secret_store` (trait `SecretStore`), không bao giờ dùng default store toàn cục của `keyring-core`. Các port `SecretStore`, `HistoryStore`, `DataDirFs` nằm ở `storage`. Keychain theo từng OS và age fallback nằm ở crate `platform`. Engine không còn default secret store; app và cli tự dựng rồi truyền vào. |
 | AR-81 | Script sandbox: không fs, không process, không network trực tiếp; mạng chỉ qua `pm.sendRequest` → đi qua engine (có cookie/proxy/verify TLS như request thường). |
 | AR-82 | **Workspace trust**: lần đầu mở workspace có script (clone từ git, import file) → hỏi "tin workspace này?" trước khi chạy script. Chưa tin → gửi request được nhưng bỏ qua script, báo rõ. CLI cần cờ `--trust` hoặc workspace đã trust. |
 | AR-85 | History lưu request đầy đủ + response body tối đa 1 MB (phần dư cắt, ghi cờ `truncated`), giữ 30 ngày hoặc 5.000 bản ghi (cái nào tới trước), cấu hình được trong settings. |

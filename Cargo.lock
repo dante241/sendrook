@@ -7094,6 +7094,7 @@ dependencies = [
  "anyhow",
  "base64 0.22.1",
  "block2",
+ "boon",
  "futures-util",
  "hyper",
  "hyper-util",
@@ -7106,6 +7107,7 @@ dependencies = [
  "sendrook-grpc",
  "sendrook-load",
  "sendrook-mcp",
+ "sendrook-mcp-server",
  "sendrook-mock",
  "sendrook-model",
  "sendrook-monitor",
@@ -7159,6 +7161,7 @@ dependencies = [
  "sendrook-grpc",
  "sendrook-load",
  "sendrook-mcp",
+ "sendrook-mcp-server",
  "sendrook-mock",
  "sendrook-model",
  "sendrook-platform",
@@ -7368,6 +7371,31 @@ dependencies = [
  "tokio",
  "tokio-util",
  "url",
+]
+
+[[package]]
+name = "sendrook-mcp-server"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "boon",
+ "bytes",
+ "futures-util",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "regex",
+ "ring",
+ "sendrook-engine",
+ "sendrook-http",
+ "sendrook-mcp",
+ "sendrook-model",
+ "sendrook-storage",
+ "sendrook-test-support",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-util",
 ]
 
 [[package]]

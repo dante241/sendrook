@@ -11,6 +11,8 @@ mod arch;
 mod cycles;
 #[path = "layering/m11b.rs"]
 mod m11b;
+#[path = "layering/m12b.rs"]
+mod m12b;
 #[path = "layering/m12r.rs"]
 mod m12r;
 // The data folder tests set settings fields one by one, mirroring the steps they check.
@@ -68,7 +70,7 @@ fn ac32_c_boon_is_a_direct_dependency_of_the_engine_and_spec_only() {
     assert_eq!(users, BTreeSet::from(["sendrook-engine", "sendrook-spec"]));
 }
 
-// ---- hyper `server` + `http1`: the mock server and the test-support fixtures ----
+// ---- hyper `server` + `http1`: the mock server, the MCP server and the test-support fixtures ----
 
 #[test]
 fn only_the_mock_has_a_normal_hyper_dependency_with_server() {
@@ -100,7 +102,11 @@ fn only_the_mock_has_a_normal_hyper_dependency_with_server() {
     }
     assert_eq!(
         users,
-        BTreeSet::from(["sendrook-mock", "sendrook-test-support"])
+        BTreeSet::from([
+            "sendrook-mock",
+            "sendrook-test-support",
+            "sendrook-mcp-server"
+        ])
     );
 }
 
@@ -213,6 +219,7 @@ fn allowed() -> BTreeMap<&'static str, BTreeSet<&'static str>> {
             BTreeSet::from([
                 "sendrook-engine",
                 "sendrook-load",
+                "sendrook-mcp-server",
                 "sendrook-mock",
                 "sendrook-model",
                 "sendrook-platform",
@@ -243,6 +250,16 @@ fn allowed() -> BTreeMap<&'static str, BTreeSet<&'static str>> {
             ]),
         ),
         (
+            "sendrook-mcp-server",
+            BTreeSet::from([
+                "sendrook-engine",
+                "sendrook-model",
+                "sendrook-mcp",
+                "sendrook-http",
+                "sendrook-storage",
+            ]),
+        ),
+        (
             "sendrook-monitor",
             BTreeSet::from(["sendrook-engine", "sendrook-model"]),
         ),
@@ -256,6 +273,7 @@ fn allowed() -> BTreeMap<&'static str, BTreeSet<&'static str>> {
                 "sendrook-ai",
                 "sendrook-engine",
                 "sendrook-load",
+                "sendrook-mcp-server",
                 "sendrook-mock",
                 "sendrook-model",
                 "sendrook-monitor",
@@ -694,7 +712,8 @@ fn ac01b_only_the_engine_uses_store() {
         BTreeSet::from([
             "sendrook-engine",
             "sendrook-platform",
-            "sendrook-test-support"
+            "sendrook-test-support",
+            "sendrook-mcp-server"
         ])
     );
 

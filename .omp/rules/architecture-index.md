@@ -7,7 +7,7 @@ alwaysApply: true
 Source of truth: `ARCHITECTURE.md` at the repo root. Rules below point to it; they never override an `AR-xx` rule. How-to recipes (new crate, move a module out of engine, bridge, new protocol): skill `sendrook-architecture`.
 
 Layers, dependencies point inward only (enforced by `crates/engine/tests/layering.rs` → `allowed()` + `FORBIDDEN_IN_PURE`, and `layering/arch.rs` → `LAYERS` + the `ARCHITECTURE.md` crate table):
-L0 `model` → L1 pure (`template`, `auth`, `import`, `spec`, `i18n`, `soap`) → L2 infra (`http`, `storage`, `workspace`, `script`, `git`, `plugin`, `process`) → L3 protocols (`grpc`, `mcp`, `proto-*`) → L4 `engine` → L5 features (`ai`, `mock`, `load`, `monitor`, `report`) → L6a `platform` → L6b composition roots (`app/src-tauri`, `cli`). `dev` = `test-support`, dev-dependency only.
+L0 `model` → L1 pure (`template`, `auth`, `import`, `spec`, `i18n`, `soap`) → L2 infra (`http`, `storage`, `workspace`, `script`, `git`, `plugin`, `process`) → L3 protocols (`grpc`, `mcp`, `proto-*`) → L4 `engine` → L5 features (`ai`, `mock`, `load`, `monitor`, `report`, `mcp-server`) → L6a `platform` → L6b composition roots (`app/src-tauri`, `cli`). `dev` = `test-support`, dev-dependency only.
 
 Invariants (every diff):
 - Only a composition root (L6) builds adapters (keychain, SQLite, runtime, protocol registry) and wires modules; libraries take `Arc<dyn Port>`.
@@ -24,7 +24,7 @@ MANDATORY in code review / audit: before judging a diff, `read rule://<name>` fo
 | `crates/http/**`, `crates/storage/**`, `crates/workspace/**`, `crates/script/**`, `crates/git/**`, `crates/plugin/**`, `crates/process/**` | `rust-infra-crates` |
 | `crates/grpc/**`, `crates/mcp/**`, `crates/proto-*/**`, `crates/proto-mqtt/**` | `rust-protocol-crates` |
 | `crates/engine/src/**` | `rust-engine` |
-| `crates/ai/**`, `crates/mock/**`, `crates/load/**`, `crates/monitor/**`, `crates/report/**` | `rust-feature-crates` |
+| `crates/ai/**`, `crates/mock/**`, `crates/load/**`, `crates/monitor/**`, `crates/report/**`, `crates/mcp-server/**` | `rust-feature-crates` |
 | `app/src-tauri/src/**`, `crates/cli/src/**`, `crates/platform/**` | `rust-composition-root` |
 | `Cargo.toml`, `crates/*/Cargo.toml` | `rust-crate-manifest` |
 | `crates/**/tests/**`, `app/src-tauri/tests/**`, `crates/test-support/**` | `rust-tests` |
