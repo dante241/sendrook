@@ -2,36 +2,37 @@ M12R acceptance + quality gate, run with:
   python3 ~/.omp/skills/feature/scripts/gate_run.py agents/planning/sendrook/phases/M12R-architecture/M12R-GATE.steps
 One check per step; every step runs whatever the others did. M12R_BASE = HEAD when the plan was written
 (db3f0b800c60d06b33af80b21316fb5de82dd794; update it in every step below if the branch is rebased before T1).
-Disk preflight (orchestrator, before running this file): target/ is ~72 GB with ~22 GB free; prune old
-build artifacts (cargo sweep / rm target/release) so test-release has room. msrv needs `rustup toolchain install 1.98`;
+Disk preflight (orchestrator, before running this file): a full run peaks around 60 GB of target/ (debug ~35 GB,
+release ~20 GB, msrv ~5 GB); keep that much free. CARGO_BUILD_JOBS=6 caps parallel rustc/ld (~1.2 GB each)
+so a 16 GB machine does not swap. msrv needs `rustup toolchain install 1.98`;
 it builds into its own target/msrv (a 1.98 build cannot reuse stable artifacts) and deletes it on exit, pass or fail.
 
 === accept-compile
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
 cargo test -p sendrook-engine --features acceptance --test layering --test acceptance_m5a --no-run
 
 === accept-layering
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
 cargo test -p sendrook-engine --test layering --no-fail-fast
 
 === accept-engine-m12r
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
 cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m12r::
 
 === accept-m8b
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
 cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m8b::
 
 === accept-process
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
 cargo test -p sendrook-process --no-fail-fast
 
 === accept-pure-no-tokio
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
 cargo test -p sendrook-engine --features acceptance --test acceptance_m1 --no-fail-fast layering::
 
 === i18n-codes
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
 cargo test -p sendrook-engine --test i18n_codes --no-fail-fast
 
 === ac01-doc-at-root
@@ -77,7 +78,7 @@ echo "missing: ${missing:-none}"
 test -z "$missing"
 
 === msrv
-export CARGO_TARGET_DIR="$PWD/target/msrv"
+export CARGO_TARGET_DIR="$PWD/target/msrv" CARGO_BUILD_JOBS=6
 unset CARGO_BUILD_BUILD_DIR
 trap 'rm -rf "$PWD/target/msrv"' EXIT
 cargo +1.98 check --workspace --all-targets
@@ -86,17 +87,21 @@ cargo +1.98 check --workspace --all-targets
 cargo fmt --all --check
 
 === clippy
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
 cargo clippy --workspace --all-targets --all-features -- -D warnings
 
 === test-workspace
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
-rm -rf target/debug/build/sendrook-* target/build-dir/debug/build/sendrook-*
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+# Wipe sendrook build units only when one was built inside a deleted engine worktree
+# (embedded CARGO_MANIFEST_DIR); an unconditional wipe rebuilds and relinks every test binary.
+if rg -qa --no-messages 'ckit/engine/wt/' target/debug/build/sendrook-*/*/out target/build-dir/debug/build/sendrook-*/*/out >/dev/null; then
+  rm -rf target/debug/build/sendrook-* target/build-dir/debug/build/sendrook-*
+fi
 cargo test --workspace --all-features --no-fail-fast --exclude sendrook-i18n
 
 === test-i18n
 unset CARGO_BUILD_BUILD_DIR
-export CARGO_TARGET_DIR="$PWD/target"
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_JOBS=6
 touch crates/i18n/build.rs
 cargo test -p sendrook-i18n --no-fail-fast
 
@@ -104,7 +109,7 @@ cargo test -p sendrook-i18n --no-fail-fast
 cargo deny check licenses bans
 
 === test-release
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
 cargo test --release --workspace --all-features --no-fail-fast --exclude sendrook-i18n
 
 === ui-check
@@ -120,7 +125,7 @@ pnpm -C app/ui test:acceptance
 pnpm -C app/ui build
 
 === bindings-unchanged
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
 UPDATE_BINDINGS=1 cargo test -p sendrook-app --test bindings
 git diff --exit-code db3f0b800c60d06b33af80b21316fb5de82dd794 -- app/ui/src/lib/bindings.ts
 

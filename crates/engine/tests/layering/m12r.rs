@@ -376,13 +376,12 @@ fn ac06_e_only_the_platform_registers_mqtt() {
         .count();
     assert_eq!(registered, 1, "MqttProtocol registrations in protocols.rs");
 
+    let use_protocols =
+        Regex::new(r"use\s+sendrook_platform::(?:protocols\b|\{[^}]*\bprotocols\b)").unwrap();
     for file in ["app/src-tauri/src/lib.rs", "crates/cli/src/main.rs"] {
         let src = read(file);
         let full = src.contains("sendrook_platform::protocols::registry()");
-        let imported = src.contains("protocols::registry()")
-            && Regex::new(r"use\s+sendrook_platform::(?:protocols\b|\{[^}]*\bprotocols\b)")
-                .unwrap()
-                .is_match(&src);
+        let imported = src.contains("protocols::registry()") && use_protocols.is_match(&src);
         assert!(
             full || imported,
             "{file} does not take the registry from sendrook_platform::protocols::registry()"
