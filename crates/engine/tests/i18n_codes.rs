@@ -1114,6 +1114,50 @@ fn ac01_e_m11a_codes_args_and_sentences() {
     }
 }
 
+/// The codes returned by `Error::code()` in `crates/proto-mqtt/src/error.rs`. The error
+/// type is crate-private, so the codes are read from the arms of that function.
+fn proto_mqtt_error_codes() -> Vec<String> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../proto-mqtt/src/error.rs");
+    let src = fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    let start = src
+        .find("fn code(&self)")
+        .unwrap_or_else(|| panic!("{} has no fn code(&self)", path.display()));
+    let body = &src[start..];
+    let body = &body[..body.find("\n    }\n").expect("end of fn code")];
+    let arms = body.matches("=>").count();
+    let codes: Vec<String> = regex::Regex::new(r#"=>\s*"([a-z_]+\.[a-z_]+)""#)
+        .unwrap()
+        .captures_iter(body)
+        .map(|c| c[1].to_owned())
+        .collect();
+    assert_eq!(
+        codes.len(),
+        arms,
+        "every arm of fn code returns a literal code"
+    );
+    codes
+}
+
+#[test]
+fn proto_mqtt_error_codes_are_listed_and_have_en_and_vi_keys() {
+    let codes = proto_mqtt_error_codes();
+    assert!(
+        codes.iter().any(|c| c == "mqtt.connect_refused"),
+        "the scan must read the MQTT codes: {codes:?}"
+    );
+    let codes: Vec<&str> = codes.iter().map(String::as_str).collect();
+    let absent: Vec<&str> = codes
+        .iter()
+        .copied()
+        .filter(|code| !ERROR_CODES.contains(code))
+        .collect();
+    assert!(absent.is_empty(), "ERROR_CODES lacks {absent:?}");
+    for lang in ["en", "vi"] {
+        let gaps = missing(&codes, &errors_ftl(lang));
+        assert!(gaps.is_empty(), "{lang}/errors.ftl lacks keys for {gaps:?}");
+    }
+}
+
 #[path = "i18n_codes/m11b.rs"]
 mod m11b;
 

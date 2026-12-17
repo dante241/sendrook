@@ -69,12 +69,10 @@ fn prod_sources() -> Vec<(PathBuf, String)> {
 }
 
 /// `src` with every item gated on `cfg(test)` or `cfg(any(test, feature = "fault-injection"))`
-/// blanked out (up to its closing `}` or `;`) and line comments blanked; line numbers are kept.
+/// blanked out (up to its closing `}` or `;`), then comments and literal contents blanked
+/// string-aware (a `"…//"` literal does not hide the rest of its line); line numbers are kept.
 fn strip_test_regions(src: &str) -> String {
-    let comment = regex::Regex::new(r"(?m)//.*$").unwrap();
-    let mut out = comment
-        .replace_all(src, |c: &regex::Captures| " ".repeat(c[0].len()))
-        .into_owned();
+    let mut out = crate::cycles::strip_comments_keep_strings(src);
     let attr = regex::Regex::new(
         r#"#\[cfg\(\s*(?:test|any\(\s*(?:test\s*,\s*feature\s*=\s*"fault-injection"|feature\s*=\s*"fault-injection"\s*,\s*test)\s*,?\s*\))\s*\)\]"#,
     )
@@ -106,7 +104,7 @@ fn strip_test_regions(src: &str) -> String {
             .collect();
         out.replace_range(m.start()..end, &blank);
     }
-    out
+    crate::cycles::strip_comments(&out)
 }
 
 /// Byte ranges of the `{ … }` bodies of `thread_local!` invocations in `src`.
@@ -223,6 +221,19 @@ fn ac04_b_scanner_flags_mutex_static_mut_and_thread_local() {
             "fn a() {}\n\nstatic X: Mutex<u8> = Mutex::new(0);\n"
         ),
         [("X".to_owned(), 3)]
+    );
+    // A `//` inside a string literal is not a comment: the rest of the line is still code.
+    assert_eq!(
+        names("fn f() { let s = \"a//b\"; static X: Mutex<u8> = Mutex::new(0); }\n"),
+        ["X"]
+    );
+    assert_eq!(
+        names("const S: &str = \"a//b\";\nstatic Y: RwLock<u8> = RwLock::new(0); // \"\n"),
+        ["Y"]
+    );
+    // A real comment still hides its text.
+    assert!(
+        names("// static Z: Mutex<u8> = Mutex::new(0);\n/* static mut W: u8 = 0; */\n").is_empty()
     );
 }
 

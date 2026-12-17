@@ -1,4 +1,4 @@
-//! Run history table of `sendrook_storage::History` (AC-04.a–g). AC-04.a opens the older
+//! Run history table of `sendrook_storage::History` (`ac04_*`). The migration test opens the older
 //! `fixtures/history-v1.sqlite` (this binary has no SQLite driver to write a version-2
 //! file); the exact version 2 → 3 step is covered by `sendrook-storage`
 //! `history_store/runs.rs` `ac04_a_*`.

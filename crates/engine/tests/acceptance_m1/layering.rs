@@ -180,7 +180,6 @@ fn ac23_a_layering_matrix() {
                 "sendrook-http",
                 "sendrook-import",
                 "sendrook-script",
-                "sendrook-storage",
             ]),
         ),
         ("sendrook-load", set(&["sendrook-engine", "sendrook-model"])),

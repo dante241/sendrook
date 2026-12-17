@@ -5,19 +5,19 @@
 //!
 //! Run: `cargo test -p sendrook-engine --features acceptance --test acceptance_m5a m12r::`.
 //!
-//! | Clause | Tests |
+//! | Tests | Invariant |
 //! |---|---|
-//! | AC-02.e | `ac02_e_*` |
-//! | AC-02.f | `ac02_f_*` |
-//! | AC-02.g | `ac02_g_*` |
-//! | AC-04.c | `ac04_c_*` |
-//! | AC-04.d | `ac04_d_*` |
-//! | AC-06.a | `ac06_a_*` |
-//! | AC-06.b | `ac06_b_*` |
-//! | AC-06.f | `ac06_f_*` |
+//! | `ac02_e_*` | storage and platform export the contract paths |
+//! | `ac02_f_*` | a secret store injected by the caller receives the global secret |
+//! | `ac02_g_*` | an unavailable injected store fails with `store_unavailable` |
+//! | `ac04_c_*` | two sessions of one shared engine get distinct undo ids |
+//! | `ac04_d_*` | id counters increase strictly |
+//! | `ac06_a_*` | request-kind capabilities |
+//! | `ac06_b_*` | protocol registry lookup and replacement |
+//! | `ac06_f_*` | an empty registry refuses protocol sessions |
 //!
-//! Elsewhere: AC-02.a–d, h, i, AC-03.d, e and AC-06.c–e in `layering m12r::`; the second
-//! half of AC-06.f is the `m8b::` suite run over `sendrook_platform::protocols::registry()`.
+//! The crate-graph and source-scan sides of these rules live in `layering m12r::`; the
+//! full MQTT behaviour is the `m8b::` suite run over `sendrook_platform::protocols::registry()`.
 
 mod support;
 
@@ -39,7 +39,7 @@ use sendrook_storage::{
 
 use support::{arch, engine_on, open, shared};
 
-// ---------------------------------------------------------------- AC-02
+// ---------------------------------------------------------------- engine holds no implementation parts
 
 fn named<T: ?Sized>() -> &'static str {
     std::any::type_name::<T>()
@@ -123,7 +123,7 @@ async fn ac02_g_unavailable_store_fails_with_store_unavailable() {
     assert_eq!(err.code(), "secret.store_unavailable");
 }
 
-// ---------------------------------------------------------------- AC-04
+// ---------------------------------------------------------------- per-engine undo and id counters
 
 #[tokio::test]
 async fn ac04_c_two_sessions_of_one_shared_engine_get_distinct_undo_ids() {
@@ -152,7 +152,7 @@ fn ac04_d_monotonic_ids_strictly_increase() {
     }
 }
 
-// ---------------------------------------------------------------- AC-06
+// ---------------------------------------------------------------- protocols through the registry
 
 #[test]
 fn ac06_a_kind_capabilities() {

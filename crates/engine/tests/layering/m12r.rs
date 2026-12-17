@@ -134,7 +134,7 @@ fn normal_users(
         .collect()
 }
 
-// ---- AC-02: the engine holds no implementation parts ----
+// ---- the engine holds no implementation parts ----
 
 #[test]
 fn ac02_a_feature_modules_left_the_engine() {
@@ -285,7 +285,7 @@ fn ac02_i_engine_reexports_nothing_of_storage_or_test_support() {
     );
 }
 
-// ---- AC-03: spawning lives in the process crate ----
+// ---- spawning lives in the process crate ----
 
 #[test]
 fn ac03_d_process_is_a_leaf_and_git_only_owns_the_spawner_port() {
@@ -327,7 +327,7 @@ fn ac03_e_platform_not_the_app_depends_on_process() {
     );
 }
 
-// ---- AC-06: protocols through the registry ----
+// ---- protocols through the registry ----
 
 #[test]
 fn ac06_c_proto_mqtt_reaches_only_the_model_and_no_tokio() {

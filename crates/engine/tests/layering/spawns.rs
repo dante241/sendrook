@@ -142,17 +142,21 @@ fn toml_array(toml: &str, key: &str) -> Option<String> {
     None
 }
 
-/// 1-based lines of `src` with an `allow(clippy::disallowed_methods)` not gated on `cfg(test)`.
+/// 1-based lines of `src` where an `allow`/`expect` of `clippy::disallowed_methods` starts
+/// that its attribute does not gate on `cfg(test)`; attributes may span several lines.
 fn ungated_allows(src: &str) -> Vec<usize> {
-    let allow = regex::Regex::new(r"allow\s*\(\s*clippy::disallowed_methods\s*\)").unwrap();
+    let code = crate::cycles::strip_comments(src);
+    let allow =
+        regex::Regex::new(r"\b(?:allow|expect)\s*\([^()]*?\bclippy\s*::\s*disallowed_methods\b")
+            .unwrap();
     let gated = regex::Regex::new(r"cfg\s*\(\s*test\s*\)|cfg_attr\s*\(\s*test\s*,").unwrap();
-    src.lines()
-        .enumerate()
-        .filter(|(_, line)| {
-            let code = line.trim_start();
-            !code.starts_with("//") && allow.is_match(code) && !gated.is_match(code)
+    allow
+        .find_iter(&code)
+        .filter(|m| {
+            let attr = code[..m.start()].rfind('#').unwrap_or(0);
+            !gated.is_match(&code[attr..m.start()])
         })
-        .map(|(i, _)| i + 1)
+        .map(|m| code[..m.start()].matches('\n').count() + 1)
         .collect()
 }
 
@@ -266,6 +270,43 @@ fn ac03_c_only_process_allows_disallowed_methods() {
     assert!(
         ungated_allows("#![cfg_attr(test, allow(clippy::disallowed_methods))]\n").is_empty(),
         "a cfg(test)-gated allow is fine"
+    );
+    assert_eq!(
+        ungated_allows("fn a() {}\n#[expect(clippy::disallowed_methods)]\nfn b() {}\n"),
+        vec![2],
+        "expect(...) silences the lint like allow(...)"
+    );
+    assert_eq!(
+        ungated_allows(
+            "#[allow(\n    clippy::needless_return,\n    clippy::disallowed_methods,\n)]\nfn b() {}\n"
+        ),
+        vec![1],
+        "a multi-line attribute is still seen"
+    );
+    assert_eq!(
+        ungated_allows(
+            "#[cfg_attr(\n    test,\n    expect(clippy::disallowed_methods)\n)]\nfn b() {}\n"
+        ),
+        Vec::<usize>::new(),
+        "a multi-line cfg(test)-gated expect is fine"
+    );
+    assert!(
+        ungated_allows("// #[allow(clippy::disallowed_methods)]\nconst S: &str = \"allow(clippy::disallowed_methods)\";\n")
+            .is_empty(),
+        "comments and string literals are not attributes"
+    );
+    let mut tampered = prod_sources();
+    let (git_path, git_src) = tampered
+        .iter_mut()
+        .find(|(p, _)| p == Path::new("crates/git/src/cli.rs"))
+        .expect("crates/git/src/cli.rs is scanned");
+    git_src.push_str("\n#[expect(clippy::disallowed_methods)]\nfn spawn() {}\n");
+    let at = ungated_allows(git_src);
+    assert_eq!(
+        at.len(),
+        1,
+        "{} with an expect(clippy::disallowed_methods) must be reported",
+        git_path.display()
     );
 
     let mut offenders = Vec::new();

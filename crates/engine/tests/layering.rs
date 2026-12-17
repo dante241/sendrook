@@ -227,7 +227,6 @@ fn allowed() -> BTreeMap<&'static str, BTreeSet<&'static str>> {
                 "sendrook-http",
                 "sendrook-import",
                 "sendrook-script",
-                "sendrook-storage",
             ]),
         ),
         (
@@ -637,7 +636,7 @@ fn ac22b_cargo_deny_licenses_and_bans_pass() {
     );
 }
 
-// ---- AC-01.a–c: sendrook-storage sits right above the model, used by the engine only ----
+// ---- sendrook-storage sits right above the model, used by the engine only ----
 
 fn package<'a>(meta: &'a serde_json::Value, name: &str) -> &'a serde_json::Value {
     meta["packages"]
@@ -693,7 +692,6 @@ fn ac01b_only_the_engine_uses_store() {
     assert_eq!(
         users,
         BTreeSet::from([
-            "sendrook-ai",
             "sendrook-engine",
             "sendrook-platform",
             "sendrook-test-support"
@@ -862,7 +860,7 @@ fn ac04b_rquickjs_is_a_workspace_dependency_without_parallel() {
     }
 }
 
-// ---- AC-04.c: sendrook-soap sits right above the model, used by the engine and test-support ----
+// ---- sendrook-soap sits right above the model, used by the engine and test-support ----
 
 /// Direct normal (non-dev, non-build) dependency names of `pkg`.
 fn normal_deps<'a>(meta: &'a serde_json::Value, pkg: &str) -> BTreeSet<&'a str> {

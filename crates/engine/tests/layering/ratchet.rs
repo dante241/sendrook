@@ -13,10 +13,12 @@ const PIN_SESSION: usize = 9;
 /// measured after the capability sweep (baseline 17).
 const PIN_SEND: usize = 7;
 
-/// Occurrences of `RequestKind::` in `src`, leaving out `#[cfg(test)] mod … { }` blocks.
+/// Occurrences of `RequestKind::` in the code of `src`, leaving out comments, string
+/// literals and `#[cfg(test)] mod … { }` blocks.
 fn kind_refs(src: &str) -> usize {
-    let mut prod = String::with_capacity(src.len());
-    let mut rest = src;
+    let code = crate::cycles::strip_comments(src);
+    let mut prod = String::with_capacity(code.len());
+    let mut rest = code.as_str();
     while let Some(at) = rest.find("#[cfg(test)]") {
         prod.push_str(&rest[..at]);
         let after = &rest[at + "#[cfg(test)]".len()..];
@@ -96,4 +98,9 @@ fn ac06_g_ratchet_rejects_tampered_counts() {
     assert_eq!(kind_refs(src), 2);
     let tampered = format!("{src}fn c() {{ let _ = RequestKind::Mcp; }}\n");
     assert_eq!(kind_refs(&tampered), 3);
+    // Mentions inside comments do not count.
+    let commented = format!(
+        "{src}// RequestKind::Sse is receive-only\n/// See `RequestKind::Http`.\n/* RequestKind::Mqtt */\n"
+    );
+    assert_eq!(kind_refs(&commented), 2);
 }

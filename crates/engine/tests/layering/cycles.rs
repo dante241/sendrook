@@ -58,11 +58,22 @@ fn rust_files(dir: &Path) -> Vec<PathBuf> {
     out
 }
 
-/// Blanks comments and the contents of string/char literals, keeping offsets and newlines.
-fn strip_comments(src: &str) -> String {
+/// Blanks comments and the contents of string/char literals, keeping line breaks.
+pub(crate) fn strip_comments(src: &str) -> String {
+    scrub(src, true)
+}
+
+/// Blanks comments only, keeping string/char literals and line breaks; a `//` inside a
+/// string literal is not a comment.
+pub(crate) fn strip_comments_keep_strings(src: &str) -> String {
+    scrub(src, false)
+}
+
+fn scrub(src: &str, blank_literals: bool) -> String {
     let c: Vec<char> = src.chars().collect();
     let mut out = String::with_capacity(src.len());
     let blank = |ch: char| if ch == '\n' { '\n' } else { ' ' };
+    let lit = |ch: char| if blank_literals { blank(ch) } else { ch };
     let mut i = 0;
     while i < c.len() {
         if c[i] == '/' && c.get(i + 1) == Some(&'/') {
@@ -104,50 +115,54 @@ fn strip_comments(src: &str) -> String {
                 i += 1;
                 continue;
             }
-            for _ in i..=j {
-                out.push(' ');
+            for &ch in &c[i..=j] {
+                out.push(lit(ch));
             }
             i = j + 1;
             while i < c.len() {
                 if c[i] == '"' && (1..=hashes).all(|k| c.get(i + k) == Some(&'#')) {
-                    for _ in 0..=hashes {
-                        out.push(' ');
+                    for &ch in &c[i..=i + hashes] {
+                        out.push(lit(ch));
                     }
                     i += hashes + 1;
                     break;
                 }
-                out.push(blank(c[i]));
+                out.push(lit(c[i]));
                 i += 1;
             }
         } else if c[i] == '"' {
-            out.push(' ');
+            out.push(lit(c[i]));
             i += 1;
             while i < c.len() && c[i] != '"' {
                 if c[i] == '\\' {
-                    out.push(' ');
+                    out.push(lit(c[i]));
                     i += 1;
                 }
                 if i < c.len() {
-                    out.push(blank(c[i]));
+                    out.push(lit(c[i]));
                     i += 1;
                 }
             }
-            out.push(' ');
+            if i < c.len() {
+                out.push(lit(c[i]));
+            }
             i += 1;
         } else if c[i] == '\'' && (c.get(i + 1) == Some(&'\\') || c.get(i + 2) == Some(&'\'')) {
-            out.push(' ');
+            out.push(lit(c[i]));
             i += 1;
             while i < c.len() && c[i] != '\'' {
                 if c[i] == '\\' {
-                    out.push(' ');
+                    out.push(lit(c[i]));
                     i += 1;
                 }
                 if i < c.len() {
-                    out.push(' ');
+                    out.push(if blank_literals { ' ' } else { c[i] });
                     i += 1;
                 }
             }
-            out.push(' ');
+            if i < c.len() {
+                out.push(lit(c[i]));
+            }
             i += 1;
         } else {
             out.push(c[i]);

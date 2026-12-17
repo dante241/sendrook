@@ -303,7 +303,7 @@ fn ac01_d_test_support_is_only_a_dev_dependency() {
     assert!(misuse.is_empty(), "non-dev uses: {misuse:?}");
 }
 
-// ---- AC-01.g: the rewritten rules and sections are in ARCHITECTURE.md ----
+// ---- the rewritten rules and sections are in ARCHITECTURE.md ----
 
 const REQUIRED_TEXT: &[&str] = &[
     "Phụ thuộc chỉ đi vào trong. Các crate L3 không phụ thuộc lẫn nhau, cũng không phụ thuộc engine hay storage.",
@@ -333,7 +333,7 @@ fn ac01_g_architecture_doc_holds_the_new_rules_and_sections() {
     }
 }
 
-// ---- AC-01.h: no living doc points at the old path or keeps the interim sentence ----
+// ---- no living doc points at the old path or keeps the interim sentence ----
 
 const OLD_PATH: &str = "agents/planning/sendrook/ARCHITECTURE.md";
 
@@ -417,7 +417,7 @@ fn ac01_h_no_living_doc_points_at_the_old_architecture_path() {
     assert!(found.is_empty(), "old path still referenced in: {found:?}");
 }
 
-// ---- AC-01.i: the rule index and tier-rule scopes cover every new crate ----
+// ---- the rule index and tier-rule scopes cover every new crate ----
 
 const NEW_CRATE_DIRS: &[&str] = &[
     "process",
