@@ -46,6 +46,13 @@ Status: `[ ]` chưa · `[~]` đang làm · `[x]` xong
 
 **Backlog (deferred, user 2026-12-16 — không nằm trong danh sách phase):** **ai-cloud-providers** (từng là M12C rồi M12D) — Provider AI trên cloud cùng mô hình Claude Desktop: Amazon Bedrock (bearer token hoặc SigV4 qua `sendrook_auth::sigv4`), Google Vertex AI (Google OAuth), Azure AI Foundry, credential helper script (lệnh trả token + header, TTL); thêm kind vào Settings › Assistant, dùng lại preview/Test connection/panel của M12A. *Demo: chọn Bedrock, Test connection OK, hỏi trong panel, preview không lộ credential.* · cần: M12A, M3B (làm sau M12C) · UC: UC57 (phần cloud) Lý do hoãn: user 2026-12-16 — chưa cần lúc này; M12A đã có kind `gateway` (gateway tự host giữ credential cloud).
 
+**Backlog kỹ thuật (sau M12R, 2026-12-17 — chưa xếp phase):**
+- **gộp test binary của engine** — 80 binary trong `crates/engine/tests/` (mỗi cái link cả engine, 100–280 MB debug) gộp về vài binary theo nhóm; giảm đĩa, RAM khi link và thời gian cổng.
+- **proto-realtime** — crate L3 `sendrook-proto-realtime` cho WebSocket, SSE, Socket.IO, GraphQL-WS sau `Protocol` registry (cùng mẫu `sendrook-proto-mqtt`); engine bỏ match kind còn lại của các phiên live này.
+- **`Protocol` cho gRPC/MCP** — `sendrook-grpc`, `sendrook-mcp` cài `Protocol` và đăng ký ở `platform`; send/session hết nhánh riêng cho `RequestKind::Grpc`/`Mcp`, hạ `PIN_SESSION`/`PIN_SEND`.
+- **engine đợt hai** — chuyển plugins, themes, import/export, spec_sync ra crate riêng của lớp mình; mục tiêu `crates/engine/src` 15–20k LOC (sau M12R: 34.9k).
+- **gỡ hết SCC module engine (D32)** — `find` của send → `drafts` hoặc module thấp hơn để cắt `drafts ↔ send`; `percent_encode` → module lá cho examples/response/auth; tách `vars ↔ assertions`; tách type sự kiện `Sending`/`Seen`/`Ended` của bộ ghi history để bỏ `send → history`. Kiểm bằng bộ quét `crates/engine/tests/layering/cycles.rs`, hạ `PIN_LARGEST_SCC` (24 sau M12R), rồi đổi `ac05_a` về "không SCC ≥ 2 chứa history/send/assertions".
+
 ## Dependency graph
 
 ```

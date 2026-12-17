@@ -5,7 +5,7 @@ One check per step; every step runs whatever the others did. M12R_BASE = HEAD wh
 Disk preflight (orchestrator, before running this file): a full run peaks around 60 GB of target/ (debug ~35 GB,
 release ~20 GB, msrv ~5 GB); keep that much free. CARGO_BUILD_JOBS=6 caps parallel rustc/ld (~1.2 GB each)
 so a 16 GB machine does not swap. msrv needs `rustup toolchain install 1.98`;
-it builds into its own target/msrv (a 1.98 build cannot reuse stable artifacts) and deletes it on exit, pass or fail.
+it builds into its own target/msrv (a 1.98 build cannot reuse stable artifacts), kept between runs.
 
 === accept-compile
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
@@ -80,8 +80,9 @@ test -z "$missing"
 === msrv
 export CARGO_TARGET_DIR="$PWD/target/msrv" CARGO_BUILD_JOBS=6
 unset CARGO_BUILD_BUILD_DIR
-trap 'rm -rf "$PWD/target/msrv"' EXIT
-cargo +1.98 check --workspace --all-targets
+# Kept between runs (check-only artefacts) so later runs are incremental; MSRV covers
+# what users build (libs and binaries), not the test targets.
+cargo +1.98 check --workspace --lib --bins
 
 === fmt
 cargo fmt --all --check

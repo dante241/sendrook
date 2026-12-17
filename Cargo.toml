@@ -134,3 +134,11 @@ wat = "~1.263"
 windows-native-keyring-store = "1"
 x509-parser = "0.18"
 zbus-secret-service-keyring-store = { version = "1", features = ["crypto-rust"] }
+
+# ~190 test binaries each link the whole engine; full debuginfo made them 100–280 MB
+# and one link ~1.2 GB of RAM. Line tables keep file:line in panics and backtraces.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
