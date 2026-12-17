@@ -3,9 +3,9 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: planning
+status: planned
 active_phase: "M12B"
-next_action: plan-phase
+next_action: execute-phase
 next_phases: ["M12C","M13"]
 progress:
   total_phases: 29
@@ -27,9 +27,9 @@ See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/RO
 ## Current Position
 
 Phase: M12B-mcp-server — M0…M12R shipped (M12R DONE 7/7 AC, không NEEDS-CONFIRM)
-Plan: chưa có — next `/feature plan --auto` M12B (dựa trên crate mới của M12R: platform/protocol registry, `SharedOptions::new`)
-Status: M12R shipped 2026-12-17 (converge 1 vòng T34–T39, cổng 28/28); M12B chờ plan
-Last activity: 2026-12-17 — ship M12R (VERIFICATION DONE, phase_gate DONE)
+Plan: `phases/M12B-mcp-server/M12B-01-PLAN.md` (19 task T0a,T0b,T1–T15 (T9a/T9b),TZ; 35 AC; D1–D55; plan-review 4 lens + vòng 2, auto-approved; `phase_gate --check plan` exit 0, 5 WARN no-red UI/pin như M12A); width 1·1·1·2·3·3·1·1·1·1·2·1·1 (≤3)
+Status: M12B planned 2026-12-18 → go (engine_plan chưa nạp)
+Last activity: 2026-12-18 — plan M12B (3 scout → discuss → writer → plan-review 2 vòng → sửa)
 
 ## Accumulated Context
 
@@ -82,6 +82,7 @@ Last activity: 2026-12-17 — ship M12R (VERIFICATION DONE, phase_gate DONE)
 - NEEDS-CONFIRM M4 AC-07 (07.j) import collection + env Postman thật của team · AC-09 (09.f) chạy snippet Python với server thật · AC-14 (14.g) phần nhìn dialog Import/Snippet light/dark — user, bản release (user chấp nhận đóng có điều kiện 2026-12-09)
 
 ## Log
+- 2026-12-18 M12B plan auto-approved: 3 scout (server-core, app-ui, mcp-spec) → discuss D-1…D-12 → writer → plan-review 4 lens (NEEDS-FIX) → sửa → vòng 2 (NEEDS-FIX: gate chưa sửa, N1–N11) → sửa; phase_gate plan exit 0
 - 2026-12-17 M12R ship ✓ cổng 28/28 (bước 20–28 chạy lại riêng), phase_gate DONE 7/7; ROADMAP [x]; active_phase → M12B
 - 2026-12-17 M12R ship: review 3 lens + mutation 25/25; converge T34 (13a3aa51) T35 (be80e58d) T36 (6f1e0518) T37 (17bb8e1e) T38 (0bb38fb5) T39 (913d1d1e); cổng chạy lại dừng tay (test-workspace 1 fail mqtt nghi flaky)
 - 2026-12-16 M12R T31 ✓ cập nhật bản đồ kiến thức cho module đã chuyển: `docs/knowledge/INDEX.md`, `modules/{engin (03dd46f8)
@@ -129,8 +130,8 @@ Last activity: 2026-12-17 — ship M12R (VERIFICATION DONE, phase_gate DONE)
 
 ## Session Continuity
 Chế độ (user): `--all --auto`, không dừng hỏi; user ngủ → go M12R tự động tới hết.
-Stopped at: M12R ship XONG 2026-12-17 — VERIFICATION 7/7 PASS, `phase_gate --check verification` DONE; ROADMAP [x] + Phase log. Bài học: (1) chạy cổng dưới `taskpolicy -b` làm test load cli (`m6a::load`) treo → không hạ QoS khi chạy test-release; (2) `runner mqtt_lifecycle::ac13_i` WAIT 5s chập chờn khi máy tải nặng.
-Resume: `/feature plan --auto` M12B ở session mới (đọc M12R Contract + docs/knowledge/modules/{platform,storage,engine}.md).
+Stopped at: M12B plan XONG + duyệt tự động 2026-12-18; NEEDS-CONFIRM 1–8 ở USER-REVIEW.md mục M12B. Máy user lag khi build song song → giữ width ≤3, CARGO_BUILD_JOBS=6, không hạ QoS (`taskpolicy -b` làm test load treo).
+Resume: `/feature go` M12B ở session mới: `engine_plan` từ M12B-01-PLAN.md (goal = Goal CONTEXT, mỗi task key/depends/files/verify/red/spec) → vòng engine_ready --limit 3 → dev qua task.
 Bài học go M12R: (1) test đơn vị trong file impl (`src/x/tests.rs` + `mod tests;`) đụng red-first guard → đặt test ở binary test có sẵn (`tests/<bin>/<mod>.rs` + 1 dòng `#[path]` mod); file cha test lớn để ngoài `files` lúc red, thêm lại trước advance. (2) Auditor từ chối test ghim tên tham số/kiểu/bố cục/câu chữ; chỉ gọi API spec ghi chữ ký.
 NEEDS-CONFIRM mới: T10: cli `file` mode age file now at engine workspace root `<root>/.sendrook/secrets.age` (before: root found by walking up from the request file) — expected same; guard moved_secret_ports_cli_adds_no_storage_dep relaxed to normal deps only (cli/app take storage as dev-dep); T10 spec re-split as T10b after 6 audit refusals (K1–K7, keychain() fallback [manual]). | T15: engine builds `DirCookieFiles` from the data dir itself (D14) — conflicts with rule rust-engine 'only roots build adapters'; confirm or move construction to roots later. | T16: storage→sendrook-workspace edge is UNUSED in code (cargo warns unused dependency) — mandated by contract (d) I added; converge at ship: drop edge, allowed(), ARCH row, and test (d). | T19: settings.rs helpers (Scoped, in_scope, upsert, remove, require_name, not_found…) made pub beyond D18 (orphan rule); new pub Engine::session_target_label (async) to keep wait-for-session semantics. | T22: write_load_report stays in sendrook-report (needs report's HTML helpers; load→report edge would be a same-layer L5 edge) — contract amended (auto). | T22: engine `pub use sendrook_http::CookieJar` added so sendrook-load can hold per-user jars without an http edge. | T23: new Engine::downgrade()/WeakEngine::upgrade() + async session_workspace so mock reload keeps weak refs (no leak). | T24: sendrook-mock deps widened to {engine, model, spec, workspace} (needs spec types + read_spec) instead of engine re-exporting crates. | T26: sendrook-ai deps = {engine, model} + http/script/import/storage it really uses (auto re-spec). | T26: AiService is one per app (was per engine); older layering tests ac01b/ac04a accept sendrook-ai as storage/script user. | Slice gate T26: 2 old pins (acceptance_m4b ac01_b, script ac04_a) updated for sendrook-ai in a separate commit 6f6da482 outside the engine loop. | T27: sendrook-model gains `base64` dep (moved `shown` encodes binary previews). | T30: SetupCx gains `spec: &Request`; HandshakeAnswer::Accepted gains `row: Option<Row>` (CONNACK logged before Open as today). | T33: rust-protocol-crates rule lets grpc/mcp keep own thiserror enums until they go through Protocol (softer than brief). | Gate TZ: AgeFileStore::open dùng trần scrypt cố định 24 (trước: age mặc định = đo tải lúc mở + 4, từ chối file của chính user khi máy bận) — đổi hành vi ngoài refactor, commit riêng d8b69bd5.
 

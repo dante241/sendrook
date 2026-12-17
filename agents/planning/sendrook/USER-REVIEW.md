@@ -147,3 +147,17 @@ These were decided without you during `/feature plan --auto` (2026-12-16). The r
    - Brief rule: AC-5 wants no module cycles in the engine around `history`, `send`, `assertions` and `monitor`.
    - Chosen: the phase removes the four named back-edges (`assertions → send`, `history → send`, `history ↔ monitor`, with monitor leaving the engine), keeps `session`'s outgoing edges from growing, and pins the size of the largest group of modules that depend on each other in a circle. That size (25 modules after the cuts, down from 26) may only shrink. A simulation of the planned cuts showed that one big group of 25 modules still remains. Breaking it up means redesigning code, not just moving it: `drafts` and `send::find`, `vars` and `assertions`, `examples`/`response`/`auth` using `send::percent_encode`, and `send` feeding the history recorder. That work is listed in the ROADMAP Backlog (task T32).
    - How to revert: a second-wave task cuts those four edge groups, checks the result with the scanner in `crates/engine/tests/layering/cycles.rs`, then tightens the test back to "no cycle group that contains history, send or assertions".
+
+## M12B-mcp-server (plan) — 2026-12-18 — NEEDS-CONFIRM (auto-decided; the run continues with each default)
+
+The MCP server plan has 35 AC and 19 tasks. Details: `phases/M12B-mcp-server/M12B-CONTEXT.md` (Decisions D1–D55) and `research/discuss.md`.
+
+1. **No OS keychain:** the MCP server cannot be turned on (`mcp_server.token_unavailable`). Alternative: a 0600 token file in the app data folder.
+2. **Unsaved edits:** a send uses the live tab, which may be unsaved. The Allow prompt says "Unsaved changes" and `get_request` returns `unsaved: true`. Alternative: only the saved file.
+3. **No main window open:** a send is refused at once (no window is opened to ask). An OS notification appears only when a main window exists but the app is not focused.
+4. **Permission:** 45 s timeout (the clients' own timeout is 60 s). Allow/Deny every send, no "always allow".
+5. **CLI not bundled in the app:** the Claude Desktop snippet shows a placeholder `<path to sendrook CLI>`. The Claude Code HTTP snippet needs no CLI. Alternative: bundle the CLI (`externalBin`) and show its absolute path.
+6. **What an AI app sees:** recent ∩ trusted workspaces only, identified by their absolute root path.
+7. **Send results:** body cut at 32 KiB of text, binary bodies left out (Bruno returns the full body).
+8. **No network switch:** the server listens on 127.0.0.1 only. A send is refused when neither the app nor the bridge is running.
+

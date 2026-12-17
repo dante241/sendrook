@@ -1,0 +1,303 @@
+M12B acceptance + quality gate, run with:
+  python3 ~/.omp/skills/feature/scripts/gate_run.py agents/planning/sendrook/phases/M12B-mcp-server/M12B-GATE.steps
+One check per step; every step runs whatever the others did (no fail-fast). M12B_BASE = HEAD when the plan was written
+(31b03e9d5822b9e388c387f5b80c91dba985dca1; update it in every step below if the branch is rebased before T1).
+Disk/RAM: 16 GB machine, every cargo step caps CARGO_BUILD_JOBS=6; msrv builds into target/msrv (kept between runs).
+The known timing flake m7b::mcp_eras::ac13_j is skipped in the parallel M7B step and run alone in its own step.
+
+=== accept-engine-model
+set -o pipefail
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m12b::model:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+
+=== accept-engine-codes
+set -o pipefail
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m12b::codes:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+
+=== accept-engine-masked
+set -o pipefail
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m12b::masked:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+
+=== accept-app-protocol
+set -o pipefail
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+cargo test -p sendrook-app --features acceptance --test acceptance_m5a --no-fail-fast m12b::protocol:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+
+=== accept-app-security
+set -o pipefail
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+cargo test -p sendrook-app --features acceptance --test acceptance_m5a --no-fail-fast m12b::security:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+
+=== accept-app-server
+set -o pipefail
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+cargo test -p sendrook-app --features acceptance --test acceptance_m5a --no-fail-fast m12b::server:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+
+=== accept-app-tools
+set -o pipefail
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+cargo test -p sendrook-app --features acceptance --test acceptance_m5a --no-fail-fast m12b::tools:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+
+=== accept-app-m12b-ipc
+set -o pipefail
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+cargo test -p sendrook-app --features acceptance --test acceptance_m5a --no-fail-fast m12b::ipc:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+
+=== accept-cli-bridge
+set -o pipefail
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+cargo test -p sendrook-cli --features acceptance --test acceptance_m5a --no-fail-fast m12b::bridge:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+
+=== accept-cli-cli
+set -o pipefail
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+cargo test -p sendrook-cli --features acceptance --test acceptance_m5a --no-fail-fast m12b::cli:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+
+=== accept-model
+set -o pipefail
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+cargo test -p sendrook-model --features specta,gen --lib --no-fail-fast mcp_server:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+
+=== accept-mcp-lib
+set -o pipefail
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+cargo test -p sendrook-mcp --lib --no-fail-fast server:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+
+=== accept-mcp-server-lib
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+cargo test -p sendrook-mcp-server --lib --no-fail-fast
+
+=== accept-engine-runner
+set -o pipefail
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+cargo test -p sendrook-engine --test runner --no-fail-fast -- mcp_settings:: masked_read:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+
+=== accept-engine-leaks
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+cargo test -p sendrook-engine --test leaks --no-fail-fast
+
+=== accept-app-ipc
+set -o pipefail
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+cargo test -p sendrook-app --test run_ipc --no-fail-fast mcp_server_ipc:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+
+=== accept-cli-run
+set -o pipefail
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+cargo test -p sendrook-cli --test run_cli --no-fail-fast mcp:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+
+=== accept-i18n-codes
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+cargo test -p sendrook-engine --test i18n_codes --no-fail-fast
+
+=== accept-layering
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+cargo test -p sendrook-engine --test layering --no-fail-fast
+
+=== accept-layering-m1
+set -o pipefail
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+cargo test -p sendrook-engine --features acceptance --test acceptance_m1 --no-fail-fast layering:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+
+=== accept-dep-pins-model
+set -o pipefail
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+cargo test -p sendrook-model --test m2_model --no-fail-fast ac30_d 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+
+=== accept-dep-pins-app
+set -o pipefail
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+cargo test -p sendrook-app --features acceptance --test acceptance_m2 --no-fail-fast new_dependencies 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+
+=== ttsr-scope
+rg -q 'crates/mcp-server/' .omp/rules/architecture-index.md
+
+=== ttsr-scope-feature-rule
+rg -q '\(crates/mcp-server/' .omp/rules/rust-feature-crates.md
+
+=== ar01-slot-filled
+! rg -q 'chỗ dành sẵn, chưa có crate' ARCHITECTURE.md
+
+=== ai-not-on-mcp-server
+out=$(cargo tree -p sendrook-ai -e normal --prefix none) && ! rg -q '^sendrook-mcp-server ' <<<"$out"
+
+=== regress-m7b-engine
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m7b:: -- --skip ac13_j
+
+=== regress-m7b-ac13j-alone
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m7b::mcp_eras::ac13_j -- --test-threads=1
+
+=== regress-m7b-app
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+cargo test -p sendrook-app --features acceptance --test acceptance_m5a --no-fail-fast m7b::
+
+=== regress-m7b-cli
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+cargo test -p sendrook-cli --features acceptance --test acceptance_m5a --no-fail-fast m7b::
+
+=== regress-mcp-client
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+cargo test -p sendrook-mcp --features fixture --no-fail-fast
+
+=== regress-m7b-codes
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+cargo test -p sendrook-engine --test codes_m4c --no-fail-fast m7b::
+
+=== regress-m9b-engine
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m9b::
+
+=== regress-m9b-app
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+cargo test -p sendrook-app --features acceptance --test acceptance_m5a --no-fail-fast m9b::
+
+=== mock-src-unchanged
+git diff --quiet 31b03e9d5822b9e388c387f5b80c91dba985dca1 -- crates/mock/src
+
+=== regress-m12a-ai
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+cargo test -p sendrook-ai --no-fail-fast
+
+=== regress-m12a-engine
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m12a::
+
+=== regress-m12a-app
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+cargo test -p sendrook-app --features acceptance --test acceptance_m5a --no-fail-fast m12a::
+
+=== no-mask-leaks-left
+! rg -q '\bmask_leaks\b' crates app/src-tauri/src
+
+=== regress-m4r-settings
+pnpm -C app/ui test:acceptance tests/acceptance/m4r/settings.test.ts
+
+=== regress-m12a-ui
+pnpm -C app/ui test:acceptance tests/acceptance/m12a
+
+=== accept-ui
+pnpm -C app/ui test:acceptance tests/acceptance/m12b
+
+=== ipc-commands-thin
+long=$(awk 'FNR == 1 { inside = 0 } /^pub (async )?fn / { inside = 1; start = FNR; name = $0 } inside && /^}/ { if (FNR - start + 1 > 20) print FILENAME ": " name " (" FNR - start + 1 " lines)"; inside = 0 }' app/src-tauri/src/commands/mcp_server.rs)
+echo "commands over 20 lines: ${long:-none}"
+test -z "$long"
+
+=== mcp-server-commands-registered
+n=$(rg -c '"mcp_server_(status|activity|answer|token|token_reset)"' app/src-tauri/build.rs)
+echo "mcp_server commands in build.rs: $n (want 5)"
+test "$n" -eq 5
+
+=== no-cors-in-mcp-server
+! rg -qi -g '!**/tests.rs' -g '!**/tests/**' 'access-control-' crates/mcp-server/src crates/mcp/src/server.rs crates/mcp/src/server
+
+=== fmt
+cargo fmt --all --check
+
+=== clippy
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+cargo clippy --workspace --all-targets --all-features -- -D warnings
+
+=== test-workspace
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+# Wipe sendrook build units only when one was built inside a deleted engine worktree.
+if rg -qa --no-messages 'ckit/engine/wt/' target/debug/build/sendrook-*/*/out target/build-dir/debug/build/sendrook-*/*/out >/dev/null; then
+  rm -rf target/debug/build/sendrook-* target/build-dir/debug/build/sendrook-*
+fi
+cargo test --workspace --all-features --no-fail-fast --exclude sendrook-i18n
+
+=== ftl-no-em-dash
+! rg -n '—' locales/en locales/vi
+
+=== no-new-client-mcp-keys
+added=$(git diff -U0 31b03e9d5822b9e388c387f5b80c91dba985dca1 -- locales | rg '^\+mcp-' || true)
+echo "${added:-no new mcp-* keys}"
+test -z "$added"
+
+=== deny
+cargo deny check licenses bans
+
+=== msrv
+export CARGO_TARGET_DIR="$PWD/target/msrv" CARGO_BUILD_JOBS=6
+unset CARGO_BUILD_BUILD_DIR
+cargo +1.98 check --workspace --lib --bins
+
+=== test-release
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+cargo test --release --workspace --all-features --no-fail-fast --exclude sendrook-i18n
+
+=== ui-check
+pnpm -C app/ui check
+
+=== ui-test
+pnpm -C app/ui test
+
+=== ui-acceptance
+pnpm -C app/ui test:acceptance
+
+=== ui-build
+pnpm -C app/ui build
+
+=== bindings-unchanged
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+UPDATE_BINDINGS=1 cargo test -p sendrook-app --test bindings
+git diff --exit-code HEAD -- app/ui/src/lib/bindings.ts
+
+=== test-i18n
+unset CARGO_BUILD_BUILD_DIR
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_JOBS=6
+touch crates/i18n/build.rs
+cargo test -p sendrook-i18n --no-fail-fast
+
+=== fidelity
+python3 tools/fidelity/compare.py --evidence agents/planning/sendrook/phases/M12B-mcp-server/evidence/fidelity --screens assistant,settings
+
+=== responsive
+node tools/fidelity/responsive.js --check --evidence agents/planning/sendrook/phases/M12B-mcp-server/evidence/responsive
+
+=== responsive-assistant-screens
+n=$(rg -c '^\| (assistant|assistant-off|settings-assistant)(-vi)? \| [0-9]+×[0-9]+ \| 0 \|' agents/planning/sendrook/phases/M12B-mcp-server/evidence/responsive/REPORT.md)
+echo "rows with 0 findings: $n (want 18: 6 screens x 3 sizes)"
+test "$n" -eq 18
+
+=== assistant-pairs
+python3 -c 'import json; p = {x["id"]: x for x in json.load(open("tools/fidelity/screens.json"))}; want = ["assistant composer", "assistant conversation", "assistant header", "assistant mcp card", "assistant preview"]; ok = True
+for i in ("assistant-light", "assistant-dark"):
+    x = p[i]; r = sorted(g["name"] for g in x["regions"]); e = x.get("exempt", []); m = x.get("masks", [])
+    card = [g for g in x["regions"] if g["name"] == "assistant mcp card"]
+    print(i, r, len(e), "exempt", sorted({k.get("phase") for k in m}))
+    ok &= r == want and all(k.get("reason") for k in e) and all(k.get("phase") in ("native", "D46", "D49") and k.get("reason") for k in m)
+    ok &= not any("MCP" in (k.get("reason") or "") for k in e)
+    ok &= len(card) == 1 and card[0].get("ref") == [1037, 730, 372, 117]
+assert ok, "five panel regions incl. the MCP card at ref [1037,730,372,117], no MCP exempt area, masks only native/D46/D49 with a reason"'
+
+=== no-m12b-masks
+! rg -q '"phase": "M12B"' tools/fidelity/screens.json
+
+=== no-phase-codes-in-comments
+added=$(git diff -M30% -U0 31b03e9d5822b9e388c387f5b80c91dba985dca1 -- crates app/src-tauri/src ':!crates/engine/tests/acceptance_m5a/m12a/mod.rs' | rg '^\+([^+].*)?(//|/\*).*\b(M[0-9]+[A-Z]?|AC-[0-9]+)\b' || true)
+echo "${added:-no phase codes in added comments}"
+test -z "$added"
+
+=== only-new-crate
+new=$(git diff --name-only --diff-filter=A 31b03e9d5822b9e388c387f5b80c91dba985dca1 -- ':(glob)crates/*/Cargo.toml' ':(glob)app/*/Cargo.toml')
+echo "new crate manifests: ${new:-none}"
+test "$new" = "crates/mcp-server/Cargo.toml"
+
+=== no-new-workspace-deps
+added=$(git diff -U0 31b03e9d5822b9e388c387f5b80c91dba985dca1 -- Cargo.toml | rg '^\+[a-z0-9_-]+ *=' | rg -v '^\+sendrook-mcp-server ' || true)
+echo "${added:-no new workspace dependency keys besides sendrook-mcp-server}"
+test -z "$added"
+
+=== npm-unchanged
+git diff --quiet 31b03e9d5822b9e388c387f5b80c91dba985dca1 -- app/ui/package.json app/ui/pnpm-lock.yaml
+
+=== no-new-test-binaries
+test -z "$(git diff --name-only --diff-filter=A 31b03e9d5822b9e388c387f5b80c91dba985dca1 -- ':(glob)crates/*/tests/*.rs' ':(glob)crates/*/tests/*/main.rs' ':(glob)app/src-tauri/tests/*.rs' ':(glob)app/src-tauri/tests/*/main.rs')"
+
+=== no-test-targets
+! git diff -U0 31b03e9d5822b9e388c387f5b80c91dba985dca1 -- ':(glob)**/Cargo.toml' | rg -q '^\+\[\[test\]'

@@ -122,6 +122,7 @@ API client local-first, mở trong < 1s, RAM thấp, collection là file text gi
 | 2026-12-16 | M12R | (D29) Task crate sửa hàng index + scope rule của crate đó; T33 đồng bộ thân 5 rule tầng | Rule cũ mô tả kiến trúc trước M12R | auto, plan-review 1 |
 | 2026-12-16 | M12R | (D30) `record_run_record` async: `Ok(None)` khi không data folder hoặc history tắt; `run_store` riêng của `history/runs.rs`; `record_load_run`/`run_history_list` ở lại engine | Giữ ngữ nghĩa monitor hôm nay | auto, plan-review 1 |
 | 2026-12-16 | M12R | (D31) Capability 9 variant theo match hôm nay; giữ `is_subscription`, arm theo kind, `export.rs`; `LiveProtocol` thêm `handshake_wait`/`handshake_timeout_error` | Giữ lỗi `mqtt.connack_timeout` khi bỏ arm MQTT | auto, plan-review 1 |
+| 2026-12-18 | M12B | MCP server (UC61): dispatcher không transport + trait `Tools` ở `sendrook_mcp::server` (L3), crate L5 mới `sendrook-mcp-server` (deps engine, model, mcp, http, storage; listener hyper loopback tự viết, không CORS), `mask_leaks` → `sendrook_engine::leaks::mask_text`; hỗ trợ cả hai đời giao thức (2026-07-28 + 2025-11-25/06-18/03-26), JSON-only; Host + Origin + Bearer (keychain `sendrook/app/mcp_server/token`); 4 tool (`list_workspaces`, `list_collections`, `get_request`, `send_request`), xin phép Alert mỗi lần gửi 45 s; `sendrook mcp` stdio bridge; M12C gọi tool qua `AppState.mcp_tools: Arc<dyn Tools>` + cạnh `ai → mcp`. Rule `rust-feature-crates` cho phép L5 → L3 `sendrook-mcp`. NEEDS-CONFIRM 1–8 (USER-REVIEW) | auto (discuss + plan-review 2 vòng) |
 
 ## Requirements
 
