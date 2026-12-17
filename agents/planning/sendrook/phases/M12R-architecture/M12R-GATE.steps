@@ -131,7 +131,7 @@ UPDATE_BINDINGS=1 cargo test -p sendrook-app --test bindings
 git diff --exit-code db3f0b800c60d06b33af80b21316fb5de82dd794 -- app/ui/src/lib/bindings.ts
 
 === no-phase-codes-in-comments
-added=$(git diff -M30% -U0 db3f0b800c60d06b33af80b21316fb5de82dd794 -- crates app/src-tauri/src | rg '^\+[^+].*(//|/\*).*\b(M[0-9]+[A-Z]?|AC-[0-9]+)\b' || true)
+added=$(git diff -M30% -U0 db3f0b800c60d06b33af80b21316fb5de82dd794 -- crates app/src-tauri/src | rg '^\+([^+].*)?(//|/\*).*\b(M[0-9]+[A-Z]?|AC-[0-9]+)\b' || true)
 echo "${added:-no phase codes in added comments}"
 test -z "$added"
 
