@@ -117,8 +117,8 @@ pub struct HttpOut {
 pub struct Dispatcher {
     tools: Arc<dyn Tools>,
     info: ServerInfo,
-    #[expect(dead_code, reason = "read once legacy sessions are served")]
     new_session_id: Box<dyn Fn() -> String + Send + Sync>,
+    sessions: legacy::Sessions,
 }
 
 impl Dispatcher {
@@ -131,6 +131,7 @@ impl Dispatcher {
             tools,
             info,
             new_session_id,
+            sessions: legacy::Sessions::default(),
         }
     }
 
@@ -138,6 +139,11 @@ impl Dispatcher {
     pub async fn answer_http(&self, req: HttpIn, cancel: CancellationToken) -> HttpOut {
         if req.path != "/mcp" {
             return http(Reply::empty(404), None);
+        }
+        if req.method == "DELETE"
+            && let Some(session) = header(&req.headers, "mcp-session-id")
+        {
+            return self.end_session(session);
         }
         if req.method != "POST" {
             let mut out = http(Reply::empty(405), None);
@@ -153,6 +159,9 @@ impl Dispatcher {
         {
             return http(unsupported(id_of(&value)), None);
         }
+        if let Value::Array(items) = value {
+            return self.batch_http(items, &req.headers, cancel).await;
+        }
         let message = match Message::parse(value) {
             Ok(Message::Response) => return http(Reply::empty(202), None),
             Ok(message) => message,
@@ -161,10 +170,13 @@ impl Dispatcher {
         let client = message.client();
         let body_version = message.version();
         let modern = match (header_version, body_version) {
-            (Some(h), Some(b)) => h == b && h == MODERN,
-            (Some(h), None) if h != MODERN => return http(self.legacy(&message), client),
-            (None, None) => return http(self.legacy(&message), client),
-            _ => false,
+            (Some(h), Some(b)) => Some(h == b && h == MODERN),
+            (Some(h), None) if h != MODERN => None,
+            (None, None) => None,
+            _ => Some(false),
+        };
+        let Some(modern) = modern else {
+            return self.legacy_http(message, &req.headers, cancel).await;
         };
         if !modern || !message.headers_match(&req.headers) {
             let reply = Reply::error(
@@ -176,14 +188,15 @@ impl Dispatcher {
         }
         match message {
             Message::Request(request) => {
-                let reply = self.dispatch(request, MODERN, cancel).await;
+                let reply = self.dispatch(request, MODERN, None, cancel).await;
                 http(reply, client)
             }
             _ => http(Reply::empty(202), client),
         }
     }
 
-    /// Serves one session over newline-delimited JSON until `reader` ends or `cancel` fires.
+    /// Serves one session over newline-delimited JSON until `reader` ends or `cancel` fires;
+    /// legacy lines share one implicit session opened by their `initialize`.
     pub async fn serve_lines<R: AsyncBufRead + Unpin, W: AsyncWrite + Unpin>(
         &self,
         reader: R,
@@ -195,9 +208,11 @@ impl Dispatcher {
                 .await
                 .map(|line| (line, reader))
         }));
-        let mut calls = FuturesUnordered::new();
+        let mut calls: FuturesUnordered<BoxFuture<'_, (String, Option<Value>)>> =
+            FuturesUnordered::new();
         let mut pending: HashMap<String, CancellationToken> = HashMap::new();
         let mut open = true;
+        let mut session: Option<(&'static str, Option<String>)> = None;
         loop {
             if !open && calls.is_empty() {
                 return Ok(());
@@ -226,6 +241,17 @@ impl Dispatcher {
                             continue;
                         }
                     };
+                    if let Value::Array(items) = value {
+                        if let Some((legacy::OLDEST, client)) = &session {
+                            let (client, token) = (client.clone(), cancel.clone());
+                            calls.push(Box::pin(async move {
+                                (String::new(), self.batch(items, client, token).await)
+                            }));
+                        } else {
+                            write_line(&mut writer, &legacy::not_a_batch().body).await?;
+                        }
+                        continue;
+                    }
                     let message = match Message::parse(value) {
                         Ok(message) => message,
                         Err(reply) => {
@@ -249,9 +275,26 @@ impl Dispatcher {
                             continue;
                         }
                         _ => {
-                            if let Some(body) = Reply::message(self.legacy(&message)) {
-                                write_line(&mut writer, &body).await?;
+                            let Message::Request(request) = message else {
+                                continue;
+                            };
+                            if let Some(opened) = legacy::initialize(&request) {
+                                let reply = self.initialize_reply(request.id, opened.0);
+                                session = Some(opened);
+                                write_line(&mut writer, &reply.body).await?;
+                                continue;
                             }
+                            let Some((version, client)) = &session else {
+                                let reply =
+                                    Reply::error(request.id, INVALID_REQUEST, "No session");
+                                write_line(&mut writer, &reply.body).await?;
+                                continue;
+                            };
+                            let key = request.id.to_string();
+                            let token = cancel.child_token();
+                            pending.insert(key.clone(), token.clone());
+                            let client = client.clone();
+                            calls.push(Box::pin(self.call_line(key, request, version, client, token)));
                             continue;
                         }
                     }
@@ -259,7 +302,7 @@ impl Dispatcher {
                         let key = request.id.to_string();
                         let token = cancel.child_token();
                         pending.insert(key.clone(), token.clone());
-                        calls.push(self.call_line(key, request, token));
+                        calls.push(Box::pin(self.call_line(key, request, MODERN, None, token)));
                     }
                 }
             }
@@ -271,33 +314,37 @@ impl Dispatcher {
         &self,
         key: String,
         request: Request,
+        version: &'static str,
+        client: Option<String>,
         token: CancellationToken,
     ) -> (String, Option<Value>) {
-        let reply = self.dispatch(request, MODERN, token.clone()).await;
+        let reply = self.dispatch(request, version, client, token.clone()).await;
         let answer = Reply::message(reply).filter(|_| !token.is_cancelled());
         (key, answer)
     }
 
-    /// A message of no known modern version: no legacy session is served.
-    fn legacy(&self, message: &Message) -> Reply {
-        match message {
-            Message::Request(request) => {
-                let mut reply = Reply::error(request.id.clone(), INVALID_REQUEST, "No session");
-                reply.status = 400;
-                reply
-            }
-            _ => Reply::empty(202),
-        }
-    }
-
-    /// Answers `request` in protocol `version`.
-    async fn dispatch(&self, request: Request, version: &str, cancel: CancellationToken) -> Reply {
+    /// Answers `request` in protocol `version`; `client` names the caller when the
+    /// request itself does not.
+    async fn dispatch(
+        &self,
+        request: Request,
+        version: &str,
+        client: Option<String>,
+        cancel: CancellationToken,
+    ) -> Reply {
         let Request { id, method, params } = request;
         let result = match method.as_str() {
             "server/discover" if version == MODERN => Ok(self.discover()),
+            "ping" if version != MODERN => Ok(json!({})),
             "tools/list" => Ok(self.tools_list()),
-            "tools/call" => self.tools_call(&params, version, cancel).await,
-            _ => return Reply::error(id, METHOD_NOT_FOUND, "Method not found"),
+            "tools/call" => self.tools_call(&params, version, client, cancel).await,
+            _ => {
+                let mut reply = Reply::error(id, METHOD_NOT_FOUND, "Method not found");
+                if version != MODERN {
+                    reply.status = 200;
+                }
+                return reply;
+            }
         };
         match result {
             Ok(mut result) => {
@@ -346,6 +393,7 @@ impl Dispatcher {
         &self,
         params: &Value,
         version: &str,
+        client: Option<String>,
         cancel: CancellationToken,
     ) -> Result<Value, String> {
         let Some(name) = params["name"].as_str() else {
@@ -357,7 +405,7 @@ impl Dispatcher {
             _ => return Err("Tool arguments must be an object".to_owned()),
         };
         let cx = CallCx {
-            client: client_name(params).unwrap_or_default(),
+            client: client_name(params).or(client).unwrap_or_default(),
             cancel,
         };
         let result = self.tools.call(name, args, cx).await.map_err(|e| match e {
