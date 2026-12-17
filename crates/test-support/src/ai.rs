@@ -169,7 +169,8 @@ const ECHO_UUID: &str = r#"{"uuid":"0f9e8d7c-0000-4000-8000-000000000001"}"#;
 const PNG_MAGIC: &[u8] = b"\x89PNG\r\n\x1a\n";
 
 /// The server the assistant's questions are about: `POST /post`, `GET /uuid`,
-/// `/big` (40 960 bytes of JSON), `/small` (1 024), `/png` (2 000), `/fail` (500).
+/// `/big` (40 960 bytes of JSON), `/small` (1 024), `/png` (2 000), `/fail` (500), and
+/// `POST /echo` reflecting the request it received as JSON.
 pub struct EchoServer {
     hits: Arc<AtomicUsize>,
     server: Served,
@@ -477,6 +478,7 @@ fn echo_reply(req: &Captured) -> Response<Body> {
     let path = req.path.split('?').next().unwrap_or_default();
     match (req.method.as_str(), path) {
         ("POST", "/post") => full(StatusCode::OK, "application/json", ECHO_POST),
+        ("POST", "/echo") => full(StatusCode::OK, "application/json", reflect(req)),
         ("GET", "/uuid") => full(StatusCode::OK, "application/json", ECHO_UUID),
         ("GET", "/big") => full(StatusCode::OK, "application/json", sized_json(40_960)),
         ("GET", "/small") => full(StatusCode::OK, "application/json", sized_json(1_024)),
@@ -492,6 +494,23 @@ fn echo_reply(req: &Captured) -> Response<Body> {
         ),
         _ => full(StatusCode::NOT_FOUND, "text/plain", "not found"),
     }
+}
+
+/// `{"method", "path", "query", "headers": {<lowercase name>: value}, "body"}` of `req`
+/// (`query` without `?`, the body as UTF-8 text).
+fn reflect(req: &Captured) -> String {
+    let (path, query) = req.path.split_once('?').unwrap_or((&req.path, ""));
+    let headers: serde_json::Map<String, serde_json::Value> = (req.headers.iter())
+        .map(|(name, value)| (name.clone(), value.clone().into()))
+        .collect();
+    serde_json::json!({
+        "method": req.method,
+        "path": path,
+        "query": query,
+        "headers": headers,
+        "body": String::from_utf8_lossy(&req.body),
+    })
+    .to_string()
 }
 
 /// A JSON array of objects holding `team@example.com`, exactly `len` bytes long.
@@ -659,7 +678,15 @@ mod tests {
         assert!(post.contains(ECHO_POST), "{post}");
         let fail = exchange(&s.url(), "GET", "/fail", "").await;
         assert!(fail.starts_with("HTTP/1.1 500"), "{fail}");
-        assert_eq!(s.hits(), 2);
+        let echo = exchange(&s.url(), "POST", "/echo?api_key=k1", r#"{"t":"v"}"#).await;
+        let json = &echo[echo.find("\r\n\r\n").unwrap() + 4..];
+        let json: serde_json::Value = serde_json::from_str(json).unwrap();
+        assert_eq!(json["method"], "POST");
+        assert_eq!(json["path"], "/echo");
+        assert_eq!(json["query"], "api_key=k1");
+        assert_eq!(json["headers"]["x-tenant"], "t1");
+        assert_eq!(json["body"], r#"{"t":"v"}"#);
+        assert_eq!(s.hits(), 3);
         let r = Recorder::start().await;
         let any = exchange(&r.url(), "GET", "http://elsewhere/x", "").await;
         assert!(any.starts_with("HTTP/1.1 502"), "{any}");

@@ -33,7 +33,7 @@
 //! | AC-34.a–e | `models::ac34_*` |
 //!
 //! Elsewhere: AC-01.c `secret_key` and AC-04 store halves (runner `ai_keys`), AC-09.f
-//! (`context::mask_leaks` is crate-private: lib test), AC-21 (app suite), AC-22–AC-30
+//! (`leaks::mask_text`: engine `leaks` test), AC-21 (app suite), AC-22–AC-30
 //! and AC-35 (UI and fidelity), AC-31.b (manual), AC-32 (gate).
 
 mod artifacts;

@@ -1,5 +1,6 @@
-//! Plaintext secrets written into a request (`secret.plaintext` issues) and
-//! moving one into a secret variable (`Engine::secret_extract`).
+//! Plaintext secrets written into a request (`secret.plaintext` issues), moving one
+//! into a secret variable (`Engine::secret_extract`) and masking the known secret shapes
+//! in text leaving the machine ([`mask_text`]).
 
 use std::sync::LazyLock;
 
@@ -10,6 +11,7 @@ use sendrook_model::{
 };
 use sendrook_template::tokenize;
 
+use crate::console_redact::MASK;
 use crate::drafts::current;
 use crate::sensitive::{HEADERS, QUERY};
 use crate::{Engine, EngineError};
@@ -37,6 +39,44 @@ pub const PATTERNS: [(&str, &str); 7] = [
     ("google_api_key", r"\bAIza[0-9A-Za-z_-]{35}\b"),
     ("private_key", r"-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----"),
 ];
+
+/// `(pattern, replacement)` masked only in text leaving the machine, before the leak
+/// patterns: a whole PEM private key (its body too, `\n` escaped or not, up to the end
+/// of a cut text) and the string value of a JSON field named like `private_key`.
+const CONTEXT_PATTERNS: [(&str, &str); 2] = [
+    (
+        r"-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----[\s\S]*?(?:-----END (?:[A-Z]+ )?PRIVATE KEY-----|\z)",
+        MASK,
+    ),
+    (
+        r#"(?i)("[a-z0-9_-]*private[_-]?key"\s*:\s*")(?:[^"\\]|\\.)*""#,
+        "${1}***\"",
+    ),
+];
+
+/// One regex per pattern with its replacement; the patterns are constants checked by
+/// the leak tests.
+static LEAKS: LazyLock<Vec<(Regex, &'static str)>> = LazyLock::new(|| {
+    CONTEXT_PATTERNS
+        .into_iter()
+        .chain(PATTERNS.iter().map(|(_, pattern)| (*pattern, MASK)))
+        .filter_map(|(pattern, with)| Regex::new(pattern).ok().map(|r| (r, with)))
+        .collect()
+});
+
+/// `text` with every leak pattern match replaced by `***`, and the count replaced.
+pub fn mask_text(text: &str) -> (String, u32) {
+    let mut out = text.to_owned();
+    let mut count = 0u32;
+    for (regex, with) in LEAKS.iter() {
+        let hits = regex.find_iter(&out).count();
+        if hits > 0 {
+            count += u32::try_from(hits).unwrap_or(u32::MAX);
+            out = regex.replace_all(&out, *with).into_owned();
+        }
+    }
+    (out, count)
+}
 
 /// The set picks which patterns match; each regex then locates its spans.
 struct Compiled {

@@ -22,18 +22,22 @@ use sendrook_script::{
 };
 use sendrook_template::{ChainValue, DynamicVar, FunctionValue};
 use sendrook_workspace::WorkspaceError;
+use serde::Serialize;
 use tokio::runtime::Handle;
 
 use crate::assertions;
 use crate::auth::{apply_auth, effective_auth, preview_auth, preview_wire_auth};
 use crate::chain::{self, Parsed, Plan};
-use crate::console::{Finish, Origin, Recording, scrub_warnings};
+use crate::console::{Finish, Origin, Recording, cut_at, scrub_warnings};
 use crate::console_redact::{self, Secrets};
 use crate::drafts::current;
 use crate::error::{SUBSCRIPTION_KIND, kind_name};
 use crate::graphql::{OperationType, operation_type};
 use crate::history::{Ended, Seen, Sending};
+use crate::history_mask::response_body;
+use crate::leaks::mask_text;
 use crate::paths::{canonical_root, checked};
+use crate::response::{is_text_mime, mime_of, sniff_text};
 use crate::scripts::{self, Blocks, script_request, script_response};
 use crate::trust::ScriptGate;
 use crate::vars::{
@@ -44,6 +48,61 @@ use crate::vars::{
 use crate::{CancellationToken, Engine, EngineError, Session, path_str, plugins};
 use crate::{cookies, network, oauth2};
 use sendrook_storage::SecretError;
+
+/// One header of a masked output.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct MaskedHeader {
+    pub name: String,
+    pub value: String,
+}
+
+/// A send as it may leave the machine: URL and headers redacted, the body (text only)
+/// scrubbed of the send's secrets and known secret shapes and cut to a cap.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct MaskedSend {
+    pub status: u16,
+    pub elapsed_ms: u64,
+    pub url: String,
+    pub headers: Vec<MaskedHeader>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub body: Option<String>,
+    /// Decoded body bytes received.
+    pub body_size: u64,
+    pub truncated: bool,
+    pub binary: bool,
+    pub content_type: Option<String>,
+    pub cancelled: bool,
+}
+
+impl MaskedSend {
+    fn cancelled() -> Self {
+        Self {
+            status: 0,
+            elapsed_ms: 0,
+            url: String::new(),
+            headers: Vec::new(),
+            body: None,
+            body_size: 0,
+            truncated: false,
+            binary: false,
+            content_type: None,
+            cancelled: true,
+        }
+    }
+}
+
+/// The text of a body prefix masked with `secrets` and the secret shapes, at most `cap`
+/// bytes; a character cut by the prefix end is dropped.
+fn masked_body_text(prefix: &[u8], secrets: &Secrets, cap: usize) -> String {
+    let (bytes, _) = response_body(prefix, secrets, cap);
+    let valid = match std::str::from_utf8(&bytes) {
+        Err(e) if e.error_len().is_none() => &bytes[..e.valid_up_to()],
+        _ => &bytes[..],
+    };
+    let (mut text, _) = mask_text(&String::from_utf8_lossy(valid));
+    cut_at(&mut text, cap);
+    text
+}
 
 /// A GraphQL request whose operation is a subscription: it opens a session, a single
 /// send refuses it and runs skip it. A document `operation_type` cannot read is no
@@ -1474,6 +1533,75 @@ impl Engine {
                 }
             }))
             .await;
+        }
+    }
+
+    /// Sends request `id` like [`Engine::send_json`] and returns what may leave the
+    /// machine: URL and response headers redacted, a text body masked with the secrets
+    /// of this send and the secret shapes, cut to `body_cap` bytes; a binary body is left
+    /// out. A cancelled send is `cancelled: true`; a failed one is the error.
+    pub async fn send_json_masked(
+        &self,
+        id: Id,
+        ctx: SendContext,
+        cancel: CancellationToken,
+        body_cap: usize,
+    ) -> Result<MaskedSend, EngineError> {
+        let mut ran = Ran::default();
+        let (response, sent) = match self.run(id, ctx, cancel, None, &mut ran).await? {
+            ExecutionResult::Cancelled => return Ok(MaskedSend::cancelled()),
+            ExecutionResult::Completed { response, sent, .. } => (response, sent),
+        };
+        let mut secrets = Secrets::of(&ran.secrets);
+        let exchange = console_redact::redact_exchange(&mut secrets, &sent, &response.headers);
+        // Read past the cap by the longest secret, so a secret across the cut is still
+        // found whole.
+        let reach = body_cap.saturating_add(secrets.longest());
+        let prefix = match self.body_prefix(&response, reach).await {
+            Ok(prefix) => prefix,
+            Err(e) => {
+                self.discard(response).await;
+                return Err(e);
+            }
+        };
+        let content_type = mime_of(&response.headers);
+        let text = match &content_type {
+            Some(mime) => is_text_mime(mime),
+            None => sniff_text(&prefix[..prefix.len().min(1024)]),
+        };
+        let body_size = response.size.body;
+        let masked = MaskedSend {
+            status: response.status,
+            elapsed_ms: response.timing.total,
+            url: exchange.sent.url,
+            headers: (exchange.response_headers.into_iter())
+                .map(|(name, value)| MaskedHeader { name, value })
+                .collect(),
+            body: text.then(|| masked_body_text(&prefix, &secrets, body_cap)),
+            body_size,
+            truncated: text && body_size > body_cap as u64,
+            binary: !text,
+            content_type,
+            cancelled: false,
+        };
+        self.discard(response).await;
+        Ok(masked)
+    }
+
+    /// The first `max` bytes of the body of `response`, read from its spill file if any.
+    async fn body_prefix(&self, response: &Response, max: usize) -> Result<Vec<u8>, EngineError> {
+        match &response.body {
+            ResponseBody::Memory(bytes) => Ok(bytes[..bytes.len().min(max)].to_vec()),
+            ResponseBody::File(path) => {
+                let path = path.clone();
+                let read = self.blocking(move || -> io::Result<Vec<u8>> {
+                    let mut bytes = Vec::new();
+                    File::open(path)?.take(max as u64).read_to_end(&mut bytes)?;
+                    Ok(bytes)
+                });
+                read.await?
+                    .map_err(|e| EngineError::Internal(e.to_string()))
+            }
         }
     }
 

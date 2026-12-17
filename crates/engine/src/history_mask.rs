@@ -6,15 +6,17 @@ use std::fs;
 use sendrook_grpc::error::GrpcError;
 use sendrook_mcp::error::McpError;
 use sendrook_model::{
-    Body, HistoryBody, HistoryPart, McpTransport, MessageFormat, PartValue, Request, ResolvedBody,
+    Body, HistoryBody, HistoryPart, Id, McpTransport, MessageFormat, PartValue, Request,
+    ResolvedBody,
 };
+use serde::Serialize;
 
-use crate::EngineError;
 use crate::console::cut_at;
 use crate::console_redact::{MASK, Secrets, is_secret_header, is_secret_param};
-use crate::leaks::{AUTH_KEYS, auth_secret_mut};
+use crate::leaks::{self, AUTH_KEYS, auth_secret_mut};
 use crate::path_str;
 use crate::sensitive::QUERY;
+use crate::{Engine, EngineError};
 
 /// Masks the credentials typed into `request` (the URL userinfo password, sensitive
 /// header, query, form, auth and stdio environment values, sensitive JSON fields of a
@@ -98,6 +100,63 @@ pub fn mask_template(request: &mut Request) -> bool {
         hit |= mask_url_query(&mut soap.wsdl);
     }
     hit
+}
+
+/// A request as it may leave the machine: its current draft with every credential and
+/// secret shape masked.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct MaskedRequest {
+    pub request: Request,
+    /// The draft differs from the saved request.
+    pub unsaved: bool,
+}
+
+impl Engine {
+    /// The current draft of request `id` (unsaved edits included) masked: secrets and
+    /// auth values kept as `{{var}}` or `***`, sensitive typed header and query values
+    /// `***`, known secret shapes of the body `***`. A collection or folder is
+    /// `export.not_a_request`; an unknown id fails as [`Engine::request`] does.
+    pub async fn request_masked(&self, id: Id) -> Result<MaskedRequest, EngineError> {
+        let draft = match self.request(id).await {
+            Ok(draft) => draft,
+            Err(e) => {
+                return Err(match self.item_config(id).await {
+                    Ok(_) => EngineError::ExportNotARequest,
+                    Err(_) => e,
+                });
+            }
+        };
+        let mut request = draft.request;
+        mask_template(&mut request);
+        mask_body_leaks(&mut request.body);
+        Ok(MaskedRequest {
+            request,
+            unsaved: draft.dirty,
+        })
+    }
+}
+
+/// Masks the known secret shapes in the texts of `body`.
+fn mask_body_leaks(body: &mut Body) {
+    let mask = |text: &mut String| *text = leaks::mask_text(text).0;
+    match body {
+        Body::Raw { text, .. } => mask(text),
+        Body::FormUrlencoded { fields, .. } => fields.iter_mut().for_each(|f| mask(&mut f.value)),
+        Body::Multipart { parts, .. } => {
+            for part in parts {
+                if let PartValue::Text { value, .. } = &mut part.value {
+                    mask(value);
+                }
+            }
+        }
+        Body::Graphql {
+            query, variables, ..
+        } => {
+            mask(query);
+            mask(variables);
+        }
+        Body::None | Body::Binary { .. } => {}
+    }
 }
 
 /// `e` with every secret of `secrets` masked in the texts it carries: an error built

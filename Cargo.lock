@@ -7220,6 +7220,7 @@ dependencies = [
  "sendrook-template",
  "sendrook-test-support",
  "sendrook-workspace",
+ "serde",
  "serde_json",
  "serde_json_path",
  "similar",

@@ -2,9 +2,7 @@
 //! the error, every secret masked.
 
 use std::fmt::Write as _;
-use std::sync::LazyLock;
 
-use regex::Regex;
 use sendrook_model::url::compose_url;
 use sendrook_model::{
     AiAsk, Auth, Body, ConsoleEntry, ConsoleFilter, Id, PartValue, Request, RequestKind,
@@ -12,43 +10,18 @@ use sendrook_model::{
 
 use sendrook_engine::assertions::mask_test;
 use sendrook_engine::console_redact::{MASK, Secrets, headers};
-use sendrook_engine::history_mask::{mask_json, mask_template};
-use sendrook_engine::leaks::PATTERNS;
+use sendrook_engine::history_mask::mask_json;
+use sendrook_engine::leaks::mask_text;
 use sendrook_engine::{Engine, EngineError, ResponseSnapshot};
 
 use crate::AI_BODY_LIMIT;
-
-/// `(pattern, replacement)` masked only in text leaving the machine, before the leak
-/// patterns: a whole PEM private key (its body too, `\n` escaped or not, up to the end
-/// of a cut text) and the string value of a JSON field named like `private_key`.
-const CONTEXT_PATTERNS: [(&str, &str); 2] = [
-    (
-        r"-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----[\s\S]*?(?:-----END (?:[A-Z]+ )?PRIVATE KEY-----|\z)",
-        MASK,
-    ),
-    (
-        r#"(?i)("[a-z0-9_-]*private[_-]?key"\s*:\s*")(?:[^"\\]|\\.)*""#,
-        "${1}***\"",
-    ),
-];
-
-/// One regex per pattern with its replacement; the patterns are constants checked by
-/// the leak tests.
-static LEAKS: LazyLock<Vec<(Regex, &'static str)>> = LazyLock::new(|| {
-    CONTEXT_PATTERNS
-        .into_iter()
-        .chain(PATTERNS.iter().map(|(_, pattern)| (*pattern, MASK)))
-        .filter_map(|(pattern, with)| Regex::new(pattern).ok().map(|r| (r, with)))
-        .collect()
-});
 
 /// The masked context text of `ask` and how many values were masked (the number of
 /// `***` in the text).
 pub(crate) async fn build(engine: &Engine, ask: &AiAsk) -> Result<(String, u32), EngineError> {
     let mut out = String::new();
     if let Some(id) = ask.request_id {
-        let mut request = engine.request(id).await?.request;
-        mask_template(&mut request);
+        let request = engine.request_masked(id).await?.request;
         write_request(&mut out, &request);
     }
     if let Some(id) = ask.snapshot_id {
@@ -75,23 +48,9 @@ pub(crate) async fn build(engine: &Engine, ask: &AiAsk) -> Result<(String, u32),
     {
         write_error(&mut out, &entry);
     }
-    let (text, _) = mask_leaks(out.trim_end());
+    let (text, _) = mask_text(out.trim_end());
     let masked = u32::try_from(text.matches(MASK).count()).unwrap_or(u32::MAX);
     Ok((text, masked))
-}
-
-/// `text` with every leak pattern match replaced by `***`, and the count replaced.
-pub(crate) fn mask_leaks(text: &str) -> (String, u32) {
-    let mut out = text.to_owned();
-    let mut count = 0u32;
-    for (regex, with) in LEAKS.iter() {
-        let hits = regex.find_iter(&out).count();
-        if hits > 0 {
-            count += u32::try_from(hits).unwrap_or(u32::MAX);
-            out = regex.replace_all(&out, *with).into_owned();
-        }
-    }
-    (out, count)
 }
 
 /// Starts section `label` on its own line, a blank line after the previous one.
@@ -264,6 +223,3 @@ fn write_error(out: &mut String, entry: &ConsoleEntry) {
         let _ = write!(out, "{}: {}", error.code, error.message);
     }
 }
-
-#[cfg(test)]
-mod tests;

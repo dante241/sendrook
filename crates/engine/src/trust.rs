@@ -71,6 +71,20 @@ impl Engine {
         Ok(self.trust_of(&s))
     }
 
+    /// `Ok` only when the open workspace is trusted; Unknown and Denied are
+    /// `workspace.trust_required`, whatever a send would do with its scripts.
+    pub async fn trusted_gate(&self) -> Result<(), EngineError> {
+        let s = self.session().await?;
+        match self.state_of(&s) {
+            TrustState::Trusted => Ok(()),
+            TrustState::Unknown | TrustState::Denied => Err(EngineError::TrustRequired {
+                census: census(&s.workspace),
+                origin: origin(&s.root),
+                name: s.workspace.name.clone(),
+            }),
+        }
+    }
+
     /// What a send of `id` with `ctx` would do about trust, without sending:
     /// `workspace.trust_required` when it would ask, else `Ok`.
     pub async fn check_send_trust(&self, id: Id, ctx: &SendContext) -> Result<(), EngineError> {
