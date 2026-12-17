@@ -59,15 +59,20 @@ pub async fn settings_set<R: Runtime>(
         .set_user_settings_checked(settings, expected_revision)
         .map_err(error_info)?;
     let saved = &snapshot.settings;
-    state.monitors.reload(saved.monitors.clone(), now_ms());
-    // The MCP server listener follows at once; a listener that fails shows in its status.
-    (state.mcp_server)
-        .apply(&saved.mcp_server, state.mcp_port_override)
-        .await;
+    follow_settings(&state, saved).await;
     apply_shell(&app, &snapshot.settings, saved.language != before.language).map_err(internal)?;
     emit(&app, "settings://changed", &snapshot).map_err(internal)?;
     if saved.color_theme != before.color_theme {
         super::themes::themes_changed(&app, &state.idle).await?;
     }
     Ok(snapshot)
+}
+
+/// The monitors are rescheduled and the MCP server listener matched to `saved` at once;
+/// a listener that fails shows in its status.
+async fn follow_settings(state: &AppState, saved: &UserSettings) {
+    state.monitors.reload(saved.monitors.clone(), now_ms());
+    (state.mcp_server)
+        .apply(&saved.mcp_server, state.mcp_port_override)
+        .await;
 }

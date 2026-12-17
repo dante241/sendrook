@@ -523,20 +523,30 @@ fn transfer_failed() -> ErrorInfo {
 }
 
 impl AppState {
-    /// Engine and window key of `label`; a main window the app did not create (`main`
-    /// from the config) starts on the idle engine with its label as key, any other
+    /// Engine and window key of `label`; `main` starts on the idle engine, any other
     /// window must have been created by the app.
     fn binding(&self, label: &str) -> Result<(Arc<Engine>, String), ErrorInfo> {
         let mut bound = lock(&self.windows.bound);
         if let Some(b) = bound.get(label) {
             return Ok((Arc::clone(&b.engine), b.key.clone()));
         }
-        if !is_main(label) {
+        if label != MAIN {
             return Err(internal(format!("unknown window {label}")));
         }
         let engine = Arc::clone(&self.idle);
-        bound.insert(label.to_owned(), binding(Arc::clone(&engine), label.into()));
-        Ok((engine, label.into()))
+        bound.insert(label.to_owned(), binding(Arc::clone(&engine), MAIN.into()));
+        Ok((engine, MAIN.into()))
+    }
+
+    /// [`Self::binding`] of a window opening a workspace: a main window the app did not
+    /// create starts on the idle engine with its label as key.
+    fn opening_binding(&self, label: &str) -> Result<(Arc<Engine>, String), ErrorInfo> {
+        if is_main(label) {
+            lock(&self.windows.bound)
+                .entry(label.to_owned())
+                .or_insert_with(|| binding(Arc::clone(&self.idle), label.to_owned()));
+        }
+        self.binding(label)
     }
 
     /// Whether a window other than `label` is bound to `engine`.
@@ -1362,7 +1372,7 @@ pub(crate) async fn open_workspace<R: Runtime>(
 ) -> Result<sendrook_model::WorkspaceSnapshot, ErrorInfo> {
     let state = window.state::<AppState>();
     let label = window.label();
-    state.binding(label)?;
+    state.opening_binding(label)?;
     let (engine, snapshot) = state
         .registry
         .open(Path::new(path))
