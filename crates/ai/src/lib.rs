@@ -23,13 +23,12 @@ use sendrook_http::{HttpError, ProxyResolver, ProxyRoute, SendOptions, send_stre
 use sendrook_model::{
     AiAsk, AiAuthScheme, AiEvent, AiPreview, AiProvider, AiResult, AiSettings, Diagnostic,
     ErrorInfo, HeaderOrigin, HeaderOriginKind, Id, RawLang, RequestSettings, ResolvedBody,
-    ResolvedHeader, ResolvedRequest, SecretScope, UserSettings, WireAuth,
+    ResolvedHeader, ResolvedRequest, UserSettings, WireAuth,
 };
 use tokio::sync::mpsc;
 
 use sendrook_engine::console_redact::MASK;
-use sendrook_engine::{CancellationToken, Engine, EngineError};
-use sendrook_storage::secret_key;
+use sendrook_engine::{CancellationToken, Engine, EngineError, WeakEngine};
 use wire::{AiChunk, NdjsonSplitter};
 
 /// Bytes of a response body a question may include.
@@ -130,9 +129,11 @@ fn is_loopback(url: &url::Url) -> bool {
     }
 }
 
-/// A prepared preview with the settings it was prepared from.
+/// A prepared preview with the engine and settings it was prepared with.
 pub(crate) struct StoredPreview {
     pub(crate) preview: AiPreview,
+    /// Engine (window) that prepared it; only that engine may send it.
+    pub(crate) owner: WeakEngine,
     /// Response the question was about (the dry run of assertions uses it).
     pub(crate) snapshot_id: Option<Id>,
     /// Settings at prepare time; a send under other settings is refused.
@@ -142,6 +143,8 @@ pub(crate) struct StoredPreview {
 
 /// The assistant: its limits and the previews not sent yet. The composition root
 /// builds one with [`AiService::new`]; every call takes the engine it runs against.
+/// Previews belong to the engine that prepared them: another engine sees
+/// `ai.preview_expired`, and each engine keeps its own [`AI_PREVIEWS_MAX`] newest.
 pub struct AiService {
     limits: AiLimits,
     previews: Mutex<VecDeque<StoredPreview>>,
@@ -200,14 +203,20 @@ impl AiService {
         };
         let stored = StoredPreview {
             preview: preview.clone(),
+            owner: engine.downgrade(),
             snapshot_id: ask.snapshot_id,
             settings,
             at: Instant::now(),
         };
+        let ttl = Duration::from_millis(self.limits.preview_ttl_ms);
         let mut previews = self.previews.lock().unwrap_or_else(|e| e.into_inner());
+        // Expired previews go first, so those of closed windows do not pile up.
+        previews.retain(|p| p.at.elapsed() <= ttl);
         previews.push_back(stored);
-        while previews.len() > AI_PREVIEWS_MAX {
-            previews.pop_front();
+        if previews.iter().filter(|p| p.owner.is(engine)).count() > AI_PREVIEWS_MAX
+            && let Some(oldest) = previews.iter().position(|p| p.owner.is(engine))
+        {
+            previews.remove(oldest);
         }
         Ok(preview)
     }
@@ -228,7 +237,7 @@ impl AiService {
             preview,
             snapshot_id,
             ..
-        } = self.take_preview(preview_id, &user.ai)?;
+        } = self.take_preview(engine, preview_id, &user.ai)?;
         let provider = preview.provider;
         let key = ai_api_key(engine, provider).await?;
         let limits = self.limits;
@@ -280,17 +289,19 @@ impl AiService {
         Ok(())
     }
 
-    /// Removes preview `preview_id` from the store; `ai.preview_expired` when it is not
-    /// there, older than the preview TTL, or prepared under other target settings.
+    /// Removes preview `preview_id` of `engine` from the store; `ai.preview_expired` when
+    /// it is not there, prepared by another engine, older than the preview TTL, or
+    /// prepared under other target settings.
     fn take_preview(
         &self,
+        engine: &Engine,
         preview_id: &str,
         current: &AiSettings,
     ) -> Result<StoredPreview, EngineError> {
         let stored = {
             let mut previews = self.previews.lock().unwrap_or_else(|e| e.into_inner());
             let at = (previews.iter())
-                .position(|p| p.preview.preview_id == preview_id)
+                .position(|p| p.preview.preview_id == preview_id && p.owner.is(engine))
                 .ok_or(EngineError::AiPreviewExpired)?;
             previews.remove(at).ok_or(EngineError::AiPreviewExpired)?
         };
@@ -308,11 +319,11 @@ impl AiService {
         engine: &Engine,
         provider: AiProvider,
     ) -> Result<bool, EngineError> {
-        let key = api_key_name(engine, provider).await?;
         if !provider.needs_key() {
+            require_workspace(engine).await?;
             return Ok(false);
         }
-        match engine.workspace_secret(&key).await {
+        match engine.ai_api_key(provider).await {
             Ok(value) => Ok(value.is_some_and(|v| !v.is_empty())),
             Err(e @ (EngineError::NoWorkspace | EngineError::Internal(_))) => Err(e),
             Err(_) => Ok(false),
@@ -320,18 +331,12 @@ impl AiService {
     }
 }
 
-/// The store key of the API key of `provider` in the open workspace;
-/// `engine.no_workspace` without one.
-async fn api_key_name(engine: &Engine, provider: AiProvider) -> Result<String, EngineError> {
-    let (workspace, _) = engine
-        .session_workspace()
-        .await
-        .ok_or(EngineError::NoWorkspace)?;
-    Ok(secret_key(
-        &workspace.id,
-        &SecretScope::Ai { provider },
-        "api_key",
-    ))
+/// `engine.no_workspace` when no workspace is open.
+async fn require_workspace(engine: &Engine) -> Result<(), EngineError> {
+    match engine.session_workspace().await {
+        Some(_) => Ok(()),
+        None => Err(EngineError::NoWorkspace),
+    }
 }
 
 /// The saved API key of `provider` (`None` for a kind without key), read on the
@@ -340,11 +345,11 @@ pub(crate) async fn ai_api_key(
     engine: &Engine,
     provider: AiProvider,
 ) -> Result<Option<String>, EngineError> {
-    let key = api_key_name(engine, provider).await?;
     if !provider.needs_key() {
+        require_workspace(engine).await?;
         return Ok(None);
     }
-    match engine.workspace_secret(&key).await {
+    match engine.ai_api_key(provider).await {
         Ok(Some(value)) if !value.is_empty() => Ok(Some(value)),
         Err(e @ (EngineError::NoWorkspace | EngineError::Internal(_))) => Err(e),
         _ => Err(EngineError::AiKeyMissing {

@@ -761,12 +761,20 @@ impl Engine {
             .map_err(|e| EngineError::Internal(e.to_string()))
     }
 
-    /// The value saved under the store key `key` (see `sendrook_storage::secret_key`) in
-    /// the secret store of the open workspace, read on the blocking pool;
+    /// The API key saved for assistant `provider` in the secret store of the open
+    /// workspace (`None` when none is saved), read on the blocking pool;
     /// `engine.no_workspace` without one, `secret.*` when the store cannot be read.
-    pub async fn workspace_secret(&self, key: &str) -> Result<Option<String>, EngineError> {
-        let store = self.secret_store(&self.session().await?.root);
-        let key = key.to_owned();
+    /// The only secret read outside a send: AI keys stay write-only from IPC.
+    pub async fn ai_api_key(
+        &self,
+        provider: sendrook_model::AiProvider,
+    ) -> Result<Option<String>, EngineError> {
+        let (store, key) = {
+            let s = self.session().await?;
+            let scope = sendrook_model::SecretScope::Ai { provider };
+            let key = sendrook_storage::secret_key(&s.workspace.id, &scope, "api_key");
+            (self.secret_store(&s.root), key)
+        };
         Ok(self.blocking(move || store.get(&key)).await??)
     }
 
@@ -783,6 +791,12 @@ pub struct WeakEngine {
 }
 
 impl WeakEngine {
+    /// Whether this is a handle on `engine`. The weak handle keeps the engine's
+    /// allocation, so an engine built later never takes over its identity.
+    pub fn is(&self, engine: &Engine) -> bool {
+        std::ptr::eq(self.session.as_ptr(), Arc::as_ptr(&engine.session))
+    }
+
     /// `None` once the engine is gone, else [`Engine::session_workspace`].
     pub async fn session_workspace(&self) -> Option<Option<(Workspace, PathBuf)>> {
         let session = self.session.upgrade()?;
