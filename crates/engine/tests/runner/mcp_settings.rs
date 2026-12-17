@@ -1,12 +1,12 @@
 //! MCP server settings and its token's secret scope through the public engine API.
 //!
-//! Clause map:
-//! - AC-01.c: `secret_key` of `SecretScope::McpServer` = `sendrook/app/mcp_server/token`,
+//! Checks:
+//! - `secret_key` of `SecretScope::McpServer` = `sendrook/app/mcp_server/token`,
 //!   whatever the workspace id and variable key
-//! - AC-01.e: `set_user_settings_checked` with `mcp_server.port` 80 or 0 fails
+//! - `set_user_settings_checked` with `mcp_server.port` 80 or 0 fails
 //!   `mcp_server.port_invalid {port}` and leaves `settings.json` as it was; 1024 and
 //!   65535 are saved
-//! - AC-01.f: `secret_set` / `secret_reveal` of `SecretScope::McpServer` fail
+//! - `secret_set` / `secret_reveal` of `SecretScope::McpServer` fail
 //!   `secret.not_secret`; the workspace store gets no MCP server token
 
 use std::path::PathBuf;
@@ -70,7 +70,7 @@ fn save_port(
         .map(|_| ())
 }
 
-// ---- AC-01.c ----
+// ---- the token's secret key ----
 
 #[test]
 fn ac01_c_token_store_key_is_one_machine_key() {
@@ -82,7 +82,7 @@ fn ac01_c_token_store_key_is_one_machine_key() {
     assert_eq!(secret_key(&b, &SecretScope::McpServer, "token"), TOKEN_KEY);
 }
 
-// ---- AC-01.e ----
+// ---- the port bounds ----
 
 #[test]
 fn ac01_e_port_outside_1024_to_65535_is_refused_and_the_file_is_kept() {
@@ -121,7 +121,7 @@ fn ac01_e_ports_1024_and_65535_are_saved() {
     }
 }
 
-// ---- AC-01.f ----
+// ---- the token is not a workspace secret ----
 
 #[tokio::test(flavor = "multi_thread")]
 async fn ac01_f_secret_set_and_reveal_refuse_the_mcp_server_scope() {

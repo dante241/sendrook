@@ -1,5 +1,5 @@
 //! T15: plaintext secret detection (`secret.plaintext` issues in
-//! `variable_context`, AC-20), `Engine::secret_extract` (AC-21) and `leaks::mask_text`.
+//! `variable_context`), `Engine::secret_extract` and `leaks::mask_text`.
 //!
 //! Every engine runs on an injected `MemoryStore`; servers are local (127.0.0.1:0).
 

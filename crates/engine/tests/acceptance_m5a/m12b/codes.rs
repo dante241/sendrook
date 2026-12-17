@@ -2,12 +2,6 @@
 //! `EngineError::McpServer*` variant with its `code()` and args, and `errors.ftl` keys
 //! `mcp_server-<kind>` with the English sentence of the contract and a different
 //! Vietnamese text, no `—`.
-//!
-//! | Clause | Test |
-//! |---|---|
-//! | AC-02.a | `ac02_a_codes_are_registered_once_as_errors` |
-//! | AC-02.b | `ac02_b_engine_error_variants_have_code_and_args` |
-//! | AC-02.c | `ac02_c_errors_ftl_has_the_english_sentence_and_a_different_vietnamese_one` |
 
 use std::collections::BTreeMap;
 use std::fs;

@@ -2,14 +2,6 @@
 //! workspaces F, scripted asker K, server S and hole H (accepts, never answers). Every
 //! structured content that is not an error is checked against the tool's
 //! `outputSchema` with `boon`.
-//!
-//! | Clause | Test |
-//! |---|---|
-//! | AC-11.e (send part) | every `call_ok` |
-//! | AC-16.a–i | `ac16_*` |
-//! | AC-17.b–e | `ac17_*` |
-//! | AC-18.b–c | `ac18_*` |
-//! | AC-19.a–b (send part) | `ac19_*` |
 
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};

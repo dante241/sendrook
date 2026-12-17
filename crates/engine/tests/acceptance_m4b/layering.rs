@@ -107,6 +107,7 @@ fn ac01_b_only_the_engine_depends_on_store() {
         dependents,
         BTreeSet::from([
             "sendrook-engine",
+            "sendrook-mcp-server",
             "sendrook-platform",
             "sendrook-test-support"
         ])

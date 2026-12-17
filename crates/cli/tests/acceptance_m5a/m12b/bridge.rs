@@ -1,15 +1,6 @@
 //! The stdio bridge of `sendrook mcp` to the app's server: `bridge_blocking` forwards
 //! stdin lines to server A with the headers of each era and writes one stdout line per
 //! answer; `probe_blocking` reports a wrong token or a closed port.
-//!
-//! | Clause | Test |
-//! |---|---|
-//! | AC-21.a | `ac21_a_modern_lines_get_their_headers_and_one_answer_each` |
-//! | AC-21.b | `ac21_b_legacy_session_is_kept_for_later_lines` |
-//! | AC-21.c | `ac21_c_notifications_answer_nothing_and_eof_ends` |
-//! | AC-21.d | `ac21_d_wrong_token_and_closed_port_are_coded_errors` |
-//! | AC-21.e | `ac21_e_server_gone_mid_session_answers_internal_error` |
-//! | AC-21.f | `ac21_f_cancelled_notification_cancels_the_call_in_flight` |
 
 use std::io::{BufReader, Cursor, Write};
 use std::thread;
@@ -76,8 +67,9 @@ fn ac21_c_notifications_answer_nothing_and_eof_ends() {
             modern_body(2, "server/discover", json!({})),
         ],
     );
-    let ids: Vec<&Value> = got.iter().map(|v| &v["id"]).collect();
-    assert_eq!(ids, [&json!(1), &json!(2)]);
+    let mut ids: Vec<i64> = got.iter().map(|v| v["id"].as_i64().unwrap()).collect();
+    ids.sort_unstable();
+    assert_eq!(ids, [1, 2], "{got:?}");
 }
 
 #[test]

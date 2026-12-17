@@ -1,13 +1,5 @@
 //! The server settings, its secret scope and its state and outcome names through serde,
 //! and the port bounds of saving the user settings.
-//!
-//! | Clause | Test |
-//! |---|---|
-//! | AC-01.a | `ac01_a_settings_without_mcp_server_read_default_and_write_none` |
-//! | AC-01.b | `ac01_b_mcp_server_round_trip_keeps_unknown_keys` |
-//! | AC-01.c | `ac01_c_mcp_server_secret_scope_json` |
-//! | AC-01.d | `ac01_d_state_and_outcome_names` |
-//! | AC-01.e | `ac01_e_port_below_1024_is_refused_and_bounds_are_saved` |
 
 use std::fs;
 

@@ -5,12 +5,7 @@
 //!
 //! Run: `cargo test -p sendrook-cli --features acceptance --test acceptance_m5a m12b::`.
 //!
-//! | Clause | Tests |
-//! |---|---|
-//! | AC-21.a–f | `bridge::ac21_*` |
-//! | AC-22.a–f | `cli::ac22_*` |
-//!
-//! Elsewhere: AC-35.c (bridge mode of the binary with the OS keychain: manual).
+//! The bridge mode of the binary with the OS keychain is checked by hand.
 
 mod bridge;
 mod cli;

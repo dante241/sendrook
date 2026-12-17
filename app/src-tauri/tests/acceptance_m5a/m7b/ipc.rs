@@ -219,7 +219,10 @@ fn ac19_e_capability_adds_exactly_five_permissions_and_the_contract_pins_them() 
     }
     let rpc: Vec<&String> = perms
         .iter()
-        .filter(|p| p.starts_with("allow-grpc-") || p.starts_with("allow-mcp-"))
+        .filter(|p| {
+            p.starts_with("allow-grpc-")
+                || (p.starts_with("allow-mcp-") && !p.starts_with("allow-mcp-server-"))
+        })
         .collect();
     assert_eq!(rpc.len(), 4, "{rpc:?}");
 }

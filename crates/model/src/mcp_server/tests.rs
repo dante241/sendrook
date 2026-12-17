@@ -1,13 +1,13 @@
 //! Serde shape of the MCP server model: `UserSettings.mcp_server`, the `McpServer`
 //! secret scope and the state / outcome strings. Pure values only.
 //!
-//! Clause map:
-//! - AC-01.a: settings without `mcp_server` read as the default (`enabled false`,
+//! Checks:
+//! - settings without `mcp_server` read as the default (`enabled false`,
 //!   `port 7731`) and write no `mcp_server` key
-//! - AC-01.b: enabled + port + an unknown key round-trip; a missing port reads 7731
-//! - AC-01.c: `SecretScope::McpServer` ↔ `{"type":"mcp_server"}` (the `secret_key`
+//! - enabled + port + an unknown key round-trip; a missing port reads 7731
+//! - `SecretScope::McpServer` ↔ `{"type":"mcp_server"}` (the `secret_key`
 //!   half is a runner test)
-//! - AC-01.d: `McpServerState` and `McpOutcome` snake_case strings
+//! - `McpServerState` and `McpOutcome` snake_case strings
 
 use serde_json::{Value, json};
 
@@ -18,7 +18,7 @@ fn settings(value: Value) -> UserSettings {
     serde_json::from_value(value).unwrap()
 }
 
-// ---- AC-01.a ----
+// ---- the default settings ----
 
 #[test]
 fn ac01_a_settings_without_mcp_server_read_the_default_and_write_no_key() {
@@ -35,7 +35,7 @@ fn ac01_a_settings_without_mcp_server_read_the_default_and_write_no_key() {
     );
 }
 
-// ---- AC-01.b ----
+// ---- the settings round trip ----
 
 #[test]
 fn ac01_b_enabled_port_and_unknown_key_round_trip() {
@@ -59,7 +59,7 @@ fn ac01_b_a_missing_port_reads_the_default_port() {
     assert_eq!(read.mcp_server.port, 7731);
 }
 
-// ---- AC-01.c ----
+// ---- the secret scope ----
 
 #[test]
 fn ac01_c_mcp_server_scope_is_tagged_mcp_server() {
@@ -71,7 +71,7 @@ fn ac01_c_mcp_server_scope_is_tagged_mcp_server() {
     assert_eq!(read, SecretScope::McpServer);
 }
 
-// ---- AC-01.d ----
+// ---- the state and outcome names ----
 
 #[test]
 #[allow(clippy::needless_borrows_for_generic_args)]

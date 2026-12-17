@@ -1,21 +1,21 @@
 //! The masked read of a request, the trust gate and the masked send of the engine, over
 //! server S and workspaces W (trusted) and U (not trusted).
 //!
-//! Clause map:
-//! - AC-14.a: `request_masked(Post JSON)` → `unsaved false`, params `api_key = ***`,
+//! Checks:
+//! - `request_masked(Post JSON)` → `unsaved false`, params `api_key = ***`,
 //!   header `X-Api-Key: ***`, Bearer token `{{token}}`, body without the JWT nor the PEM
 //!   body and with `***`; nothing of `s3cret`, `k-header-1`, `k-query-1`; an unsaved
 //!   edit → `unsaved true` with the new URL; a folder → `export.not_a_request`; an
 //!   unknown id → the code of `Engine::request`
-//! - AC-15.a: `trusted_gate` on U (Unknown, then Denied) → `workspace.trust_required`;
+//! - `trusted_gate` on U (Unknown, then Denied) → `workspace.trust_required`;
 //!   on W → `Ok`
-//! - AC-17.a: `send_json_masked(Post JSON, Dev, cancel, 32768)` → 200, not truncated,
+//! - `send_json_masked(Post JSON, Dev, cancel, 32768)` → 200, not truncated,
 //!   not binary, `application/json`, URL `api_key=***`, headers `[{name, value}]`, JWT
 //!   masked, no secret; `Big` truncated at the cap, `Png` binary without a body; a
 //!   cancelled send → `cancelled true`
-//! - AC-17.e: `send_json_masked(Echo)` → server S reflects the real values, the result
+//! - `send_json_masked(Echo)` → server S reflects the real values, the result
 //!   holds none of them and holds `***`
-//! - AC-32.c: `leaks::mask_text` gives the strings and counts of the former context
+//! - `leaks::mask_text` gives the strings and counts of the former context
 //!   masking on its five samples
 
 use std::time::Duration;
@@ -188,7 +188,7 @@ fn assert_no_secret(text: &str) {
     }
 }
 
-// ---- AC-14.a ----
+// ---- the masked read of a request ----
 
 #[tokio::test(flavor = "multi_thread")]
 async fn ac14_a_request_masked_hides_typed_credentials_and_body_leaks() {
@@ -244,7 +244,7 @@ async fn ac14_a_request_masked_refuses_a_folder_and_an_unknown_id() {
     assert_eq!(got.code(), want.code());
 }
 
-// ---- AC-15.a ----
+// ---- the trust gate ----
 
 #[tokio::test(flavor = "multi_thread")]
 async fn ac15_a_trusted_gate_opens_only_on_a_trusted_workspace() {
@@ -266,7 +266,7 @@ async fn ac15_a_trusted_gate_opens_only_on_a_trusted_workspace() {
     w.m.engine.trusted_gate().await.unwrap();
 }
 
-// ---- AC-17.a ----
+// ---- the masked send ----
 
 #[tokio::test(flavor = "multi_thread")]
 async fn ac17_a_send_json_masked_answers_the_masked_response() {
@@ -353,7 +353,7 @@ async fn ac17_a_send_json_masked_reports_a_cancelled_send() {
     drop(hole);
 }
 
-// ---- AC-17.e ----
+// ---- the server gets real values, the masked send hides them ----
 
 #[tokio::test(flavor = "multi_thread")]
 async fn ac17_e_send_json_masked_masks_what_the_server_reflects() {
@@ -386,7 +386,7 @@ async fn ac17_e_send_json_masked_masks_what_the_server_reflects() {
     assert_no_secret(&serde_json::to_string(&sent).unwrap());
 }
 
-// ---- AC-32.c ----
+// ---- `leaks::mask_text` on the former context masking samples ----
 
 #[test]
 fn ac32_c_mask_text_gives_the_old_results_on_the_five_samples() {

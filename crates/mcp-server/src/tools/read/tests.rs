@@ -2,14 +2,6 @@
 //! (trusted), U (not trusted) and N (trusted, 450 requests), with fake workspaces F and
 //! fake asker K. Every structured content that is not an error is checked against the
 //! tool's `outputSchema` with `boon`.
-//!
-//! | Clause | Test |
-//! |---|---|
-//! | AC-11.a–e | `ac11_*` (AC-11.e also in every `call_ok`) |
-//! | AC-12.a–c | `ac12_*` |
-//! | AC-13.a–e | `ac13_*` |
-//! | AC-14.b–d | `ac14_*` |
-//! | AC-15.b–c | `ac15_*` |
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};

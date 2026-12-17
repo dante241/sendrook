@@ -1,12 +1,5 @@
 //! The masked read, the trust gate and the masked send of the engine on workspaces W
 //! and U over server S.
-//!
-//! | Clause | Test |
-//! |---|---|
-//! | AC-14.a | `ac14_a_request_masked_hides_typed_credentials_and_body_leaks` |
-//! | AC-15.a | `ac15_a_trusted_gate_passes_only_a_trusted_workspace` |
-//! | AC-17.a | `ac17_a_send_json_masked_returns_the_masked_answer` |
-//! | AC-17.e | `ac17_e_server_gets_real_values_the_masked_send_hides_them` |
 
 use sendrook_engine::CancellationToken;
 use sendrook_model::{EnvironmentSelection, SendContext, TrustDecision};

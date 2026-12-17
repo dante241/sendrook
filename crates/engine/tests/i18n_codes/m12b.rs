@@ -2,11 +2,11 @@
 //! `ERROR_CODES` / `WARNING_CODES` membership, `EngineError::McpServer*` code and args,
 //! and the `errors.ftl` sentences in en and vi.
 //!
-//! Clause map:
-//! - AC-02.a: every code is in `ERROR_CODES` once and never in `WARNING_CODES`
-//! - AC-02.b: every variant answers its code and exactly its args (numbers as decimal text)
-//! - AC-02.c: en key = the contract sentence; vi has the key, differs from en; no em dash
-//! - AC-30.a, AC-30.b: the notify keys of `assistant.ftl` and the `cli-mcp-*` keys of
+//! Checks:
+//! - every code is in `ERROR_CODES` once and never in `WARNING_CODES`
+//! - every variant answers its code and exactly its args (numbers as decimal text)
+//! - en key = the contract sentence; vi has the key, differs from en; no em dash
+//! - the notify keys of `assistant.ftl` and the `cli-mcp-*` keys of
 //!   `cli.ftl` have the contract sentence in en and a translation in vi (a value that is
 //!   only a proper name may stay), no em dash
 
@@ -178,7 +178,7 @@ fn stated(code: &str) -> &'static [&'static str] {
         .unwrap_or_else(|| panic!("unexpected code {code}"))
 }
 
-// ---- AC-02.a ----
+// ---- every code registered once, as an error ----
 
 #[test]
 fn ac02_a_mcp_server_codes_are_errors_and_never_warnings() {
@@ -205,7 +205,7 @@ fn ac02_a_mcp_server_codes_are_listed_once() {
     assert_eq!(listed.len(), unique.len(), "duplicates in {listed:?}");
 }
 
-// ---- AC-02.b ----
+// ---- every variant's code and args ----
 
 #[test]
 fn ac02_b_every_mcp_server_variant_has_its_code_and_args() {
@@ -292,7 +292,7 @@ const FLUENT_KEYS: &[(&str, &str, &str, bool)] = &[
     ),
 ];
 
-// ---- AC-30.a, AC-30.b ----
+// ---- the notify and `cli-mcp-*` keys in en and vi ----
 
 #[test]
 fn ac30_a_notify_and_cli_keys_have_the_contract_text_in_en_and_vi() {
@@ -394,7 +394,7 @@ fn ac30_b_no_mcp_prefixed_key_outside_the_mcp_client() {
     }
 }
 
-// ---- AC-02.c ----
+// ---- the `errors.ftl` sentences in en and vi ----
 
 #[test]
 fn ac02_c_mcp_server_keys_have_the_contract_sentence_in_en_and_a_translation_in_vi() {

@@ -1,15 +1,6 @@
 //! `sendrook mcp` with no app to bridge to (no keychain, the server port closed): it says
 //! why on stderr, then serves the read tools of a trusted workspace over stdio; stdout
 //! carries JSON-RPC only.
-//!
-//! | Clause | Test |
-//! |---|---|
-//! | AC-22.a | `ac22_a_fallback_is_explained_on_stderr_only` |
-//! | AC-22.b | `ac22_b_stdio_session_lists_tools_and_collections` |
-//! | AC-22.c | `ac22_c_send_is_unavailable_without_the_app` |
-//! | AC-22.d | `ac22_d_eof_exits_0_with_json_lines_only` |
-//! | AC-22.e | `ac22_e_untrusted_workspace_and_unknown_flags_exit_2` |
-//! | AC-22.f | `ac22_f_root_found_from_a_subfolder` |
 
 use std::fs;
 use std::process::Output;
