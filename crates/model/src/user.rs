@@ -3,8 +3,9 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    AiSettings, Extra, HistorySettings, InstalledPlugin, Monitor, NetworkSettings, PendingDataDir,
-    RequestSettings, SavedLoadTest, SavedMock, TrustedWorkspace, is_false,
+    AiSettings, Extra, HistorySettings, InstalledPlugin, McpServerSettings, Monitor,
+    NetworkSettings, PendingDataDir, RequestSettings, SavedLoadTest, SavedMock, TrustedWorkspace,
+    is_false,
 };
 
 /// Per-machine preferences (never stored in a workspace).
@@ -70,6 +71,9 @@ pub struct UserSettings {
     /// The assistant; off by default.
     #[serde(default, skip_serializing_if = "AiSettings::is_default")]
     pub ai: AiSettings,
+    /// Sendrook as a local MCP server; off by default.
+    #[serde(default, skip_serializing_if = "McpServerSettings::is_default")]
+    pub mcp_server: McpServerSettings,
     #[serde(flatten)]
     pub extra: Extra,
 }
@@ -104,6 +108,7 @@ impl Default for UserSettings {
             mock_servers: Vec::new(),
             plugins: Vec::new(),
             ai: AiSettings::default(),
+            mcp_server: McpServerSettings::default(),
             extra: Extra::new(),
         }
     }

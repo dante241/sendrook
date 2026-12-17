@@ -314,6 +314,10 @@ impl Engine {
                 secs: idle.to_string(),
             });
         }
+        let port = settings.mcp_server.port;
+        if port < 1024 {
+            return Err(EngineError::McpServerPortInvalid { port });
+        }
         if let Some(path) = &self.shared.options.settings_path {
             save_user_settings(path, &settings)?;
         }

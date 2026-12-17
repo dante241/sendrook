@@ -149,3 +149,7 @@ cli-mock-source-no-route = no matching route
 cli-mock-source-method-not-allowed = method not allowed
 cli-mock-source-no-response = no matching response
 cli-mock-source-preflight = CORS preflight
+
+cli-mcp-about = Serve Sendrook to AI apps over stdio (MCP)
+cli-mcp-path = Workspace folder used when the app is not running
+cli-mcp-fallback = Serving read-only tools for { $root }

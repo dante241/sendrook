@@ -113,3 +113,7 @@ cli-mock-source-no-route = không có route khớp
 cli-mock-source-method-not-allowed = method không được phép
 cli-mock-source-no-response = không có phản hồi khớp
 cli-mock-source-preflight = preflight CORS
+
+cli-mcp-about = Phục vụ Sendrook cho ứng dụng AI qua stdio (MCP)
+cli-mcp-path = Thư mục workspace dùng khi ứng dụng không chạy
+cli-mcp-fallback = Đang phục vụ các tool chỉ đọc cho { $root }

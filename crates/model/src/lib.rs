@@ -18,6 +18,7 @@ mod history;
 mod ids;
 mod interop;
 mod load;
+mod mcp_server;
 mod mock;
 mod monitor;
 mod network;
@@ -91,6 +92,10 @@ pub use load::{
     AxisTick, ChartAxis, ErrorCount, LoadBucket, LoadConfig, LoadEvent, LoadOptions, LoadPlan,
     LoadProgress, LoadReport, LoadSpec, LoadTargetRequest, LoadTestOpen, LoadTestSection,
     LoadThresholdKind, LoadThresholds, LoadTotals, ReportFile, SavedLoadTest, ThresholdResult,
+};
+pub use mcp_server::{
+    MCP_SERVER_DEFAULT_PORT, McpActivity, McpAsk, McpAskClosed, McpOutcome, McpServerSettings,
+    McpServerState, McpServerStatus,
 };
 pub use mock::{
     MOCK_DEFAULT_PORT, MOCK_EXAMPLE_LIMIT, MOCK_LATENCY_MAX_MS, MOCK_TRAFFIC_LIMIT, MockDef,

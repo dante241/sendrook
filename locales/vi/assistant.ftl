@@ -44,3 +44,7 @@ assistant-name-gateway = cổng gateway
 assistant-name-anthropic = mô hình Claude
 assistant-name-openai = dịch vụ OpenAI
 assistant-name-ollama = Ollama cục bộ
+
+# MCP server notification when no window is focused.
+assistant-mcp-notify-title = Sendrook
+assistant-mcp-notify-body = { $client } muốn gửi { $request }

@@ -584,7 +584,8 @@ impl PendingSource {
                     SecretScope::Collection { id } | SecretScope::Folder { id } => ids.contains(id),
                     SecretScope::ClientCert { .. }
                     | SecretScope::Proxy { .. }
-                    | SecretScope::Ai { .. } => true,
+                    | SecretScope::Ai { .. }
+                    | SecretScope::McpServer => true,
                 })
                 .cloned(),
         );

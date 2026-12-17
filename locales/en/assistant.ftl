@@ -47,3 +47,7 @@ assistant-name-gateway = gateway
 assistant-name-anthropic = Claude
 assistant-name-openai = OpenAI
 assistant-name-ollama = Ollama
+
+# MCP server notification when no window is focused.
+assistant-mcp-notify-title = Sendrook
+assistant-mcp-notify-body = { $client } wants to send { $request }

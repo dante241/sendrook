@@ -122,7 +122,8 @@ impl SecretStore for UnavailableStore {
 /// Store key of variable `var_key` in `scope` of workspace `workspace_id`:
 /// `sendrook/<ws>/<env|collection|folder id or globals>/<key>`; machine secrets
 /// (client certificate, proxy) are per host: `sendrook/app/<kind>/<host>`; an
-/// assistant API key is per provider: `sendrook/app/ai/<provider>`.
+/// assistant API key is per provider: `sendrook/app/ai/<provider>`; the MCP server token
+/// is one machine key: `sendrook/app/mcp_server/token`.
 pub fn secret_key(workspace_id: &Id, scope: &SecretScope, var_key: &str) -> String {
     match scope {
         SecretScope::Globals => format!("sendrook/{workspace_id}/globals/{var_key}"),
@@ -132,6 +133,7 @@ pub fn secret_key(workspace_id: &Id, scope: &SecretScope, var_key: &str) -> Stri
         SecretScope::ClientCert { host } => format!("sendrook/app/client_cert/{host}"),
         SecretScope::Proxy { host } => format!("sendrook/app/proxy/{host}"),
         SecretScope::Ai { provider } => format!("sendrook/app/ai/{}", provider.as_str()),
+        SecretScope::McpServer => "sendrook/app/mcp_server/token".to_owned(),
     }
 }
 

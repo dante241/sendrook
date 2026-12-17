@@ -35,7 +35,8 @@ pub fn renumber(mut imported: Imported) -> Imported {
             SecretScope::Globals
             | SecretScope::ClientCert { .. }
             | SecretScope::Proxy { .. }
-            | SecretScope::Ai { .. } => {}
+            | SecretScope::Ai { .. }
+            | SecretScope::McpServer => {}
         }
     }
     imported

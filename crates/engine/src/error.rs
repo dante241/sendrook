@@ -507,6 +507,33 @@ pub enum EngineError {
     /// Raised as a warning `Diagnostic` of a model list.
     #[error("Could not list models from {provider} ({cause}). You can still type model names.")]
     AiModelsUnavailable { provider: String, cause: String },
+    #[error("Port {port} is already in use. Pick another port for the MCP server.")]
+    McpServerPortInUse { port: u16 },
+    #[error("The MCP server could not listen on port {port}: {reason}")]
+    McpServerBindFailed { port: u16, reason: String },
+    #[error("Port {port} can't be used. Pick a port from 1024 to 65535.")]
+    McpServerPortInvalid { port: u16 },
+    #[error("No system keychain is available, so the MCP server can't keep its access token.")]
+    McpServerTokenUnavailable,
+    #[error("Sendrook rejected the access token. Copy the current token from Settings, Assistant.")]
+    McpServerTokenRejected,
+    #[error("The Sendrook app isn't reachable on port {port}.")]
+    McpServerAppUnreachable { port: u16 },
+    #[error("You denied sending {request}.")]
+    McpServerPermissionDenied { request: String },
+    #[error("Nobody answered the request to send {request} within {seconds} seconds.")]
+    McpServerPermissionTimeout { request: String, seconds: u64 },
+    #[error("Sending needs an open Sendrook window to ask you first.")]
+    McpServerPermissionUnavailable,
+    #[error("Too many sends are waiting for your answer. Try again later.")]
+    McpServerBusy,
+    /// `kind` is the serde name of the `RequestKind`.
+    #[error("Requests of kind {kind} can't be read or sent through the MCP server.")]
+    McpServerKindUnsupported { kind: String },
+    #[error("Nothing found for {id}.")]
+    McpServerNotFound { id: String },
+    #[error("Invalid arguments: {detail}")]
+    McpServerInvalidArguments { detail: String },
 }
 
 /// The `kind` arg of a refused or skipped GraphQL subscription (not a `RequestKind`).
@@ -857,6 +884,19 @@ pub const ERROR_CODES: &[&str] = &[
     "ai.timeout",
     "ai.preview_expired",
     "ai.busy",
+    "mcp_server.port_in_use",
+    "mcp_server.bind_failed",
+    "mcp_server.port_invalid",
+    "mcp_server.token_unavailable",
+    "mcp_server.token_rejected",
+    "mcp_server.app_unreachable",
+    "mcp_server.permission_denied",
+    "mcp_server.permission_timeout",
+    "mcp_server.permission_unavailable",
+    "mcp_server.busy",
+    "mcp_server.kind_unsupported",
+    "mcp_server.not_found",
+    "mcp_server.invalid_arguments",
 ];
 
 /// Every `Diagnostic` code (warnings) produced by the model, workspace, import and engine.
@@ -1237,6 +1277,19 @@ impl EngineError {
             Self::AiBusy => "ai.busy",
             Self::AiInvalidOutput { .. } => "ai.invalid_output",
             Self::AiModelsUnavailable { .. } => "ai.models_unavailable",
+            Self::McpServerPortInUse { .. } => "mcp_server.port_in_use",
+            Self::McpServerBindFailed { .. } => "mcp_server.bind_failed",
+            Self::McpServerPortInvalid { .. } => "mcp_server.port_invalid",
+            Self::McpServerTokenUnavailable => "mcp_server.token_unavailable",
+            Self::McpServerTokenRejected => "mcp_server.token_rejected",
+            Self::McpServerAppUnreachable { .. } => "mcp_server.app_unreachable",
+            Self::McpServerPermissionDenied { .. } => "mcp_server.permission_denied",
+            Self::McpServerPermissionTimeout { .. } => "mcp_server.permission_timeout",
+            Self::McpServerPermissionUnavailable => "mcp_server.permission_unavailable",
+            Self::McpServerBusy => "mcp_server.busy",
+            Self::McpServerKindUnsupported { .. } => "mcp_server.kind_unsupported",
+            Self::McpServerNotFound { .. } => "mcp_server.not_found",
+            Self::McpServerInvalidArguments { .. } => "mcp_server.invalid_arguments",
         }
     }
 
@@ -1347,6 +1400,22 @@ impl EngineError {
             Self::AiModelsUnavailable { provider, cause } => {
                 vec![("provider", provider.clone()), ("cause", cause.clone())]
             }
+            Self::McpServerPortInUse { port }
+            | Self::McpServerPortInvalid { port }
+            | Self::McpServerAppUnreachable { port } => vec![("port", port.to_string())],
+            Self::McpServerBindFailed { port, reason } => {
+                vec![("port", port.to_string()), ("reason", reason.clone())]
+            }
+            Self::McpServerPermissionDenied { request } => vec![("request", request.clone())],
+            Self::McpServerPermissionTimeout { request, seconds } => {
+                vec![
+                    ("request", request.clone()),
+                    ("seconds", seconds.to_string()),
+                ]
+            }
+            Self::McpServerKindUnsupported { kind } => vec![("kind", kind.clone())],
+            Self::McpServerNotFound { id } => vec![("id", id.clone())],
+            Self::McpServerInvalidArguments { detail } => vec![("detail", detail.clone())],
             Self::Runtime(e) => vec![("message", e.to_string())],
             Self::Internal(message) => vec![("message", message.clone())],
             Self::PathOutside { path } => vec![("path", path.display().to_string())],
@@ -1628,6 +1697,10 @@ impl EngineError {
             | Self::AiKeyInvalid
             | Self::AiPreviewExpired
             | Self::AiBusy
+            | Self::McpServerTokenUnavailable
+            | Self::McpServerTokenRejected
+            | Self::McpServerPermissionUnavailable
+            | Self::McpServerBusy
             | Self::HistoryIo(_) => vec![],
         };
         pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()

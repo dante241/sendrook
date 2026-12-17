@@ -328,12 +328,26 @@ pub struct InheritedAuth {
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum SecretScope {
     Globals,
-    Environment { id: Id },
-    Collection { id: Id },
-    Folder { id: Id },
-    ClientCert { host: String },
-    Proxy { host: String },
-    Ai { provider: AiProvider },
+    Environment {
+        id: Id,
+    },
+    Collection {
+        id: Id,
+    },
+    Folder {
+        id: Id,
+    },
+    ClientCert {
+        host: String,
+    },
+    Proxy {
+        host: String,
+    },
+    Ai {
+        provider: AiProvider,
+    },
+    /// The MCP server's access token: one machine key, never a workspace variable.
+    McpServer,
 }
 
 /// OAuth2 token state shown to the user; never the token itself.

@@ -466,11 +466,12 @@ fn rows_mut<'a>(
                 }
             })
             .ok_or(EngineError::NotFound(*id)),
-        SecretScope::ClientCert { .. } | SecretScope::Proxy { .. } | SecretScope::Ai { .. } => {
-            Err(EngineError::SecretNotSecret {
-                key: name.to_owned(),
-            })
-        }
+        SecretScope::ClientCert { .. }
+        | SecretScope::Proxy { .. }
+        | SecretScope::Ai { .. }
+        | SecretScope::McpServer => Err(EngineError::SecretNotSecret {
+            key: name.to_owned(),
+        }),
     }
 }
 

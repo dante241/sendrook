@@ -540,3 +540,18 @@ ai-busy = Trợ lý đang trả lời trong cửa sổ này.
 ai-invalid_output = Không dùng được { $kind } được gợi ý ({ $reason }).
 ai-reply_truncated = Câu trả lời bị cắt ở giới hạn kích thước.
 ai-models_unavailable = Không lấy được danh sách model từ { $provider } ({ $cause }). Bạn vẫn có thể gõ tên model.
+
+# MCP server
+mcp_server-port_in_use = Cổng { $port } đang được dùng. Hãy chọn cổng khác cho MCP server.
+mcp_server-bind_failed = MCP server không lắng nghe được trên cổng { $port }: { $reason }
+mcp_server-port_invalid = Không dùng được cổng { $port }. Hãy chọn cổng từ 1024 đến 65535.
+mcp_server-token_unavailable = Không có keychain hệ thống nên MCP server không lưu được token truy cập.
+mcp_server-token_rejected = Sendrook từ chối token truy cập. Hãy chép token hiện tại từ Settings, Assistant.
+mcp_server-app_unreachable = Không kết nối được ứng dụng Sendrook trên cổng { $port }.
+mcp_server-permission_denied = Bạn đã từ chối gửi { $request }.
+mcp_server-permission_timeout = Không ai trả lời yêu cầu gửi { $request } trong { $seconds } giây.
+mcp_server-permission_unavailable = Cần mở một cửa sổ Sendrook để hỏi bạn trước khi gửi.
+mcp_server-busy = Có quá nhiều lần gửi đang chờ bạn trả lời. Hãy thử lại sau.
+mcp_server-kind_unsupported = Không thể đọc hoặc gửi request loại { $kind } qua MCP server.
+mcp_server-not_found = Không tìm thấy { $id }.
+mcp_server-invalid_arguments = Tham số không hợp lệ: { $detail }

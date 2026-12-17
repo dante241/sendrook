@@ -564,3 +564,18 @@ ai-busy = The assistant is already answering in this window.
 ai-invalid_output = The suggested { $kind } could not be used ({ $reason }).
 ai-reply_truncated = The reply was cut at the size limit.
 ai-models_unavailable = Could not list models from { $provider } ({ $cause }). You can still type model names.
+
+# MCP server
+mcp_server-port_in_use = Port { $port } is already in use. Pick another port for the MCP server.
+mcp_server-bind_failed = The MCP server could not listen on port { $port }: { $reason }
+mcp_server-port_invalid = Port { $port } can't be used. Pick a port from 1024 to 65535.
+mcp_server-token_unavailable = No system keychain is available, so the MCP server can't keep its access token.
+mcp_server-token_rejected = Sendrook rejected the access token. Copy the current token from Settings, Assistant.
+mcp_server-app_unreachable = The Sendrook app isn't reachable on port { $port }.
+mcp_server-permission_denied = You denied sending { $request }.
+mcp_server-permission_timeout = Nobody answered the request to send { $request } within { $seconds } seconds.
+mcp_server-permission_unavailable = Sending needs an open Sendrook window to ask you first.
+mcp_server-busy = Too many sends are waiting for your answer. Try again later.
+mcp_server-kind_unsupported = Requests of kind { $kind } can't be read or sent through the MCP server.
+mcp_server-not_found = Nothing found for { $id }.
+mcp_server-invalid_arguments = Invalid arguments: { $detail }

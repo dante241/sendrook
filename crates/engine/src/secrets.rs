@@ -50,7 +50,8 @@ pub(crate) fn workspace_secret_keys(ws: &Workspace) -> Vec<String> {
 }
 
 /// The store key of secret row `key` of `scope` in `s`: the row must exist with
-/// `secret: true` (`secret.not_secret`); machine scopes have no rows.
+/// `secret: true` (`secret.not_secret`); machine scopes have no rows. The MCP server
+/// token never goes through a workspace store.
 fn checked_key(s: &Session, scope: &SecretScope, key: &str) -> Result<String, EngineError> {
     let ws = &s.workspace;
     let rows: &[Variable] = match scope {
@@ -67,6 +68,11 @@ fn checked_key(s: &Session, scope: &SecretScope, key: &str) -> Result<String, En
         }
         SecretScope::ClientCert { .. } | SecretScope::Proxy { .. } | SecretScope::Ai { .. } => {
             return Ok(secret_key(&ws.id, scope, key));
+        }
+        SecretScope::McpServer => {
+            return Err(EngineError::SecretNotSecret {
+                key: key.to_owned(),
+            });
         }
     };
     if !rows.iter().any(|v| v.key == key && v.secret) {
@@ -109,8 +115,9 @@ impl Engine {
         scope: SecretScope,
         key: String,
     ) -> Result<Option<String>, EngineError> {
-        // AI keys are write-only from IPC: only their saved / not saved state is ever read.
-        if matches!(scope, SecretScope::Ai { .. }) {
+        // AI keys are write-only from IPC: only their saved / not saved state is ever read;
+        // the MCP server token is never read through a workspace store.
+        if matches!(scope, SecretScope::Ai { .. } | SecretScope::McpServer) {
             return Err(EngineError::SecretNotSecret { key });
         }
         let (store, store_key) = {
