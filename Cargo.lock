@@ -7079,7 +7079,7 @@ dependencies = [
  "sendrook-import",
  "sendrook-model",
  "sendrook-script",
- "sendrook-storage",
+ "sendrook-test-support",
  "serde_json",
  "serde_json_path",
  "tokio",
@@ -7511,7 +7511,6 @@ version = "0.1.0"
 dependencies = [
  "rusqlite",
  "sendrook-model",
- "sendrook-workspace",
  "serde_json",
  "tempfile",
  "thiserror 2.0.21",

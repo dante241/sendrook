@@ -45,8 +45,8 @@ fn moved_storage_replaces_store() {
     );
 }
 
-/// `allowed()` knows the new name only: storage reaches the model (and later
-/// the workspace crate), the engine may use it, and storage must not reach tokio.
+/// `allowed()` knows the new name only: storage reaches the model only, the
+/// engine may use it, and storage must not reach tokio.
 #[test]
 fn moved_storage_layering_matrix_uses_the_new_name() {
     let allowed = allowed();
@@ -57,10 +57,10 @@ fn moved_storage_layering_matrix_uses_the_new_name() {
     let deps = allowed
         .get("sendrook-storage")
         .expect("allowed() has a sendrook-storage entry");
-    assert!(
-        deps.contains("sendrook-model")
-            && deps.is_subset(&BTreeSet::from(["sendrook-model", "sendrook-workspace"])),
-        "allowed()[\"sendrook-storage\"] must be {{sendrook-model}}: {deps:?}"
+    assert_eq!(
+        deps,
+        &BTreeSet::from(["sendrook-model"]),
+        "allowed()[\"sendrook-storage\"] must be {{sendrook-model}}"
     );
     assert!(
         allowed

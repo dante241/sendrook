@@ -159,10 +159,7 @@ fn allowed() -> BTreeMap<&'static str, BTreeSet<&'static str>> {
         ("sendrook-import", BTreeSet::from(["sendrook-model"])),
         ("sendrook-i18n", BTreeSet::from(["sendrook-model"])),
         ("sendrook-template", BTreeSet::from(["sendrook-model"])),
-        (
-            "sendrook-storage",
-            BTreeSet::from(["sendrook-model", "sendrook-workspace"]),
-        ),
+        ("sendrook-storage", BTreeSet::from(["sendrook-model"])),
         ("sendrook-script", BTreeSet::from(["sendrook-model"])),
         ("sendrook-soap", BTreeSet::from(["sendrook-model"])),
         ("sendrook-git", BTreeSet::from(["sendrook-model"])),
@@ -652,11 +649,11 @@ fn package<'a>(meta: &'a serde_json::Value, name: &str) -> &'a serde_json::Value
 }
 
 #[test]
-fn ac01a_store_depends_only_on_model_and_workspace_and_reaches_no_tokio() {
+fn ac01a_store_depends_only_on_model_and_reaches_no_tokio() {
     let allowed = allowed();
     assert_eq!(
         allowed["sendrook-storage"],
-        BTreeSet::from(["sendrook-model", "sendrook-workspace"])
+        BTreeSet::from(["sendrook-model"])
     );
     assert!(FORBIDDEN_IN_PURE.contains(&("sendrook-storage", "tokio")));
 
@@ -670,7 +667,7 @@ fn ac01a_store_depends_only_on_model_and_workspace_and_reaches_no_tokio() {
         .collect();
     assert_eq!(
         workspace,
-        ["sendrook-model", "sendrook-workspace"],
+        ["sendrook-model"],
         "sendrook-storage reaches {workspace:?}"
     );
     assert!(!closure.contains("tokio"), "sendrook-storage reaches tokio");

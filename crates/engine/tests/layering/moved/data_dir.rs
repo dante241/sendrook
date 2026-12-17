@@ -2,7 +2,7 @@
 
 // Contract: (a) move steps in order through `DataDirFs`, a failed step keeps the old folder;
 // (b) an unusable folder falls back to the default with a warning; (c) error codes are
-// checked by `--test data_dir`; (d) storage depends on exactly model + workspace.
+// checked by `--test data_dir`; (d) storage depends on exactly model.
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeSet;
 use std::io;
@@ -383,12 +383,11 @@ fn moved_data_dir_start_runs_the_move_through_the_injected_port() {
     );
 }
 
-/// sendrook-storage may depend on exactly {model, workspace}: `allowed()`, its
-/// manifest (`sendrook-workspace` as a normal dependency through the workspace),
-/// and the ARCHITECTURE.md L2 row.
+/// sendrook-storage may depend on exactly {model}: `allowed()`, its manifest
+/// (no `sendrook-workspace` dependency), and the ARCHITECTURE.md L2 row.
 #[test]
-fn moved_data_dir_storage_depends_on_model_and_workspace() {
-    let expected = BTreeSet::from(["sendrook-model", "sendrook-workspace"]);
+fn moved_data_dir_storage_depends_on_model_only() {
+    let expected = BTreeSet::from(["sendrook-model"]);
     assert_eq!(
         allowed()["sendrook-storage"],
         expected,
@@ -407,10 +406,10 @@ fn moved_data_dir_storage_depends_on_model_and_workspace() {
 
     let manifest = read("crates/storage/Cargo.toml");
     assert!(
-        Regex::new(r#"(?m)^\s*sendrook-workspace\s*(\.\s*workspace\s*=\s*true|=\s*\{[^}]*\bworkspace\s*=\s*true)"#)
+        !Regex::new(r"(?m)^\s*sendrook-workspace\b")
             .expect("regex")
             .is_match(&manifest),
-        "crates/storage/Cargo.toml must take sendrook-workspace from the workspace"
+        "crates/storage/Cargo.toml must not depend on sendrook-workspace"
     );
 
     let doc = read("ARCHITECTURE.md");
