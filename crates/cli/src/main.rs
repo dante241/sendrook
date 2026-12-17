@@ -28,6 +28,7 @@ use sendrook_platform::secrets::{PlatformSecretStores, keychain, stores_for_mode
 use sendrook_report as report;
 
 mod load;
+mod mcp;
 mod mock;
 mod rpc;
 mod run;
@@ -53,6 +54,7 @@ enum Command {
     Import(ImportArgs),
     Export(ExportArgs),
     Mock(mock::MockArgs),
+    Mcp(mcp::McpArgs),
 }
 
 #[derive(clap::Args)]
@@ -149,6 +151,7 @@ fn main() -> ExitCode {
         Command::Import(args) => import(&t, args),
         Command::Export(args) => export(&t, args),
         Command::Mock(args) => return mock::mock(&t, args),
+        Command::Mcp(args) => return mcp::mcp(&t, args),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -347,6 +350,11 @@ fn command(t: &Translator) -> clap::Command {
                 .mut_arg("error_rate", |a| a.help(m("cli-mock-error-rate")))
                 .mut_arg("seed", |a| a.help(m("cli-mock-seed")))
                 .mut_arg("format", |a| a.help(m("cli-format")))
+        })
+        .mut_subcommand("mcp", |c| {
+            c.about(m("cli-mcp-about"))
+                .help_template(&subcommand)
+                .mut_arg("path", |a| a.help(m("cli-mcp-path")))
         })
 }
 

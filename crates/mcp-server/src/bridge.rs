@@ -9,18 +9,21 @@
 use std::collections::{BTreeMap, HashMap};
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
+use std::pin::Pin;
 use std::sync::Arc;
+use std::task::{Context, Poll};
 
 use futures_util::StreamExt;
 use futures_util::stream::FuturesUnordered;
 use sendrook_engine::{CancellationToken, Engine, EngineError};
 use sendrook_http::{SendOptions, send_streaming};
 use sendrook_mcp::error::McpError;
-use sendrook_mcp::server::{BoxFuture, Tools};
+use sendrook_mcp::server::{BoxFuture, Dispatcher, ServerInfo, Tools};
 use sendrook_model::{
     HeaderOrigin, RawLang, RequestSettings, ResolvedBody, ResolvedHeader, ResolvedRequest,
 };
 use serde_json::{Value, json};
+use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::sync::mpsc;
 
 use crate::tools::{Decision, PermissionAsk, PermissionAsker, Workspaces};
@@ -344,7 +347,96 @@ pub fn serve_stdio_blocking(
     input: impl BufRead + Send,
     output: impl Write + Send,
 ) -> std::io::Result<()> {
-    todo!()
+    let info = ServerInfo {
+        name: "sendrook".to_owned(),
+        version: env!("CARGO_PKG_VERSION").to_owned(),
+        instructions: None,
+    };
+    let dispatcher = Dispatcher::new(tools, info, Box::new(crate::token::session_id));
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    let (tx, rx) = mpsc::channel(LINES_AHEAD);
+    std::thread::scope(|scope| {
+        scope.spawn(move || pump(input, tx));
+        let reader = tokio::io::BufReader::new(Chunks {
+            rx,
+            chunk: Vec::new(),
+            at: 0,
+        });
+        rt.block_on(dispatcher.serve_lines(reader, SyncWriter(output), CancellationToken::new()))
+    })
+}
+
+/// Sends what `input` reads, chunk by chunk, until it ends or the receiver is gone.
+fn pump(mut input: impl BufRead, tx: mpsc::Sender<Vec<u8>>) {
+    loop {
+        let chunk = match input.fill_buf() {
+            Ok([]) => return,
+            Ok(buf) => buf.to_vec(),
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(_) => return,
+        };
+        input.consume(chunk.len());
+        if tx.blocking_send(chunk).is_err() {
+            return;
+        }
+    }
+}
+
+/// The chunks [`pump`] sends, as an async reader that ends with the channel.
+struct Chunks {
+    rx: mpsc::Receiver<Vec<u8>>,
+    chunk: Vec<u8>,
+    at: usize,
+}
+
+impl AsyncRead for Chunks {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<std::io::Result<()>> {
+        while self.at == self.chunk.len() {
+            match self.rx.poll_recv(cx) {
+                Poll::Ready(Some(chunk)) => {
+                    self.chunk = chunk;
+                    self.at = 0;
+                }
+                Poll::Ready(None) => return Poll::Ready(Ok(())),
+                Poll::Pending => return Poll::Pending,
+            }
+        }
+        let n = buf.remaining().min(self.chunk.len() - self.at);
+        let at = self.at;
+        buf.put_slice(&self.chunk[at..at + n]);
+        self.at += n;
+        Poll::Ready(Ok(()))
+    }
+}
+
+/// A blocking writer as an async one: each line is small and goes straight out.
+struct SyncWriter<W>(W);
+
+// Never pinned structurally: the writer is only used through `&mut`.
+impl<W> Unpin for SyncWriter<W> {}
+
+impl<W: Write> AsyncWrite for SyncWriter<W> {
+    fn poll_write(
+        self: Pin<&mut Self>,
+        _cx: &mut Context<'_>,
+        buf: &[u8],
+    ) -> Poll<std::io::Result<usize>> {
+        Poll::Ready(self.get_mut().0.write(buf))
+    }
+
+    fn poll_flush(self: Pin<&mut Self>, _cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        Poll::Ready(self.get_mut().0.flush())
+    }
+
+    fn poll_shutdown(self: Pin<&mut Self>, _cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        Poll::Ready(self.get_mut().0.flush())
+    }
 }
 
 /// An asker with no one to ask: every send is `Unavailable`.
@@ -371,11 +463,13 @@ impl OneWorkspace {
 
 impl Workspaces for OneWorkspace {
     fn trusted(&self) -> Vec<PathBuf> {
-        todo!()
+        vec![self.root.clone()]
     }
 
     fn open(&self, root: &Path) -> BoxFuture<'_, Result<Arc<Engine>, EngineError>> {
-        todo!()
+        let found = (root == self.root).then(|| Arc::clone(&self.engine));
+        let id = root.display().to_string();
+        Box::pin(async move { found.ok_or(EngineError::McpServerNotFound { id }) })
     }
 }
 
