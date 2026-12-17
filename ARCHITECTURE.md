@@ -7,39 +7,70 @@
 
 ```mermaid
 graph TD
-  subgraph Adapters
-    APP[app/src-tauri<br/>Tauri commands + events]
-    CLI[sendrook-cli<br/>send / run]
-  end
-  ENG[sendrook-engine<br/>pipeline + facade API]
-  subgraph Domain thuần - không IO
-    MODEL[sendrook-model]
-    TPL[sendrook-template]
-    IMP[sendrook-import]
-    AUTH[sendrook-auth<br/>Basic/Digest/SigV4/JWT/OAuth1/OAuth2 + PKCE]
-  end
-  subgraph Infra - có IO
-    WS[sendrook-workspace<br/>file YAML, watcher]
-    HTTP[sendrook-http<br/>hyper + rustls, cookie jar, proxy/PAC]
-    SCR[sendrook-script<br/>rquickjs sandbox]
-    STORE[sendrook-storage<br/>SQLite]
-    GIT[sendrook-git<br/>gix đọc + git CLI ghi, sync]
-  end
   UI[app/ui Svelte 5] -- IPC typed --> APP
-  APP --> ENG
-  CLI --> ENG
-  ENG --> WS & HTTP & AUTH & SCR & STORE & TPL & IMP & GIT
-  WS & HTTP & AUTH & SCR & STORE & TPL & IMP & GIT --> MODEL
+  subgraph L6b[L6b composition root]
+    APP[app/src-tauri<br/>Tauri commands + events]
+    CLI[sendrook-cli<br/>send / run / load / mock]
+  end
+  PLAT[L6a sendrook-platform<br/>keychain + age, ShellPath, protocol registry]
+  subgraph L5[L5 tính năng]
+    AI[ai]
+    MOCK[mock]
+    LOAD[load]
+    MON[monitor]
+    REP[report]
+  end
+  ENG[L4 sendrook-engine<br/>pipeline + facade API]
+  subgraph L3[L3 giao thức]
+    GRPC[grpc]
+    MCP[mcp client]
+    MQTT[proto-mqtt]
+  end
+  subgraph L2[L2 infra - có IO]
+    HTTP[http<br/>hyper + rustls, cookie jar, proxy/PAC]
+    STORE[storage<br/>SQLite history, cookie files, secret ports, data dir]
+    WS[workspace<br/>file YAML, watcher]
+    SCR[script<br/>rquickjs sandbox]
+    GIT[git]
+    PLUG[plugin<br/>wasmtime]
+    PROC[process<br/>tiến trình con]
+  end
+  subgraph L1[L1 thuần - không IO]
+    TPL[template]
+    AUTH[auth]
+    IMP[import]
+    SPEC[spec]
+    I18N[i18n]
+    SOAP[soap]
+  end
+  MODEL[L0 sendrook-model]
+  TS[dev sendrook-test-support<br/>chỉ dev-dependency]
+  APP & CLI --> ENG & PLAT
+  APP --> AI & MON
+  APP & CLI --> MOCK & LOAD & REP
+  AI & MOCK & LOAD & MON & REP --> ENG
+  PLAT --> STORE & PROC & MQTT
+  ENG --> GRPC & MCP
+  ENG --> HTTP & STORE & WS & SCR & GIT & PLUG & PROC
+  ENG --> TPL & AUTH & IMP & SPEC & I18N & SOAP
+  GRPC & MCP --> HTTP
   HTTP --> AUTH
+  SPEC --> IMP
+  MQTT & L2 & L1 --> MODEL
+  TS -.-> STORE & SOAP & MODEL
 ```
 
-- M3B (M3B-CONTEXT D1): `sendrook-auth` là crate **thuần** (không IO/async; giờ, nonce, entropy là tham số), không phải infra như bản đầu. `sendrook-http` phụ thuộc nó để tính Digest/SigV4 mỗi hop (`ResolvedRequest.auth: WireAuth`) — vẫn chỉ đi xuống (AR-01). Token OAuth2 do engine lấy qua `sendrook_http::send`. Cookie jar (`sendrook_http::CookieJar`) nằm trong http, file jar do engine lưu ở app-data (chưa có `sendrook-storage`); secret store (keychain/age) nằm ở engine (`secrets.rs`), xem AR-80.
+- Thứ tự lớp và cạnh được phép đúng như AR-01 và bảng [Crate → được phép phụ thuộc](#crate--được-phép-phụ-thuộc); sơ đồ chỉ vẽ các cạnh chính.
+- `sendrook-auth` là crate **thuần** (không IO/async; giờ, nonce, entropy là tham số). `sendrook-http` phụ thuộc nó để tính Digest/SigV4 mỗi hop (`ResolvedRequest.auth: WireAuth`). Token OAuth2 do engine lấy qua `sendrook_http::send`.
+- Cookie jar (`sendrook_http::CookieJar`) nằm trong http; file jar lưu qua port `CookieFiles` của `sendrook-storage` (`DirCookieFiles`, `<data dir>/cookies/<ws>.json`). History là SQLite (`sendrook_storage::History`) sau port `HistoryStore`. Hai adapter này engine mở qua hàm của `storage` vì data dir đổi được lúc chạy (xem [Seam platform](#seam-platform)).
+- Secret store: port `SecretStore` / `SecretStores` ở `storage`; keychain theo OS và file age ở `platform` (`sendrook_platform::secrets`). Engine không có store mặc định: app và cli dựng `PlatformSecretStores` / `stores_for_mode` rồi truyền vào `SharedOptions::new(stores)` (AR-80).
+- Giao thức phiên ngoài engine (vd MQTT ở `proto-mqtt`) cài `sendrook_model::protocol_api::Protocol` và được đăng ký một lần trong `sendrook_platform::protocols::registry()`; app và cli truyền registry vào `SharedOptions.protocols`.
 
 ## 2. Luật phân lớp + phụ thuộc
 
 | ID | Luật |
 |---|---|
-| AR-01 | Thứ tự từ trong ra: **L0** `model` · **L1** thuần: `template`, `auth`, `import`, `spec`, `i18n`, `soap` · **L2** infra: `http`, `storage` (hôm nay `store`), `workspace`, `script`, `git`, `plugin`, `process` · **L3** giao thức: `proto-*`, `grpc`, `mcp` (client) · **L4** `engine` · **L5** tính năng: `ai`, `mock`, `load`, `monitor`, `report` (`mcp-server` là chỗ dành sẵn, chưa có crate) · **L6a** `platform` · **L6b** composition root: `app/src-tauri`, `cli` · **dev** `sendrook-test-support` (chỉ được là dev-dependency). Phụ thuộc chỉ đi vào trong. Các crate L3 không phụ thuộc lẫn nhau, cũng không phụ thuộc engine hay storage. Cạnh cùng lớp chỉ có ở L1/L2 (vd `spec → import`, `http → auth`). Không vòng. |
+| AR-01 | Thứ tự từ trong ra: **L0** `model` · **L1** thuần: `template`, `auth`, `import`, `spec`, `i18n`, `soap` · **L2** infra: `http`, `storage`, `workspace`, `script`, `git`, `plugin`, `process` · **L3** giao thức: `proto-*`, `grpc`, `mcp` (client) · **L4** `engine` · **L5** tính năng: `ai`, `mock`, `load`, `monitor`, `report` (`mcp-server` là chỗ dành sẵn, chưa có crate) · **L6a** `platform` · **L6b** composition root: `app/src-tauri`, `cli` · **dev** `sendrook-test-support` (chỉ được là dev-dependency). Phụ thuộc chỉ đi vào trong. Các crate L3 không phụ thuộc lẫn nhau, cũng không phụ thuộc engine hay storage. Cạnh cùng lớp chỉ có ở L1/L2 (vd `spec → import`, `http → auth`). Không vòng. |
 | AR-02 | `sendrook-model`, `sendrook-template`, `sendrook-import`, `sendrook-auth` **không IO, không async, không tokio**: input → output thuần, test bằng unit test thường. `sendrook-auth` (M3B) nhận giờ/nonce/entropy làm tham số, test bằng vector RFC/AWS; chỉ phụ thuộc `sendrook-model`. |
 | AR-03 | app và cli được phụ thuộc engine, các crate L5 chúng dùng, và `platform`. Không còn giới hạn "chỉ engine". Ngoài ra chỉ `model` (cho type); không gọi thẳng `http`/`workspace`/`storage`/`process`. |
 | AR-04 | Frontend (Svelte) **không chứa nghiệp vụ**: không nội suy biến, không dựng request, không chạy script, không parse import. Chỉ sửa model và hiển thị. Cùng một collection gửi qua GUI và qua CLI phải ra cùng một wire request. |
@@ -92,10 +123,11 @@ Chỗ nối với hệ điều hành (kiểu `core/ARCHITECTURE.md` của TableP
 
 | Port (khai ở) | Adapter | Nơi dựng |
 |---|---|---|
-| `SecretStore`, `SecretStores` (`storage`) | `KeyringStore` / `os_store` (keychain theo OS), `AgeFileStore` + `FallbackStore` (file `secrets.age`), `PlatformSecretStores`, `stores_for_mode` (`platform`); `MemoryStore`, `UnavailableStore` (`storage`, cho test và máy không có store) | `app/src-tauri`, `cli` |
-| `HistoryStore` (`storage`) | impl SQLite (`storage`) | `app/src-tauri`, `cli` |
-| `CookieFiles` (`storage`) | `DirCookieFiles` (`storage`) | `app/src-tauri`, `cli` |
-| `DataDirFs` (`storage`) | data-dir mover (`storage`) | `app/src-tauri`, `cli` |
+| `SecretStore`, `SecretStores` (`storage`) | `KeyringStore` / `keychain()` (keychain theo OS), `AgeFileStore` + `FallbackStore` (file `secrets.age`), `PlatformSecretStores`, `stores_for_mode` (`platform`); `MemoryStore`, `UnavailableStore` (`storage`, cho test và máy không có store) | `app/src-tauri` (`AppOptions::secret_stores`, bản chạy thật là `PlatformSecretStores::new()`; test app dùng store trong bộ nhớ), `cli` (`stores_for_mode`); truyền vào `SharedOptions::new(stores)` |
+| `Protocol`, `ProtocolRegistry` (`model`, `protocol_api`) | `MqttProtocol` (`proto-mqtt`), danh sách ở `sendrook_platform::protocols::registry()` | `app/src-tauri`, `cli`; truyền vào `SharedOptions.protocols` |
+| `HistoryStore` (`storage`) | `History` (SQLite, `storage`) | engine (`EngineShared::new`) mở qua `sendrook_storage::History::open` ở data dir đang dùng. Ngoại lệ của AR-06: adapter gắn với data dir vẫn do engine mở qua hàm của `storage` vì data dir đổi được lúc chạy; không thêm adapter loại này mà không có port trong `SharedOptions`. Test thay bằng `Engine::with_history_store`. |
+| `CookieFiles` (`storage`) | `DirCookieFiles` (`storage`) | engine (`cookies.rs`) mở theo data dir đang dùng, cùng ngoại lệ như `History` |
+| `DataDirFs` (`storage`) | không có adapter chạy thật: là hook chèn lỗi cho test (`SharedOptions.data_dir_fs`, `None` khi chạy thật); việc chuyển data dir do `sendrook_storage::data_dir::start` làm | test |
 | PATH của shell người dùng | `ShellPath` (`platform`) | `app/src-tauri`, `cli`; truyền cho `process` |
 
 ## 3. Mô hình dữ liệu (model)
@@ -159,7 +191,7 @@ sequenceDiagram
   participant T as template
   participant A as auth
   participant H as http
-  participant St as store
+  participant St as storage
   C->>E: execute(request_id, env_id, cancel)
   E->>S: pre-request: collection → folder(s) → request
   E->>T: resolve {{vars}} (sau pre-script)

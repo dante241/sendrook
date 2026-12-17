@@ -14,6 +14,7 @@ Every diff MUST leave the engine's module graph no more tangled than it is.
 - MUST NOT add a new `crate::<module>` edge between top-level modules that did not have one. If module A needs B, declare a trait in A (`A/ports.rs` or the top of `A.rs`) and implement it in the module that wires them (bridge adapter, HireTrust `internal/adapter/bridge`).
 - MUST NOT add a new `match request.kind` / `RequestKind::` branch in `session.rs` or `send.rs`. Protocol-specific behaviour goes behind the protocol's `ProtocolCapabilities` / `Protocol` impl.
 - MUST NOT build adapters with a hidden default (`None` → construct keychain/registry/runtime inside the engine). New dependencies are required fields of `SharedOptions` (like `secret_store`, `protocols`) or constructor args; the composition root builds them.
+- Exception: adapters tied to the data dir (SQLite `History`, `DirCookieFiles`) are still opened by the engine through `sendrook-storage` functions, because the data dir can move at runtime. Do not add new adapters of that kind without a port in `SharedOptions`.
 - Ports the engine needs from an upper crate are declared in `crates/engine/src/ports.rs` (e.g. `OwnWrites`, implemented by `sendrook-mock`).
 - MUST NOT add a mutable `static`.
 - MUST NOT call `std::process::Command`/`tokio::process::Command`; spawn through `sendrook-process`.
