@@ -40,3 +40,35 @@
 - Lỡ commit `.serena/{.gitignore,project.yml}` (config tool, không phải của M1) trong 4dae625 — user quyết giữ hay `git rm --cached`.
 
 Logs: `.cache/ckit/feature-run/20261116-1234`
+
+## M12R-architecture — đo cuối phase (2026-12-17, cây sau T30 `f3efbe41`)
+
+Base = `db3f0b80` (trước commit plan M12R). Số đo từ cây hiện tại; số AC-05/06/03/04 khớp `cargo test -p sendrook-engine --test layering` (159 passed).
+
+| Chỉ số | Base | Sau M12R | Ghi chú |
+|---|---|---|---|
+| LOC engine (`crates/engine/src`, mọi `.rs`, `wc -l`) | 49 006 (124 file; plan ghi 48.9k) | 34 918 (82 file) | −14 088 (−29%) |
+| 4 cạnh ngược có tên (`assertions → send`, `history → send`, `history → monitor`, `monitor → history`) | 4 | 0 | `cycles::ac05_a_named_back_edges_are_gone` |
+| Cạnh ra của `session` | 14 module | 14 (không thêm) | `cycles::ac05_a_session_edges_did_not_grow` |
+| Cỡ SCC module lớn nhất của engine | 26 | 24 = `PIN_LARGEST_SCC` | monitor/report rời nhóm, `run` vào; chỉ được hạ |
+| `RequestKind::` trong `session.rs` / `send.rs` (code prod) | 17 / 17 | 9 / 7 = `PIN_SESSION` / `PIN_SEND` | `ratchet::ac06_g_request_kind_ratchet` (send.rs có thêm 2 trong `mod tests`) |
+| `RequestKind::` toàn `crates/engine/src` (mọi chỗ / bỏ khối `#[cfg(test)] mod`) | 70 / 66 | 49 / 45 | còn lại nhiều nhất: session 9, send 9, error 9, export 5, leaks 4 |
+| Static thay đổi được trong code prod | — | 1 (`SPAWN_LOCK`, `crates/process/src/lib.rs`) | `statics::ac04_a_*`, allowlist 1 mục |
+| Chỗ spawn process ngoài `sendrook-process` (code prod) | — | 0 | `spawns::ac03_a_*`; còn `Command::new` chỉ trong `#[cfg(test)]` của `engine/src/git.rs` và `git/src/testkit.rs` |
+
+LOC crate mới (`wc -l`, `src/` + `tests/`):
+
+| Crate | Lớp | `src` | `tests` |
+|---|---|---|---|
+| `sendrook-test-support` | dev | 4 567 | 0 |
+| `sendrook-process` | L2 | 342 | 0 |
+| `sendrook-storage` (thay `store`) | L2 | 1 920 | 1 165 |
+| `sendrook-proto-mqtt` | L3 | 2 935 | 0 |
+| `sendrook-ai` | L5 | 2 790 | 0 |
+| `sendrook-mock` | L5 | 1 370 | 0 |
+| `sendrook-load` | L5 | 986 | 0 |
+| `sendrook-monitor` | L5 | 425 | 0 |
+| `sendrook-report` | L5 | 907 | 0 |
+| `sendrook-platform` | L6a | 649 | 0 |
+
+SCC 24 module còn lại: `assertions, auth, chain, config, console, drafts, examples, graphql, headers, history, history_mask, leaks, oauth2, ops, plugins, response, run, scripts, send, settings, trust, undo, vars, watch`; cạnh giữ nhóm: `drafts ↔ send`, `vars ↔ assertions`, `send → history` (Backlog ROADMAP, đợt hai).
