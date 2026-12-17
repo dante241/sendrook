@@ -1,6 +1,6 @@
 # sendrook-app (Tauri shell)
 
-`app/src-tauri`: thin adapter over `sendrook-engine`. Every command is a ≤ 20-line wrapper; logic lives in the engine. Rules: `ARCHITECTURE.md` (IPC contract, security, i18n).
+`app/src-tauri`: composition root (L6b) and thin adapter over `sendrook-engine` and the feature crates. Every command is a ≤ 20-line wrapper; logic lives in the engine or in `sendrook-load` ([load.md](load.md)), `sendrook-monitor` ([monitor.md](monitor.md)), `sendrook-mock` ([mock.md](mock.md)), `sendrook-ai` ([ai.md](ai.md)), `sendrook-report` ([report.md](report.md)). OS adapters come from `sendrook-platform` ([platform.md](platform.md)): `PlatformSecretStores`, `ShellPath`, `protocols::registry()`. Rules: `ARCHITECTURE.md` (IPC contract, security, i18n; AR-06 composition root).
 
 ## Startup
 ```mermaid
@@ -12,9 +12,9 @@ sequenceDiagram
   M->>M: main: sendrook_engine::transform::run_worker_if_requested() (argv[1] = --sendrook-transform-worker → serve one jq job, exit)
   M->>S: mark_started() (STARTED instant)
   M->>B: build_app(Builder, AppOptions { data_dir: sendrook_engine::default_data_dir(identifier), transform_worker: None })
-  B->>B: app_state: create the default data dir, EngineShared::new(settings_path, transform_worker, data_dir) (loads settings.json, runs a pending data folder move, opens history.sqlite in the folder in effect; cookies/<workspace_id>.json live there too), WorkspaceRegistry + idle Engine over it; AppState.data_dir = shared.data_dir()
+  B->>B: app_state: create the default data dir, EngineShared::new(SharedOptions { settings_path, transform_worker, data_dir, command_path_fn: ShellPath::get (shell PATH, prefetched on a thread), protocols: platform::protocols::registry(), ..SharedOptions::new(PlatformSecretStores::new()) }) (loads settings.json, runs a pending data folder move, opens history.sqlite in the folder in effect; cookies/<workspace_id>.json live there too), WorkspaceRegistry + idle Engine over it; AppState.data_dir = shared.data_dir()
   B->>B: manage AppState + SystemAppearance; plugin dialog; plugin "workspace-events" → forward(subscribe_console → console://changed, subscribe_history → history://changed); on_window_event
-  B->>B: app_state also builds AppState.monitors (Scheduler) and reload(idle.all_monitors(), now); plugin notification
+  B->>B: app_state also builds AppState.ai (AiService::new(AiLimits::default())), AppState.monitors (Scheduler) and reload(idle.all_monitors() via MonitorEngine, now); plugin notification
   B->>B: setup: apply_shell (native theme + menu::apply); appearance::watch; monitors::start (the monitor loop, OsNotifier)
   M->>M: run(|app, RunEvent::Exit| on_exit(app)) → monitors.stop() → idle.shared().remove_response_files()
   UI->>B: window_bootstrap (label, window_key, workspace, tabs, SettingsSnapshot); app_info → startup_ms(), settings_error, data_dir, data_dir_warnings, history_error, platform, appearance; main window: app_data_dir_notice (once)
@@ -104,10 +104,10 @@ UI side: [ui.md](ui.md#load-test-window). Flows: [../flows/load-test.md](../flow
 - **Open:** `window_open_load_test(open: LoadTestOpen) -> label` (`commands/window.rs`) → `windows::open_load_test(app, engine, open)`: the idle engine → `engine.no_workspace`; one load test window per engine — an open one gets `loadtest://open` with `open` + focus; else label `loadtest-<ULID>` (`LOADTEST_PREFIX`, `is_load_test`), binding key `l-<ULID>`, `forward_workspace_events`, built from `WindowSpec::load_test(label, open)` (`WindowKind::LoadTest`, page `index.html?view=loadtest&section=load|monitors[&target=workspace|item:<id>][&monitor=<id>][&run=<id>]`, 1280×800, min 900×560, traffic lights), native theme set; build failure unbinds. `show_in_load_test` (used by `monitor_show_run`) also sends `loadtest://open` to a window it just created.
 - **Capability:** `capabilities/loadtest.json` (windows `loadtest-*`): core + drag/show, `dialog:allow-save`, `app_info`, `settings_get`, `env_list`, `workspace_dirty`, `workspace_tree`, `workspace_relative_path`, `run_plan`, every `load_*` / `load_test_*` / `load_report_*`, every `monitor_*`, `run_history_list|get`, `window_open`, `window_run_command`, `window_close`. `default.json` (main windows) adds only `window_open_load_test`, `monitor_show_run`, `monitor_mute` (the failure card's buttons). Pinned by `tests/contract.rs`.
 - **Load commands** (`commands/load.rs`, progress `load://<run_id>` with `LoadProgress`, targeted at the calling window):
-  - `load_check(target, spec: LoadSpec) -> LoadPlan` (`load_options` → `Engine::load_plan`).
+  - `load_check(target, spec: LoadSpec) -> LoadPlan` (`load_options` → `LoadEngine::load_plan`).
   - `load_start(run_id, target, spec)`: `check_tab` → `Load::reserve` (`AppState::reserve_load`, `load.busy`) → `Load::prepare` (every `Err` frees the slot, before any event) → spawn `Load::finish` (events with `chart::axis`, then `record_load_run`, `end_load`, `Completed` / `Failed`). `load_options` sets `UntrustedScripts::Skip`, no thresholds, no folders.
   - `load_cancel() -> bool` (`cancel_load`), `load_report_name(kind)`, `load_export(kind, path?)` (`last_load`, `load.no_report`; `write_report` on the blocking pool in `Engine::user_lang`), `load_report_list() -> Vec<ReportFile>` (`list_reports`), `load_report_open(name)` (`saved_report` guard, then `tauri_plugin_opener::open_path`).
-  - Saved tests: `load_test_list` (`Engine::load_tests`), `load_test_save(test)`, `load_test_delete(id)`; both writes emit `settings://changed` (`settings_changed`).
+  - Saved tests: `load_test_list` (`LoadEngine::load_tests`), `load_test_save(test)`, `load_test_delete(id)`; both writes emit `settings://changed` (`settings_changed`).
 - **Monitor + run history commands** (`commands/monitor.rs`):
   - `monitor_list() -> Vec<MonitorStatus>` (`statuses`: each monitor of the window's workspace with `target_label`, its last run from `run_history_list { monitor_id, limit: 1 }` (none when history is unavailable or too new), `Scheduler::next_of`).
   - `monitor_save(monitor)`, `monitor_delete(id)` on the window's engine, then `changed` (`Scheduler::reload` + `settings://changed`).
@@ -125,7 +125,7 @@ One window for the whole app, label `extensions` (`EXTENSIONS`, `WindowKind::Ext
 - Menu: Window › `extensions-open` after `git-open`. Permissions: `capabilities/extensions.json` (theme + template list/read/rename/delete commands, dialogs, `window_run_command`, settings); `default.json` has the main window's template commands + `window_open_extensions`; `settings.json` adds `theme_list` + `window_open_extensions`.
 
 ## Assistant (`commands/ai.rs`)
-Thin wrappers over the engine ([engine.md](engine.md#assistant-ai)), all on the calling window's engine:
+Thin wrappers over `AiService` (`AppState.ai`, [ai.md](ai.md)), all on the calling window's engine:
 - `ai_prepare(ask: AiAsk) -> AiPreview` (no network IO), `ai_send(preview_id, stream_id)`, `ai_cancel(stream_id) -> bool` (`false` when that stream does not run), `ai_key_state(provider) -> bool`, `ai_open_request(request, parent) -> RequestDraft` (`open_unsaved`), `ai_models(provider) -> AiModels`, `ai_test_connection(provider) -> AiConnection`.
 - Stream: `ai_send` checks `stream_id` with `check_tab`, reserves the window's slot in `AppState.ai_streams` (`AiStreams`, by window label; one reply per window at a time, else `ai.busy`), forwards every `AiEvent` as `ai://<stream_id>` to the calling window only (`emit_to`), and resolves after the ending event (`done`, `failed`, `cancelled`) went out; an error before the request is on the wire rejects with no event. The slot is freed when the command ends; closing the window cancels its stream (`release` in `windows.rs` calls `AiStreams::release`). `AiEvent` is registered for bindings in `specta_builder` (event-only type).
 - Permissions: all seven in `capabilities/default.json` (main windows); `settings.json` has `ai_key_state`, `ai_models`, `ai_test_connection` (plus the existing `secret_set` that saves the key).
@@ -134,7 +134,7 @@ Thin wrappers over the engine ([engine.md](engine.md#assistant-ai)), all on the 
 Whole flow and traps: [../flows/monitors.md](../flows/monitors.md).
 - `Scheduler { entries: Id → Entry { monitor, next, running }, notifier, wake: Notify, stop: CancellationToken }` on `AppState.monitors`. `reload(monitors, now)` (keeps `next` of an unchanged enabled schedule, `next_fire` for the rest, wakes the loop), `next_of(id)`, `fire_due(app, now) -> Vec<Id>` (public: tests drive it with synthetic times), `set_notifier`, `stop`.
 - `start(app)` (setup): sets `OsNotifier` (`tauri-plugin-notification`) and spawns the loop: `fire_due(now_ms())`, then wait for `stop`, `wake` or `sleep_for(now)` (≤ `MAX_SLEEP_MS` 60 s).
-- `run`: `engine_of(state, root)` (a missing root fails through a probe `Engine::open_workspace`; else `registry.open`) → `Engine::run_monitor`, or `idle.record_monitor_failure` when the root does not open → `monitor://ran` (`MonitorRan`, every window) → `alert` when failed, `notify` on and not muted.
+- `run`: `engine_of(state, root)` (a missing root fails through a probe `Engine::open_workspace`; else `registry.open`) → `MonitorEngine::run_monitor`, or `idle.record_monitor_failure` (same trait) when the root does not open → `monitor://ran` (`MonitorRan`, every window) → `alert` when failed, `notify` on and not muted.
 - `alert`: `EngineError::MonitorFailed` as `ErrorInfo` + `detail` `has_environment` / `failed_tests` → `monitor://failed` (`MonitorFailed`) to `windows::alert_target`; `Notifier::notify(monitor-notify-title, monitor-notify-body)` only when `!windows::any_focused(app)`.
 - `Notifier` trait (`notify(title, body)`): `OsNotifier<R>` in the app; tests set a recording one.
 
@@ -163,7 +163,7 @@ Whole flow and traps: [../flows/monitors.md](../flows/monitors.md).
 | New load test command | wrapper in `commands/load.rs` (window state through `AppState::{reserve_load, end_load, cancel_load, last_load}`) → usual registration → `allow-<cmd>` in `loadtest.json` |
 | New session command | wrapper in `commands/session.rs` going through `AppState::session` / `check_owner` (never a label from the payload) → register + capability in `default.json` → regen bindings |
 | New session event | `SessionEvent` variant (model) → emitted by the engine `Run`; `forward_session` forwards every variant as is |
-| New monitor behaviour | engine (`saved.rs` / `monitor.rs`) → `commands/monitor.rs`; anything that writes `UserSettings.monitors` must end with `Scheduler::reload` ([../flows/monitors.md](../flows/monitors.md#want-to-change-x--touch)) |
+| New monitor behaviour | `sendrook-monitor` (`crates/monitor/src/{saved,run,schedule}.rs`, [monitor.md](monitor.md)) → `commands/monitor.rs`; anything that writes `UserSettings.monitors` must end with `Scheduler::reload` ([../flows/monitors.md](../flows/monitors.md#want-to-change-x--touch)) |
 
 ## Traps
 - Without `AppManifest::commands`, Tauri allows every custom command by default — the allowlist only means something because `build.rs` sets it.

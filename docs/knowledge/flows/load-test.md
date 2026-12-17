@@ -1,24 +1,24 @@
 # Flow: load test
 
-`Engine::load_test(target, LoadOptions, progress, cancel) -> Result<LoadReport, EngineError>` (`crates/engine/src/load.rs`) has virtual users (VUs) send the requests of a run target over and over for a fixed time and sums latencies, statuses and errors per second. Every send goes through the same `run_scoped` path as a single send ([send-request.md](send-request.md)), with a scope that keeps it out of the console, the workspace cookie jar and scripts. Callers: CLI `sendrook load` (`crates/cli/src/load.rs`, through `load_test_blocking`) and the app's Load Test window (`commands/load.rs`, `load_start` on the async runtime; see [GUI path](#gui-path-load-test-window)). Types: [modules/model.md](../modules/model.md#load-tests-loadrs). Engine side: [modules/engine.md](../modules/engine.md#load-test). CLI shape: [modules/cli.md](../modules/cli.md).
+`LoadEngine::load_test(target, LoadOptions, progress, cancel) -> Result<LoadReport, EngineError>` (crate `sendrook-load`, `crates/load/src/drive.rs`; the `LoadEngine` trait is implemented for `Engine`, so callers `use sendrook_load::LoadEngine` and call `engine.load_test(..)`) has virtual users (VUs) send the requests of a run target over and over for a fixed time and sums latencies, statuses and errors per second. Every send goes through the same `run_scoped` path as a single send ([send-request.md](send-request.md)), with a scope that keeps it out of the console, the workspace cookie jar and scripts. Callers: CLI `sendrook load` (`crates/cli/src/load.rs`, through `load_test_blocking`) and the app's Load Test window (`commands/load.rs`, `load_start` on the async runtime; see [GUI path](#gui-path-load-test-window)). Types: [modules/model.md](../modules/model.md#load-tests-loadrs). Engine side: [modules/engine.md](../modules/engine.md#load-test-engine-facade). CLI shape: [modules/cli.md](../modules/cli.md).
 
 ```mermaid
 sequenceDiagram
   participant CLI as sendrook load (cli/src/load.rs)
   participant T as std thread (scope)
-  participant E as Engine::load_test (engine runtime)
+  participant E as load_test (sendrook-load, engine runtime)
   participant D as Driver::run
-  participant S as Engine::run_scoped (send.rs)
+  participant S as Engine::send_isolated → run_scoped (send.rs)
   CLI->>CLI: cancel_on_ctrlc() first
   CLI->>E: prepare: parse_duration / parse_error_rate → LoadConfig + LoadThresholds → cli_engine(path/sendrook.yaml) → open_run_path → secret_unlock_blocking? → find_environment_blocking(--env) → read_env_file(--env-file) → SendContext{UntrustedScripts::Skip}
   CLI->>T: spawn load_test_blocking(target, options, progress, cancel)
   T->>E: handle.block_on(load_test)
-  E->>E: prepare_load: validate (caps) → select + environment + prompts → has_scripts → preview_url per request (remote hosts) → LoadPlan + warnings
+  E->>E: prepare_load: validate (caps) → Engine::load_prepare (select + environment + prompts + scripts + skipped kinds) → preview_url per request (remote hosts) → LoadPlan + warnings
   E-->>CLI: LoadEvent::Started{requests, warnings} (warnings on stderr)
   E->>D: Driver::new: VU start times (ramp-up), pacer rate, one SendScope per VU
   loop until duration (or cancel / stopping error)
     D->>D: join VUs whose start time passed → idle queue
-    D->>S: permit due + idle VU → run_scoped(id, ctx, child token, tab None, scope of VU, Ran)
+    D->>S: permit due + idle VU → send_isolated(id, ctx, child token, VU jar) (no console, scripts skipped)
     D->>D: permit due, no idle VU → dropped
     S-->>D: Done{vu, result, secrets} → finished → Metrics::record
     D-->>CLI: LoadEvent::Tick(bucket) once per second (human: cli-load-tick line)
@@ -31,7 +31,7 @@ sequenceDiagram
 
 ## Steps
 1. **Arguments** (`LoadArgs`): `--vus` (default `DEFAULT_VUS` 10), `--rps`, `--duration` (30s), `--ramp-up` (0s), `--no-limits`, `--max-error-rate`, `--max-p95`, `--folder`, `--env`, `--var`, `--env-file`, `--reporter json,html`, `--reporter-{json,html}-export`, `--format`. Durations use `parse_duration` (`500ms`, `30s`, `2m`, `1h`, `1m30s`, a bare number = seconds; units largest first, each once; zero refused → `load.duration_invalid`); `ramp_up_ms` lets a zero (`0s`, `0ms`, `0`) through. `--max-error-rate` via `parse_error_rate` (`1`, `1.5`, `2%`, in `[0, 100]` → else `load.threshold_invalid`). No `--trust`, no `--data`, no iterations.
-2. **Checks before any send** (`prepare_load`, also behind `Engine::load_plan`), each an `Err` → exit 2 with nothing sent:
+2. **Checks before any send** (`prepare_load`, also behind `LoadEngine::load_plan`), each an `Err` → exit 2 with nothing sent:
    - `validate(&LoadConfig)` in the order vus, rps, duration, ramp-up: `vus == 0`, `rps == Some(0)`, `duration_ms == 0`, `ramp_up_ms > duration_ms` → `load.invalid {field}`; then, unless `no_limits`, the caps `MAX_VUS` 100, `MAX_RPS` 500, `MAX_DURATION_MS` 10 min → `load.cap_exceeded {field, max}`.
    - Target + `--folder` filter + environment: the runner's `select` / `environment` (`run.folder_not_found`, `env.not_found`, …), then `prompts` → `template.prompt_required` (a load test cannot ask).
    - `has_scripts` (any script block on a request, its folders or collection) → warning `load.scripts_skipped`.
@@ -51,18 +51,18 @@ sequenceDiagram
 ## GUI path (Load Test window)
 Window shell: [../modules/app.md](../modules/app.md#load-test-window). UI: [../modules/ui.md](../modules/ui.md#load-test-window).
 1. **Open**: palette / Request menu `load-test` ("Load Test…"), palette `monitors`, or sidebar context entry `ctx-load-test` → `window_open_load_test(LoadTestOpen { target, section, monitor_id, run_id })` → `windows::open_load_test`: one `loadtest-<ULID>` window per engine (an open one gets `loadtest://open` + focus), page `index.html?view=loadtest&section=load|monitors[&target=…][&monitor=…][&run=…]`.
-2. **Setup**: the UI keeps the fields as typed text (`LoadSpec { vus, rps, duration, ramp_up, environment }`) and, 300 ms after the last edit (`CHECK_DELAY_MS`), calls `load_check(target, spec)` → `load_options` (`load::spec_config`: fields parsed in the order vus, rps, duration, ramp-up, each failure `load.invalid {field}`; empty `rps` = unset; `ramp_up` accepts a written zero; `no_limits` always `false`, so the caps apply) → `Engine::load_plan`. The plan's warnings (`load.remote_target`) show in the setup bar; the error marks its field. No thresholds and no `--folder` from the GUI.
+2. **Setup**: the UI keeps the fields as typed text (`LoadSpec { vus, rps, duration, ramp_up, environment }`) and, 300 ms after the last edit (`CHECK_DELAY_MS`), calls `load_check(target, spec)` → `load_options` (`load::spec_config`: fields parsed in the order vus, rps, duration, ramp-up, each failure `load.invalid {field}`; empty `rps` = unset; `ramp_up` accepts a written zero; `no_limits` always `false`, so the caps apply) → `LoadEngine::load_plan`. The plan's warnings (`load.remote_target`) show in the setup bar; the error marks its field. No thresholds and no `--folder` from the GUI.
 3. **Start**: the UI listens on `load://<run_id>` **first**, then `load_start(run_id, target, spec)`: `check_tab(run_id)` → `Load::reserve` (`AppState::reserve_load`, one load per window, `load.busy`) → `prepare` (same `load_options` + `load_plan`; any `Err` frees the slot and returns before any event) → spawn `Load::finish`.
-4. **Progress** (`Load::finish`): `Engine::load_test` on a spawned task; every `LoadEvent` goes out as `LoadProgress::Event { event, axis }` with `chart::axis(largest p99 so far, configured duration)`, targeted at the calling window. At the end: `record_load_run(&report)` (run history row `kind: Load, source: Load`; a failure to record is ignored), `end_load` keeps the report as the window's last, then `LoadProgress::Completed(report)`; an engine error → `Failed(ErrorInfo)`. Stop = `load_cancel` (the run still ends with `Completed { cancelled }`).
+4. **Progress** (`Load::finish`): `LoadEngine::load_test` on a spawned task; every `LoadEvent` goes out as `LoadProgress::Event { event, axis }` with `chart::axis(largest p99 so far, configured duration)`, targeted at the calling window. At the end: `record_load_run(&report)` (run history row `kind: Load, source: Load`; a failure to record is ignored), `end_load` keeps the report as the window's last, then `LoadProgress::Completed(report)`; an engine error → `Failed(ErrorInfo)`. Stop = `load_cancel` (the run still ends with `Completed { cancelled }`).
 5. **Export / reports**: `load_report_name(kind)` and `load_export(kind, path?)` on the window's last report (`load.no_report` without one), named like the CLI (`default_load_report_path` → `<slug>-load-<YYYYMMDD-HHMMSS>.{json,html}`), default folder `<root>/sendrook-reports` (`REPORTS_DIR`), HTML in the user's language. The sidebar's Reports list is `load_report_list` (`*.html` files directly in that folder, newest first, links and folders skipped); `load_report_open(name)` opens one through the OS (a name with a separator or `..` → `workspace.path_outside`; not an existing `.html` file → `saved.not_found`).
-6. **Saved load tests**: `load_test_save(SavedLoadTest)` / `load_test_delete(id)` / `load_test_list` → `Engine::save_load_test` (name required, spec must parse and pass `validate`), stored in `UserSettings.load_tests` scoped to `(workspace_id, root)`, then `settings://changed` to every window.
+6. **Saved load tests**: `load_test_save(SavedLoadTest)` / `load_test_delete(id)` / `load_test_list` → `LoadEngine::save_load_test` (name required, spec must parse and pass `validate`), stored in `UserSettings.load_tests` scoped to `(workspace_id, root)`, then `settings://changed` to every window.
 
 ## Want to change X → touch
 | Want | Change |
 |---|---|
 | New load option | `LoadConfig` (model) → `validate` (+ cap) → `Driver` → `LoadArgs` + `prepare` + `cli-load-*` help en + vi; GUI: `LoadSpec` + `spec_config` + `SETUP_FIELDS` / `LoadSetupBar` + `loadtest.ftl` |
 | New threshold | `LoadThresholds` + `LoadThresholdKind` (model) → `evaluate_thresholds` → CLI flag + `cli-load-threshold-*` → `load_html` thresholds table |
-| New per-second measure | `Slot` + `Slot::bucket` / `add` in `load/metrics.rs` → `LoadBucket` (model) → `load_charts` / `load_tables` in `report/html.rs` |
+| New per-second measure | `Slot` + `Slot::bucket` / `add` in `crates/load/src/metrics.rs` → `LoadBucket` (model) → `load_charts` / `load_tables` in `crates/report/src/html.rs` |
 | New pre-send warning | `prepare_load` → code in `WARNING_CODES` + `errors.ftl` en + vi |
 
 ## Traps
@@ -77,7 +77,7 @@ Window shell: [../modules/app.md](../modules/app.md#load-test-window). UI: [../m
 - GUI: a prompt variable cannot be answered in a load test either; `load_check` / `load_start` return `template.prompt_required`.
 
 ## Verify
-- Engine: `cargo test -p sendrook-engine --test runner -- load_plan:: load_drive:: load_scope:: load_metrics:: load_parse:: load_codes:: load_report:: report_html:: chart_axis::`.
+- Engine (`sendrook-load` and `sendrook-report` have no unit tests; they are dev-dependencies of the engine tests): `cargo test -p sendrook-engine --test runner -- load_plan:: load_drive:: load_scope:: load_metrics:: load_parse:: load_codes:: load_report:: report_html:: chart_axis::`.
 - CLI: `cargo test -p sendrook-cli --test run_cli load::` (black-box `sendrook load` on the `load-api` fixture: ticks, summary, warnings, caps, exit 0/1/2/130, `--format json`, reports).
 - Acceptance: `cargo test -p sendrook-engine --features acceptance --test acceptance_m5a m6a::`, same for `sendrook-cli`; model serde: `cargo test -p sendrook-model --test model_serde`.
 - GUI: `cargo test -p sendrook-engine --test runner load_spec::`; `cargo test -p sendrook-app --test run_ipc -- load:: loadtest_window::`; `cargo test -p sendrook-app --features acceptance --test acceptance_m5a m6b::`; UI `pnpm -C app/ui test src/lib/components/loadtest src/lib/stores/loadtest src/lib/ui/line-chart src/lib/ui/chart-scale` and `pnpm -C app/ui test:acceptance tests/acceptance/m6b`.

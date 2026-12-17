@@ -10,7 +10,8 @@ Rules (what is allowed) live in `.omp/rules/` — index: `rule://architecture-in
 ## Invariants every recipe keeps
 - No behaviour change in a structural commit: move code, re-export, fix imports. Logic changes go in a separate commit.
 - One commit per recipe run; verify-gate after each (bottom of this file).
-- `crates/engine/tests/layering.rs::allowed()`, `LAYERS` in `crates/engine/tests/layering/arch.rs` and the ARCHITECTURE.md crate table change together with any `sendrook-*` edge.
+- `crates/engine/tests/layering.rs::allowed()`, `LAYERS` in `crates/engine/tests/layering/arch.rs`, the ARCHITECTURE.md crate table AND the frozen list in `crates/engine/tests/acceptance_m1/layering.rs` (`ac23_a_layering_matrix`, only built with `--features acceptance`) change together with any `sendrook-*` edge.
+- `SharedOptions` has no `Default`: new fields get a value in `SharedOptions::new(secret_stores)` and every literal ends with `..SharedOptions::new(..)` / `..options`.
 - Confirm edges with `lsp references` (or `codegraph callers`) before moving; grep `crate::` misses `use super::` and re-exports.
 
 ## 1. Add a crate
@@ -60,10 +61,11 @@ When module A calls into module B (e.g. `history → send`) and A must move belo
 
 ## 4. Add a protocol (`RequestKind`)
 1. Extend `model`: the `RequestKind` variant, its request fields, `format_version` bump + forward migration (AR-24), and — if the protocol needs a capability no other has — extend `ProtocolCapabilities` (not the engine).
-2. Crate: own heavy dep → `crates/proto-<name>`; shares tungstenite/hyper → module in `proto-realtime`. Depends on `model`, `http`, `script` only.
-3. `impl Protocol for <Name>`; outside needs (history, cookies, trust) via `ports.rs`.
-4. Register in BOTH composition roots (`app/src-tauri` and `cli`): `registry.register(RequestKind::<Name>, Arc::new(<Name>::new(...)))`.
-5. Done-check: `git diff --stat crates/engine/src/session.rs crates/engine/src/send.rs` is empty.
+2. Crate `crates/proto-<name>` (L3, recipe 1): depends on `sendrook-model` (+ its own codec deps) only — never on `engine`, `storage` or another protocol crate. Model it on `crates/proto-mqtt` (`docs/knowledge/modules/proto-mqtt.md`).
+3. Implement `sendrook_model::protocol_api::{Protocol, LiveProtocol}`: `Protocol { kind, reconnect, validate, session }` (one per kind, `Default`-built) and a per-session `LiveProtocol` (`setup` → `Transport`, `handshake` / `on_handshake_bytes` / `handshake_wait` / `handshake_timeout_error`, `start`, `on_bytes`, `on_cmd`, `on_close`, `on_tick`, `deadline`, `on_lost`, `refused_while_reconnecting`); state that must survive a reconnect lives in the session object, not in the per-connection state. Errors are `ProtocolError { code, args, message, user_fixable }`. The engine runs it as `Dialect::Ext` over the generic `stream_open`; no engine change.
+4. Register it ONCE in `crates/platform/src/protocols.rs` → `registry()`: `registry.register(Arc::new(<Name>Protocol::default()));` (+ the `sendrook-proto-<name>` dep of `sendrook-platform`). Both roots already pass `protocols: protocols::registry()` (`app/src-tauri/src/lib.rs` `app_state`, `crates/cli/src/main.rs` `secret_options`); engine tests that open sessions pass it too.
+5. Edges: `platform → proto-<name>` (+ engine dev-dependency for its tests) in `allowed()`, `LAYERS`, `ARCHITECTURE.md` and `acceptance_m1/layering.rs`; `clippy.toml` `disallowed-types` if the codec crate ships a client/event loop that must not be used.
+6. Done-check: `git diff --stat crates/engine/src/session.rs crates/engine/src/send.rs` is empty and `cargo test -p sendrook-engine --test layering ratchet` still passes (the `RequestKind::` pins never go up).
 
 ## 5. Remove global state
 `static X: OnceLock<Mutex<…>>` / `LazyLock<Mutex<…>>` / `static N: AtomicU*` in non-test code:

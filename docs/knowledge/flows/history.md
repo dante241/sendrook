@@ -67,7 +67,7 @@ sequenceDiagram
 | Record something new | model + `Recorded::entry` + `history_mask` + store migration ([storage.md](../modules/storage.md)) → `HistoryRequest` / viewer |
 | Another history action in the toolbar | `HistoryActions.svelte` → engine method in `history/api.rs` → `commands/history.rs` + registration ([app.md](../modules/app.md)) |
 | Another compare source | `ResponseRef` variant → `resolve_source` → `DiffView` / `HistoryCompare` choices |
-| Move more data with the folder | `Mover::copy` + a `MoveStep` + the verify and `Mover::remove_old` steps in `data_dir.rs` |
+| Move more data with the folder | `Mover::copy` + a `MoveStep` + the verify and `Mover::remove_old` steps in `crates/storage/src/data_dir.rs` |
 
 ## Traps
 - The send never waits for the history write: tests must call `Engine::history_idle` before reading the database.

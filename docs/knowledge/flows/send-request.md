@@ -99,7 +99,7 @@ A GraphQL request (`kind: graphql`, `Body::Graphql`) is an HTTP send with its ow
 | New script hook in a send | `send_one`: pre before `resolve` (`pre_request`), post after `console.finish` + chain insert and before `Sending::record` → `ExecutionResult` → `send_for_tab` (`ResponseView`) → `ConsoleStore::scripts` → history |
 | New request setting | field on `RequestSettings` → `overlay` → `effective`/`EffectiveSettings` → `SettingsSources` + `explain` → use in `sendrook-http` → `RequestSettings.svelte` → `settings.ftl` en + vi |
 | Record more in the console | `ConsoleStore::begin` / `finish` (+ redaction in `Secrets`) → `ConsoleEntry` model → `ConsolePanel.svelte` |
-| New field in `send --format json` | `send_doc` / `send_json` in `crates/engine/src/report.rs` (mask it with the send's `Secrets`) — never assemble JSON in the CLI |
+| New field in `send --format json` | `send_doc` / `send_json` in `crates/engine/src/send_doc.rs` (re-exported to the CLI through `sendrook_report`) (mask it with the send's `Secrets`) — never assemble JSON in the CLI |
 | New CLI flag | field on `SendArgs` (`Command::Send`) → help text via `mut_arg` in `command` + key in `cli.ftl` en + vi → map it into `SendContext` in `send` → engine reads it in `run`/`interpolate` → errors reach stderr via `Translator::error`, warnings via `print_warnings` (`Translator::diagnostic`). CLI may only call `sendrook-engine` + `sendrook-model` (`crates/engine/tests/layering.rs`) |
 | New per-send input from the app | field on `SendContext` (model) → `send_context` in `commands/request.rs` → `responses.send` (`request_send` args) → regen bindings |
 

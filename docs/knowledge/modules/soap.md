@@ -25,4 +25,4 @@ SOAP without IO, used by the engine (`crates/engine/src/soap.rs`, `send.rs`): WS
 - `WsdlTooLarge.bytes` carries two meanings (documents or bytes); the Fluent text selects on `max`.
 
 ## Verify
-`cargo test -p sendrook-soap` (lib tests in `src/{wsdl,envelope,fault}/tests.rs`); engine side: `cargo test -p sendrook-engine --features fixture --test runner -- soap_wsdl:: soap_send:: soap_export::`.
+`cargo test -p sendrook-soap` (lib tests in `src/{wsdl,envelope,fault}/tests.rs`); engine side: `cargo test -p sendrook-engine --test runner -- soap_wsdl:: soap_send:: soap_export::`.

@@ -1,6 +1,6 @@
 # Flow: run a collection
 
-`Engine::run_collection(target, RunOptions, progress, cancel) -> Result<RunReport, EngineError>` (`crates/engine/src/run.rs`) sends every request of the saved tree under a target, in tree order, once per iteration, each through the same `Engine::run` as a single send ([send-request.md](send-request.md)); there is no second send path. Callers: CLI `sendrook run` (`crates/cli/src/run.rs`, through `Engine::run_collection_blocking`) and the app's Runner window (`run_start` in `app/src-tauri/src/commands/run.rs`, async `run_collection` on the Tauri runtime; [GUI](#gui-runner-window)). Types: [modules/model.md](../modules/model.md#collection-runs-runrs). Reporters: `sendrook_engine::report` ([modules/engine.md](../modules/engine.md#collection-runner--reports)). CLI shape: [modules/cli.md](../modules/cli.md).
+`Engine::run_collection(target, RunOptions, progress, cancel) -> Result<RunReport, EngineError>` (`crates/engine/src/run.rs`) sends every request of the saved tree under a target, in tree order, once per iteration, each through the same `Engine::run` as a single send ([send-request.md](send-request.md)); there is no second send path. Callers: CLI `sendrook run` (`crates/cli/src/run.rs`, through `Engine::run_collection_blocking`) and the app's Runner window (`run_start` in `app/src-tauri/src/commands/run.rs`, async `run_collection` on the Tauri runtime; [GUI](#gui-runner-window)). Types: [modules/model.md](../modules/model.md#collection-runs-runrs). Reporters: `sendrook-report` ([modules/report.md](../modules/report.md)). CLI shape: [modules/cli.md](../modules/cli.md).
 
 ```mermaid
 sequenceDiagram
@@ -84,7 +84,7 @@ sequenceDiagram
 | New progress event | `RunEvent` variant (model) → `emit` in `run_collection` → CLI event loop in `run` (`cli/src/run.rs`) → `onProgress` in `app/ui/src/lib/stores/run.ts` |
 | New pre-run question in the GUI | check in `Engine::run_preflight` (returns before any send) → coded error → handled in `start` (`stores/run.ts`) |
 | New error that stops the run | `stops_run` in `run.rs` (only for errors no later send can escape) |
-| New report format | `ReportKind` + renderer in `report.rs` (text built in the engine) → `Reporter` + `write_reports` in the CLI |
+| New report format | `ReportKind` + renderer in `crates/report/src/lib.rs` / `html.rs` (crate `sendrook-report`) → `Reporter` + `write_reports` in the CLI |
 | New data file format | `load_run_data` (choose by extension) → `run.data_*` codes |
 | Change exit mapping | the `if` chain at the end of `run` in `cli/src/run.rs` + `cli-run-about` text |
 
