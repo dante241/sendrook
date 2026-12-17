@@ -1,16 +1,18 @@
 ---
-description: "L5 feature crates (ai, mock, load, monitor): sit above engine, optional, nothing depends on them; auto-loads when editing them"
+description: "L5 feature crates (ai, mock, load, monitor, report): sit above engine, optional, nothing depends on them; auto-loads when editing them"
 scope: "tool:edit(crates/ai/**), tool:write(crates/ai/**), tool:edit(crates/mock/**), tool:write(crates/mock/**), tool:edit(crates/load/**), tool:write(crates/load/**), tool:edit(crates/monitor/**), tool:write(crates/monitor/**), tool:edit(crates/report/**), tool:write(crates/report/**)"
 condition: ".*"
 ---
 # L5 feature crates — optional products on top of the engine
 
-Auto-loads when editing `crates/{ai,mock,load,monitor}/**`; also the review checklist for those crates. Layer map: rule `architecture-index`.
+Auto-loads when editing `crates/{ai,mock,load,monitor,report}/**`; also the review checklist for those crates. Layer map: rule `architecture-index`.
 
 ## Rules
-- May depend on `engine` and L0–L2. MUST NOT be depended on by `engine` or any lower crate, nor by another feature crate (share through `engine` or `model`).
-- Only composition roots (`app/src-tauri`, `cli`) depend on a feature crate. An optional feature is `Option<Arc<dyn Port>>` at the wiring point (HireTrust `cmd/jobnow/main.go`: AI off ⇒ nil ports); the rest of the app works without it.
-- Layout per crate: `src/ports.rs` (traits it needs), `src/lib.rs` (`Service` holding `Arc<dyn Port>`, built by `new`), `src/error.rs` (`thiserror` + stable `code()`).
+- May depend on `engine` and L0–L2. MUST NOT be depended on by `engine` or any lower crate, nor by another feature crate (share through `engine` or `model`). `engine` may list them as dev-dependencies only.
+- Only composition roots (`app/src-tauri`, `cli`) depend on a feature crate.
+- Work against the concrete `sendrook_engine::Engine` through its public facade; no port is declared between a feature crate and the engine. Shapes in use: extension trait on `Engine` keeping the old method names (`MonitorEngine`, `LoadEngine` — callers add a `use`), or a service owning its state (`Mocks`, which implements the engine's `OwnWrites` port; `AiService`).
+- An optional feature is held as its concrete service at the wiring point: the app keeps `ai: Option<Arc<AiService>>` (AI off ⇒ `None`); the rest of the app works without it.
+- Errors stay variants of `EngineError` (AI/Mock/Load/Monitor), so IPC codes are unchanged (AR-62). Do not add a crate-local `error.rs`/`thiserror` enum; a new failure is a new `EngineError` variant with a stable `code()`.
 - Network goes through the engine's send path or `sendrook_http` (proxy, TLS, cookies apply). Never open your own client.
 - Security contracts of the feature still hold: AI payload preview + secret masking (AR-131…), mock binds `127.0.0.1` (AR-132).
 

@@ -7,17 +7,18 @@ condition: ".*"
 
 Auto-loads when editing `crates/engine/src/**`; also the review checklist for engine diffs. Layer map: rule `architecture-index`; contract: `ARCHITECTURE.md` §5 (pipeline order AR-30..34), §7 (runtime AR-50..53). How to move code out: skill `sendrook-architecture`.
 
-Today the engine is 48.9k LOC with tangled modules (`history ↔ monitor`, `history → send`, `assertions → send`, `session → send/history/cookies`). Every diff MUST leave it no more tangled.
+Every diff MUST leave the engine's module graph no more tangled than it is.
 
 ## Rules
-- The engine owns: pipeline order (script → vars → auth → cookies → protocol → post-script → history), variable resolution, OAuth2 flows, and the public async facade. Feature areas (AI, mock, load test, monitor/schedule/report) belong in L5 crates; while they still live here, keep new code inside that feature's existing module.
+- The engine owns: pipeline order (script → vars → auth → cookies → protocol → post-script → history), variable resolution, OAuth2 flows, and the public async facade. Feature areas (AI, mock, load test, monitor/schedule, report) live in L5 crates (`ai`, `mock`, `load`, `monitor`, `report`) and reach the engine only through that facade; MUST NOT add feature logic back here. Their error variants stay in `EngineError` so codes are unchanged.
 - MUST NOT add a new `crate::<module>` edge between top-level modules that did not have one. If module A needs B, declare a trait in A (`A/ports.rs` or the top of `A.rs`) and implement it in the module that wires them (bridge adapter, HireTrust `internal/adapter/bridge`).
 - MUST NOT add a new `match request.kind` / `RequestKind::` branch in `session.rs` or `send.rs`. Protocol-specific behaviour goes behind the protocol's `ProtocolCapabilities` / `Protocol` impl.
-- MUST NOT build adapters with a hidden default (`None` → construct keychain/SQLite/runtime inside the engine, like `secrets.rs` `default_store`). New dependencies are required fields of `SharedOptions` or constructor args; the composition root builds them.
-- MUST NOT add a mutable `static` (existing ones `secrets.rs` `STORES`, `undo.rs` `NEXT_ID` are being removed — don't copy them).
-- MUST NOT add a new `process::Command` call site.
-- User-facing text: return error `code()` + typed fields; translation only where the engine itself renders a document (`oauth2` callback page, HTML report).
-- Test-only servers go in `sendrook-test-support` once it exists, never as a new `pub mod` here.
+- MUST NOT build adapters with a hidden default (`None` → construct keychain/registry/runtime inside the engine). New dependencies are required fields of `SharedOptions` (like `secret_store`, `protocols`) or constructor args; the composition root builds them.
+- Ports the engine needs from an upper crate are declared in `crates/engine/src/ports.rs` (e.g. `OwnWrites`, implemented by `sendrook-mock`).
+- MUST NOT add a mutable `static`.
+- MUST NOT call `std::process::Command`/`tokio::process::Command`; spawn through `sendrook-process`.
+- User-facing text: return error `code()` + typed fields; translation only where the engine itself renders a document (`oauth2` callback page).
+- Test-only servers go in `sendrook-test-support`, never as a new `pub mod` here.
 
 ## Example: thin bridge instead of a cross-module call
 ```rust
