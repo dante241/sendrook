@@ -2,5 +2,6 @@
 //! and the CLI) build and hand to the libraries.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+pub mod protocols;
 pub mod secrets;
 pub mod shell;

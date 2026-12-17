@@ -5,10 +5,9 @@ use sendrook_model::{
     MessageFormat, MqttPublish, MqttSpec, MqttSubscription, MqttVersion, MqttWill, OutgoingMessage,
 };
 
-use super::codec::{self, Packet};
-use super::{Answer, Connect, MqttState, connack, topic_filter, userinfo};
-use crate::EngineError;
-use crate::session::MqttMemory;
+use super::{Answer, Connect, MqttMemory, MqttState, connack, topic_filter, userinfo};
+use crate::codec::{self, Packet};
+use crate::error::Error;
 use sendrook_model::protocol_api::{DialectEvent, WsOut};
 
 /// A v5 session right after its CONNACK.
@@ -138,7 +137,7 @@ fn v5() -> Connect {
     Connect::new(MqttSpec::default(), false, Some(("u".into(), "pw".into()))).unwrap()
 }
 
-fn answer(connect: &Connect, bytes: &[u8]) -> Result<Option<Answer>, EngineError> {
+fn answer(connect: &Connect, bytes: &[u8]) -> Result<Option<Answer>, Error> {
     connack(connect, &mut BytesMut::from(bytes))
 }
 
@@ -211,17 +210,14 @@ fn falling_back_with_an_empty_client_id_and_no_clean_start_is_refused() {
         ..MqttSpec::default()
     };
     let mut c = Connect::new(spec.clone(), false, None).unwrap();
-    assert!(matches!(
-        c.fall_back(),
-        Err(EngineError::MqttClientIdRequired)
-    ));
+    assert!(matches!(c.fall_back(), Err(Error::ClientIdRequired)));
     let v311 = MqttSpec {
         version: MqttVersion::V311,
         ..spec
     };
     assert!(matches!(
         Connect::new(v311, false, None),
-        Err(EngineError::MqttClientIdRequired)
+        Err(Error::ClientIdRequired)
     ));
 }
 
@@ -330,7 +326,7 @@ fn a_saved_subscription_that_is_not_a_filter_is_refused_before_the_network() {
             ..MqttSpec::default()
         };
         match Connect::new(spec, false, None) {
-            Err(EngineError::MqttFilterInvalid { filter: f }) => assert_eq!(f, filter),
+            Err(Error::FilterInvalid { filter: f }) => assert_eq!(f, filter),
             Err(e) => panic!("{filter:?}: {}", e.code()),
             Ok(_) => panic!("{filter:?} accepted"),
         }

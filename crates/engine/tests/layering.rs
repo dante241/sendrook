@@ -180,6 +180,7 @@ fn allowed() -> BTreeMap<&'static str, BTreeSet<&'static str>> {
             "sendrook-mcp",
             BTreeSet::from(["sendrook-model", "sendrook-http"]),
         ),
+        ("sendrook-proto-mqtt", BTreeSet::from(["sendrook-model"])),
         (
             "sendrook-engine",
             BTreeSet::from([
@@ -203,7 +204,12 @@ fn allowed() -> BTreeMap<&'static str, BTreeSet<&'static str>> {
         ),
         (
             "sendrook-platform",
-            BTreeSet::from(["sendrook-model", "sendrook-storage", "sendrook-process"]),
+            BTreeSet::from([
+                "sendrook-model",
+                "sendrook-storage",
+                "sendrook-process",
+                "sendrook-proto-mqtt",
+            ]),
         ),
         (
             "sendrook-cli",
@@ -283,6 +289,7 @@ const FORBIDDEN_IN_PURE: &[(&str, &str)] = &[
     ("sendrook-spec", "tokio"),
     ("sendrook-git", "tokio"),
     ("sendrook-plugin", "tokio"),
+    ("sendrook-proto-mqtt", "tokio"),
 ];
 
 /// Crates `sendrook-template` must not reach, directly or transitively (AC-08.b).

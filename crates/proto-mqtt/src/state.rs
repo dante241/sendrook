@@ -1,8 +1,6 @@
 //! The MQTT dialect: CONNECT, publish, subscribe and acks over a raw stream or a
 //! WebSocket, without IO.
 
-mod codec;
-
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
@@ -15,10 +13,8 @@ use sendrook_model::{
 };
 use serde_json::{Map, Value, json};
 
-use super::MqttMemory;
-use crate::EngineError;
-pub(crate) use codec::PacketIds;
-use codec::{Packet, QoS};
+use crate::codec::{self, Packet, PacketIds, QoS};
+use crate::error::Error;
 use sendrook_model::protocol_api::{DialectEvent, PREVIEW_BYTES, Row, Step, WsOut, shown};
 
 /// The keep-alive of a spec that sets none, in seconds.
@@ -27,6 +23,25 @@ const DEFAULT_KEEP_ALIVE_S: u16 = 60;
 /// The v5 session expiry of a spec with `clean_start: false` that sets none: the session
 /// never expires, as a 3.1.1 session without clean session.
 const KEPT_SESSION_EXPIRY_S: u32 = u32::MAX;
+
+/// What an MQTT session remembers across its connections.
+#[derive(Default)]
+pub(crate) struct MqttMemory {
+    /// The broker refused v5 once: every later CONNECT is 3.1.1.
+    pub(crate) v311: bool,
+    /// A connection opened: the session's history entry exists, a refused reconnect
+    /// writes none.
+    pub(crate) opened: bool,
+    /// A connection was lost: the next one resumes the session.
+    pub(crate) lost: bool,
+    /// The filters subscribed to, while no connection holds them.
+    pub(crate) subs: Vec<MqttSubscribe>,
+    /// Publishes with QoS 1 or 2 not completed, by packet id, and whether their PUBREL
+    /// was sent, while no connection holds them.
+    pub(crate) unacked: Vec<(u16, MqttPublish, bool)>,
+    /// The packet ids in flight, so a resent publish keeps its id.
+    pub(crate) ids: PacketIds,
+}
 
 /// The CONNECT of a session: the spec interpolated and checked, and its login.
 pub(crate) struct Connect {
@@ -50,11 +65,11 @@ impl Connect {
         spec: MqttSpec,
         v311: bool,
         login: Option<(String, String)>,
-    ) -> Result<Connect, EngineError> {
+    ) -> Result<Connect, Error> {
         let will = match spec.will {
             Some(w) => {
                 if !topic_name(&w.topic) {
-                    return Err(EngineError::MqttTopicInvalid { topic: w.topic });
+                    return Err(Error::TopicInvalid { topic: w.topic });
                 }
                 Some((w.topic, w.payload.into_bytes(), qos(w.qos)?, w.retain))
             }
@@ -63,9 +78,9 @@ impl Connect {
         let subscriptions = (spec.subscriptions.into_iter())
             .map(|s| match topic_filter(&s.filter) {
                 true => Ok((s.filter, qos(s.qos)?)),
-                false => Err(EngineError::MqttFilterInvalid { filter: s.filter }),
+                false => Err(Error::FilterInvalid { filter: s.filter }),
             })
-            .collect::<Result<_, EngineError>>()?;
+            .collect::<Result<_, Error>>()?;
         let clean = spec.clean_start.unwrap_or(true);
         let session_expiry = match (spec.session_expiry_s, clean) {
             (None, false) => Some(KEPT_SESSION_EXPIRY_S),
@@ -86,9 +101,9 @@ impl Connect {
     }
 
     /// 3.1.1 has no broker-assigned client id: an empty one needs a clean session.
-    fn check(&self) -> Result<(), EngineError> {
+    fn check(&self) -> Result<(), Error> {
         match !self.v5 && self.client_id.is_empty() && !self.clean {
-            true => Err(EngineError::MqttClientIdRequired),
+            true => Err(Error::ClientIdRequired),
             false => Ok(()),
         }
     }
@@ -102,7 +117,7 @@ impl Connect {
     }
 
     /// The CONNECT packet on the wire.
-    pub(crate) fn bytes(&self) -> Result<Vec<u8>, EngineError> {
+    pub(crate) fn bytes(&self) -> Result<Vec<u8>, Error> {
         let packet = Packet::Connect {
             v5: self.v5,
             client_id: self.client_id.clone(),
@@ -137,7 +152,7 @@ impl Connect {
     }
 
     /// The broker refused v5: the next CONNECT is 3.1.1, and the row that says so.
-    pub(crate) fn fall_back(&mut self) -> Result<Row, EngineError> {
+    pub(crate) fn fall_back(&mut self) -> Result<Row, Error> {
         self.v5 = false;
         self.check()?;
         let text = version(false).to_owned();
@@ -172,10 +187,7 @@ pub(crate) struct Accepted {
 
 /// The CONNACK at the front of `buf` (`None` until it is complete); what follows it
 /// stays for the session. A refusal is `mqtt.connect_refused`.
-pub(crate) fn connack(
-    connect: &Connect,
-    buf: &mut BytesMut,
-) -> Result<Option<Answer>, EngineError> {
+pub(crate) fn connack(connect: &Connect, buf: &mut BytesMut) -> Result<Option<Answer>, Error> {
     let size = buf.len();
     let Some(packet) = codec::read(buf, connect.v5)? else {
         return Ok(None);
@@ -190,7 +202,7 @@ pub(crate) fn connack(
     } = packet
     else {
         // The type only: a CONNECT echoed back carries the password.
-        return Err(EngineError::MqttPacketInvalid {
+        return Err(Error::PacketInvalid {
             preview: format!("{} instead of CONNACK", packet.name()),
         });
     };
@@ -203,7 +215,7 @@ pub(crate) fn connack(
     }
     let reason = connack_reason(code, v311);
     if code != 0 {
-        return Err(EngineError::MqttConnectRefused {
+        return Err(Error::ConnectRefused {
             code,
             reason: reason.to_owned(),
         });
@@ -318,11 +330,7 @@ impl MqttState {
 
     /// A fresh broker session: the publishes in flight are lost, `filters` and the
     /// earlier subscriptions are subscribed in one SUBSCRIBE.
-    fn restart(
-        &mut self,
-        mut filters: Vec<(String, QoS)>,
-        step: &mut Step,
-    ) -> Result<(), EngineError> {
+    fn restart(&mut self, mut filters: Vec<(String, QoS)>, step: &mut Step) -> Result<(), Error> {
         for (pkid, _, _) in std::mem::take(&mut self.unacked) {
             self.ids.release(pkid);
             step.rows.push(Row {
@@ -351,7 +359,7 @@ impl MqttState {
 
     /// The broker kept the session: every publish in flight goes again, `dup` set, and a
     /// QoS 2 publish whose PUBREL was sent gets its PUBREL again instead.
-    fn resend(&self, step: &mut Step) -> Result<(), EngineError> {
+    fn resend(&self, step: &mut Step) -> Result<(), Error> {
         for (pkid, p, released) in &self.unacked {
             if *released {
                 self.answer(
@@ -427,12 +435,10 @@ impl MqttState {
         };
         if self.ping_sent.is_some() {
             let ms = (self.keep_alive * 3 / 2).as_millis() as u64;
-            let e = EngineError::MqttPingTimeout { ms };
+            let e = Error::PingTimeout { ms };
             return Step {
                 event: Some(DialectEvent::End {
-                    by: CloseBy::Error {
-                        error: super::info(&e),
-                    },
+                    by: CloseBy::Error { error: e.info() },
                     reconnect: true,
                 }),
                 ..Step::default()
@@ -481,13 +487,9 @@ impl MqttState {
 
     /// A PUBLISH of the user: `mqtt.topic_invalid`, `mqtt.qos_invalid`, or the payload
     /// errors of a WebSocket message; written with the next packet id when QoS > 0.
-    pub(crate) fn on_publish(
-        &mut self,
-        p: &MqttPublish,
-        now: Instant,
-    ) -> Result<Step, EngineError> {
+    pub(crate) fn on_publish(&mut self, p: &MqttPublish, now: Instant) -> Result<Step, Error> {
         if !topic_name(&p.topic) {
-            return Err(EngineError::MqttTopicInvalid {
+            return Err(Error::TopicInvalid {
                 topic: p.topic.clone(),
             });
         }
@@ -531,13 +533,9 @@ impl MqttState {
     }
 
     /// A SUBSCRIBE of the user: `mqtt.filter_invalid`, `mqtt.qos_invalid`.
-    pub(crate) fn on_subscribe(
-        &mut self,
-        s: &MqttSubscribe,
-        now: Instant,
-    ) -> Result<Step, EngineError> {
+    pub(crate) fn on_subscribe(&mut self, s: &MqttSubscribe, now: Instant) -> Result<Step, Error> {
         if !topic_filter(&s.filter) {
-            return Err(EngineError::MqttFilterInvalid {
+            return Err(Error::FilterInvalid {
                 filter: s.filter.clone(),
             });
         }
@@ -551,13 +549,9 @@ impl MqttState {
     }
 
     /// An UNSUBSCRIBE of the user: `mqtt.filter_invalid`.
-    pub(crate) fn on_unsubscribe(
-        &mut self,
-        filter: &str,
-        now: Instant,
-    ) -> Result<Step, EngineError> {
+    pub(crate) fn on_unsubscribe(&mut self, filter: &str, now: Instant) -> Result<Step, Error> {
         if !topic_filter(filter) {
-            return Err(EngineError::MqttFilterInvalid {
+            return Err(Error::FilterInvalid {
                 filter: filter.to_owned(),
             });
         }
@@ -592,7 +586,7 @@ impl MqttState {
     }
 
     /// The SUBSCRIBE of `filters` with the next packet id, and its row.
-    fn subscribe(&mut self, filters: Vec<(String, QoS)>) -> Result<(WsOut, Row), EngineError> {
+    fn subscribe(&mut self, filters: Vec<(String, QoS)>) -> Result<(WsOut, Row), Error> {
         let pkid = self.ids.next();
         let preview: Vec<Value> = (filters.iter())
             .map(|(filter, qos)| json!({"filter": filter, "qos": level(*qos)}))
@@ -657,12 +651,7 @@ impl MqttState {
     }
 
     /// One packet from the broker, `size` bytes on the wire: its rows and answers.
-    fn on_packet(
-        &mut self,
-        packet: Packet,
-        size: usize,
-        step: &mut Step,
-    ) -> Result<(), EngineError> {
+    fn on_packet(&mut self, packet: Packet, size: usize, step: &mut Step) -> Result<(), Error> {
         let v5 = self.v5;
         match packet {
             Packet::Publish {
@@ -813,10 +802,10 @@ impl MqttState {
 
     /// The topic of a received PUBLISH: a topic with an alias binds it, an empty topic
     /// takes the topic its alias is bound to (`mqtt.packet_invalid` when none is).
-    fn topic(&mut self, topic: String, alias: Option<u16>) -> Result<String, EngineError> {
+    fn topic(&mut self, topic: String, alias: Option<u16>) -> Result<String, Error> {
         match alias {
             Some(alias) if topic.is_empty() => {
-                (self.aliases.get(&alias).cloned()).ok_or_else(|| EngineError::MqttPacketInvalid {
+                (self.aliases.get(&alias).cloned()).ok_or_else(|| Error::PacketInvalid {
                     preview: format!("PUBLISH with unknown topic alias {alias}"),
                 })
             }
@@ -824,7 +813,7 @@ impl MqttState {
                 self.aliases.insert(alias, topic.clone());
                 Ok(topic)
             }
-            None if topic.is_empty() => Err(EngineError::MqttPacketInvalid {
+            None if topic.is_empty() => Err(Error::PacketInvalid {
                 preview: "PUBLISH without a topic".to_owned(),
             }),
             None => Ok(topic),
@@ -832,7 +821,7 @@ impl MqttState {
     }
 
     /// Writes the ack `packet` of the client and logs it.
-    fn answer(&self, packet: Packet, step: &mut Step) -> Result<(), EngineError> {
+    fn answer(&self, packet: Packet, step: &mut Step) -> Result<(), Error> {
         let (event, pkid) = match &packet {
             Packet::PubAck { pkid, .. } => ("PUBACK", *pkid),
             Packet::PubRec { pkid, .. } => ("PUBREC", *pkid),
@@ -896,19 +885,18 @@ impl Message<'_> {
 
 /// The bytes of a publish payload and whether they are binary: JSON is checked and sent
 /// as written, binary is decoded from base64.
-fn payload(m: &OutgoingMessage) -> Result<(Bytes, bool), EngineError> {
+fn payload(m: &OutgoingMessage) -> Result<(Bytes, bool), Error> {
     match m.format {
         MessageFormat::Text => Ok((Bytes::copy_from_slice(m.text.as_bytes()), false)),
         MessageFormat::Json => {
-            serde_json::from_str::<Value>(&m.text).map_err(|e| EngineError::WsJsonInvalid {
+            serde_json::from_str::<Value>(&m.text).map_err(|e| Error::JsonInvalid {
                 line: e.line(),
                 column: e.column(),
             })?;
             Ok((Bytes::copy_from_slice(m.text.as_bytes()), false))
         }
         MessageFormat::Binary => {
-            let bytes =
-                (STANDARD.decode(m.text.trim())).map_err(|_| EngineError::WsBinaryInvalid)?;
+            let bytes = (STANDARD.decode(m.text.trim())).map_err(|_| Error::BinaryInvalid)?;
             Ok((Bytes::from(bytes), true))
         }
     }
@@ -987,12 +975,10 @@ fn disconnect_reason(code: u8) -> &'static str {
 }
 
 /// The session ends with `e`, without reconnecting.
-fn ended(e: EngineError) -> Step {
+fn ended(e: Error) -> Step {
     Step {
         event: Some(DialectEvent::End {
-            by: CloseBy::Error {
-                error: super::info(&e),
-            },
+            by: CloseBy::Error { error: e.info() },
             reconnect: false,
         }),
         ..Step::default()
@@ -1024,12 +1010,12 @@ fn version(v5: bool) -> &'static str {
     }
 }
 
-fn qos(level: u8) -> Result<QoS, EngineError> {
+fn qos(level: u8) -> Result<QoS, Error> {
     match level {
         0 => Ok(QoS::AtMostOnce),
         1 => Ok(QoS::AtLeastOnce),
         2 => Ok(QoS::ExactlyOnce),
-        qos => Err(EngineError::MqttQosInvalid { qos }),
+        qos => Err(Error::QosInvalid { qos }),
     }
 }
 

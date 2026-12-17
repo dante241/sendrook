@@ -21,6 +21,7 @@ use std::time::Duration;
 use sendrook_engine::{
     CancellationToken, Engine, EngineError, EngineShared, ExecutionResult, SharedOptions,
 };
+use sendrook_model::protocol_api::ProtocolRegistry;
 use sendrook_model::{
     Body, ConsoleScriptLog, Diagnostic, Extra, Id, Item, LocalState, RawLang, Request, Response,
     Scripts, SecretScope, SendContext, SentRequest, TestResult, TrustDecision, UntrustedScripts,
@@ -364,6 +365,13 @@ impl Default for TeamOptions {
     }
 }
 
+/// The protocols the composition roots register: MQTT.
+pub fn mqtt_protocols() -> ProtocolRegistry {
+    let mut protocols = ProtocolRegistry::default();
+    protocols.register(Arc::new(sendrook_proto_mqtt::MqttProtocol::default()));
+    protocols
+}
+
 pub fn team_options(store: &Arc<MemoryStore>, data: &Path, limits: Limits) -> SharedOptions {
     SharedOptions {
         secret_store: std::sync::Arc::new(sendrook_storage::OneStore(
@@ -372,6 +380,7 @@ pub fn team_options(store: &Arc<MemoryStore>, data: &Path, limits: Limits) -> Sh
         settings_path: Some(data.join("settings.json")),
         data_dir: Some(data.to_path_buf()),
         script_limits: limits,
+        protocols: mqtt_protocols(),
         ..SharedOptions::new(sendrook_test_support::memory_stores())
     }
 }

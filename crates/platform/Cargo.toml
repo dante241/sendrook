@@ -8,6 +8,8 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+sendrook-model.workspace = true
+sendrook-proto-mqtt.workspace = true
 sendrook-process.workspace = true
 sendrook-storage.workspace = true
 age.workspace = true

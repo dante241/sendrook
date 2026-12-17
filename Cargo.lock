@@ -7177,7 +7177,6 @@ version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "boon",
- "bytes",
  "chrono",
  "csv",
  "dotenvy",
@@ -7196,7 +7195,6 @@ dependencies = [
  "rcgen",
  "regex",
  "ring",
- "rumqttc",
  "rustls",
  "sendrook-ai",
  "sendrook-auth",
@@ -7213,6 +7211,7 @@ dependencies = [
  "sendrook-platform",
  "sendrook-plugin",
  "sendrook-process",
+ "sendrook-proto-mqtt",
  "sendrook-report",
  "sendrook-script",
  "sendrook-soap",
@@ -7421,7 +7420,9 @@ dependencies = [
  "age",
  "apple-native-keyring-store",
  "keyring-core",
+ "sendrook-model",
  "sendrook-process",
+ "sendrook-proto-mqtt",
  "sendrook-storage",
  "serde_json",
  "tempfile",
@@ -7449,6 +7450,19 @@ version = "0.1.0"
 dependencies = [
  "libc",
  "tokio",
+]
+
+[[package]]
+name = "sendrook-proto-mqtt"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "bytes",
+ "rumqttc",
+ "sendrook-model",
+ "serde_json",
+ "thiserror 2.0.21",
+ "url",
 ]
 
 [[package]]

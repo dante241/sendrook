@@ -7,7 +7,7 @@ use bytes::{Bytes, BytesMut};
 use rumqttc::mqttbytes::{self as b4, v4};
 use rumqttc::v5::mqttbytes::{self as b5, v5};
 
-use crate::EngineError;
+use crate::error::Error;
 
 /// The largest remaining length read or written, in bytes.
 pub(crate) const MQTT_MAX_PACKET: usize = 16 * 1024 * 1024;
@@ -120,7 +120,7 @@ impl Packet {
 /// Reads one packet from the front of `buf`. A frame that is not complete yet leaves
 /// `buf` untouched and gives `Ok(None)`; a complete frame is consumed even when it
 /// does not decode.
-pub(crate) fn read(buf: &mut BytesMut, v5: bool) -> Result<Option<Packet>, EngineError> {
+pub(crate) fn read(buf: &mut BytesMut, v5: bool) -> Result<Option<Packet>, Error> {
     let frame_length = if v5 {
         match v5::check(buf.iter(), Some(MQTT_MAX_PACKET as u32)) {
             Ok(header) => header.frame_length(),
@@ -336,7 +336,7 @@ fn from5(p: v5::Packet) -> Option<Packet> {
 /// Appends `p` to `out`. A v5 DISCONNECT with a reason other than normal always carries
 /// a property block, a v5 CONNECT announces `topic_alias_max: 0`, and a PUBLISH never
 /// carries a topic alias.
-pub(crate) fn write(p: &Packet, v5: bool, out: &mut BytesMut) -> Result<(), EngineError> {
+pub(crate) fn write(p: &Packet, v5: bool, out: &mut BytesMut) -> Result<(), Error> {
     // A whole frame: the remaining length plus at most 5 header bytes.
     let max = MQTT_MAX_PACKET + 5;
     let written = match (v5, p) {
@@ -717,26 +717,26 @@ fn qos_to5(q: QoS) -> b5::QoS {
     }
 }
 
-fn too_large(bytes: usize) -> EngineError {
-    EngineError::MqttPayloadTooLarge {
+fn too_large(bytes: usize) -> Error {
+    Error::PayloadTooLarge {
         bytes: bytes as u64,
         max: MQTT_MAX_PACKET as u64,
     }
 }
 
 /// The first bytes of `frame` in hex.
-fn invalid(frame: &[u8]) -> EngineError {
+fn invalid(frame: &[u8]) -> Error {
     let mut preview = String::new();
     for b in frame.iter().take(PREVIEW_BYTES) {
         let sep = if preview.is_empty() { "" } else { " " };
         let _ = write!(preview, "{sep}{b:02x}");
     }
-    EngineError::MqttPacketInvalid { preview }
+    Error::PacketInvalid { preview }
 }
 
 /// A packet the codec refuses to write: its type only, as a CONNECT carries the password.
-fn unwritable(p: &Packet, e: &dyn std::fmt::Debug) -> EngineError {
-    EngineError::MqttPacketInvalid {
+fn unwritable(p: &Packet, e: &dyn std::fmt::Debug) -> Error {
+    Error::PacketInvalid {
         preview: format!("{}: {e:?}", p.name())
             .chars()
             .take(PREVIEW_BYTES * 3)

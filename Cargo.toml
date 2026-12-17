@@ -34,6 +34,7 @@ sendrook-mock = { path = "crates/mock", version = "0.1.0" }
 sendrook-monitor = { path = "crates/monitor", version = "0.1.0" }
 sendrook-report = { path = "crates/report", version = "0.1.0" }
 sendrook-ai = { path = "crates/ai", version = "0.1.0" }
+sendrook-proto-mqtt = { path = "crates/proto-mqtt", version = "0.1.0" }
 
 anyhow = "1"
 age = "0.13"

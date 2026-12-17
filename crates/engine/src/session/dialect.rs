@@ -9,7 +9,6 @@ use sendrook_model::{Body, GraphqlWsProtocol, Request, RequestKind, SessionCmd};
 use tokio_util::bytes::Bytes;
 
 use super::graphql_ws::GqlState;
-use super::mqtt::MqttState;
 use super::socketio::SioState;
 use crate::EngineError;
 use crate::graphql::{OperationType, operation_type};
@@ -26,7 +25,6 @@ pub(crate) enum Kind {
     Plain,
     Socketio,
     GraphqlWs,
-    Mqtt,
     /// Spoken by the protocol `protocols` holds for the request's kind.
     Ext,
 }
@@ -42,7 +40,6 @@ impl Kind {
         }
         match request.kind {
             RequestKind::Socketio => Ok(Kind::Socketio),
-            RequestKind::Mqtt => Ok(Kind::Mqtt),
             RequestKind::Graphql => {
                 let unsupported = EngineError::SendKindUnsupported {
                     kind: RequestKind::Graphql,
@@ -161,7 +158,6 @@ pub(crate) enum Dialect {
     Plain,
     Socketio(Box<SioState>),
     GraphqlWs(GqlState),
-    Mqtt(Box<MqttState>),
     /// A protocol of the engine's registry; one object for the whole session, every
     /// connection included. The mutex only makes it `Sync`: the session owns it.
     Ext(Mutex<Box<dyn LiveProtocol>>),
@@ -195,18 +191,17 @@ impl Dialect {
             Dialect::Plain => Step::default(),
             Dialect::Socketio(s) => s.start(now),
             Dialect::GraphqlWs(g) => g.start(now),
-            Dialect::Mqtt(m) => m.start(now),
             Dialect::Ext(live) => live_of(live).start(now),
         }
     }
 
-    /// Byte protocols (MQTT, registry protocols) take no text frames.
+    /// Registry protocols are byte protocols: they take no text frames.
     pub(crate) fn on_text(&mut self, text: &str, now: Instant) -> Step {
         match self {
             Dialect::Plain => Step::default(),
             Dialect::Socketio(s) => s.on_text(text, now),
             Dialect::GraphqlWs(g) => g.on_text(text, now),
-            Dialect::Mqtt(_) | Dialect::Ext(_) => Step::default(),
+            Dialect::Ext(_) => Step::default(),
         }
     }
 
@@ -215,7 +210,6 @@ impl Dialect {
             Dialect::Plain => Step::default(),
             Dialect::Socketio(s) => s.on_binary(data, now),
             Dialect::GraphqlWs(g) => g.on_binary(data, now),
-            Dialect::Mqtt(m) => m.on_bytes(data, now),
             Dialect::Ext(live) => live_of(live).on_bytes(data, now),
         }
     }
@@ -223,7 +217,6 @@ impl Dialect {
     /// Bytes read from a raw stream.
     pub(crate) fn on_bytes(&mut self, data: &[u8], now: Instant) -> Step {
         match self {
-            Dialect::Mqtt(m) => m.on_bytes(data, now),
             Dialect::Ext(live) => live_of(live).on_bytes(data, now),
             _ => Step::default(),
         }
@@ -231,16 +224,13 @@ impl Dialect {
 
     /// A command other than a plain send, close or end of stream:
     /// `session.cmd_unsupported` on a dialect that does not speak it (emit is
-    /// Socket.IO's, publish/subscribe/unsubscribe MQTT's).
+    /// Socket.IO's, the others a registry protocol's).
     pub(crate) fn on_cmd(&mut self, cmd: &SessionCmd, now: Instant) -> Result<Step, EngineError> {
         match (self, cmd) {
             (Dialect::Ext(live), cmd) => {
                 (live_of(live).on_cmd(cmd, now)).map_err(EngineError::Protocol)
             }
             (Dialect::Socketio(s), SessionCmd::Emit(emit)) => s.on_emit(emit, now),
-            (Dialect::Mqtt(m), SessionCmd::Publish(publish)) => m.on_publish(publish, now),
-            (Dialect::Mqtt(m), SessionCmd::Subscribe(subscribe)) => m.on_subscribe(subscribe, now),
-            (Dialect::Mqtt(m), SessionCmd::Unsubscribe { filter }) => m.on_unsubscribe(filter, now),
             (_, cmd) => Err(EngineError::SessionCmdUnsupported { cmd: cmd_name(cmd) }),
         }
     }
@@ -250,7 +240,6 @@ impl Dialect {
     /// `session.cmd_unsupported`.
     pub(crate) fn refused_while_reconnecting(&self) -> bool {
         match self {
-            Dialect::Mqtt(_) => true,
             Dialect::Ext(live) => held(live).refused_while_reconnecting(),
             _ => false,
         }
@@ -262,7 +251,6 @@ impl Dialect {
             Dialect::Plain => Step::default(),
             Dialect::Socketio(s) => s.on_close(),
             Dialect::GraphqlWs(g) => g.on_close(),
-            Dialect::Mqtt(m) => m.on_close(),
             Dialect::Ext(live) => live_of(live).on_close(),
         }
     }
@@ -273,7 +261,6 @@ impl Dialect {
             Dialect::Plain => Step::default(),
             Dialect::Socketio(s) => s.on_tick(now),
             Dialect::GraphqlWs(g) => g.on_tick(now),
-            Dialect::Mqtt(m) => m.on_tick(now),
             Dialect::Ext(live) => live_of(live).on_tick(now),
         }
     }
@@ -283,7 +270,6 @@ impl Dialect {
             Dialect::Plain => None,
             Dialect::Socketio(s) => s.deadline(),
             Dialect::GraphqlWs(g) => g.deadline(),
-            Dialect::Mqtt(m) => m.deadline(),
             Dialect::Ext(live) => held(live).deadline(),
         }
     }

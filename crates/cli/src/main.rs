@@ -23,6 +23,7 @@ use sendrook_model::{
     ImportItemKind, ImportSource, NetworkSettings, ParentRef, ProxyMode, RequestKind, Response,
     ResponseBody, SendContext, SnippetLang, TestResult, Timing, UntrustedScripts, Variables,
 };
+use sendrook_platform::protocols;
 use sendrook_platform::secrets::{PlatformSecretStores, keychain, stores_for_mode};
 use sendrook_report as report;
 
@@ -475,8 +476,11 @@ fn format_id(format: ImportFormat) -> &'static str {
 /// Exports the item at `args.path`: a request as a code snippet, a collection or
 /// folder as a Postman collection, HAR or OpenAPI 3 document; to `-o` or stdout.
 fn export(t: &Translator, args: ExportArgs) -> Result<(), Failure> {
-    let engine = Engine::new(SharedOptions::new(Arc::new(PlatformSecretStores::new())))
-        .map_err(Failure::Engine)?;
+    let engine = Engine::new(SharedOptions {
+        protocols: protocols::registry(),
+        ..SharedOptions::new(Arc::new(PlatformSecretStores::new()))
+    })
+    .map_err(Failure::Engine)?;
     let id = engine.open_item_path(&args.path).map_err(Failure::Engine)?;
     let Some(lang) = SnippetLang::ALL.into_iter().find(|l| l.id() == args.format) else {
         // A collection format (the parser admits nothing else).
@@ -525,6 +529,7 @@ fn init(dir: &Path, name: Option<String>) -> Result<(), Failure> {
     let name = name.unwrap_or_else(|| default_name(dir));
     EngineShared::new(SharedOptions {
         settings_path: settings_path(),
+        protocols: protocols::registry(),
         ..SharedOptions::new(Arc::new(PlatformSecretStores::new()))
     })
     .and_then(|shared| Engine::with_shared(shared).create_workspace_blocking(dir, &name))
@@ -757,7 +762,10 @@ fn secret_options() -> (SharedOptions, Option<String>) {
         .filter(|p| !p.is_empty());
     let stores = stores_for_mode(&mode, passphrase.clone(), Arc::new(keychain));
     (
-        SharedOptions::new(stores),
+        SharedOptions {
+            protocols: protocols::registry(),
+            ..SharedOptions::new(stores)
+        },
         passphrase.filter(|_| mode != "none"),
     )
 }

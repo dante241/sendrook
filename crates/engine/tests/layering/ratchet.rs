@@ -7,8 +7,8 @@
 use std::path::Path;
 
 /// `RequestKind::` mentions in the production code of `crates/engine/src/session.rs`,
-/// measured after the capability sweep (baseline 17).
-const PIN_SESSION: usize = 13;
+/// measured once MQTT moved to its protocol crate (baseline 17).
+const PIN_SESSION: usize = 9;
 /// `RequestKind::` mentions in the production code of `crates/engine/src/send.rs`,
 /// measured after the capability sweep (baseline 17).
 const PIN_SEND: usize = 7;

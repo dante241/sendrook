@@ -26,7 +26,6 @@ sendrook-plugin.workspace = true
 sendrook-process.workspace = true
 base64.workspace = true
 boon.workspace = true
-bytes.workspace = true
 chrono.workspace = true
 csv.workspace = true
 dotenvy.workspace = true
@@ -38,7 +37,6 @@ jaq-std.workspace = true
 prost-reflect.workspace = true
 regex.workspace = true
 ring.workspace = true
-rumqttc.workspace = true
 serde_json.workspace = true
 serde_json_path.workspace = true
 similar.workspace = true
@@ -70,6 +68,7 @@ sendrook-mock.workspace = true
 sendrook-monitor.workspace = true
 sendrook-report.workspace = true
 sendrook-platform.workspace = true
+sendrook-proto-mqtt.workspace = true
 sendrook-soap = { workspace = true, features = ["fixture"] }
 sendrook-spec = { workspace = true, features = ["fixture"] }
 sendrook-test-support.workspace = true

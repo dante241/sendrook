@@ -77,6 +77,8 @@ pub enum HandshakeAnswer {
         reason: String,
         headers: Vec<(String, String)>,
         subprotocol: Option<String>,
+        /// The row of the answer, logged after the handshake's.
+        row: Option<Row>,
     },
     /// The server asked to try again; the row is logged.
     Retry(Row),
@@ -93,6 +95,8 @@ pub struct SetupCx<'a> {
     pub auth: &'a Auth,
     pub secrets: &'a mut Vec<String>,
     pub warnings: &'a mut Vec<Diagnostic>,
+    /// The request of this connection, interpolated.
+    pub spec: &'a Request,
 }
 
 /// One live session of a protocol, driven by the engine.

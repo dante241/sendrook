@@ -11,7 +11,7 @@ use sendrook_http::{CookieJar, HttpError, Outcome, SendOptions};
 use sendrook_model::{
     Auth, AutoHeader, Body, ConsoleScriptLog, Diagnostic, EffectiveSettings, ErrorInfo,
     GraphqlWsSpec, HeaderOrigin, HeaderOriginKind, Id, Item, KeyValue, McpSpec, McpTransport,
-    MqttSpec, PartValue, RawLang, Request, RequestDraft, RequestEdit, RequestKind, RequestSettings,
+    PartValue, RawLang, Request, RequestDraft, RequestEdit, RequestKind, RequestSettings,
     ResolvedBody, ResolvedHeader, ResolvedPart, ResolvedPartValue, ResolvedRequest, Response,
     ResponseBody, Scripts, SendContext, SentRequest, SoapSpec, SocketioSpec, TestResult,
     UserSettings, Variables, WireAuth, Workspace, url,
@@ -155,14 +155,15 @@ pub(crate) struct Prepared {
     pub(crate) graphql_ws: Option<GraphqlWsSpec>,
     /// The interpolated Socket.IO spec (`auth`), for the dialect sessions.
     pub(crate) socketio: Option<SocketioSpec>,
-    /// The interpolated MQTT spec (`client_id`, `will.topic`, `will.payload`).
-    pub(crate) mqtt: Option<MqttSpec>,
+    /// The interpolated request, for a registry protocol (the MQTT client id and will);
+    /// the specs read above are taken out of it.
+    pub(crate) spec: Request,
     /// The interpolated SOAP spec (`wsdl`).
     #[cfg_attr(
         not(test),
         expect(
             dead_code,
-            reason = "interpolated for parity with mqtt; the WSDL loader reads Resolved.soap"
+            reason = "interpolated for parity with the other specs; the WSDL loader reads Resolved.soap"
         )
     )]
     pub(crate) soap: Option<SoapSpec>,
@@ -246,8 +247,9 @@ pub(crate) struct Resolved {
     mcp: Option<McpSpec>,
     graphql_ws: Option<GraphqlWsSpec>,
     socketio: Option<SocketioSpec>,
-    mqtt: Option<MqttSpec>,
     pub(crate) soap: Option<SoapSpec>,
+    /// The interpolated request (see [`Prepared`]).
+    spec: Request,
     /// A SOAP request sending its envelope (see [`Prepared`]); it got the SOAP auto
     /// headers.
     envelope: bool,
@@ -665,7 +667,7 @@ impl Engine {
             mcp,
             graphql_ws,
             socketio,
-            mqtt,
+            spec,
             soap,
             envelope,
             ..
@@ -818,7 +820,7 @@ impl Engine {
             mcp,
             graphql_ws,
             socketio,
-            mqtt,
+            spec,
             soap,
             envelope,
         })))
@@ -1894,20 +1896,20 @@ fn resolve(
         },
         warnings,
         workspace_cert,
-        name: request.name,
+        name: request.name.clone(),
         secrets,
         template,
         auth,
         auth_owner,
-        grpc_message: request.grpc.map(|g| g.message),
-        mcp: request.mcp,
+        grpc_message: request.grpc.take().map(|g| g.message),
+        mcp: request.mcp.take(),
         // Interpolated with the rest of the request (`sendrook_template`: `url` like the
         // request URL, `init_payload`, `auth`, the MQTT client id and will, the WSDL
         // location); their secret values are in `secrets`.
-        graphql_ws: request.graphql_ws,
-        socketio: request.socketio,
-        mqtt: request.mqtt,
-        soap: request.soap,
+        graphql_ws: request.graphql_ws.take(),
+        socketio: request.socketio.take(),
+        soap: request.soap.take(),
+        spec: request,
         envelope,
     })
 }
@@ -2141,7 +2143,7 @@ fn find_in(
 
 #[cfg(test)]
 mod tests {
-    use sendrook_model::{NewItem, ParentRef, WorkspaceTemplate};
+    use sendrook_model::{MqttSpec, NewItem, ParentRef, WorkspaceTemplate};
 
     use super::*;
 
@@ -2225,7 +2227,7 @@ mod tests {
         let gql = p.graphql_ws.unwrap();
         assert_eq!(gql.url, "ws://127.0.0.1:9/graphql");
         assert_eq!(gql.init_payload, "{\"t\": \"s3cret-7\"}");
-        let mqtt = p.mqtt.unwrap();
+        let mqtt = p.spec.mqtt.unwrap();
         assert_eq!(mqtt.client_id, "dev-s3cret-7");
         let will = mqtt.will.unwrap();
         assert_eq!(

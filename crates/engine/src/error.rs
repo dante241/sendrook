@@ -353,24 +353,6 @@ pub enum EngineError {
     SioAuthInvalid { line: usize, column: usize },
     #[error("this session does not support {cmd}")]
     SessionCmdUnsupported { cmd: &'static str },
-    #[error("the MQTT broker refused the connection ({code}): {reason}")]
-    MqttConnectRefused { code: u8, reason: String },
-    #[error("no CONNACK within {ms} ms")]
-    MqttConnackTimeout { ms: u64 },
-    #[error("invalid MQTT packet: {preview}")]
-    MqttPacketInvalid { preview: String },
-    #[error("MQTT packet of {bytes} bytes is above the limit of {max}")]
-    MqttPayloadTooLarge { bytes: u64, max: u64 },
-    #[error("no PINGRESP for {ms} ms")]
-    MqttPingTimeout { ms: u64 },
-    #[error("invalid MQTT topic {topic}")]
-    MqttTopicInvalid { topic: String },
-    #[error("invalid MQTT topic filter {filter}")]
-    MqttFilterInvalid { filter: String },
-    #[error("invalid MQTT QoS {qos}")]
-    MqttQosInvalid { qos: u8 },
-    #[error("MQTT 3.1.1 needs a client id unless clean session is on")]
-    MqttClientIdRequired,
     #[error("fetching the WSDL {location} failed with status {status}")]
     SoapWsdlFetchFailed { location: String, status: u16 },
     #[error("the request has no WSDL")]
@@ -1182,15 +1164,6 @@ impl EngineError {
             Self::SioPayloadTooLarge { .. } => "sio.payload_too_large",
             Self::SioAuthInvalid { .. } => "sio.auth_invalid",
             Self::SessionCmdUnsupported { .. } => "session.cmd_unsupported",
-            Self::MqttConnectRefused { .. } => "mqtt.connect_refused",
-            Self::MqttConnackTimeout { .. } => "mqtt.connack_timeout",
-            Self::MqttPacketInvalid { .. } => "mqtt.packet_invalid",
-            Self::MqttPayloadTooLarge { .. } => "mqtt.payload_too_large",
-            Self::MqttPingTimeout { .. } => "mqtt.ping_timeout",
-            Self::MqttTopicInvalid { .. } => "mqtt.topic_invalid",
-            Self::MqttFilterInvalid { .. } => "mqtt.filter_invalid",
-            Self::MqttQosInvalid { .. } => "mqtt.qos_invalid",
-            Self::MqttClientIdRequired => "mqtt.client_id_required",
             Self::SoapWsdlFetchFailed { .. } => "soap.wsdl_fetch_failed",
             Self::SoapWsdlMissing => "soap.wsdl_missing",
             Self::SpecSyncExpired => "spec.sync_expired",
@@ -1398,18 +1371,10 @@ impl EngineError {
             Self::GraphqlOperationNotFound { name } => vec![("name", name.clone())],
             Self::GraphqlAckTimeout { ms }
             | Self::SioConnectTimeout { ms }
-            | Self::SioPingTimeout { ms }
-            | Self::MqttConnackTimeout { ms }
-            | Self::MqttPingTimeout { ms } => vec![("ms", ms.to_string())],
+            | Self::SioPingTimeout { ms } => vec![("ms", ms.to_string())],
             Self::GraphqlSubscriptionRejected { code, reason } => {
                 vec![("code", code.to_string()), ("reason", reason.clone())]
             }
-            Self::MqttConnectRefused { code, reason } => {
-                vec![("code", code.to_string()), ("reason", reason.clone())]
-            }
-            Self::MqttTopicInvalid { topic } => vec![("topic", topic.clone())],
-            Self::MqttFilterInvalid { filter } => vec![("filter", filter.clone())],
-            Self::MqttQosInvalid { qos } => vec![("qos", qos.to_string())],
             Self::SoapWsdlFetchFailed { location, status } => {
                 vec![
                     ("location", location.clone()),
@@ -1420,11 +1385,11 @@ impl EngineError {
                 vec![("message", message.clone())]
             }
             Self::SioHandshakeFailed { status } => vec![("status", status.to_string())],
-            Self::SioPacketInvalid { preview } | Self::MqttPacketInvalid { preview } => {
+            Self::SioPacketInvalid { preview } => {
                 vec![("preview", preview.clone())]
             }
             Self::SioEmitInvalid { reason } => vec![("reason", (*reason).to_owned())],
-            Self::SioPayloadTooLarge { bytes, max } | Self::MqttPayloadTooLarge { bytes, max } => {
+            Self::SioPayloadTooLarge { bytes, max } => {
                 vec![("bytes", bytes.to_string()), ("max", max.to_string())]
             }
             Self::SessionCmdUnsupported { cmd } => vec![("cmd", (*cmd).to_owned())],
@@ -1645,7 +1610,6 @@ impl EngineError {
             | Self::SessionNotOpen
             | Self::SessionReceiveOnly
             | Self::SioOpenInvalid
-            | Self::MqttClientIdRequired
             | Self::SoapWsdlMissing
             | Self::SpecSyncExpired
             | Self::SpecSyncStale

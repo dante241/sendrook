@@ -83,13 +83,15 @@ impl LiveProtocol for NoSession {
             auth,
             secrets,
             warnings,
+            spec,
         } = cx;
         let _: (
             &mut ResolvedRequest,
             &Auth,
             &mut Vec<String>,
             &mut Vec<Diagnostic>,
-        ) = (request, auth, secrets, warnings);
+            &Request,
+        ) = (request, auth, secrets, warnings, spec);
         Ok(Transport::Stream)
     }
     fn handshake(&mut self) -> Result<(Vec<u8>, Row), ProtocolError> {
@@ -203,6 +205,7 @@ fn protocol_types_have_the_contract_shape() {
             reason: String::new(),
             headers: Vec::new(),
             subprotocol: None,
+            row: None,
         },
         HandshakeAnswer::Refused {
             error: err,

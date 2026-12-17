@@ -120,6 +120,8 @@ fn ac23_a_layering_matrix() {
         // Protocol clients sit beside `sendrook-http` and reuse its transport (M7B D27).
         ("sendrook-grpc", set(&["sendrook-model", "sendrook-http"])),
         ("sendrook-mcp", set(&["sendrook-model", "sendrook-http"])),
+        // The MQTT protocol, registered by the composition roots through the platform.
+        ("sendrook-proto-mqtt", set(&["sendrook-model"])),
         // Pure SOAP/WSDL crate right above the model, used by the engine only.
         ("sendrook-soap", set(&["sendrook-model"])),
         // Pure OpenAPI spec crate above the importer, used by the engine only.
@@ -151,10 +153,16 @@ fn ac23_a_layering_matrix() {
                 "sendrook-process",
             ]),
         ),
-        // OS seams the composition roots wire in; spawns only through the process crate.
+        // OS seams and protocols the composition roots wire in; spawns only through the
+        // process crate.
         (
             "sendrook-platform",
-            set(&["sendrook-model", "sendrook-storage", "sendrook-process"]),
+            set(&[
+                "sendrook-model",
+                "sendrook-storage",
+                "sendrook-process",
+                "sendrook-proto-mqtt",
+            ]),
         ),
         (
             "sendrook-cli",

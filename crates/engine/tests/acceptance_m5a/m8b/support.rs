@@ -377,6 +377,7 @@ pub fn options(store: &Arc<MemoryStore>, data: &Path) -> SharedOptions {
         )),
         settings_path: Some(data.join("settings.json")),
         data_dir: Some(data.to_path_buf()),
+        protocols: crate::support::mqtt_protocols(),
         ..SharedOptions::new(sendrook_test_support::memory_stores())
     }
 }
