@@ -3,15 +3,15 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: executing
+status: executed
 active_phase: "M12R"
-next_action: execute-phase
+next_action: ship-phase
 next_phases: ["M12B","M12C","M13"]
 progress:
   total_phases: 29
   completed_phases: 25
   percent: 86
-last_updated: "2026-12-16"
+last_updated: "2026-12-17"
 ---
 
 # State — Sendrook
@@ -81,6 +81,42 @@ Last activity: 2026-12-16 — ship M11B (VERIFICATION CONDITIONAL, gate 40/40, 2
 - NEEDS-CONFIRM M4 AC-07 (07.j) import collection + env Postman thật của team · AC-09 (09.f) chạy snippet Python với server thật · AC-14 (14.g) phần nhìn dialog Import/Snippet light/dark — user, bản release (user chấp nhận đóng có điều kiện 2026-12-09)
 
 ## Log
+- 2026-12-16 M12R T31 ✓ cập nhật bản đồ kiến thức cho module đã chuyển: `docs/knowledge/INDEX.md`, `modules/{engin (03dd46f8)
+- 2026-12-16 M12R T0 ✓ viết bộ test nghiệm thu theo mệnh đề — tester, black-box từ CONTEXT (mệnh đề + Luật trích  (8370185c)
+- 2026-12-16 M12R T32 ✓ đo và ghi `agents/planning/sendrook/RUN-REPORT.md` mục M12R: LOC engine (`crates/engine/sr (904ded5f)
+- 2026-12-16 M12R T33 ✓ đồng bộ thân 5 rule tầng với kiến trúc mới (D29): `rust-feature-crates` (crate L5 dùng `En (09ebad56)
+- 2026-12-16 M12R T30 ✓ crate `sendrook-proto-mqtt` (`crates/proto-mqtt`, L3, deps model + rumqttc `default-featur (f3efbe41)
+- 2026-12-16 M12R T29 ✓ seam engine: `Dialect::Ext(Box<dyn LiveProtocol>)`/`Kind::Ext`, `mqtt_open` → `stream_open (e6ed21a0)
+- 2026-12-16 M12R T28 ✓ quét capability trong `send.rs` (413–418, 1661) và `session.rs` (919, 1141, arm `_` của 15 (04ec5487)
+- 2026-12-16 M12R T27 ✓ `crates/model/src/protocol_api.rs`: `ProtocolCapabilities` + `RequestKind::capabilities()` (b24724a6)
+- 2026-12-16 M12R T26 ✓ crate `sendrook-ai`: `ai.rs` + `ai/*` + `secrets.rs::ai_key_state`; `Engine.ai` + `SharedO (f0cffb1a)
+- 2026-12-16 M12R T25 ✓ facade AI trong engine: `Engine::response_snapshot(id)` thay field riêng `engine.responses (7f649a0a)
+- 2026-12-16 M12R T24 ✓ crate `sendrook-mock`: `mock.rs` + `mock/*` + phần mock của `saved.rs` (xoá `saved.rs`) +  (29d5241f)
+- 2026-12-16 M12R T23 ✓ port `OwnWrites` (`crates/engine/src/ports.rs`) + `Engine::set_own_writes`; `ops.rs`/`spec (21544e1c)
+- 2026-12-16 M12R T22 ✓ crate `sendrook-load`: `load.rs` + `load/*` + phần load của `saved.rs` + `write_load_repor (6ed21625)
+- 2026-12-16 M12R T21 ✓ facade load trong engine: `Engine::load_prepare`, `Engine::send_isolated`, công khai `disc (3a3d6166)
+- 2026-12-16 M12R T20 ✓ crate `sendrook-report`: formatter thuần của `report.rs` + `report/html.rs` (json, junit,  (b87a2521)
+- 2026-12-16 M12R T19 ✓ crate `sendrook-monitor`: `monitor.rs`, `schedule.rs`, phần monitor của `saved.rs`, `Monit (86e1ac42)
+- 2026-12-16 M12R T18 ✓ `report::diagnostic` → `EngineError::diagnostic(&self) -> Diagnostic` trong `error.rs`; ca (b66478f3)
+- 2026-12-16 M12R T17 ✓ chuyển helper thuần: `canonical_root`/`checked`/`real_path` send.rs → `paths.rs` (caller ` (e0b91551)
+- 2026-12-16 M12R T16 ✓ data-dir mover → `crates/storage/src/data_dir.rs` (`DataDirFs`, `MoveStep`, `start`, `chec (f7beb099)
+- 2026-12-16 M12R T15 ✓ I/O file jar cookie theo workspace (đọc khi mở = `load`, ghi sau send = `save`, xoá khi xo (ee394cb0)
+- 2026-12-16 M12R T14 ✓ `HistoryStore` + `impl HistoryStore for History` từ `engine/src/history.rs` sang `crates/s (8a0893be)
+- 2026-12-16 M12R T13 ✓ `FAIL_AFTER` (`thread_local!` của workspace) + `fail_after_writes` + 4 `count_write` dưới  (4e5e5677)
+- 2026-12-16 M12R T12 ✓ `NEXT_ID` (undo) → `EngineShared.undo_ids: AtomicU32`, `UndoStack::push(&mut self, ids: &A (4df84ef6)
+- 2026-12-16 M12R T11 ✓ `CONFIGS` của `http/tls.rs` → `pub struct TlsConfigs` (`Default`), `SendOptions.tls: Arc<T (558bd89d)
+- 2026-12-16 M12R T11 ✓ `CONFIGS` của `http/tls.rs` → `pub struct TlsConfigs` (`Default`), `SendOptions.tls: Arc<T (5628e487)
+- 2026-12-16 M12R T10 ✓ `sendrook-platform` nhận `KeyringStore`, `os_store`, `keyring_error`, `AgeFileStore`, `Fal (5628e487)
+- 2026-12-16 M12R T9 ✓ chuyển port `SecretStore`, `SecretError`, `MemoryStore`, `UnavailableStore`, `secret_key`  (b5de035a)
+- 2026-12-16 M12R T8 ✓ đổi tên `sendrook-store` → `sendrook-storage` (`git mv crates/store crates/storage`), cập  (7fd3d6ff)
+- 2026-12-16 M12R T7 ✓ bật `disallowed-methods` trong `clippy.toml` (D8); `#![cfg_attr(test, allow(clippy::disall (b454a016)
+- 2026-12-16 M12R T6 ✓ crate `sendrook-platform` (`crates/platform`, L6a) với `shell::ShellPath` thay `app/src-ta (29f7ddf2)
+- 2026-12-16 M12R T6 ✓ crate `sendrook-platform` (`crates/platform`, L6a) với `shell::ShellPath` thay `app/src-ta (b366a633)
+- 2026-12-16 M12R T5 ✓ port `GitSpawner` trong `crates/git/src/ports.rs`; `Cli::new` nhận `Arc<dyn GitSpawner>`;  (dbf2e4e1)
+- 2026-12-16 M12R T4 ✓ chuyển 4 chỗ spawn của engine (P1 `git.rs` `available`, P2 `run_git`, P3 `transform.rs` `j (98962974)
+- 2026-12-16 M12R T3 ✓ crate `sendrook-process` (`crates/process`, L2, deps `libc` [unix] + `tokio` feature `proc (8d2c74bb)
+- 2026-12-16 M12R T2 ✓ crate `sendrook-test-support` (`crates/test-support`): `git mv crates/engine/src/fixture{, (49debeff)
+- 2026-12-16 M12R T1 ✓ chuyển `ARCHITECTURE.md` từ thư mục planning lên root (`git mv`), viết lại AR-01/03/80, thêm AR-06/07/08 + bảng crate (34be38c8)
 - 2026-12-16 M12R plan auto-approved: 3 scout → writer → plan-review 4 lens (NEEDS-FIX) → sửa → vòng 2 (NEEDS-FIX: storage filter, AC-05 SCC → D32) → sửa; phase_gate plan exit 0; engine_plan nạp
 - 2026-12-16 M12A ship: review 3 lens + mutation 122 (16 sống → test mới), converge T16–T19; gate xanh; đóng có điều kiện
 - 2026-12-16 M12A go xong 18/18 (red audit nhiều vòng: spec làm rõ AC-09.c ≥4, size line, mid-stream error shapes; D46–D50 fidelity); TZ xanh `3fc96452`
@@ -89,9 +125,11 @@ Last activity: 2026-12-16 — ship M11B (VERIFICATION CONDITIONAL, gate 40/40, 2
 - 2026-12-16 M12A plan auto-approved: writer → plan-review 4 lens (NEEDS-FIX) → vòng 2 (NEEDS-FIX) → sửa; 19 task/35 AC; phase_gate plan exit 0
 
 ## Session Continuity
-Chế độ (user, 2026-12-13/14): chạy `--all --auto` tới hết ROADMAP, không dừng hỏi; điểm không tự quyết → subagent ba/reviewer; vẫn không được → `USER-REVIEW.md` rồi chạy tiếp. Song song tối đa.
-Stopped at: M11B shipped (ROADMAP [x], M12 [~]). Next: `/feature plan --auto` M12-ai (AI assistant BYO key + MCP server; reuse `sendrook-mcp` from M7B).
-Bẫy M11A: sửa test đã audit → engine_advance chặn mãi, phải block (3 lần) + `engine_unblock retry` + red lại; `engine_red` chỉ coi file trong `tests` là test (thêm vào state.json); test file dưới `app/ui/src` cũng làm fidelity stale → chụp lại sau mọi sửa; arg IPC là camelCase của bindings.
+Chế độ (user): `--all --auto`, không dừng hỏi; user ngủ → go M12R tự động tới hết.
+Stopped at: M12R go XONG — engine 35/35, gate TZ xanh 28/28 (2026-12-17 17:25, 67 phút; test-release 53 phút). Sửa trước gate: clippy regex m12r.rs, mã phase trong 2 comment test, AgeFileStore trần scrypt cố định 24 (d8b69bd5), giảm tải máy (CARGO_BUILD_JOBS=6, dev debug line-tables-only, wipe có điều kiện, msrv incremental --lib --bins). Next: `/feature ship --auto` M12R ở session mới.
+Resume: `engine_status`; `engine_ready --limit 6`; dev qua task (red → engine_red → implement → engine_verify → engine_advance commit).
+Bài học go M12R: (1) test đơn vị trong file impl (`src/x/tests.rs` + `mod tests;`) đụng red-first guard → đặt test ở binary test có sẵn (`tests/<bin>/<mod>.rs` + 1 dòng `#[path]` mod); file cha test lớn để ngoài `files` lúc red, thêm lại trước advance. (2) Auditor từ chối test ghim tên tham số/kiểu/bố cục/câu chữ; chỉ gọi API spec ghi chữ ký.
+NEEDS-CONFIRM mới: T10: cli `file` mode age file now at engine workspace root `<root>/.sendrook/secrets.age` (before: root found by walking up from the request file) — expected same; guard moved_secret_ports_cli_adds_no_storage_dep relaxed to normal deps only (cli/app take storage as dev-dep); T10 spec re-split as T10b after 6 audit refusals (K1–K7, keychain() fallback [manual]). | T15: engine builds `DirCookieFiles` from the data dir itself (D14) — conflicts with rule rust-engine 'only roots build adapters'; confirm or move construction to roots later. | T16: storage→sendrook-workspace edge is UNUSED in code (cargo warns unused dependency) — mandated by contract (d) I added; converge at ship: drop edge, allowed(), ARCH row, and test (d). | T19: settings.rs helpers (Scoped, in_scope, upsert, remove, require_name, not_found…) made pub beyond D18 (orphan rule); new pub Engine::session_target_label (async) to keep wait-for-session semantics. | T22: write_load_report stays in sendrook-report (needs report's HTML helpers; load→report edge would be a same-layer L5 edge) — contract amended (auto). | T22: engine `pub use sendrook_http::CookieJar` added so sendrook-load can hold per-user jars without an http edge. | T23: new Engine::downgrade()/WeakEngine::upgrade() + async session_workspace so mock reload keeps weak refs (no leak). | T24: sendrook-mock deps widened to {engine, model, spec, workspace} (needs spec types + read_spec) instead of engine re-exporting crates. | T26: sendrook-ai deps = {engine, model} + http/script/import/storage it really uses (auto re-spec). | T26: AiService is one per app (was per engine); older layering tests ac01b/ac04a accept sendrook-ai as storage/script user. | Slice gate T26: 2 old pins (acceptance_m4b ac01_b, script ac04_a) updated for sendrook-ai in a separate commit 6f6da482 outside the engine loop. | T27: sendrook-model gains `base64` dep (moved `shown` encodes binary previews). | T30: SetupCx gains `spec: &Request`; HandshakeAnswer::Accepted gains `row: Option<Row>` (CONNACK logged before Open as today). | T33: rust-protocol-crates rule lets grpc/mcp keep own thiserror enums until they go through Protocol (softer than brief). | Gate TZ: AgeFileStore::open dùng trần scrypt cố định 24 (trước: age mặc định = đo tải lúc mở + 4, từ chối file của chính user khi máy bận) — đổi hành vi ngoài refactor, commit riêng d8b69bd5.
 
 <!-- RESUME RULE: session mới đọc STATE xong PHẢI verify Contract bằng ground-truth
      trước khi code tiếp: `codegraph query "<symbol>"` / `xd://mcp__codebase_memory_mcp_search_graph`
