@@ -379,7 +379,11 @@ async fn ac14_d_unsupported_kind_unknown_id_and_folder() {
 async fn ac15_b_untrusted_workspace_is_refused_before_asking() {
     let fx = Fx::start(vec![Decision::Allow]).await;
     let on_u = json!({"workspace": fx.u.root, "request_id": fx.u.post_json.to_string()});
-    for tool in ["list_collections", "get_request", "send_request"] {
+    let r = fx
+        .call("list_collections", json!({"workspace": fx.u.root}))
+        .await;
+    assert_error(&r, "workspace.trust_required", None);
+    for tool in ["get_request", "send_request"] {
         let r = fx.call(tool, on_u.clone()).await;
         assert_error(&r, "workspace.trust_required", None);
     }

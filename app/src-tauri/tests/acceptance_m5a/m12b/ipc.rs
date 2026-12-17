@@ -65,14 +65,14 @@ use crate::support::{
 
 /// The five commands and the start of their TS call.
 const COMMANDS: [(&str, &str); 5] = [
-    ("mcp_server_status", "mcpServerStatus: ()"),
-    ("mcp_server_activity", "mcpServerActivity: ()"),
+    ("mcp_server_status", "mcpServerStatus: ("),
+    ("mcp_server_activity", "mcpServerActivity: ("),
     (
         "mcp_server_answer",
         "mcpServerAnswer: (id: string, allow: boolean",
     ),
-    ("mcp_server_token", "mcpServerToken: ()"),
-    ("mcp_server_token_reset", "mcpServerTokenReset: ()"),
+    ("mcp_server_token", "mcpServerToken: ("),
+    ("mcp_server_token_reset", "mcpServerTokenReset: ("),
 ];
 
 const SETTINGS_PERMISSIONS: [&str; 3] = [
@@ -177,6 +177,23 @@ fn edit_settings(w: &Window, edit: impl FnOnce(&mut Value)) {
         "settings_set",
         json!({ "settings": settings, "expectedRevision": snap["revision"] }),
     );
+}
+
+/// Lists `root` first in `recent_workspaces` (the app lists recent and trusted ones).
+fn make_recent(w: &Window, root: &std::path::Path) {
+    let root = root.display().to_string();
+    edit_settings(w, |s| {
+        let mut list = vec![json!(root)];
+        list.extend(
+            (s["recent_workspaces"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default()
+                .into_iter())
+            .filter(|r| *r != json!(root)),
+        );
+        s["recent_workspaces"] = json!(list);
+    });
 }
 
 fn enable(w: &Window, on: bool) {
@@ -530,6 +547,7 @@ fn ac24_f_no_main_window_is_unavailable_at_once() {
         "workspace_trust_set",
         json!({ "decision": "trust", "path": world.w.root }),
     );
+    make_recent(&settings, &world.w.root);
     let sink = on_window(&settings, ASK);
     let at = Instant::now();
     let r = world.join(world.spawn_send(&a));
@@ -635,6 +653,7 @@ fn ac24_j_workspace_open_in_no_window_is_read() {
         "workspace_trust_set",
         json!({ "decision": "trust", "path": world.w.root }),
     );
+    make_recent(&main, &world.w.root);
     let (port, token) = serve(&main);
     let args = json!({ "workspace": world.w.root });
     let r = http_call(&world.rt, port, &token, "list_collections", args);
@@ -653,6 +672,7 @@ fn ac24_j_send_asks_a_booted_main_never_an_unbooted_one() {
         "workspace_trust_set",
         json!({ "decision": "trust", "path": world.w.root }),
     );
+    make_recent(&booted, &world.w.root);
     let unbooted = a.window(&workspace_label());
     let (on_booted, on_unbooted) = (on_window(&booted, ASK), on_window(&unbooted, ASK));
     let call = world.spawn_send(&a);
