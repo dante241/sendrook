@@ -3,6 +3,8 @@
   import { get } from 'svelte/store';
   import { getCurrentWindow } from '@tauri-apps/api/window';
   import AssistantPanel from './lib/components/assistant/AssistantPanel.svelte';
+  import McpActivitySheet from './lib/components/assistant/McpActivitySheet.svelte';
+  import McpAskAlert from './lib/components/assistant/McpAskAlert.svelte';
   import ConfirmDialog from './lib/components/common/ConfirmDialog.svelte';
   import Empty from './lib/ui/Empty.svelte';
   import ConsolePanel from './lib/components/console/ConsolePanel.svelte';
@@ -52,6 +54,7 @@
   import { flattenRequests } from './lib/palette-search';
   import { bindingLabel, bindShortcuts, effectiveBindings, isMac, type Overrides } from './lib/shortcuts';
   import { assistantOpen, resetAssistant, toggleAssistant } from './lib/stores/assistant';
+  import { mcpActivityOpen, mcpAsk, startMcpServerStore } from './lib/stores/mcp-server';
   import { console as consolePanel } from './lib/stores/console';
   import { draftKinds } from './lib/stores/draft-kinds';
   import { env } from './lib/stores/env';
@@ -874,6 +877,8 @@
     void startMenuBridge().then((stop) => (destroyed ? stop() : (stopMenu = stop)));
     let stopAlerts: (() => void) | undefined;
     void startMonitorAlerts().then((stop) => (destroyed ? stop() : (stopAlerts = stop)));
+    // The MCP server card, its activity and its questions follow the server from boot on.
+    startMcpServerStore();
     // The Runner's Open Request: show the request as choosing it in the sidebar does.
     let stopReveal: (() => void) | undefined;
     void listenWindow<{ request_id: string }>('request://open', ({ request_id }) => {
@@ -1241,6 +1246,10 @@
 {#if $trustQuestion}
   <TrustAlert trust={$trustQuestion.trust} name={$trustQuestion.name} onanswer={$trustQuestion.answer} />
 {/if}
+{#if $mcpAsk}
+  {#key $mcpAsk.id}<McpAskAlert ask={$mcpAsk} />{/key}
+{/if}
+{#if $mcpActivityOpen}<McpActivitySheet onclose={() => mcpActivityOpen.set(false)} />{/if}
 {#if reviewing}<ItemConfigDialog id={reviewing} section="scripts" onclose={() => (reviewing = null)} />{/if}
 {#if cheatsheet}<CheatSheet overrides={$settings?.shortcuts ?? {}} onclose={() => (cheatsheet = false)} />{/if}
 {#if cookiesOpen}<CookiesDialog onclose={() => (cookiesOpen = false)} />{/if}

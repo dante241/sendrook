@@ -48,6 +48,45 @@ assistant-name-anthropic = Claude
 assistant-name-openai = OpenAI
 assistant-name-ollama = Ollama
 
+# MCP server card under the panel: address, state, hint ({ $port } is a string, without separators).
+assistant-mcp-title = MCP server
+assistant-mcp-address = 127.0.0.1:{ $port } · trusted workspaces only
+assistant-mcp-off = Off
+assistant-mcp-off-hint = AI apps can't reach Sendrook
+assistant-mcp-idle = No client connected
+assistant-mcp-hint = Asks you before it sends any request
+assistant-mcp-connected = Connected: { $client }
+assistant-mcp-activity = Activity…
+
+# MCP server activity sheet.
+assistant-mcp-activity-title = MCP activity
+assistant-mcp-activity-empty = No calls yet
+assistant-mcp-activity-done = Done
+assistant-mcp-col-time = Time
+assistant-mcp-col-client = Client
+assistant-mcp-col-tool = Tool
+assistant-mcp-col-workspace = Workspace
+assistant-mcp-col-request = Request
+assistant-mcp-col-outcome = Outcome
+assistant-mcp-col-status = Status
+assistant-mcp-col-ms = ms
+assistant-mcp-outcome =
+    { $outcome ->
+        [ok] OK
+        [denied] Denied
+        [timeout] Timed out
+        [cancelled] Cancelled
+       *[error] Error
+    }
+
+# MCP server permission question before a send.
+assistant-mcp-ask-title = { $client } wants to send a request
+assistant-mcp-ask-workspace = Workspace: { $workspace }
+assistant-mcp-ask-environment = Environment: { $environment }
+assistant-mcp-ask-unsaved = Unsaved changes
+assistant-mcp-ask-allow = Allow
+assistant-mcp-ask-deny = Deny
+
 # MCP server notification when no window is focused.
 assistant-mcp-notify-title = Sendrook
 assistant-mcp-notify-body = { $client } wants to send { $request }

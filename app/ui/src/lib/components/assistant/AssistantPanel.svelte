@@ -14,6 +14,7 @@
   import PopUp from '../../ui/PopUp.svelte';
   import TextField from '../../ui/TextField.svelte';
   import ArtifactCard from './ArtifactCard.svelte';
+  import McpServerCard from './McpServerCard.svelte';
 
   // The Assistant: the provider pop-up (Off plus the configured kinds), then either a set-up prompt (off,
   // or a kind without its key) or the exchange and the composer. Review and Send asks the engine what would
@@ -295,13 +296,17 @@
   {/snippet}
 
   {#snippet extra()}
-    <div class="assistant-footer" data-testid="assistant-footer"></div>
+    <div class="assistant-footer" data-testid="assistant-footer"><McpServerCard /></div>
   {/snippet}
 </FloatPanel>
 
 <style>
   .panel-name {
     flex: none;
+  }
+  .assistant-footer {
+    flex: none;
+    padding: 0 var(--s3) var(--s3);
   }
   /* The pop-up fills this box: at least the artboard's width, shrinking its label when the header is tight. */
   .provider {

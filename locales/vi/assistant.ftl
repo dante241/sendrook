@@ -45,6 +45,45 @@ assistant-name-anthropic = mô hình Claude
 assistant-name-openai = dịch vụ OpenAI
 assistant-name-ollama = Ollama cục bộ
 
+# Thẻ MCP server dưới bảng: địa chỉ, trạng thái, gợi ý ({ $port } là chuỗi, không dấu phân cách).
+assistant-mcp-title = MCP server
+assistant-mcp-address = 127.0.0.1:{ $port } · chỉ workspace đã tin cậy
+assistant-mcp-off = Tắt
+assistant-mcp-off-hint = Ứng dụng AI không kết nối được Sendrook
+assistant-mcp-idle = Chưa có client nào kết nối
+assistant-mcp-hint = Luôn hỏi bạn trước khi gửi request
+assistant-mcp-connected = Đã kết nối: { $client }
+assistant-mcp-activity = Hoạt động…
+
+# Bảng hoạt động của MCP server.
+assistant-mcp-activity-title = Hoạt động MCP
+assistant-mcp-activity-empty = Chưa có lần gọi nào
+assistant-mcp-activity-done = Xong
+assistant-mcp-col-time = Thời gian
+assistant-mcp-col-client = Ứng dụng
+assistant-mcp-col-tool = Công cụ
+assistant-mcp-col-workspace = Không gian làm việc
+assistant-mcp-col-request = Yêu cầu
+assistant-mcp-col-outcome = Kết quả
+assistant-mcp-col-status = Mã trạng thái
+assistant-mcp-col-ms = ms
+assistant-mcp-outcome =
+    { $outcome ->
+        [ok] Thành công
+        [denied] Bị từ chối
+        [timeout] Hết thời gian
+        [cancelled] Đã huỷ
+       *[error] Lỗi
+    }
+
+# Câu hỏi xin phép của MCP server trước khi gửi.
+assistant-mcp-ask-title = { $client } muốn gửi một request
+assistant-mcp-ask-workspace = Không gian làm việc: { $workspace }
+assistant-mcp-ask-environment = Môi trường: { $environment }
+assistant-mcp-ask-unsaved = Có thay đổi chưa lưu
+assistant-mcp-ask-allow = Cho phép
+assistant-mcp-ask-deny = Từ chối
+
 # MCP server notification when no window is focused.
 assistant-mcp-notify-title = Sendrook
 assistant-mcp-notify-body = { $client } muốn gửi { $request }

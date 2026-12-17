@@ -11,6 +11,7 @@ import { calls, emitEvent, listenerTargets, mockCommands, setWindowLabel } from 
 import { setMenuBackend, type MenuEntry } from '../../src/lib/native-menu';
 import { tabs as tabStore } from '../../src/lib/stores/tabs';
 import { settings as settingsStore } from '../../src/lib/stores/settings';
+import { resetMcpServerStore } from '../../src/lib/stores/mcp-server';
 import App from '../../src/App.svelte';
 import type { RequestTab } from '../../src/lib/components/editor/request-tabs';
 
@@ -462,6 +463,12 @@ function handlers(w: World): Record<string, (args: Json) => unknown> {
     ai_send: () => {
       throw errorInfo('engine.internal');
     },
+    // The MCP server off with no calls; a test of the server overrides these.
+    mcp_server_status: () => ({ state: 'off', port: 7731, addr: null, client: null, error: null }),
+    mcp_server_activity: () => [],
+    mcp_server_answer: () => null,
+    mcp_server_token: () => 'tok_fixture',
+    mcp_server_token_reset: () => 'tok_fixture_reset',
     workspace_relative_path: (a) => String(a.path).replace(/^\/w\//, ''),
     workspace_file_size: () => 1229,
     item_create: () => [ID.list, tree()],
@@ -876,6 +883,7 @@ export async function boot(patch: Partial<World> = {}, opts: { darkScheme?: bool
   // a previous test's state cannot leak in.
   tabStore.restore([], null);
   settingsStore.reset();
+  resetMcpServerStore();
   const result = render(opts.app ?? App);
   await waitFor(() => expect(callCount('app_info')).toBeGreaterThan(0));
   return { world: w, ...result };

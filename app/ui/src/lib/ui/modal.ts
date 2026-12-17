@@ -6,6 +6,11 @@
 /** Open modals, innermost last: only the innermost one answers Esc and Tab. */
 const stack: symbol[] = [];
 
+/** Whether a `Sheet` or `Alert` is open in this window (something that must wait for it checks this). */
+export function modalOpen(): boolean {
+  return stack.length > 0;
+}
+
 const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
 /** Controls Tab can reach inside `root`: not disabled, not under `hidden` or `inert`, not taken out of

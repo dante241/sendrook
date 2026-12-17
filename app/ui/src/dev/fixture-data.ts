@@ -48,6 +48,8 @@ import type {
   SoapServices,
   ActiveTheme_Serialize,
   ThemeCatalog_Serialize,
+  McpActivity_Serialize,
+  McpServerStatus_Serialize,
   ThemeInfo_Serialize,
   ThemePreview_Serialize,
   TemplateContent_Serialize,
@@ -1884,6 +1886,12 @@ export function fixtureIpc(data: FixtureData): FixtureHandlers {
     ai_send: () => {
       throw { code: 'engine.internal', message: 'no assistant in this fixture', detail: {} };
     },
+    // The MCP server off with no calls; a screen of the server overrides these.
+    mcp_server_status: (): McpServerStatus_Serialize => ({ state: 'off', port: 7731, addr: null, client: null, error: null }),
+    mcp_server_activity: (): McpActivity_Serialize[] => [],
+    mcp_server_answer: () => null,
+    mcp_server_token: () => 'tok_fixture',
+    mcp_server_token_reset: () => 'tok_fixture_reset',
     app_reveal_data_dir: () => null,
     // A main window is open behind the settings window, so Cookies › Manage… can reach it.
     window_has_main: () => true,
