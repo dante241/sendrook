@@ -81,6 +81,9 @@ pub(crate) fn harness_at(data: &Path) -> Harness {
             data_dir: data.to_path_buf(),
             transform_worker: Some(worker_exe()),
             secret_stores: sendrook_test_support::memory_stores(),
+            mcp: sendrook_app::McpAppOptions::new(std::sync::Arc::new(
+                sendrook_storage::MemoryStore::default(),
+            )),
         },
     )
     .build(tauri::generate_context!())

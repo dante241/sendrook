@@ -349,6 +349,17 @@ fn ac19_e_rpc_commands_are_registered_pinned_and_add_exactly_five_permissions() 
         ]
         .map(String::from),
     );
+    // Added later by the MCP server commands.
+    want.extend(
+        [
+            "allow-mcp-server-status",
+            "allow-mcp-server-activity",
+            "allow-mcp-server-answer",
+            "allow-mcp-server-token",
+            "allow-mcp-server-token-reset",
+        ]
+        .map(String::from),
+    );
     assert_eq!(permissions(), want, "default.json permissions");
     let contract = read("tests/contract.rs");
     let (h, _ws) = opened();

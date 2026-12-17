@@ -30,6 +30,9 @@ fn harness() -> Harness {
             data_dir: data.path().to_path_buf(),
             transform_worker: None,
             secret_stores: sendrook_test_support::memory_stores(),
+            mcp: sendrook_app::McpAppOptions::new(std::sync::Arc::new(
+                sendrook_storage::MemoryStore::default(),
+            )),
         },
     )
     .build(tauri::generate_context!())

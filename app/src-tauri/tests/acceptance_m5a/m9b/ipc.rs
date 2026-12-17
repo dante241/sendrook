@@ -155,8 +155,10 @@ fn ac24_c_the_api_design_capability_gains_exactly_the_eight_mock_permissions() {
     );
 
     let default = permissions();
-    // 192 since the Extensions window, the templates, the plugin list and the assistant.
-    assert_eq!(default.len(), 192, "default.json permission count");
+    // 197 since the Extensions window, the templates, the plugin list, the assistant and
+    // `mcp_server_status`, `mcp_server_activity`, `mcp_server_answer`, `mcp_server_token`,
+    // `mcp_server_token_reset`.
+    assert_eq!(default.len(), 197, "default.json permission count");
     assert!(
         default.iter().all(|p| !p.starts_with("allow-mock-")),
         "default.json changed: {default:?}"

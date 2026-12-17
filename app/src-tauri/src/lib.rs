@@ -2,6 +2,7 @@
 
 pub mod appearance;
 mod commands;
+mod mcp_asks;
 pub mod menu;
 pub mod monitors;
 mod startup;
@@ -9,39 +10,62 @@ pub mod windows;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
 use sendrook_ai::{AiLimits, AiService};
 use sendrook_engine::i18n::Translator;
 use sendrook_engine::{
     Engine, EngineError, EngineShared, OsTrash, SharedOptions, TrashBin, WorkspaceRegistry,
 };
+use sendrook_mcp_server::{Activity, McpServer, PERMISSION_TIMEOUT, Toolbox, Tools};
 use sendrook_model::{
     AiEvent, ApiDesignOpen, ConsoleChanged, ErrorInfo, HistoryChanged, LoadProgress, LoadTestOpen,
-    MockDef, MockEvent, MonitorFailed, MonitorRan, PromptField, ResponseEvent, RunProgress,
-    SessionEvent, SettingsSnapshot, SpecChanged, TabDetached, TemplatesChanged, ThemeCatalog,
-    UntrustedScripts, UserSettings, WorkspaceEvent,
+    McpAsk, McpAskClosed, MockDef, MockEvent, MonitorFailed, MonitorRan, PromptField,
+    ResponseEvent, RunProgress, SessionEvent, SettingsSnapshot, SpecChanged, TabDetached,
+    TemplatesChanged, ThemeCatalog, UntrustedScripts, UserSettings, WorkspaceEvent,
 };
 use sendrook_monitor::MonitorEngine;
-use sendrook_platform::SecretStores;
 use sendrook_platform::protocols;
 use sendrook_platform::secrets::PlatformSecretStores;
 use sendrook_platform::shell::ShellPath;
+use sendrook_platform::{SecretStore, SecretStores};
 use tauri::{AppHandle, Manager, Runtime};
 use tokio::sync::broadcast;
 use tokio::sync::broadcast::error::RecvError;
 
-/// Where the app keeps its files, the jq worker executable (`None` = this exe), and the
-/// secret stores its engines read and write.
+/// Where the app keeps its files, the jq worker executable (`None` = this exe), the
+/// secret stores its engines read and write, and how the MCP server runs.
 pub struct AppOptions {
     pub data_dir: PathBuf,
     pub transform_worker: Option<PathBuf>,
     pub secret_stores: Arc<dyn SecretStores>,
+    pub mcp: McpAppOptions,
+}
+
+/// The MCP server of the app: the machine store of its access token, a port replacing
+/// the settings port (`None` = the settings port), and how long a send waits for the
+/// user's answer.
+pub struct McpAppOptions {
+    pub secrets: Arc<dyn SecretStore>,
+    pub port_override: Option<u16>,
+    pub ask_timeout: Duration,
+}
+
+impl McpAppOptions {
+    /// The settings port and the default answer wait.
+    pub fn new(secrets: Arc<dyn SecretStore>) -> Self {
+        Self {
+            secrets,
+            port_override: None,
+            ask_timeout: PERMISSION_TIMEOUT,
+        }
+    }
 }
 
 /// State shared by every command.
 pub struct AppState {
     /// One engine per open workspace root, all over the same [`EngineShared`].
-    pub registry: WorkspaceRegistry,
+    pub registry: Arc<WorkspaceRegistry>,
     /// Engine without a workspace: user settings, the console, and windows that have
     /// not opened a workspace yet.
     pub idle: Arc<Engine>,
@@ -56,6 +80,15 @@ pub struct AppState {
     pub(crate) ai_streams: commands::ai::AiStreams,
     /// The assistant; always `Some` while the app runs.
     pub ai: Option<Arc<AiService>>,
+    /// The tools of the MCP server, callable in process even while its listener is off.
+    pub mcp_tools: Arc<dyn Tools>,
+    /// The local MCP server, serving [`AppState::mcp_tools`].
+    pub mcp_server: Arc<McpServer>,
+    /// The permission questions of the MCP server tools.
+    pub(crate) mcp_asks: Arc<mcp_asks::AppAsker>,
+    /// The port replacing the settings port of the MCP server.
+    #[expect(dead_code, reason = "read once the server starts with the app")]
+    pub(crate) mcp_port_override: Option<u16>,
 }
 
 impl AppState {
@@ -150,8 +183,8 @@ pub(crate) fn check_tab(tab: &str) -> Result<(), ErrorInfo> {
 pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
     use commands::{
         ai, app, auth, collection, console, cookie, env, example, git, grpc, history, import, item,
-        load, mcp, menu, mock, monitor, plugins, request, response, run, secret, session, settings,
-        soap, spec, templates, themes, trust, window, workspace, workspaces,
+        load, mcp, mcp_server, menu, mock, monitor, plugins, request, response, run, secret,
+        session, settings, soap, spec, templates, themes, trust, window, workspace, workspaces,
     };
     tauri_specta::Builder::new()
         .commands(tauri_specta::collect_commands![
@@ -400,6 +433,11 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
             ai::ai_open_request::<tauri::Wry>,
             ai::ai_models::<tauri::Wry>,
             ai::ai_test_connection::<tauri::Wry>,
+            mcp_server::mcp_server_status,
+            mcp_server::mcp_server_activity,
+            mcp_server::mcp_server_answer::<tauri::Wry>,
+            mcp_server::mcp_server_token,
+            mcp_server::mcp_server_token_reset,
         ])
         .typ::<ErrorInfo>()
         .typ::<appearance::Appearance>()
@@ -437,6 +475,9 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
         .typ::<ExtensionsSelect>()
         // Payload of `ai://<stream_id>`.
         .typ::<AiEvent>()
+        // Payloads of `mcp-server://ask` and `mcp-server://ask-closed`.
+        .typ::<McpAsk>()
+        .typ::<McpAskClosed>()
         .dangerously_cast_bigints_to_number()
 }
 
@@ -530,18 +571,36 @@ fn app_state(
         ..SharedOptions::new(options.secret_stores)
     })?;
     let data_dir = shared.data_dir().unwrap_or(options.data_dir);
+    let registry = Arc::new(WorkspaceRegistry::new(Arc::clone(&shared)));
+    let idle = Arc::new(match trash {
+        Some(bin) => Engine::with_shared(shared).with_trash(bin),
+        None => Engine::with_shared(shared),
+    });
+    let workspaces = Arc::new(mcp_asks::AppWorkspaces {
+        registry: Arc::clone(&registry),
+        idle: Arc::clone(&idle),
+    });
+    let asks = Arc::new(mcp_asks::AppAsker::new(options.mcp.ask_timeout));
+    let activity = Arc::new(Activity::new());
+    let mcp_tools: Arc<dyn Tools> = Arc::new(Toolbox::new(
+        workspaces,
+        Arc::clone(&asks) as _,
+        Arc::clone(&activity),
+    ));
+    let mcp_server = McpServer::new(Arc::clone(&mcp_tools), options.mcp.secrets, activity);
     let state = AppState {
-        registry: WorkspaceRegistry::new(Arc::clone(&shared)),
-        idle: Arc::new(match trash {
-            Some(bin) => Engine::with_shared(shared).with_trash(bin),
-            None => Engine::with_shared(shared),
-        }),
+        registry,
+        idle,
         settings_path,
         data_dir,
         windows: windows::Windows::default(),
         monitors: monitors::Scheduler::default(),
         ai_streams: commands::ai::AiStreams::default(),
         ai: Some(Arc::new(AiService::new(AiLimits::default()))),
+        mcp_tools,
+        mcp_server,
+        mcp_asks: asks,
+        mcp_port_override: options.mcp.port_override,
     };
     // The saved monitors are scheduled from the moment the app starts.
     let saved = state.idle.all_monitors();
@@ -582,6 +641,7 @@ pub fn run() -> anyhow::Result<()> {
         data_dir,
         transform_worker: None,
         secret_stores: Arc::new(PlatformSecretStores::new()),
+        mcp: McpAppOptions::new(sendrook_platform::secrets::keychain()),
     };
     let trash: Arc<dyn TrashBin> = Arc::new(OsTrash::new());
     build_app_with(tauri::Builder::default(), options, Some(trash), shell)

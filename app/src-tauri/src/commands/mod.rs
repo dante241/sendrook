@@ -15,6 +15,7 @@ pub(crate) mod import;
 pub(crate) mod item;
 pub(crate) mod load;
 pub(crate) mod mcp;
+pub(crate) mod mcp_server;
 pub(crate) mod menu;
 pub(crate) mod mock;
 pub(crate) mod monitor;

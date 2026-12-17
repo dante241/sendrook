@@ -77,6 +77,9 @@ export function appBackend(opts: { label?: string; tree: WorkspaceTree_Serialize
     ai_send: () => {
       throw { code: 'engine.internal', message: 'engine.internal message', detail: {} };
     },
+    // MCP server off with no activity; a test of the card or the alert overrides these.
+    mcp_server_status: () => ({ state: 'off', port: 7731, addr: null, client: null, error: null }),
+    mcp_server_activity: () => [],
     ...extra,
   };
 }

@@ -198,6 +198,11 @@
     "allow-ai-key-state",
     "allow-ai-open-request",
     "allow-ai-models",
-    "allow-ai-test-connection"
+    "allow-ai-test-connection",
+    "allow-mcp-server-status",
+    "allow-mcp-server-activity",
+    "allow-mcp-server-answer",
+    "allow-mcp-server-token",
+    "allow-mcp-server-token-reset"
   ]
 }

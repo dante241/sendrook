@@ -75,6 +75,9 @@ fn harness(settings: Option<Value>) -> Harness {
             data_dir: data.path().to_path_buf(),
             transform_worker: Some(PathBuf::from(env!("CARGO_BIN_EXE_sendrook-app"))),
             secret_stores: sendrook_test_support::memory_stores(),
+            mcp: sendrook_app::McpAppOptions::new(std::sync::Arc::new(
+                sendrook_storage::MemoryStore::default(),
+            )),
         },
     )
     .build(context())
@@ -569,6 +572,9 @@ fn settings_only(data: &Path) -> (App<MockRuntime>, Window) {
             data_dir: data.to_path_buf(),
             transform_worker: Some(PathBuf::from(env!("CARGO_BIN_EXE_sendrook-app"))),
             secret_stores: sendrook_test_support::memory_stores(),
+            mcp: sendrook_app::McpAppOptions::new(std::sync::Arc::new(
+                sendrook_storage::MemoryStore::default(),
+            )),
         },
     )
     .build(context)

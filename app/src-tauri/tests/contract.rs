@@ -518,6 +518,72 @@ fn ac21_b_only_default_and_settings_capabilities_grant_assistant_commands() {
     }
 }
 
+/// The MCP server commands (› IPC); the main windows may call all of them.
+const M12B_COMMANDS: &[&str] = &[
+    "mcp_server_status",
+    "mcp_server_activity",
+    "mcp_server_answer",
+    "mcp_server_token",
+    "mcp_server_token_reset",
+];
+
+/// Same shape as `M2_SIGNATURES`, for every MCP server command (› IPC).
+#[rustfmt::skip]
+const M12B_SIGNATURES: &[(&str, &str, &str)] = &[
+    ("mcp_server_status", "McpServerStatus", "undefined"),
+    ("mcp_server_activity", "McpActivity[]", "undefined"),
+    ("mcp_server_answer", "null", "{ id, allow }"),
+    ("mcp_server_token", "string", "undefined"),
+    ("mcp_server_token_reset", "string", "undefined"),
+];
+
+/// MCP server commands the settings window may call: status, token, token reset.
+const M12B_SETTINGS_COMMANDS: &[&str] = &[
+    "mcp_server_status",
+    "mcp_server_token",
+    "mcp_server_token_reset",
+];
+
+#[test]
+fn ac25_a_mcp_server_commands_have_the_contract_ts_signature_and_are_wired() {
+    assert_ts_signatures(M12B_SIGNATURES);
+    assert_wired_into_invoke_handler(M12B_SIGNATURES);
+}
+
+#[test]
+fn ac25_b_only_default_and_settings_capabilities_grant_mcp_server_commands() {
+    let allow = |c: &&str| format!("allow-{}", c.replace('_', "-"));
+    let default = capability("default", &["main", "workspace-*"]);
+    for want in M12B_COMMANDS.iter().map(allow) {
+        assert!(default.contains(&want), "default.json lacks {want}");
+    }
+    let settings = capability("settings", &["settings"]);
+    let granted: BTreeSet<String> = settings
+        .iter()
+        .filter(|p| p.starts_with("allow-mcp-server-"))
+        .cloned()
+        .collect();
+    let want: BTreeSet<String> = M12B_SETTINGS_COMMANDS.iter().map(allow).collect();
+    assert_eq!(granted, want, "settings.json allow-mcp-server-*");
+    for id in [
+        "apidesign",
+        "extensions",
+        "git",
+        "loadtest",
+        "runner",
+        "workspaces",
+    ] {
+        let cap = read_json(&format!("capabilities/{id}.json"));
+        let perms = cap["permissions"].as_array().unwrap();
+        assert!(
+            perms
+                .iter()
+                .all(|p| !p.as_str().unwrap().starts_with("allow-mcp-server-")),
+            "{id}.json grants an MCP server command"
+        );
+    }
+}
+
 #[test]
 fn ac18_b_extensions_capability_is_only_the_extensions_window_with_the_pinned_permissions() {
     let perms = capability("extensions", &["extensions"]);
@@ -548,7 +614,7 @@ fn ac22_d_default_capability_does_not_match_apidesign_windows() {
     }
     assert_eq!(
         cap["permissions"].as_array().unwrap().len(),
-        192,
+        197,
         "default.json permission count"
     );
 }
@@ -1280,6 +1346,7 @@ fn all_commands() -> BTreeSet<&'static str> {
         .chain(M11A_COMMANDS)
         .chain(M11B_COMMANDS)
         .chain(M12A_COMMANDS)
+        .chain(M12B_COMMANDS)
         .copied()
         .collect()
 }
@@ -1767,6 +1834,9 @@ fn the_settings_and_workspaces_windows_have_only_the_commands_they_use() {
             "ai_key_state",
             "ai_models",
             "ai_test_connection",
+            "mcp_server_status",
+            "mcp_server_token",
+            "mcp_server_token_reset",
         ],
         &extra,
     );
@@ -1896,6 +1966,9 @@ fn test_app() -> (tempfile::TempDir, tauri::App<MockRuntime>) {
         data_dir: data.path().to_path_buf(),
         transform_worker: None,
         secret_stores: sendrook_test_support::memory_stores(),
+        mcp: sendrook_app::McpAppOptions::new(std::sync::Arc::new(
+            sendrook_storage::MemoryStore::default(),
+        )),
     };
     let app = sendrook_app::build_app(mock_builder(), options)
         .build(mock_context(noop_assets()))

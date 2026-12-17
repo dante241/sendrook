@@ -25,6 +25,9 @@
     "allow-window-open-extensions",
     "allow-ai-key-state",
     "allow-ai-models",
-    "allow-ai-test-connection"
+    "allow-ai-test-connection",
+    "allow-mcp-server-status",
+    "allow-mcp-server-token",
+    "allow-mcp-server-token-reset"
   ]
 }

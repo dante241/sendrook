@@ -572,6 +572,16 @@ export const commands = {
 	aiModels: (provider: AiProvider, options?: InvokeOptions) => __TAURI_INVOKE<AiModels_Serialize>("ai_models", { provider }, options),
 	/**  One minimal chat request to `provider` with its default model, no workspace data. */
 	aiTestConnection: (provider: AiProvider, options?: InvokeOptions) => __TAURI_INVOKE<AiConnection>("ai_test_connection", { provider }, options),
+	mcpServerStatus: (options?: InvokeOptions) => __TAURI_INVOKE<McpServerStatus_Serialize>("mcp_server_status", undefined, options),
+	mcpServerActivity: (options?: InvokeOptions) => __TAURI_INVOKE<McpActivity_Serialize[]>("mcp_server_activity", undefined, options),
+	/**
+	 *  Answers question `id` asked of the calling window; `mcp_server.not_found` when another
+	 *  window was asked it or it is no longer open.
+	 */
+	mcpServerAnswer: (id: string, allow: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("mcp_server_answer", { id, allow }, options),
+	mcpServerToken: (options?: InvokeOptions) => __TAURI_INVOKE<string>("mcp_server_token", undefined, options),
+	/**  Replaces the access token; clients holding the old one are rejected from now on. */
+	mcpServerTokenReset: (options?: InvokeOptions) => __TAURI_INVOKE<string>("mcp_server_token_reset", undefined, options),
 };
 
 /* Types */
@@ -3136,6 +3146,79 @@ export type LoadTotals = {
 	max_us: number,
 };
 
+/**  One tool call in the activity log (kept in memory only). */
+export type McpActivity = McpActivity_Serialize | McpActivity_Deserialize;
+
+/**  One tool call in the activity log (kept in memory only). */
+export type McpActivity_Deserialize = {
+	seq: number,
+	at_ms: number,
+	client: string,
+	tool: string,
+	workspace?: string | null,
+	request?: string | null,
+	outcome: McpOutcome,
+	/**  Error code when the call failed. */
+	code?: string | null,
+	/**  HTTP status of a send. */
+	status?: number | null,
+	elapsed_ms: number,
+};
+
+/**  One tool call in the activity log (kept in memory only). */
+export type McpActivity_Serialize = {
+	seq: number,
+	at_ms: number,
+	client: string,
+	tool: string,
+	workspace: string | null,
+	request: string | null,
+	outcome: McpOutcome,
+	/**  Error code when the call failed. */
+	code: string | null,
+	/**  HTTP status of a send. */
+	status: number | null,
+	elapsed_ms: number,
+};
+
+/**  A client asks to send a request; the user allows or denies it. */
+export type McpAsk = McpAsk_Serialize | McpAsk_Deserialize;
+
+/**  The ask `id` no longer waits for an answer. */
+export type McpAskClosed = {
+	id: string,
+};
+
+/**  A client asks to send a request; the user allows or denies it. */
+export type McpAsk_Deserialize = {
+	id: string,
+	client: string,
+	workspace: string,
+	request_name: string,
+	method?: string | null,
+	kind: RequestKind,
+	environment?: string | null,
+	/**  The masked request as text. */
+	snippet: string,
+	/**  The draft differs from the saved request. */
+	unsaved: boolean,
+};
+
+/**  A client asks to send a request; the user allows or denies it. */
+export type McpAsk_Serialize = {
+	id: string,
+	client: string,
+	workspace: string,
+	request_name: string,
+	method: string | null,
+	kind: RequestKind,
+	environment: string | null,
+	/**  The masked request as text. */
+	snippet: string,
+	/**  The draft differs from the saved request. */
+	unsaved: boolean,
+};
+
 /**  One tool call, resource read or prompt get on an MCP server. */
 export type McpCall = McpCall_Serialize | McpCall_Deserialize;
 
@@ -3208,6 +3291,9 @@ export type McpEra =
 /**  `initialize`, an older revision the server negotiated. */
 "legacy";
 
+/**  How one tool call ended. */
+export type McpOutcome = "ok" | "denied" | "timeout" | "cancelled" | "error";
+
 /**  What an MCP server said about itself on connect. */
 export type McpServerInfo = McpServerInfo_Serialize | McpServerInfo_Deserialize;
 
@@ -3233,6 +3319,53 @@ export type McpServerInfo_Serialize = {
 	resources: boolean,
 	prompts: boolean,
 	instructions: string | null,
+};
+
+/**  `UserSettings.mcp_server`: off by default, on `127.0.0.1:<port>` when enabled. */
+export type McpServerSettings = McpServerSettings_Serialize | McpServerSettings_Deserialize;
+
+/**  `UserSettings.mcp_server`: off by default, on `127.0.0.1:<port>` when enabled. */
+export type McpServerSettings_Deserialize = {
+	enabled?: boolean,
+	port?: number,
+} & { [key in string]: Value };
+
+/**  `UserSettings.mcp_server`: off by default, on `127.0.0.1:<port>` when enabled. */
+export type McpServerSettings_Serialize = {
+	enabled: boolean,
+	port: number,
+} & { [key in string]: Value };
+
+/**  Whether the MCP server listens. */
+export type McpServerState = "off" | "running" | "error";
+
+/**  The MCP server as the UI shows it. */
+export type McpServerStatus = McpServerStatus_Serialize | McpServerStatus_Deserialize;
+
+/**  The MCP server as the UI shows it. */
+export type McpServerStatus_Deserialize = {
+	state: McpServerState,
+	/**  The port of the settings. */
+	port: number,
+	/**  `127.0.0.1:<bound port>` while running. */
+	addr?: string | null,
+	/**  Name of the last client seen. */
+	client?: string | null,
+	/**  Why the server is in `Error`. */
+	error?: Diagnostic_Deserialize | null,
+};
+
+/**  The MCP server as the UI shows it. */
+export type McpServerStatus_Serialize = {
+	state: McpServerState,
+	/**  The port of the settings. */
+	port: number,
+	/**  `127.0.0.1:<bound port>` while running. */
+	addr: string | null,
+	/**  Name of the last client seen. */
+	client: string | null,
+	/**  Why the server is in `Error`. */
+	error: Diagnostic_Serialize | null,
 };
 
 /**  A saved MCP connection and the call last prepared on it. */
@@ -4974,7 +5107,9 @@ export type SearchQuery = {
 };
 
 /**  Where a secret value lives in the secret store. */
-export type SecretScope = { type: "globals" } | { type: "environment"; id: Id } | { type: "collection"; id: Id } | { type: "folder"; id: Id } | { type: "client_cert"; host: string } | { type: "proxy"; host: string } | { type: "ai"; provider: AiProvider };
+export type SecretScope = { type: "globals" } | { type: "environment"; id: Id } | { type: "collection"; id: Id } | { type: "folder"; id: Id } | { type: "client_cert"; host: string } | { type: "proxy"; host: string } | { type: "ai"; provider: AiProvider } | 
+/**  The MCP server's access token: one machine key, never a workspace variable. */
+{ type: "mcp_server" };
 
 export type SecretsPermission = SecretsPermission_Serialize | SecretsPermission_Deserialize;
 
@@ -6228,6 +6363,8 @@ export type UserSettings_Deserialize = {
 	plugins?: InstalledPlugin[],
 	/**  The assistant; off by default. */
 	ai?: AiSettings_Deserialize,
+	/**  Sendrook as a local MCP server; off by default. */
+	mcp_server?: McpServerSettings_Deserialize,
 } & { [key in string]: Value };
 
 /**  Per-machine preferences (never stored in a workspace). */
@@ -6285,6 +6422,8 @@ export type UserSettings_Serialize = {
 	plugins?: InstalledPlugin[],
 	/**  The assistant; off by default. */
 	ai?: AiSettings_Serialize,
+	/**  Sendrook as a local MCP server; off by default. */
+	mcp_server?: McpServerSettings_Serialize,
 } & { [key in string]: Value };
 
 export type Value = null | boolean | number | string | Value[] | { [key in string]: Value };

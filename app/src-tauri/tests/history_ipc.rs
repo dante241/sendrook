@@ -71,6 +71,9 @@ fn start(data: tempfile::TempDir) -> Harness {
             data_dir: data.path().to_path_buf(),
             transform_worker: Some(PathBuf::from(env!("CARGO_BIN_EXE_sendrook-app"))),
             secret_stores: sendrook_test_support::memory_stores(),
+            mcp: sendrook_app::McpAppOptions::new(std::sync::Arc::new(
+                sendrook_storage::MemoryStore::default(),
+            )),
         },
     )
     .build(context())
@@ -701,6 +704,9 @@ fn window_has_main_and_run_command_without_a_main_window() {
             data_dir: data.path().to_path_buf(),
             transform_worker: None,
             secret_stores: sendrook_test_support::memory_stores(),
+            mcp: sendrook_app::McpAppOptions::new(std::sync::Arc::new(
+                sendrook_storage::MemoryStore::default(),
+            )),
         },
     )
     .build(context())

@@ -209,6 +209,11 @@ const LATER_COMMANDS: &[&str] = &[
     "ai_open_request",
     "ai_models",
     "ai_test_connection",
+    "mcp_server_status",
+    "mcp_server_activity",
+    "mcp_server_answer",
+    "mcp_server_token",
+    "mcp_server_token_reset",
 ];
 
 /// Non-command permissions of the previous phase.

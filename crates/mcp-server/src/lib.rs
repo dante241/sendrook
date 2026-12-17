@@ -13,6 +13,7 @@ mod token;
 mod tools;
 
 pub use bridge::{NoAsker, OneWorkspace, bridge_blocking, probe_blocking, serve_stdio_blocking};
+pub use sendrook_mcp::server::{BoxFuture, CallCx, Tools};
 pub use service::{Activity, McpServer, McpServerEvent};
 pub use token::{read_token, session_id};
 pub use tools::{Decision, PermissionAsk, PermissionAsker, Toolbox, Workspaces};

@@ -81,6 +81,9 @@ impl TestApp {
             data_dir: data.path().to_path_buf(),
             transform_worker: None,
             secret_stores: sendrook_test_support::memory_stores(),
+            mcp: sendrook_app::McpAppOptions::new(std::sync::Arc::new(
+                sendrook_storage::MemoryStore::default(),
+            )),
         };
         let app = sendrook_app::build_app(builder, options)
             .build(mock_context(noop_assets()))

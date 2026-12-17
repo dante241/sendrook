@@ -241,6 +241,9 @@ fn build(builder: tauri::Builder<MockRuntime>, data: &Path) -> App<MockRuntime> 
             data_dir: data.to_path_buf(),
             transform_worker: None,
             secret_stores: sendrook_test_support::memory_stores(),
+            mcp: sendrook_app::McpAppOptions::new(std::sync::Arc::new(
+                sendrook_storage::MemoryStore::default(),
+            )),
         },
     )
     .build(tauri::generate_context!())
