@@ -26,11 +26,14 @@
 //! | AC-18.a–d | `tools::ac18_*` |
 //! | AC-19.a–e | `server::ac19_*` |
 //! | AC-20.a–c | `server::ac20_*` |
+//! | AC-23.a–f | `ipc::ac23_*` |
+//! | AC-24.a–l | `ipc::ac24_*` |
+//! | AC-25.a–d | `ipc::ac25_*` |
 //!
 //! Elsewhere: AC-08.f and AC-20.d (paused tokio clock: lib `listen::`, `service::`),
-//! AC-14.a, AC-15.a, AC-17.a (engine suite), AC-21–AC-22 (cli suite), AC-23–AC-25
-//! (`ipc`).
+//! AC-14.a, AC-15.a, AC-17.a (engine suite), AC-21–AC-22 (cli suite).
 
+mod ipc;
 mod protocol;
 mod security;
 mod server;
