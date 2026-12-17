@@ -53,7 +53,6 @@ pub trait PermissionAsker: Send + Sync {
 /// The tools `list_workspaces`, `list_collections`, `get_request` and `send_request`.
 pub struct Toolbox {
     workspaces: Arc<dyn Workspaces>,
-    #[expect(dead_code, reason = "read by send_request")]
     asker: Arc<dyn PermissionAsker>,
     activity: Arc<Activity>,
     defs: Vec<ToolDef>,
@@ -87,28 +86,18 @@ impl Toolbox {
         Ok(engine)
     }
 
-    /// The answer of a read tool; `None` once a send has passed the argument and trust
-    /// checks.
-    async fn run_read(&self, def: &ToolDef, args: &Value) -> Result<Option<Answer>, EngineError> {
+    /// The answer of tool `def` once its arguments and workspace pass the checks.
+    async fn run(&self, def: &ToolDef, args: &Value, cx: &CallCx) -> Result<Answer, EngineError> {
         check_args(&def.input_schema, args)?;
         let engine = match args.get("workspace").and_then(Value::as_str) {
             Some(workspace) => Some(self.engine_of(workspace).await?),
             None => None,
         };
-        Ok(Some(match (def.name.as_str(), engine) {
-            ("list_collections", Some(engine)) => read::list_collections(&engine, args).await?,
-            ("get_request", Some(engine)) => read::get_request(&engine, args).await?,
-            ("send_request", Some(_)) => return Ok(None),
-            _ => read::list_workspaces(self).await?,
-        }))
-    }
-
-    /// The answer of tool `def`; a send that passes its checks is not served yet.
-    async fn answer(&self, def: &ToolDef, args: Value) -> Result<Answer, CallError> {
-        match self.run_read(def, &args).await {
-            Ok(Some(answer)) => Ok(answer),
-            Ok(None) => Err(CallError::UnknownTool(def.name.clone())),
-            Err(e) => Ok(Answer::failed(&e)),
+        match (def.name.as_str(), engine) {
+            ("list_collections", Some(engine)) => read::list_collections(&engine, args).await,
+            ("get_request", Some(engine)) => read::get_request(&engine, args).await,
+            ("send_request", Some(engine)) => send::send_request(self, &engine, args, cx).await,
+            _ => read::list_workspaces(self).await,
         }
     }
 }
@@ -132,59 +121,93 @@ impl Tools for Toolbox {
             let started = Instant::now();
             let workspace = args.get("workspace").and_then(Value::as_str);
             let workspace = workspace.map(str::to_owned);
-            let client = cx.client;
-            let answer = self.answer(def, args).await?;
-            let failed = answer.result.is_error;
-            let code = (answer.result.structured.get("code"))
+            let answer = match self.run(def, &args, &cx).await {
+                Ok(answer) => answer,
+                Err(e) => Answer::failed(&e),
+            };
+            let code = (answer.result.as_ref())
+                .filter(|r| r.is_error)
+                .and_then(|r| r.structured.get("code"))
                 .and_then(Value::as_str)
-                .filter(|_| failed)
                 .map(str::to_owned);
             self.activity.record(McpActivity {
                 seq: 0,
                 at_ms: now_ms(),
-                client,
+                client: cx.client,
                 tool: def.name.clone(),
                 workspace,
                 request: answer.request,
-                outcome: if failed {
-                    McpOutcome::Error
-                } else {
-                    McpOutcome::Ok
-                },
+                outcome: answer.outcome,
                 code,
-                status: None,
+                status: answer.status,
                 elapsed_ms: millis(started.elapsed().as_millis()),
             });
-            Ok(answer.result)
+            // A cancelled call has no answer.
+            answer
+                .result
+                .ok_or_else(|| CallError::InvalidParams("cancelled".to_owned()))
         })
     }
 }
 
-/// A tool's result and the request the activity log names.
+/// A tool's result (none once cancelled) and what the activity log records of it.
 struct Answer {
-    result: ToolResult,
+    result: Option<ToolResult>,
     request: Option<String>,
+    outcome: McpOutcome,
+    status: Option<u16>,
 }
 
 impl Answer {
     fn ok(structured: Value, request: Option<String>) -> Self {
         Self {
-            result: ToolResult {
+            result: Some(ToolResult {
                 structured,
                 is_error: false,
-            },
+            }),
             request,
+            outcome: McpOutcome::Ok,
+            status: None,
+        }
+    }
+
+    /// The masked exchange of a send of `request` answered with `status`.
+    fn sent(structured: Value, request: String, status: u16) -> Self {
+        Self {
+            status: Some(status),
+            ..Self::ok(structured, Some(request))
         }
     }
 
     /// `e` as the `{code, args, message}` of an error result.
     fn failed(e: &EngineError) -> Self {
         Self {
-            result: ToolResult {
+            result: Some(ToolResult {
                 structured: json!({"code": e.code(), "args": e.args(), "message": e.to_string()}),
                 is_error: true,
-            },
+            }),
             request: None,
+            outcome: McpOutcome::Error,
+            status: None,
+        }
+    }
+
+    /// `e` as the error result of a send of `request` that did not complete.
+    fn refused(e: &EngineError, request: String, outcome: McpOutcome) -> Self {
+        Self {
+            request: Some(request),
+            outcome,
+            ..Self::failed(e)
+        }
+    }
+
+    /// A send of `request` cancelled by its caller.
+    fn cancelled(request: String) -> Self {
+        Self {
+            result: None,
+            request: Some(request),
+            outcome: McpOutcome::Cancelled,
+            status: None,
         }
     }
 }
