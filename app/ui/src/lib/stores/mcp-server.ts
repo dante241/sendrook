@@ -25,6 +25,9 @@ export const mcpActivity = writable<McpActivity[]>([]);
 /** The question shown now; `null` when none is (or while it waits behind another modal). */
 export const mcpAsk = writable<McpAsk | null>(null);
 
+/** Questions from this window's assistant the server still waits on, oldest first (shown or not). */
+export const mcpInAppAsks = writable<McpAsk[]>([]);
+
 /** Whether the activity sheet is open (mounted by the window, outside the panel that opens it). */
 export const mcpActivityOpen = writable(false);
 
@@ -57,6 +60,7 @@ function pump() {
 }
 
 function asked(ask: McpAsk) {
+  if (ask.in_app) mcpInAppAsks.update((asks) => [...asks, ask]);
   waiting.push(ask);
   pump();
 }
@@ -64,8 +68,13 @@ function asked(ask: McpAsk) {
 /** The server stopped waiting for `id` (answered elsewhere, timed out, cancelled): drop it unanswered. */
 function closed({ id }: McpAskClosed) {
   waiting = waiting.filter((a) => a.id !== id);
+  dropInApp(id);
   if (get(mcpAsk)?.id === id) mcpAsk.set(null);
   pump();
+}
+
+function dropInApp(id: string) {
+  if (get(mcpInAppAsks).some((a) => a.id === id)) mcpInAppAsks.update((asks) => asks.filter((a) => a.id !== id));
 }
 
 /** Answers the shown question; the next waiting one follows. An ask the server already closed is gone. */
@@ -73,6 +82,7 @@ export async function answerMcpAsk(allow: boolean): Promise<void> {
   const ask = get(mcpAsk);
   if (!ask) return;
   mcpAsk.set(null);
+  dropInApp(ask.id);
   pump();
   try {
     await ipc.call('mcp_server_answer', { id: ask.id, allow });
@@ -123,5 +133,6 @@ export function resetMcpServerStore(): void {
   mcpStatus.set(null);
   mcpActivity.set([]);
   mcpAsk.set(null);
+  mcpInAppAsks.set([]);
   mcpActivityOpen.set(false);
 }
