@@ -58,6 +58,7 @@ pub(super) async fn send_request(
         environment: env.map(|env| env.name),
         snippet,
         unsaved: draft.dirty,
+        origin: cx.origin.clone(),
     };
     let decision = toolbox.asker.ask(ask, cx.cancel.clone()).await;
     if cx.cancel.is_cancelled() {

@@ -491,6 +491,16 @@ pub(crate) fn ask_target<R: Runtime>(
         .map(|(l, _)| l.clone())
 }
 
+/// Whether `label` is a main window that is open and has booted.
+pub(crate) fn booted_main<R: Runtime>(app: &AppHandle<R>, label: &str) -> bool {
+    let state = app.state::<AppState>();
+    is_main(label)
+        && app.get_webview_window(label).is_some()
+        && lock(&state.windows.bound)
+            .get(label)
+            .is_some_and(|b| b.booted)
+}
+
 /// Sends `command` as `menu://command` to the main window focused last (any main window
 /// when that one is gone); nothing without a main window.
 pub(crate) fn run_command<R: Runtime>(app: &AppHandle<R>, command: String) -> tauri::Result<()> {

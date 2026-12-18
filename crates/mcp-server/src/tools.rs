@@ -33,6 +33,8 @@ pub struct PermissionAsk {
     pub environment: Option<String>,
     pub snippet: String,
     pub unsaved: bool,
+    /// The window of the app the call came from; `None` for an outside client.
+    pub origin: Option<String>,
 }
 
 /// The user's answer; `Timeout` carries the asker's own limit.
@@ -141,7 +143,7 @@ impl Tools for Toolbox {
                 code,
                 status: answer.status,
                 elapsed_ms: millis(started.elapsed().as_millis()),
-                in_app: false,
+                in_app: cx.origin.is_some(),
             });
             // A cancelled call has no answer.
             answer

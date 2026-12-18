@@ -41,9 +41,14 @@ impl Workspaces for AppWorkspaces {
 
 /// What the asker needs of the running app, whatever its runtime.
 trait Surface: Send + Sync {
-    /// The window to ask about the workspace at `root`; `None` without a booted main
-    /// window.
-    fn target<'a>(&'a self, root: &'a Path) -> BoxFuture<'a, Option<String>>;
+    /// The window to ask about the workspace at `root`: `origin` when it is a booted
+    /// open main window, else the one the plain rule picks; `None` without a booted
+    /// main window.
+    fn target<'a>(
+        &'a self,
+        root: &'a Path,
+        origin: Option<&'a str>,
+    ) -> BoxFuture<'a, Option<String>>;
     /// Puts `ask` to window `label`, and to the system notifications when no window of
     /// the app has the focus.
     fn show(&self, label: &str, ask: &McpAsk);
@@ -54,8 +59,15 @@ trait Surface: Send + Sync {
 struct AppSurface<R: Runtime>(AppHandle<R>);
 
 impl<R: Runtime> Surface for AppSurface<R> {
-    fn target<'a>(&'a self, root: &'a Path) -> BoxFuture<'a, Option<String>> {
+    fn target<'a>(
+        &'a self,
+        root: &'a Path,
+        origin: Option<&'a str>,
+    ) -> BoxFuture<'a, Option<String>> {
         Box::pin(async move {
+            if let Some(label) = origin.filter(|l| windows::booted_main(&self.0, l)) {
+                return Some(label.to_owned());
+            }
             let registry = Arc::clone(&self.0.state::<AppState>().registry);
             let engine = registry.open(root).await.ok().map(|(engine, _)| engine);
             windows::ask_target(&self.0, engine.as_ref())
@@ -72,8 +84,13 @@ impl<R: Runtime> Surface for AppSurface<R> {
             return;
         };
         let tr = Translator::new(&state.idle.user_lang());
+        let client = if ask.in_app {
+            tr.message("assistant-agent-client", &BTreeMap::new())
+        } else {
+            ask.client.clone()
+        };
         let args = BTreeMap::from([
-            ("client".to_owned(), ask.client.clone()),
+            ("client".to_owned(), client),
             ("request".to_owned(), ask.request_name.clone()),
         ]);
         let title = tr.message("assistant-mcp-notify-title", &args);
@@ -171,7 +188,8 @@ impl AppAsker {
         let Some(surface) = self.surface.get() else {
             return Decision::Unavailable;
         };
-        if surface.target(&ask.workspace).await.is_none() {
+        let origin = ask.origin.as_deref();
+        if surface.target(&ask.workspace, origin).await.is_none() {
             return Decision::Unavailable;
         }
         let _inside = {
@@ -189,7 +207,7 @@ impl AppAsker {
         let Ok(_turn) = turn else {
             return Decision::Unavailable;
         };
-        let Some(label) = surface.target(&ask.workspace).await else {
+        let Some(label) = surface.target(&ask.workspace, origin).await else {
             return Decision::Unavailable;
         };
         let id = Id::new().to_string();
@@ -199,6 +217,7 @@ impl AppAsker {
             label: label.clone(),
             answer: Some(answer),
         });
+        let in_app = ask.origin.is_some();
         let shown = McpAsk {
             id: id.clone(),
             client: ask.client,
@@ -209,7 +228,7 @@ impl AppAsker {
             environment: ask.environment,
             snippet: ask.snippet,
             unsaved: ask.unsaved,
-            in_app: false,
+            in_app,
         };
         surface.show(&label, &shown);
         let decision = tokio::select! {
