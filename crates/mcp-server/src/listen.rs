@@ -78,8 +78,9 @@ pub(crate) async fn serve(listener: TcpListener, gate: Arc<Gate>, cancel: Cancel
 }
 
 /// Checks Host, Origin and Bearer in that order, reads the body up to
-/// `MAX_MESSAGE_BYTES`, then lets the dispatcher answer. A connection dropped while the
-/// call runs drops this future, which cancels the call.
+/// `MAX_MESSAGE_BYTES` within `HEADER_READ_TIMEOUT` (else 408), then lets the dispatcher
+/// answer. A rejected request is answered at once, its body discarded unread. A
+/// connection dropped while the call runs drops this future, which cancels the call.
 async fn answer(gate: &Gate, port: u16, req: Request<Incoming>) -> Response<Full<Bytes>> {
     let (parts, body) = req.into_parts();
     let max = usize::try_from(MAX_MESSAGE_BYTES).unwrap_or(usize::MAX);
@@ -93,17 +94,19 @@ async fn answer(gate: &Gate, port: u16, req: Request<Incoming>) -> Response<Full
     } else {
         None
     };
-    let body = Limited::new(body, max).collect().await;
-    // The body is read even for a rejection: closing with unread bytes resets the
-    // connection and the client would never see the answer.
     if let Some(out) = rejected {
+        // Closing with unread bytes resets the connection and the client could miss the
+        // answer, so the body is drained in the background, keeping nothing.
+        tokio::spawn(discard(body, max));
         return out;
     }
-    let body = match body {
-        Ok(collected) => collected.to_bytes(),
-        Err(e) if e.is::<LengthLimitError>() => return empty(413),
-        Err(_) => return empty(400),
-    };
+    let body =
+        match tokio::time::timeout(HEADER_READ_TIMEOUT, Limited::new(body, max).collect()).await {
+            Ok(Ok(collected)) => collected.to_bytes(),
+            Ok(Err(e)) if e.is::<LengthLimitError>() => return empty(413),
+            Ok(Err(_)) => return empty(400),
+            Err(_) => return empty(408),
+        };
     let headers = parts
         .headers
         .iter()
@@ -138,6 +141,21 @@ async fn answer(gate: &Gate, port: u16, req: Request<Incoming>) -> Response<Full
     response
         .body(Full::new(Bytes::from(out.body)))
         .unwrap_or_else(|_| empty(500))
+}
+
+/// Reads and drops `body` until it ends, `max` bytes went by or `HEADER_READ_TIMEOUT`
+/// passed; dropping it then closes the connection.
+async fn discard(mut body: Incoming, max: usize) {
+    let drain = async {
+        let mut seen = 0usize;
+        while let Some(Ok(frame)) = body.frame().await {
+            seen = seen.saturating_add(frame.data_ref().map_or(0, Bytes::len));
+            if seen > max {
+                break;
+            }
+        }
+    };
+    let _ = tokio::time::timeout(HEADER_READ_TIMEOUT, drain).await;
 }
 
 fn empty(status: u16) -> Response<Full<Bytes>> {

@@ -151,12 +151,52 @@ async fn ac09_a_wrong_authorization_is_401_with_bearer_challenge() {
     let last = changed.pop().unwrap();
     changed.push(if last == 'A' { 'B' } else { 'A' });
     let one_off = format!("Bearer {changed}");
-    for auth in ["", "Bearer x", "Basic dXNlcjpwYXNz", one_off.as_str()] {
+    let prefix = format!("Bearer {}", &a.token[..a.token.len() - 1]);
+    for auth in [
+        "",
+        "Bearer x",
+        "Bearer ",
+        "Basic dXNlcjpwYXNz",
+        one_off.as_str(),
+        prefix.as_str(),
+    ] {
         let reply = a.list(&[("Authorization", auth)]).await;
         assert_eq!(reply.status, 401, "Authorization: {auth:?}");
         assert_eq!(reply.header("www-authenticate"), Some("Bearer"), "{auth:?}");
         assert!(!String::from_utf8_lossy(&reply.body).contains(&a.token));
     }
+}
+
+#[tokio::test]
+async fn ac08_g_rejected_request_is_answered_before_its_body_arrives() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    let a = server_a().await;
+    let mut stream = TcpStream::connect(a.addr).await.unwrap();
+    let head = format!(
+        "POST /mcp HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nOrigin: http://evil.example\r\n\
+         Authorization: Bearer {}\r\nContent-Type: application/json\r\n\
+         Content-Length: {}\r\n\r\n",
+        a.addr.port(),
+        a.token,
+        1024 * 1024
+    );
+    stream.write_all(head.as_bytes()).await.unwrap();
+    stream.write_all(&[b' '; 1024]).await.unwrap();
+    let mut got = Vec::new();
+    let mut buf = [0u8; 512];
+    tokio::time::timeout(Duration::from_secs(2), async {
+        while !got.windows(4).any(|w| w == b"\r\n\r\n") {
+            let n = stream.read(&mut buf).await.unwrap();
+            assert_ne!(n, 0, "closed without an answer");
+            got.extend_from_slice(&buf[..n]);
+        }
+    })
+    .await
+    .expect("answered before the whole body was sent");
+    let text = String::from_utf8_lossy(&got);
+    assert!(text.starts_with("HTTP/1.1 403 "), "{text}");
+    assert!(a.fake.calls().is_empty());
 }
 
 #[tokio::test]
