@@ -3,9 +3,9 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: planning
+status: planned
 active_phase: "M12C"
-next_action: plan-phase
+next_action: execute-phase
 next_phases: ["M13"]
 progress:
   total_phases: 29
@@ -27,9 +27,9 @@ See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/RO
 ## Current Position
 
 Phase: M12C-assistant-agent — M0…M12B shipped (M12B có điều kiện: 33/35 AC PASS, NEEDS-CONFIRM AC-34 test-release dưới tải + AC-35 demo Claude Desktop)
-Plan: chưa có — next `/feature plan` M12C (agent nhiều lượt dùng `AppState.mcp_tools: Arc<dyn Tools>` của M12B)
-Status: M12B shipped có điều kiện 2026-12-18 (review 3 lens + mutation 31/26, converge CV1–CV7, cổng 69/70)
-Last activity: 2026-12-18 — ship M12B: fix P1 plugin auth lộ qua get_request, che trước khi cắt 32 KiB, CLI chỉ probe khi bật, listener không giữ body bị từ chối; 2 race test cũ (sio_heartbeat, ai_models ac34_b)
+Plan: `phases/M12C-assistant-agent/M12C-01-PLAN.md` (19 task T0a,T0b,T0c,T1–T15,TZ; 43 AC (41 auto + 2 manual); D1–D59; plan-review 4 lens NEEDS-FIX → fix → vòng 2 NEEDS-FIX → sửa trực tiếp, khoá; `phase_gate --check plan` exit 0, 4 WARN no-red UI T12–T15 (D38)); width 1·2·1·2·3·2·2·2·1·1·1·1; đường găng Rust T1→T2→T3→T4→T10→T5→T6→T7→T8→T9→T11→TZ; base `6a46ba87`
+Status: M12C planned 2026-12-18 (auto-approved plan; chờ user duyệt AC+plan); M12B shipped có điều kiện 2026-12-18
+Last activity: 2026-12-18 — plan M12C: scout ai-core + app-ui, discuss auto (7 NEEDS-CONFIRM), writer, plan-review 2 vòng
 
 ## Accumulated Context
 

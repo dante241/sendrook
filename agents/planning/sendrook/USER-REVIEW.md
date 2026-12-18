@@ -168,3 +168,14 @@ The MCP server plan has 35 AC and 19 tasks. Details: `phases/M12B-mcp-server/M12
 3. **AC-31.e (manual):** the native window chrome around the Assistant panel when the MCP card is shown.
 4. Ship decisions D56–D60 (auto): 4 new engine module edges accepted; `bridge` builds its own tokio runtime; on the app an untrusted workspace answers `not_found` (not `trust_required`); accepted contract deviations; one equivalent mutation.
 
+## M12C-assistant-agent (plan) — 2026-12-18 — NEEDS-CONFIRM (auto-decided; the run continues with each default)
+
+Plan: `phases/M12C-assistant-agent/M12C-01-PLAN.md` (19 tasks, 43 AC). Each item below has a default already applied; the alternative is in brackets.
+1. **A click for every provider round.** The demo takes 3 Continue + 1 Allow. [An opt-in "Continue automatically" per conversation; it would show the bytes only after sending.]
+2. **Read tools (list/read) run without asking**; their results show before Continue. [An Allow box for reads too.]
+3. **The agent reaches every trusted workspace**, like an outside MCP client; the prompt names the window's workspace as default. [Only the window's own workspace.]
+4. **History lasts for the window session**: it survives closing the panel and is lost on window close, reload or New conversation; nothing on disk. [End on panel close, as the ROADMAP wording says; or save per workspace.]
+5. **A conversation over 512 KiB is refused** (`ai.conversation_too_long`). [Trim old turns.]
+6. **"Model doesn't support tools" is detected from a 400 message containing "tool".** [Probe with a dummy tool in Test connection.]
+7. **The Allow box opens in the panel's own window** via a new `CallCx.origin` field in `sendrook-mcp`. [Keep M12B routing to the window that shows the workspace.]
+
