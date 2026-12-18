@@ -45,8 +45,8 @@ pub mod protocol_api;
 pub mod url;
 
 pub use ai::{
-    AiArtifact, AiArtifactKind, AiAsk, AiAuthScheme, AiConnection, AiEndpoint, AiEvent, AiGateway,
-    AiModels, AiPreview, AiProvider, AiResult, AiSegment, AiSettings,
+    AI_CLIENT, AiArtifact, AiArtifactKind, AiAsk, AiAuthScheme, AiConnection, AiEndpoint, AiEvent,
+    AiGateway, AiModels, AiPreview, AiProvider, AiResult, AiSegment, AiSettings, AiToolOutcome,
 };
 pub use assertions::{AssertOp, AssertTarget, Assertion};
 pub use auth::{

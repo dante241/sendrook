@@ -507,6 +507,22 @@ pub enum EngineError {
     /// Raised as a warning `Diagnostic` of a model list.
     #[error("Could not list models from {provider} ({cause}). You can still type model names.")]
     AiModelsUnavailable { provider: String, cause: String },
+    #[error("Agent mode is not available here.")]
+    AiToolsUnavailable,
+    #[error("The model {model} does not accept tools. Turn Agent off or choose another model.")]
+    AiToolsUnsupported { model: String },
+    #[error("The assistant stopped after {max} steps. Ask again to continue.")]
+    AiAgentRoundLimit { max: u8 },
+    #[error(
+        "This conversation is too long to send (over {limit} bytes). Start a new conversation."
+    )]
+    AiConversationTooLong { limit: usize },
+    #[error("This conversation has ended. Start a new conversation.")]
+    AiConversationMissing,
+    #[error("The model sent tool input over {limit} bytes; nothing was run.")]
+    AiToolArgsTooLong { limit: usize },
+    #[error("The model asked for more than {max} tools at once; the rest were skipped.")]
+    AiToolCallsLimit { max: usize },
     #[error("Port {port} is already in use. Pick another port for the MCP server.")]
     McpServerPortInUse { port: u16 },
     #[error("The MCP server could not listen on port {port}: {reason}")]
@@ -884,6 +900,13 @@ pub const ERROR_CODES: &[&str] = &[
     "ai.timeout",
     "ai.preview_expired",
     "ai.busy",
+    "ai.tools_unavailable",
+    "ai.tools_unsupported",
+    "ai.agent_round_limit",
+    "ai.conversation_too_long",
+    "ai.conversation_missing",
+    "ai.tool_args_too_long",
+    "ai.tool_calls_limit",
     "mcp_server.port_in_use",
     "mcp_server.bind_failed",
     "mcp_server.port_invalid",
@@ -1277,6 +1300,13 @@ impl EngineError {
             Self::AiBusy => "ai.busy",
             Self::AiInvalidOutput { .. } => "ai.invalid_output",
             Self::AiModelsUnavailable { .. } => "ai.models_unavailable",
+            Self::AiToolsUnavailable => "ai.tools_unavailable",
+            Self::AiToolsUnsupported { .. } => "ai.tools_unsupported",
+            Self::AiAgentRoundLimit { .. } => "ai.agent_round_limit",
+            Self::AiConversationTooLong { .. } => "ai.conversation_too_long",
+            Self::AiConversationMissing => "ai.conversation_missing",
+            Self::AiToolArgsTooLong { .. } => "ai.tool_args_too_long",
+            Self::AiToolCallsLimit { .. } => "ai.tool_calls_limit",
             Self::McpServerPortInUse { .. } => "mcp_server.port_in_use",
             Self::McpServerBindFailed { .. } => "mcp_server.bind_failed",
             Self::McpServerPortInvalid { .. } => "mcp_server.port_invalid",
@@ -1383,7 +1413,14 @@ impl EngineError {
             Self::AiEndpointInvalid { url } | Self::AiEndpointInsecure { url } => {
                 vec![("url", url.clone())]
             }
-            Self::AiModelNotFound { model } => vec![("model", model.clone())],
+            Self::AiModelNotFound { model } | Self::AiToolsUnsupported { model } => {
+                vec![("model", model.clone())]
+            }
+            Self::AiAgentRoundLimit { max } => vec![("max", max.to_string())],
+            Self::AiToolCallsLimit { max } => vec![("max", max.to_string())],
+            Self::AiConversationTooLong { limit } | Self::AiToolArgsTooLong { limit } => {
+                vec![("limit", limit.to_string())]
+            }
             Self::AiRateLimited { retry_after } => vec![("retry_after", retry_after.clone())],
             Self::AiProviderError { status, message } => {
                 vec![("status", status.clone()), ("message", message.clone())]
@@ -1697,6 +1734,8 @@ impl EngineError {
             | Self::AiKeyInvalid
             | Self::AiPreviewExpired
             | Self::AiBusy
+            | Self::AiToolsUnavailable
+            | Self::AiConversationMissing
             | Self::McpServerTokenUnavailable
             | Self::McpServerTokenRejected
             | Self::McpServerPermissionUnavailable

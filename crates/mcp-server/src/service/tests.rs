@@ -82,6 +82,7 @@ impl Tools for Fake4 {
                 code: None,
                 status: None,
                 elapsed_ms: 0,
+                in_app: false,
             });
             if name == "send_request" {
                 cx.cancel.cancelled().await;
@@ -543,6 +544,7 @@ fn ac19_c_activity_assigns_seq_and_drops_the_oldest() {
             code: None,
             status: None,
             elapsed_ms: 0,
+            in_app: false,
         });
     }
     let rows = activity.list();

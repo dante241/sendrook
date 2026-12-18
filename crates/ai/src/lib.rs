@@ -200,6 +200,9 @@ impl AiService {
             bytes: body_text.len() as u64,
             body_text,
             masked_count,
+            conversation_id: None,
+            round: 0,
+            appended_text: String::new(),
         };
         let stored = StoredPreview {
             preview: preview.clone(),
@@ -273,7 +276,11 @@ impl AiService {
             AiEvent::Done { .. } => "done",
             AiEvent::Cancelled { .. } => "cancelled",
             AiEvent::Failed { error } => error.code.as_str(),
+            AiEvent::AwaitingContinue { .. } => "awaiting_continue",
             AiEvent::Delta { .. } => unreachable!("a delta never ends a reply"),
+            AiEvent::ToolCall { .. } | AiEvent::ToolResult { .. } => {
+                unreachable!("a tool event never ends a reply")
+            }
         };
         let ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
         tracing::info!(

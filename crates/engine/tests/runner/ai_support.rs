@@ -194,6 +194,8 @@ pub fn ask(request_id: Option<Id>, snapshot_id: Option<Id>, question: &str) -> A
         include_error: false,
         question: question.into(),
         locale: "en".into(),
+        conversation_id: None,
+        agent: false,
     }
 }
 

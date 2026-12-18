@@ -165,7 +165,8 @@ fn ac02_a_codes_are_registered_once() {
         assert!(!ERROR_CODES.contains(code), "{code} is also in ERROR_CODES");
     }
     let ai = |codes: &[&str]| codes.iter().filter(|c| c.starts_with("ai.")).count();
-    assert_eq!(ai(ERROR_CODES), ERRORS.len(), "ai.* in ERROR_CODES");
+    // Seven agent-mode `ai.*` error codes came later and are checked with the agent.
+    assert_eq!(ai(ERROR_CODES), ERRORS.len() + 7, "ai.* in ERROR_CODES");
     assert_eq!(ai(WARNING_CODES), WARNINGS.len(), "ai.* in WARNING_CODES");
 }
 

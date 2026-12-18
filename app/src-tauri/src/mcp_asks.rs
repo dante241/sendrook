@@ -209,6 +209,7 @@ impl AppAsker {
             environment: ask.environment,
             snippet: ask.snippet,
             unsaved: ask.unsaved,
+            in_app: false,
         };
         surface.show(&label, &shown);
         let decision = tokio::select! {

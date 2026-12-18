@@ -564,6 +564,13 @@ ai-busy = The assistant is already answering in this window.
 ai-invalid_output = The suggested { $kind } could not be used ({ $reason }).
 ai-reply_truncated = The reply was cut at the size limit.
 ai-models_unavailable = Could not list models from { $provider } ({ $cause }). You can still type model names.
+ai-tools_unavailable = Agent mode is not available here.
+ai-tools_unsupported = The model { $model } does not accept tools. Turn Agent off or choose another model.
+ai-agent_round_limit = The assistant stopped after { $max } steps. Ask again to continue.
+ai-conversation_too_long = This conversation is too long to send (over { $limit } bytes). Start a new conversation.
+ai-conversation_missing = This conversation has ended. Start a new conversation.
+ai-tool_args_too_long = The model sent tool input over { $limit } bytes; nothing was run.
+ai-tool_calls_limit = The model asked for more than { $max } tools at once; the rest were skipped.
 
 # MCP server
 mcp_server-port_in_use = Port { $port } is already in use. Pick another port for the MCP server.

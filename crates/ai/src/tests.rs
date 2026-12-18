@@ -48,6 +48,8 @@ fn ask() -> AiAsk {
         include_error: false,
         question: "Why?".into(),
         locale: "en".into(),
+        conversation_id: None,
+        agent: false,
     }
 }
 

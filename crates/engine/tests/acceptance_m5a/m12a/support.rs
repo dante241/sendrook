@@ -483,6 +483,8 @@ pub fn ask(request: Option<Id>, snapshot: Option<Id>, question: &str) -> AiAsk {
         include_error: false,
         question: question.into(),
         locale: "en".into(),
+        conversation_id: None,
+        agent: false,
     }
 }
 

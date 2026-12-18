@@ -97,6 +97,9 @@ pub struct McpActivity {
     /// HTTP status of a send.
     pub status: Option<u16>,
     pub elapsed_ms: u64,
+    /// The call came from the in-app assistant.
+    #[serde(default)]
+    pub in_app: bool,
 }
 
 /// A client asks to send a request; the user allows or denies it.
@@ -114,6 +117,9 @@ pub struct McpAsk {
     pub snippet: String,
     /// The draft differs from the saved request.
     pub unsaved: bool,
+    /// The ask came from the in-app assistant.
+    #[serde(default)]
+    pub in_app: bool,
 }
 
 /// The ask `id` no longer waits for an answer.

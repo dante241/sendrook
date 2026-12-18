@@ -1167,6 +1167,9 @@ mod m12a;
 #[path = "i18n_codes/m12b.rs"]
 mod m12b;
 
+#[path = "i18n_codes/m12c.rs"]
+mod m12c;
+
 /// Stated args that the contract's English sentence does not show.
 const SENTENCE_UNUSED_ARGS: &[(&str, &str)] = &[("color_theme.builtin_readonly", "id")];
 

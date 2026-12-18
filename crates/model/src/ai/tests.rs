@@ -9,6 +9,12 @@
 //! - AC-01.d: `AiEvent` / `AiSegment` tag `type`, `AiArtifactKind` snake_case
 //! - AC-01.e: gateway round-trip, sorted `custom_headers`, default `auth_scheme`, `extra`
 //! - AC-01.f: an unknown provider kind does not deserialize
+//!
+//! Agent mode:
+//! - `AiAsk` without `conversation_id`/`agent` reads `None`/`false`; both round-trip
+//! - `AiPreview` without `conversation_id`/`round`/`appended_text` reads `None`/`0`/`""`
+//! - `AiEvent` `tool_call`, `tool_result`, `awaiting_continue` tag `type`
+//! - `AiToolOutcome` snake_case; `AI_CLIENT` is `Sendrook Assistant`
 
 use std::collections::BTreeMap;
 
@@ -321,4 +327,181 @@ fn ac01_f_an_unknown_provider_kind_is_a_deserialize_error() {
     let err = serde_json::from_value::<UserSettings>(json!({"ai": {"provider": "bedrock"}}));
     assert!(err.is_err(), "{err:?}");
     assert!(serde_json::from_value::<AiProvider>(json!("bedrock")).is_err());
+}
+
+// ---- agent mode: conversation fields, tool events, tool outcomes ----
+
+fn ask() -> AiAsk {
+    AiAsk {
+        request_id: None,
+        snapshot_id: None,
+        include_body: false,
+        include_error: false,
+        question: "Q1".into(),
+        locale: "en".into(),
+        conversation_id: Some("0123456789abcdef0123456789abcdef".into()),
+        agent: true,
+    }
+}
+
+fn preview() -> AiPreview {
+    AiPreview {
+        preview_id: "p1".into(),
+        provider: AiProvider::Anthropic,
+        model: "m".into(),
+        endpoint: "https://api.example/v1/messages".into(),
+        headers: vec![("x-api-key".into(), "***".into())],
+        context_text: "ctx".into(),
+        body_text: "{}".into(),
+        masked_count: 1,
+        bytes: 2,
+        conversation_id: Some("0123456789abcdef0123456789abcdef".into()),
+        round: 3,
+        appended_text: "list_collections: {}".into(),
+    }
+}
+
+/// `value` serialized, without the keys `drop`.
+fn without<T: Serialize>(value: &T, drop: &[&str]) -> Value {
+    let mut json = serde_json::to_value(value).unwrap();
+    let object = json.as_object_mut().unwrap();
+    for key in drop {
+        assert!(object.remove(*key).is_some(), "{key} is written");
+    }
+    json
+}
+
+#[test]
+fn ac01_a_ask_without_conversation_and_agent_reads_none_and_false() {
+    let read: AiAsk =
+        serde_json::from_value(without(&ask(), &["conversation_id", "agent"])).unwrap();
+    assert_eq!(read.conversation_id, None);
+    assert!(!read.agent);
+    assert_eq!(read.question, "Q1");
+}
+
+#[test]
+fn ac01_a_ask_with_conversation_and_agent_round_trips() {
+    let json = serde_json::to_value(ask()).unwrap();
+    assert_eq!(
+        json["conversation_id"],
+        json!("0123456789abcdef0123456789abcdef")
+    );
+    assert_eq!(json["agent"], json!(true));
+    let back: AiAsk = serde_json::from_value(json).unwrap();
+    assert_eq!(back, ask());
+}
+
+#[test]
+fn ac01_b_preview_without_agent_fields_reads_none_zero_and_empty() {
+    let read: AiPreview = serde_json::from_value(without(
+        &preview(),
+        &["conversation_id", "round", "appended_text"],
+    ))
+    .unwrap();
+    assert_eq!(read.conversation_id, None);
+    assert_eq!(read.round, 0);
+    assert_eq!(read.appended_text, "");
+    assert_eq!(read.body_text, "{}");
+}
+
+#[test]
+fn ac01_b_preview_with_agent_fields_round_trips() {
+    let json = serde_json::to_value(preview()).unwrap();
+    assert_eq!(
+        json["conversation_id"],
+        json!("0123456789abcdef0123456789abcdef")
+    );
+    assert_eq!(json["round"], json!(3));
+    assert_eq!(json["appended_text"], json!("list_collections: {}"));
+    let back: AiPreview = serde_json::from_value(json).unwrap();
+    assert_eq!(back, preview());
+}
+
+#[test]
+fn ac01_c_tool_call_event_is_tagged_tool_call() {
+    round_trip(
+        &AiEvent::ToolCall {
+            call_id: "c1".into(),
+            tool: "get_request".into(),
+            args: "{}".into(),
+        },
+        &json!({"type": "tool_call", "call_id": "c1", "tool": "get_request", "args": "{}"}),
+    );
+}
+
+#[test]
+fn ac01_c_tool_result_event_is_tagged_tool_result() {
+    round_trip(
+        &AiEvent::ToolResult {
+            call_id: "c3".into(),
+            tool: "send_request".into(),
+            outcome: AiToolOutcome::Denied,
+            code: Some("mcp_server.permission_denied".into()),
+            status: None,
+            detail: "denied by the user".into(),
+        },
+        &json!({
+            "type": "tool_result",
+            "call_id": "c3",
+            "tool": "send_request",
+            "outcome": "denied",
+            "code": "mcp_server.permission_denied",
+            "status": null,
+            "detail": "denied by the user"
+        }),
+    );
+}
+
+#[test]
+fn ac01_c_tool_result_event_keeps_an_ok_status() {
+    round_trip(
+        &AiEvent::ToolResult {
+            call_id: "c4".into(),
+            tool: "send_request".into(),
+            outcome: AiToolOutcome::Ok,
+            code: None,
+            status: Some(200),
+            detail: "{\"status\":200}".into(),
+        },
+        &json!({
+            "type": "tool_result",
+            "call_id": "c4",
+            "tool": "send_request",
+            "outcome": "ok",
+            "code": null,
+            "status": 200,
+            "detail": "{\"status\":200}"
+        }),
+    );
+}
+
+#[test]
+fn ac01_c_awaiting_continue_event_carries_the_next_preview() {
+    round_trip(
+        &AiEvent::AwaitingContinue { next: preview() },
+        &json!({
+            "type": "awaiting_continue",
+            "next": serde_json::to_value(preview()).unwrap()
+        }),
+    );
+}
+
+#[test]
+#[allow(clippy::needless_borrows_for_generic_args)]
+fn ac01_d_tool_outcomes_are_snake_case() {
+    for (outcome, text) in [
+        (AiToolOutcome::Ok, "ok"),
+        (AiToolOutcome::Error, "error"),
+        (AiToolOutcome::Denied, "denied"),
+        (AiToolOutcome::Timeout, "timeout"),
+        (AiToolOutcome::Cancelled, "cancelled"),
+    ] {
+        round_trip(&outcome, &json!(text));
+    }
+}
+
+#[test]
+fn ac01_e_the_assistant_client_name_is_sendrook_assistant() {
+    assert_eq!(crate::AI_CLIENT, "Sendrook Assistant");
 }

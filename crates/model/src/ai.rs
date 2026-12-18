@@ -197,7 +197,16 @@ pub struct AiAsk {
     pub question: String,
     /// Language of the reply.
     pub locale: String,
+    /// Conversation to continue in agent mode; `None` starts a new one.
+    #[serde(default)]
+    pub conversation_id: Option<String>,
+    /// The assistant may call workspace tools.
+    #[serde(default)]
+    pub agent: bool,
 }
+
+/// Client name of the assistant when it calls workspace tools.
+pub const AI_CLIENT: &str = "Sendrook Assistant";
 
 /// Exactly what a send transmits, secrets masked.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -213,6 +222,27 @@ pub struct AiPreview {
     pub body_text: String,
     pub masked_count: u32,
     pub bytes: u64,
+    /// Conversation of an agent turn; `None` outside agent mode.
+    #[serde(default)]
+    pub conversation_id: Option<String>,
+    /// Provider request number within the current question (1…); `0` outside agent mode.
+    #[serde(default)]
+    pub round: u8,
+    /// What this turn adds to the conversation; empty outside agent mode.
+    #[serde(default)]
+    pub appended_text: String,
+}
+
+/// How a tool call of the assistant ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "snake_case")]
+pub enum AiToolOutcome {
+    Ok,
+    Error,
+    Denied,
+    Timeout,
+    Cancelled,
 }
 
 /// What an artifact of a reply proposes.
@@ -269,7 +299,7 @@ pub struct AiResult {
     pub warnings: Vec<Diagnostic>,
 }
 
-/// One event of a reply stream; `Done`, `Failed` and `Cancelled` end it.
+/// One event of a reply stream; `Done`, `Failed`, `Cancelled` and `AwaitingContinue` end it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -286,6 +316,25 @@ pub enum AiEvent {
     /// `text` = what arrived before the cancel.
     Cancelled {
         text: String,
+    },
+    /// The model calls a tool; `args` is masked.
+    ToolCall {
+        call_id: String,
+        tool: String,
+        args: String,
+    },
+    /// A tool call finished; `detail` is the content sent back to the model.
+    ToolResult {
+        call_id: String,
+        tool: String,
+        outcome: AiToolOutcome,
+        code: Option<String>,
+        status: Option<u16>,
+        detail: String,
+    },
+    /// The turn ran its tool calls; `next` is the preview of the following turn.
+    AwaitingContinue {
+        next: AiPreview,
     },
 }
 

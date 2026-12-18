@@ -540,6 +540,13 @@ ai-busy = Trợ lý đang trả lời trong cửa sổ này.
 ai-invalid_output = Không dùng được { $kind } được gợi ý ({ $reason }).
 ai-reply_truncated = Câu trả lời bị cắt ở giới hạn kích thước.
 ai-models_unavailable = Không lấy được danh sách model từ { $provider } ({ $cause }). Bạn vẫn có thể gõ tên model.
+ai-tools_unavailable = Chế độ Agent không dùng được ở đây.
+ai-tools_unsupported = Model { $model } không nhận công cụ. Tắt Agent hoặc chọn model khác.
+ai-agent_round_limit = Trợ lý dừng sau { $max } bước. Hỏi lại để tiếp tục.
+ai-conversation_too_long = Cuộc trò chuyện quá dài để gửi (hơn { $limit } byte). Hãy bắt đầu cuộc trò chuyện mới.
+ai-conversation_missing = Cuộc trò chuyện này đã kết thúc. Hãy bắt đầu cuộc trò chuyện mới.
+ai-tool_args_too_long = Model gửi dữ liệu công cụ hơn { $limit } byte; không có gì được chạy.
+ai-tool_calls_limit = Model gọi hơn { $max } công cụ một lúc; phần còn lại bị bỏ qua.
 
 # MCP server
 mcp_server-port_in_use = Cổng { $port } đang được dùng. Hãy chọn cổng khác cho MCP server.

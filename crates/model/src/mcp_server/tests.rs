@@ -8,6 +8,7 @@
 //! - `SecretScope::McpServer` ↔ `{"type":"mcp_server"}` (the `secret_key`
 //!   half is a runner test)
 //! - `McpServerState` and `McpOutcome` snake_case strings
+//! - `McpAsk` / `McpActivity` without `in_app` read `false`; `true` round-trips
 
 use serde_json::{Value, json};
 
@@ -100,4 +101,65 @@ fn ac01_d_outcome_strings_are_snake_case() {
         let read: McpOutcome = serde_json::from_value(json!(text)).unwrap();
         assert_eq!(read, outcome);
     }
+}
+
+// ---- the in-app flag of asks and activity ----
+
+fn ask(in_app: bool) -> McpAsk {
+    McpAsk {
+        id: "a1".into(),
+        client: "Sendrook Assistant".into(),
+        workspace: "/w".into(),
+        request_name: "Get users".into(),
+        method: Some("GET".into()),
+        kind: crate::RequestKind::default(),
+        environment: None,
+        snippet: "GET https://example.test/users".into(),
+        unsaved: false,
+        in_app,
+    }
+}
+
+fn activity(in_app: bool) -> McpActivity {
+    McpActivity {
+        seq: 1,
+        at_ms: 2,
+        client: "Sendrook Assistant".into(),
+        tool: "send_request".into(),
+        workspace: Some("/w".into()),
+        request: Some("Get users".into()),
+        outcome: McpOutcome::Ok,
+        code: None,
+        status: Some(200),
+        elapsed_ms: 3,
+        in_app,
+    }
+}
+
+/// `value` serialized, without its `in_app` key.
+fn without_in_app<T: serde::Serialize>(value: &T) -> Value {
+    let mut json = serde_json::to_value(value).unwrap();
+    assert!(json.as_object_mut().unwrap().remove("in_app").is_some());
+    json
+}
+
+#[test]
+fn ac01_f_ask_and_activity_without_in_app_read_false() {
+    let read: McpAsk = serde_json::from_value(without_in_app(&ask(true))).unwrap();
+    assert_eq!(read, ask(false));
+    let read: McpActivity = serde_json::from_value(without_in_app(&activity(true))).unwrap();
+    assert_eq!(read, activity(false));
+}
+
+#[test]
+fn ac01_f_ask_and_activity_with_in_app_true_round_trip() {
+    let json = serde_json::to_value(ask(true)).unwrap();
+    assert_eq!(json["in_app"], json!(true));
+    assert_eq!(serde_json::from_value::<McpAsk>(json).unwrap(), ask(true));
+    let json = serde_json::to_value(activity(true)).unwrap();
+    assert_eq!(json["in_app"], json!(true));
+    assert_eq!(
+        serde_json::from_value::<McpActivity>(json).unwrap(),
+        activity(true)
+    );
 }

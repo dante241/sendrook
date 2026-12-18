@@ -141,6 +141,7 @@ impl Tools for Toolbox {
                 code,
                 status: answer.status,
                 elapsed_ms: millis(started.elapsed().as_millis()),
+                in_app: false,
             });
             // A cancelled call has no answer.
             answer

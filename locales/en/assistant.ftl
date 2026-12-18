@@ -90,3 +90,6 @@ assistant-mcp-ask-deny = Deny
 # MCP server notification when no window is focused.
 assistant-mcp-notify-title = Sendrook
 assistant-mcp-notify-body = { $client } wants to send { $request }
+
+# Agent mode.
+assistant-agent-client = Sendrook Assistant
