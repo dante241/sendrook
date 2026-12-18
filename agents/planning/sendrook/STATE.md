@@ -3,7 +3,7 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: planned
+status: executing
 active_phase: "M12C"
 next_action: execute-phase
 next_phases: ["M13"]
@@ -28,8 +28,8 @@ See: agents/planning/sendrook/PROJECT.md · ROADMAP: agents/planning/sendrook/RO
 
 Phase: M12C-assistant-agent — M0…M12B shipped (M12B có điều kiện: 33/35 AC PASS, NEEDS-CONFIRM AC-34 test-release dưới tải + AC-35 demo Claude Desktop)
 Plan: `phases/M12C-assistant-agent/M12C-01-PLAN.md` (19 task T0a,T0b,T0c,T1–T15,TZ; 43 AC (41 auto + 2 manual); D1–D59; plan-review 4 lens NEEDS-FIX → fix → vòng 2 NEEDS-FIX → sửa trực tiếp, khoá; `phase_gate --check plan` exit 0, 4 WARN no-red UI T12–T15 (D38)); width 1·2·1·2·3·2·2·2·1·1·1·1; đường găng Rust T1→T2→T3→T4→T10→T5→T6→T7→T8→T9→T11→TZ; base `6a46ba87`
-Status: M12C planned 2026-12-18 (auto-approved plan; chờ user duyệt AC+plan); M12B shipped có điều kiện 2026-12-18
-Last activity: 2026-12-18 — plan M12C: scout ai-core + app-ui, discuss auto (7 NEEDS-CONFIRM), writer, plan-review 2 vòng
+Status: M12C go 18/19 task đã commit (T0a–T15); còn TZ (cổng phase `M12C-GATE.steps`). Lần chạy cổng 2026-12-18 bị user dừng ở bước 54 (test-workspace), 53 bước đầu xanh. D60–D64 thêm lúc go.
+Last activity: 2026-12-18 — go M12C: T5–T11, T13–T15 commit; tạm dừng theo yêu cầu user trước TZ
 
 ## Accumulated Context
 
@@ -135,8 +135,8 @@ Last activity: 2026-12-18 — plan M12C: scout ai-core + app-ui, discuss auto (7
 
 ## Session Continuity
 Chế độ (user): `--all --auto`, không dừng hỏi; user ngủ → go M12R tự động tới hết.
-Stopped at: M12B shipped có điều kiện; chưa plan M12C.
-Resume: `/feature plan` M12C ở session mới (M12C dùng `AppState.mcp_tools` + `ai -> mcp` edge theo discuss D-1 của M12B).
+Stopped at: M12C go — 18/19 engine task DONE; TZ (s1.t19) in_progress, cổng đang chạy dở bị dừng (bước 54/~75).
+Resume: chạy lại `python3 ~/.omp/skills/feature/scripts/gate_run.py agents/planning/sendrook/phases/M12C-assistant-agent/M12C-GATE.steps` (≈1 giờ, máy nặng; CARGO_BUILD_JOBS=6). Xanh → `engine_verify s1.t19` → `engine_advance` (commit:false) → `engine_accept` từng AC (verify taskId s1.t19) → tick PLAN, STATE next_action ship-phase. Đỏ → `--failed`, sửa đúng bước đỏ. Rồi `/feature ship` M12C.
 Bài học go M12R: (1) test đơn vị trong file impl (`src/x/tests.rs` + `mod tests;`) đụng red-first guard → đặt test ở binary test có sẵn (`tests/<bin>/<mod>.rs` + 1 dòng `#[path]` mod); file cha test lớn để ngoài `files` lúc red, thêm lại trước advance. (2) Auditor từ chối test ghim tên tham số/kiểu/bố cục/câu chữ; chỉ gọi API spec ghi chữ ký.
 NEEDS-CONFIRM mới: T10: cli `file` mode age file now at engine workspace root `<root>/.sendrook/secrets.age` (before: root found by walking up from the request file) — expected same; guard moved_secret_ports_cli_adds_no_storage_dep relaxed to normal deps only (cli/app take storage as dev-dep); T10 spec re-split as T10b after 6 audit refusals (K1–K7, keychain() fallback [manual]). | T15: engine builds `DirCookieFiles` from the data dir itself (D14) — conflicts with rule rust-engine 'only roots build adapters'; confirm or move construction to roots later. | T16: storage→sendrook-workspace edge is UNUSED in code (cargo warns unused dependency) — mandated by contract (d) I added; converge at ship: drop edge, allowed(), ARCH row, and test (d). | T19: settings.rs helpers (Scoped, in_scope, upsert, remove, require_name, not_found…) made pub beyond D18 (orphan rule); new pub Engine::session_target_label (async) to keep wait-for-session semantics. | T22: write_load_report stays in sendrook-report (needs report's HTML helpers; load→report edge would be a same-layer L5 edge) — contract amended (auto). | T22: engine `pub use sendrook_http::CookieJar` added so sendrook-load can hold per-user jars without an http edge. | T23: new Engine::downgrade()/WeakEngine::upgrade() + async session_workspace so mock reload keeps weak refs (no leak). | T24: sendrook-mock deps widened to {engine, model, spec, workspace} (needs spec types + read_spec) instead of engine re-exporting crates. | T26: sendrook-ai deps = {engine, model} + http/script/import/storage it really uses (auto re-spec). | T26: AiService is one per app (was per engine); older layering tests ac01b/ac04a accept sendrook-ai as storage/script user. | Slice gate T26: 2 old pins (acceptance_m4b ac01_b, script ac04_a) updated for sendrook-ai in a separate commit 6f6da482 outside the engine loop. | T27: sendrook-model gains `base64` dep (moved `shown` encodes binary previews). | T30: SetupCx gains `spec: &Request`; HandshakeAnswer::Accepted gains `row: Option<Row>` (CONNACK logged before Open as today). | T33: rust-protocol-crates rule lets grpc/mcp keep own thiserror enums until they go through Protocol (softer than brief). | Gate TZ: AgeFileStore::open dùng trần scrypt cố định 24 (trước: age mặc định = đo tải lúc mở + 4, từ chối file của chính user khi máy bận) — đổi hành vi ngoài refactor, commit riêng d8b69bd5.
 

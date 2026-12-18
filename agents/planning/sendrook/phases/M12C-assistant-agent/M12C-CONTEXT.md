@@ -456,6 +456,11 @@ Người dùng bật công tắc "Agent" trong header panel Assistant rồi hỏ
 | D57 | **Sự kiện lời gọi tổng hợp + dấu cắt + thứ tự release:** mọi lời gọi phát `ToolCall`+`ToolResult` kể cả tổng hợp, trừ lượt 8; dấu cắt `"\n[truncated]"`; `release(label)` huỷ stream trước khi đóng ask. | auto (plan-review 1) |
 | D58 | **Kiểu TS preview = `AiPreview_Serialize`** (specta tách khi có field `Option`); pin M12A `ai_prepare` trong `contract.rs` đổi theo, ghi trong commit T4. | auto (plan-review 1) |
 | D59 | **Log/History (AR-72, D5):** vòng agent không ghi JWT, câu hỏi, trả lời, body, kết quả tool vào log và không thêm trace History (AC-12.e, T8). | auto (plan-review 1) |
+| D60 | (go, tester T0b) Test hook tải lại: `AppState::page_loading(&self, label: &str)` (`app/src-tauri/src/windows.rs`) thành `pub` (T11) và gọi `forget_origin(label)` của `AiService`; test app gọi `app.state::<AppState>().page_loading(label)` làm đường "tải lại" của AC-30.b/d (MockRuntime không phát `on_page_load`). | auto |
+| D61 | (go, T14) Header panel khi Agent bật: "New conversation" là nút icon (dấu cộng) với nhãn trong `.visually-hidden` + tooltip, chip và control `flex-shrink: 0`; Agent tắt giữ nguyên pixel. Bộ quét overlap của `tools/fidelity/responsive.js` coi `.float-panel` là một lớp riêng (như popover): panel nổi che toolbar theo thiết kế, control trong panel vẫn so với nhau. | auto |
+| D62 | (go, T7) Mệnh đề AC-22.a/b và AC-39.c cần hội thoại đang chờ Continue (chỉ có sau lượt có lời gọi tool) → chuyển sang T8 (task sở hữu lượt tool); T7 không viết test cho chúng. | auto |
+| D63 | (go, T11) Fixture app `acceptance_m5a/m12c/support.rs`: ngôn ngữ ghi vào `settings.json` trước khi build app (đổi ngôn ngữ sau khi chạy dựng lại menu ngoài main thread → panic dưới MockRuntime); secret chỉ đặt cho W (Ping của V không dùng secret). | auto |
+| D64 | (go, T11) Lượt tool bị huỷ sau khi hội thoại đã bị xoá (đóng/tải lại cửa sổ: huỷ stream → đóng ask → `forget_origin`) kết thúc `Cancelled{text:""}`, không `Failed ai.conversation_missing`. | auto |
 
 ## Plan-review notes
 
