@@ -239,6 +239,7 @@ impl World {
             let cx = CallCx {
                 client: "test".into(),
                 cancel: CancellationToken::new(),
+                origin: None,
             };
             let r = tools.call(&tool, args, cx).await.expect("a tool result");
             json!({ "structuredContent": r.structured, "isError": r.is_error })

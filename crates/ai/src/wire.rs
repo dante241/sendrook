@@ -316,5 +316,7 @@ fn take_line(pending: &mut Vec<u8>) -> Option<String> {
     (!line.is_empty()).then_some(line)
 }
 
+pub mod agent;
+
 #[cfg(test)]
 mod tests;

@@ -79,7 +79,7 @@ graph TD
 
 | ID | Luật |
 |---|---|
-| AR-01 | Thứ tự từ trong ra: **L0** `model` · **L1** thuần: `template`, `auth`, `import`, `spec`, `i18n`, `soap` · **L2** infra: `http`, `storage`, `workspace`, `script`, `git`, `plugin`, `process` · **L3** giao thức: `proto-*`, `grpc`, `mcp` (client) · **L4** `engine` · **L5** tính năng: `ai`, `mock`, `load`, `monitor`, `report`, `mcp-server` (MCP server cục bộ; được phụ thuộc thêm `mcp` ở L3) · **L6a** `platform` · **L6b** composition root: `app/src-tauri`, `cli` · **dev** `sendrook-test-support` (chỉ được là dev-dependency). Phụ thuộc chỉ đi vào trong. Các crate L3 không phụ thuộc lẫn nhau, cũng không phụ thuộc engine hay storage. Cạnh cùng lớp chỉ có ở L1/L2 (vd `spec → import`, `http → auth`). Không vòng. |
+| AR-01 | Thứ tự từ trong ra: **L0** `model` · **L1** thuần: `template`, `auth`, `import`, `spec`, `i18n`, `soap` · **L2** infra: `http`, `storage`, `workspace`, `script`, `git`, `plugin`, `process` · **L3** giao thức: `proto-*`, `grpc`, `mcp` (client) · **L4** `engine` · **L5** tính năng: `ai`, `mock`, `load`, `monitor`, `report`, `mcp-server` (MCP server cục bộ); `mcp-server` và `ai` (M12C) được phụ thuộc thêm `mcp` ở L3 · **L6a** `platform` · **L6b** composition root: `app/src-tauri`, `cli` · **dev** `sendrook-test-support` (chỉ được là dev-dependency). Phụ thuộc chỉ đi vào trong. Các crate L3 không phụ thuộc lẫn nhau, cũng không phụ thuộc engine hay storage. Cạnh cùng lớp chỉ có ở L1/L2 (vd `spec → import`, `http → auth`). Không vòng. |
 | AR-02 | `sendrook-model`, `sendrook-template`, `sendrook-import`, `sendrook-auth` **không IO, không async, không tokio**: input → output thuần, test bằng unit test thường. `sendrook-auth` (M3B) nhận giờ/nonce/entropy làm tham số, test bằng vector RFC/AWS; chỉ phụ thuộc `sendrook-model`. |
 | AR-03 | app và cli được phụ thuộc engine, các crate L5 chúng dùng, và `platform`. Không còn giới hạn "chỉ engine". Ngoài ra chỉ `model` (cho type); không gọi thẳng `http`/`workspace`/`storage`/`process`. |
 | AR-04 | Frontend (Svelte) **không chứa nghiệp vụ**: không nội suy biến, không dựng request, không chạy script, không parse import. Chỉ sửa model và hiển thị. Cùng một collection gửi qua GUI và qua CLI phải ra cùng một wire request. |
@@ -114,7 +114,7 @@ Một hàng mỗi package của workspace; cột 3 là dependency `sendrook-*` t
 | sendrook-mcp | L3 | sendrook-model, sendrook-http |
 | sendrook-proto-mqtt | L3 | sendrook-model |
 | sendrook-engine | L4 | sendrook-model, sendrook-workspace, sendrook-http, sendrook-import, sendrook-i18n, sendrook-template, sendrook-auth, sendrook-storage, sendrook-script, sendrook-grpc, sendrook-mcp, sendrook-soap, sendrook-spec, sendrook-git, sendrook-plugin, sendrook-process |
-| sendrook-ai | L5 | sendrook-engine, sendrook-model, sendrook-http, sendrook-import, sendrook-script |
+| sendrook-ai | L5 | sendrook-engine, sendrook-model, sendrook-http, sendrook-import, sendrook-script, sendrook-mcp |
 | sendrook-load | L5 | sendrook-engine, sendrook-model |
 | sendrook-mock | L5 | sendrook-engine, sendrook-model, sendrook-spec, sendrook-workspace |
 | sendrook-mcp-server | L5 | sendrook-engine, sendrook-model, sendrook-mcp, sendrook-http, sendrook-storage |

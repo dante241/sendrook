@@ -23,6 +23,7 @@ mod m11a;
 mod m11b;
 mod m12a;
 mod m12b;
+mod m12c;
 mod m5c;
 mod m6a;
 mod m6b;

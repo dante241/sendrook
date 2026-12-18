@@ -3,6 +3,7 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 #![cfg_attr(test, allow(clippy::disallowed_methods))]
 
+pub mod agent;
 pub mod output;
 pub mod prompt;
 pub mod wire;
@@ -30,6 +31,11 @@ use tokio::sync::mpsc;
 use sendrook_engine::console_redact::MASK;
 use sendrook_engine::{CancellationToken, Engine, EngineError, WeakEngine};
 use wire::{AiChunk, NdjsonSplitter};
+
+pub use agent::{
+    AI_AGENT_ROUNDS_MAX, AI_CONVERSATION_BYTES, AI_CONVERSATIONS_MAX, AI_TOOL_ARGS_LIMIT,
+    AI_TOOL_CALLS_MAX, AI_TOOL_RESULT_LIMIT,
+};
 
 /// Bytes of a response body a question may include.
 pub const AI_BODY_LIMIT: usize = 32_768;
@@ -148,20 +154,49 @@ pub(crate) struct StoredPreview {
 pub struct AiService {
     limits: AiLimits,
     previews: Mutex<VecDeque<StoredPreview>>,
+    #[expect(
+        dead_code,
+        reason = "skeleton: the agent loop reads the tools in later tasks"
+    )]
+    tools: Option<Arc<dyn sendrook_mcp::server::Tools>>,
 }
 
 impl AiService {
-    /// An assistant with `limits` and no preview.
+    /// An assistant with `limits`, no preview and no tools.
     pub fn new(limits: AiLimits) -> AiService {
         AiService {
             limits,
             previews: Mutex::default(),
+            tools: None,
         }
+    }
+
+    /// The same assistant, offering `tools` to the agent.
+    pub fn with_tools(self, tools: Arc<dyn sendrook_mcp::server::Tools>) -> Self {
+        AiService {
+            tools: Some(tools),
+            ..self
+        }
+    }
+
+    /// [`AiService::ai_prepare_from`] without a window label.
+    pub async fn ai_prepare(&self, engine: &Engine, ask: AiAsk) -> Result<AiPreview, EngineError> {
+        self.ai_prepare_from(engine, ask, None).await
     }
 
     /// Checks the settings and the question, builds the masked context and stores
     /// the preview of exactly what [`AiService::ai_send`] transmits; no network IO.
-    pub async fn ai_prepare(&self, engine: &Engine, ask: AiAsk) -> Result<AiPreview, EngineError> {
+    /// `origin` is the label of the window asking.
+    #[expect(
+        unused_variables,
+        reason = "skeleton: origin keys conversations in later tasks"
+    )]
+    pub async fn ai_prepare_from(
+        &self,
+        engine: &Engine,
+        ask: AiAsk,
+        origin: Option<String>,
+    ) -> Result<AiPreview, EngineError> {
         let settings = engine.user_settings_snapshot().settings.ai;
         let provider = settings.provider.ok_or(EngineError::AiDisabled)?;
         let model = check_model(&settings, provider)?;
@@ -232,6 +267,23 @@ impl AiService {
         &self,
         engine: &Engine,
         preview_id: &str,
+        events: mpsc::Sender<AiEvent>,
+        cancel: CancellationToken,
+    ) -> Result<(), EngineError> {
+        self.ai_send_from(engine, preview_id, None, events, cancel)
+            .await
+    }
+
+    /// [`AiService::ai_send`] from the window labelled `origin`.
+    #[expect(
+        unused_variables,
+        reason = "skeleton: origin keys conversations in later tasks"
+    )]
+    pub async fn ai_send_from(
+        &self,
+        engine: &Engine,
+        preview_id: &str,
+        origin: Option<String>,
         events: mpsc::Sender<AiEvent>,
         cancel: CancellationToken,
     ) -> Result<(), EngineError> {

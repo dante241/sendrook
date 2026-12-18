@@ -70,11 +70,13 @@ pub enum CallError {
     InvalidParams(String),
 }
 
-/// Context of one tool call: who calls and when it stops mattering.
+/// Context of one tool call: who calls, when it stops mattering, and the main
+/// window label of a call made inside the app (`None` for every other caller).
 #[derive(Debug, Clone)]
 pub struct CallCx {
     pub client: String,
     pub cancel: CancellationToken,
+    pub origin: Option<String>,
 }
 
 /// The tools a server offers.
@@ -411,6 +413,7 @@ impl Dispatcher {
         let cx = CallCx {
             client: client_name(params).or(client).unwrap_or_default(),
             cancel,
+            origin: None,
         };
         let result = self.tools.call(name, args, cx).await.map_err(|e| match e {
             CallError::UnknownTool(name) => format!("Unknown tool: {name}"),

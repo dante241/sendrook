@@ -24,3 +24,6 @@ pub fn system(locale: &str) -> String {
 pub fn user(context_text: &str, question: &str) -> String {
     format!("{context_text}\n\nQuestion: {question}")
 }
+
+#[cfg(test)]
+mod tests;

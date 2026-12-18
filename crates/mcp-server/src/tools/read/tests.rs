@@ -298,6 +298,7 @@ impl Fx {
         let cx = CallCx {
             client: CLIENT.into(),
             cancel: CancellationToken::new(),
+            origin: None,
         };
         self.x.call(tool, args, cx).await.unwrap()
     }

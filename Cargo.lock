@@ -7077,6 +7077,7 @@ dependencies = [
  "sendrook-engine",
  "sendrook-http",
  "sendrook-import",
+ "sendrook-mcp",
  "sendrook-model",
  "sendrook-script",
  "sendrook-test-support",
@@ -7085,6 +7086,7 @@ dependencies = [
  "tokio",
  "tracing",
  "url",
+ "uuid",
 ]
 
 [[package]]

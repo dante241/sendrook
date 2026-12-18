@@ -13,6 +13,8 @@ mod cycles;
 mod m11b;
 #[path = "layering/m12b.rs"]
 mod m12b;
+#[path = "layering/m12c.rs"]
+mod m12c;
 #[path = "layering/m12r.rs"]
 mod m12r;
 // The data folder tests set settings fields one by one, mirroring the steps they check.
@@ -234,6 +236,7 @@ fn allowed() -> BTreeMap<&'static str, BTreeSet<&'static str>> {
                 "sendrook-http",
                 "sendrook-import",
                 "sendrook-script",
+                "sendrook-mcp",
             ]),
         ),
         (

@@ -675,6 +675,7 @@ async fn ac18_b_cancel_while_asking_reaches_the_asker() {
     let cx = CallCx {
         client: CLIENT.into(),
         cancel: cancel.clone(),
+        origin: None,
     };
     let call = fx.tools.call("send_request", fx.on_w(fx.w.post_json), cx);
     let trigger = async {
@@ -696,6 +697,7 @@ async fn ac18_c_cancel_during_the_send_ends_it() {
     let cx = CallCx {
         client: CLIENT.into(),
         cancel: cancel.clone(),
+        origin: None,
     };
     let start = Instant::now();
     let call = fx.tools.call("send_request", fx.on_w(fx.w.hang), cx);

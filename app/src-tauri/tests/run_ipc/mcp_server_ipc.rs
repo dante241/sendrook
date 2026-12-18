@@ -111,6 +111,7 @@ impl App {
             let cx = CallCx {
                 client: "test".into(),
                 cancel,
+                origin: None,
             };
             let r = tools.call(&tool, args, cx).await.expect("a tool result");
             json!({ "structured": r.structured, "is_error": r.is_error })
