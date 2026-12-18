@@ -80,7 +80,7 @@ export async function review(ask: AiAsk_Deserialize): Promise<void> {
   exchange.set({ ask, preview: null, phase: 'preparing', streamId: null, reply: '', result: null, error: null });
   const mine = (e: Exchange) => e.ask === ask;
   try {
-    const preview = await ipc.call('ai_prepare', { ask });
+    const preview = await ipc.call('ai_prepare', { ask: { conversation_id: null, agent: false, ...ask } });
     patch(mine, { preview, phase: 'review' });
   } catch (e) {
     patch(mine, { phase: 'failed', error: errorInfo(e) });
@@ -97,7 +97,8 @@ function onEvent(streamId: string, event: AiEvent_Serialize): void {
   if (event.type === 'delta') exchange.update((e) => (e && mine(e) ? { ...e, reply: e.reply + event.text } : e));
   else if (event.type === 'done') patch(mine, { phase: 'done', result: event.result });
   else if (event.type === 'failed') patch(mine, { phase: 'failed', error: event.error });
-  else exchange.update((e) => (e && mine(e) ? { ...e, phase: 'cancelled', reply: event.text || e.reply } : e));
+  else if (event.type === 'cancelled')
+    exchange.update((e) => (e && mine(e) ? { ...e, phase: 'cancelled', reply: event.text || e.reply } : e));
 }
 
 /**

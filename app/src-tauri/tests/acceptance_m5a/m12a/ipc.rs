@@ -28,8 +28,9 @@ use crate::support::{
     ok, on_window, read,
 };
 
-/// › IPC: the 7 commands and the start of their TS call.
-const COMMANDS: [(&str, &str); 7] = [
+/// › IPC: the 9 commands and the start of their TS call (the agent adds `ai_continue`
+/// and `ai_conversation_end`).
+const COMMANDS: [(&str, &str); 9] = [
     ("ai_prepare", "aiPrepare: (ask: AiAsk"),
     ("ai_send", "aiSend: (previewId: string, streamId: string"),
     ("ai_cancel", "aiCancel: (streamId: string"),
@@ -39,6 +40,11 @@ const COMMANDS: [(&str, &str); 7] = [
     (
         "ai_test_connection",
         "aiTestConnection: (provider: AiProvider",
+    ),
+    ("ai_continue", "aiContinue: (conversationId: string"),
+    (
+        "ai_conversation_end",
+        "aiConversationEnd: (conversationId: string",
     ),
 ];
 

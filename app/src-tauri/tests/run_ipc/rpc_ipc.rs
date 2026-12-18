@@ -346,6 +346,8 @@ fn ac19_e_rpc_commands_are_registered_pinned_and_add_exactly_five_permissions() 
             "allow-ai-open-request",
             "allow-ai-models",
             "allow-ai-test-connection",
+            "allow-ai-continue",
+            "allow-ai-conversation-end",
         ]
         .map(String::from),
     );

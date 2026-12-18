@@ -1187,6 +1187,8 @@ describe('Assistant screens', () => {
           include_error: false,
           question: 'Write assertions for this response',
           locale: 'en',
+          conversation_id: null,
+          agent: false,
         },
       },
     ]);

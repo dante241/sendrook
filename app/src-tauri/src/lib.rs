@@ -434,6 +434,8 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
             ai::ai_open_request::<tauri::Wry>,
             ai::ai_models::<tauri::Wry>,
             ai::ai_test_connection::<tauri::Wry>,
+            ai::ai_continue::<tauri::Wry>,
+            ai::ai_conversation_end::<tauri::Wry>,
             mcp_server::mcp_server_status,
             mcp_server::mcp_server_activity,
             mcp_server::mcp_server_answer::<tauri::Wry>,

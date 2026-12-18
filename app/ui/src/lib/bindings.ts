@@ -556,7 +556,7 @@ export const commands = {
 	/**  Moves plugin `id` to the trash and forgets it. */
 	pluginRemove: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<PluginRemoved_Serialize>("plugin_remove", { id }, options),
 	/**  The preview of exactly what [`ai_send`] would transmit for `ask`; no network IO. */
-	aiPrepare: (ask: AiAsk_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<AiPreview>("ai_prepare", { ask }, options),
+	aiPrepare: (ask: AiAsk_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<AiPreview_Serialize>("ai_prepare", { ask }, options),
 	/**
 	 *  Sends preview `preview_id`, streaming the reply to the calling window as
 	 *  `ai://<stream_id>`; `ai.busy` while the window streams another reply.
@@ -572,6 +572,13 @@ export const commands = {
 	aiModels: (provider: AiProvider, options?: InvokeOptions) => __TAURI_INVOKE<AiModels_Serialize>("ai_models", { provider }, options),
 	/**  One minimal chat request to `provider` with its default model, no workspace data. */
 	aiTestConnection: (provider: AiProvider, options?: InvokeOptions) => __TAURI_INVOKE<AiConnection>("ai_test_connection", { provider }, options),
+	/**
+	 *  The preview of the next round of conversation `conversation_id` of the calling
+	 *  window, after its tool results; no network IO.
+	 */
+	aiContinue: (conversationId: string, options?: InvokeOptions) => __TAURI_INVOKE<AiPreview_Serialize>("ai_continue", { conversationId }, options),
+	/**  Drops conversation `conversation_id` of the calling window; `true` when it existed. */
+	aiConversationEnd: (conversationId: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("ai_conversation_end", { conversationId }, options),
 	mcpServerStatus: (options?: InvokeOptions) => __TAURI_INVOKE<McpServerStatus_Serialize>("mcp_server_status", undefined, options),
 	mcpServerActivity: (options?: InvokeOptions) => __TAURI_INVOKE<McpActivity_Serialize[]>("mcp_server_activity", undefined, options),
 	/**
@@ -658,6 +665,10 @@ export type AiAsk_Deserialize = {
 	question: string,
 	/**  Language of the reply. */
 	locale: string,
+	/**  Conversation to continue in agent mode; `None` starts a new one. */
+	conversation_id?: string | null,
+	/**  The assistant may call workspace tools. */
+	agent?: boolean,
 };
 
 /**  A question to the assistant and the context it may include. */
@@ -669,6 +680,10 @@ export type AiAsk_Serialize = {
 	question: string,
 	/**  Language of the reply. */
 	locale: string,
+	/**  Conversation to continue in agent mode; `None` starts a new one. */
+	conversation_id: string | null,
+	/**  The assistant may call workspace tools. */
+	agent: boolean,
 };
 
 /**  How a gateway receives the API key. */
@@ -710,18 +725,30 @@ export type AiEndpoint_Serialize = {
 	models?: string[],
 } & { [key in string]: Value };
 
-/**  One event of a reply stream; `Done`, `Failed` and `Cancelled` end it. */
+/**  One event of a reply stream; `Done`, `Failed`, `Cancelled` and `AwaitingContinue` end it. */
 export type AiEvent = AiEvent_Serialize | AiEvent_Deserialize;
 
-/**  One event of a reply stream; `Done`, `Failed` and `Cancelled` end it. */
+/**  One event of a reply stream; `Done`, `Failed`, `Cancelled` and `AwaitingContinue` end it. */
 export type AiEvent_Deserialize = { type: "delta"; text: string } | { type: "done"; result: AiResult_Deserialize } | { type: "failed"; error: ErrorInfo } | 
 /**  `text` = what arrived before the cancel. */
-{ type: "cancelled"; text: string };
+{ type: "cancelled"; text: string } | 
+/**  The model calls a tool; `args` is masked. */
+{ type: "tool_call"; call_id: string; tool: string; args: string } | 
+/**  A tool call finished; `detail` is the content sent back to the model. */
+{ type: "tool_result"; call_id: string; tool: string; outcome: AiToolOutcome; code?: string | null; status?: number | null; detail: string } | 
+/**  The turn ran its tool calls; `next` is the preview of the following turn. */
+{ type: "awaiting_continue"; next: AiPreview_Deserialize };
 
-/**  One event of a reply stream; `Done`, `Failed` and `Cancelled` end it. */
+/**  One event of a reply stream; `Done`, `Failed`, `Cancelled` and `AwaitingContinue` end it. */
 export type AiEvent_Serialize = { type: "delta"; text: string } | { type: "done"; result: AiResult_Serialize } | { type: "failed"; error: ErrorInfo } | 
 /**  `text` = what arrived before the cancel. */
-{ type: "cancelled"; text: string };
+{ type: "cancelled"; text: string } | 
+/**  The model calls a tool; `args` is masked. */
+{ type: "tool_call"; call_id: string; tool: string; args: string } | 
+/**  A tool call finished; `detail` is the content sent back to the model. */
+{ type: "tool_result"; call_id: string; tool: string; outcome: AiToolOutcome; code: string | null; status: number | null; detail: string } | 
+/**  The turn ran its tool calls; `next` is the preview of the following turn. */
+{ type: "awaiting_continue"; next: AiPreview_Serialize };
 
 /**  Settings of the gateway kind; `models[0]` is the model asked. */
 export type AiGateway = AiGateway_Serialize | AiGateway_Deserialize;
@@ -762,7 +789,10 @@ export type AiModels_Serialize = {
 };
 
 /**  Exactly what a send transmits, secrets masked. */
-export type AiPreview = {
+export type AiPreview = AiPreview_Serialize | AiPreview_Deserialize;
+
+/**  Exactly what a send transmits, secrets masked. */
+export type AiPreview_Deserialize = {
 	preview_id: string,
 	provider: AiProvider,
 	model: string,
@@ -773,6 +803,32 @@ export type AiPreview = {
 	body_text: string,
 	masked_count: number,
 	bytes: number,
+	/**  Conversation of an agent turn; `None` outside agent mode. */
+	conversation_id?: string | null,
+	/**  Provider request number within the current question (1…); `0` outside agent mode. */
+	round?: number,
+	/**  What this turn adds to the conversation; empty outside agent mode. */
+	appended_text?: string,
+};
+
+/**  Exactly what a send transmits, secrets masked. */
+export type AiPreview_Serialize = {
+	preview_id: string,
+	provider: AiProvider,
+	model: string,
+	endpoint: string,
+	/**  Headers in wire order; the key's value is `***`. */
+	headers: ([string, string])[],
+	context_text: string,
+	body_text: string,
+	masked_count: number,
+	bytes: number,
+	/**  Conversation of an agent turn; `None` outside agent mode. */
+	conversation_id: string | null,
+	/**  Provider request number within the current question (1…); `0` outside agent mode. */
+	round: number,
+	/**  What this turn adds to the conversation; empty outside agent mode. */
+	appended_text: string,
 };
 
 /**  The kind of provider the assistant talks to. */
@@ -849,6 +905,9 @@ export type AiSettings_Serialize = {
 	/**  Seconds without reply bytes before the stream fails. */
 	stream_idle_timeout_sec?: number,
 } & { [key in string]: Value };
+
+/**  How a tool call of the assistant ended. */
+export type AiToolOutcome = "ok" | "error" | "denied" | "timeout" | "cancelled";
 
 /**  What an API Design window opens with. */
 export type ApiDesignOpen = ApiDesignOpen_Serialize | ApiDesignOpen_Deserialize;
@@ -3163,6 +3222,8 @@ export type McpActivity_Deserialize = {
 	/**  HTTP status of a send. */
 	status?: number | null,
 	elapsed_ms: number,
+	/**  The call came from the in-app assistant. */
+	in_app?: boolean,
 };
 
 /**  One tool call in the activity log (kept in memory only). */
@@ -3179,6 +3240,8 @@ export type McpActivity_Serialize = {
 	/**  HTTP status of a send. */
 	status: number | null,
 	elapsed_ms: number,
+	/**  The call came from the in-app assistant. */
+	in_app: boolean,
 };
 
 /**  A client asks to send a request; the user allows or denies it. */
@@ -3202,6 +3265,8 @@ export type McpAsk_Deserialize = {
 	snippet: string,
 	/**  The draft differs from the saved request. */
 	unsaved: boolean,
+	/**  The ask came from the in-app assistant. */
+	in_app?: boolean,
 };
 
 /**  A client asks to send a request; the user allows or denies it. */
@@ -3217,6 +3282,8 @@ export type McpAsk_Serialize = {
 	snippet: string,
 	/**  The draft differs from the saved request. */
 	unsaved: boolean,
+	/**  The ask came from the in-app assistant. */
+	in_app: boolean,
 };
 
 /**  One tool call, resource read or prompt get on an MCP server. */

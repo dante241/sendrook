@@ -24,6 +24,7 @@ const row = (seq: number): Json => ({
   code: null,
   status: null,
   elapsed_ms: 1,
+  in_app: false,
 });
 const ask = (id: string): Json => ({
   id,
@@ -35,6 +36,7 @@ const ask = (id: string): Json => ({
   environment: null,
   snippet: 'curl x',
   unsaved: false,
+  in_app: false,
 });
 
 /** Lets pending promises and listener registrations finish. */

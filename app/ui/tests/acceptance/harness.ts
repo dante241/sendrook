@@ -12,6 +12,7 @@ import { setMenuBackend, type MenuEntry } from '../../src/lib/native-menu';
 import { tabs as tabStore } from '../../src/lib/stores/tabs';
 import { settings as settingsStore } from '../../src/lib/stores/settings';
 import { resetMcpServerStore } from '../../src/lib/stores/mcp-server';
+import { samplePreview } from '../../src/test/app-backend';
 import App from '../../src/App.svelte';
 import type { RequestTab } from '../../src/lib/components/editor/request-tabs';
 
@@ -463,6 +464,8 @@ function handlers(w: World): Record<string, (args: Json) => unknown> {
     ai_send: () => {
       throw errorInfo('engine.internal');
     },
+    ai_continue: () => samplePreview(),
+    ai_conversation_end: () => true,
     // The MCP server off with no calls; a test of the server overrides these.
     mcp_server_status: () => ({ state: 'off', port: 7731, addr: null, client: null, error: null }),
     mcp_server_activity: () => [],

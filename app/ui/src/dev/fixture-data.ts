@@ -10,7 +10,7 @@ import { emit } from '@tauri-apps/api/event';
 import type {
   AiArtifact_Serialize,
   AiEvent_Serialize,
-  AiPreview,
+  AiPreview_Serialize,
   AiResult_Serialize,
   AiSettings_Serialize,
   ConsoleEntry_Serialize,
@@ -986,6 +986,7 @@ export function mcpActivityRows(): McpActivity_Serialize[] {
     code: null,
     status: null,
     elapsed_ms: 3,
+    in_app: false,
     ...rest,
   });
   return [
@@ -1022,6 +1023,7 @@ export function mcpAskSample(): McpAsk_Serialize {
       '  --data-raw \'{"name":"Sendrook","customer_id":"cus_9f2c41","items":[{"sku":"SR-001","qty":2}]}\'',
     ].join('\n'),
     unsaved: true,
+    in_app: false,
   };
 }
 
@@ -1731,7 +1733,7 @@ const ASSISTANT_CONTEXT = [
 ].join('\n');
 
 /** The engine's preview of the artboard's question to Claude: two secrets masked in the context. */
-export function assistantPreview(): AiPreview {
+export function assistantPreview(): AiPreview_Serialize {
   const body_text = JSON.stringify({
     model: 'claude-sonnet-4-5',
     max_tokens: 4096,
@@ -1754,6 +1756,9 @@ export function assistantPreview(): AiPreview {
     body_text,
     masked_count: 2,
     bytes: new TextEncoder().encode(body_text).length,
+    conversation_id: null,
+    round: 0,
+    appended_text: '',
   };
 }
 
@@ -1944,6 +1949,8 @@ export function fixtureIpc(data: FixtureData): FixtureHandlers {
     ai_send: () => {
       throw { code: 'engine.internal', message: 'no assistant in this fixture', detail: {} };
     },
+    ai_continue: () => assistantPreview(),
+    ai_conversation_end: () => true,
     // The MCP server off with no calls; a screen of the server overrides these.
     mcp_server_status: (): McpServerStatus_Serialize => ({ state: 'off', port: 7731, addr: null, client: null, error: null }),
     mcp_server_activity: (): McpActivity_Serialize[] => [],

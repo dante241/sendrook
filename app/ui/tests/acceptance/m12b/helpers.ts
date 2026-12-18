@@ -74,6 +74,7 @@ export const ASK: Json = {
   environment: 'Dev',
   snippet: "curl -X POST 'http://127.0.0.1:5000/post?api_key=***' -H 'X-Api-Key: ***' -H 'Authorization: Bearer ***'",
   unsaved: true,
+  in_app: false,
 };
 
 /** An `McpActivity` row with `seq`. */
@@ -89,6 +90,7 @@ export function activityRow(seq: number, patch: Json = {}): Json {
     code: null,
     status: null,
     elapsed_ms: 12,
+    in_app: false,
     ...patch,
   };
 }

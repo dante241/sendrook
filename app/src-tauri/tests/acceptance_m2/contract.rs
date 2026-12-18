@@ -209,6 +209,8 @@ const LATER_COMMANDS: &[&str] = &[
     "ai_open_request",
     "ai_models",
     "ai_test_connection",
+    "ai_continue",
+    "ai_conversation_end",
     "mcp_server_status",
     "mcp_server_activity",
     "mcp_server_answer",

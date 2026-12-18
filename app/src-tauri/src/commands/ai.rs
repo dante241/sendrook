@@ -74,7 +74,37 @@ pub async fn ai_prepare<R: Runtime>(
 ) -> Result<AiPreview, ErrorInfo> {
     let ai = assistant(&window)?;
     let engine = engine(&window)?;
-    ai.ai_prepare(&engine, ask).await.map_err(error_info)
+    let origin = Some(window.label().to_owned());
+    ai.ai_prepare_from(&engine, ask, origin)
+        .await
+        .map_err(error_info)
+}
+
+/// The preview of the next round of conversation `conversation_id` of the calling
+/// window, after its tool results; no network IO.
+#[tauri::command]
+#[specta::specta]
+pub async fn ai_continue<R: Runtime>(
+    window: WebviewWindow<R>,
+    conversation_id: String,
+) -> Result<AiPreview, ErrorInfo> {
+    let ai = assistant(&window)?;
+    let engine = engine(&window)?;
+    ai.ai_continue(&engine, Some(window.label()), &conversation_id)
+        .await
+        .map_err(error_info)
+}
+
+/// Drops conversation `conversation_id` of the calling window; `true` when it existed.
+#[tauri::command]
+#[specta::specta]
+pub async fn ai_conversation_end<R: Runtime>(
+    window: WebviewWindow<R>,
+    conversation_id: String,
+) -> Result<bool, ErrorInfo> {
+    let ai = assistant(&window)?;
+    let engine = engine(&window)?;
+    Ok(ai.conversation_end(&engine, Some(window.label()), &conversation_id))
 }
 
 // An error before the request is on the wire rejects with no event; otherwise the
@@ -97,7 +127,8 @@ pub async fn ai_send<R: Runtime>(
     let app = window.app_handle().clone();
     let name = format!("ai://{stream_id}");
     let forwarding = tauri::async_runtime::spawn(forward(app, label.clone(), name, received));
-    let sent = ai.ai_send(&engine, &preview_id, events, cancel).await;
+    let origin = Some(label.clone());
+    let sent = (ai.ai_send_from(&engine, &preview_id, origin, events, cancel)).await;
     let _ = forwarding.await;
     state.ai_streams.end(&label, &stream_id);
     sent.map_err(error_info)

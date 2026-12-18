@@ -223,10 +223,10 @@ fn ac15_g_capability_adds_the_five_permissions_and_the_contracts_list_them() {
         let id = format!("allow-{}", cmd.replace('_', "-"));
         assert!(perms.contains(&id), "capability lacks {id}");
     }
-    // 197 since `allow-plugin-list`, the 7 assistant permissions of main and
-    // `mcp_server_status`, `mcp_server_activity`, `mcp_server_answer`, `mcp_server_token`,
-    // `mcp_server_token_reset`.
-    assert_eq!(perms.len(), 197, "permission count");
+    // 199 since `allow-plugin-list`, the 9 assistant permissions of main (with
+    // `ai_continue`, `ai_conversation_end`) and `mcp_server_status`, `mcp_server_activity`,
+    // `mcp_server_answer`, `mcp_server_token`, `mcp_server_token_reset`.
+    assert_eq!(perms.len(), 199, "permission count");
     for file in ["tests/contract.rs", "tests/acceptance_m2/contract.rs"] {
         let text = read(file);
         for cmd in COMMANDS {

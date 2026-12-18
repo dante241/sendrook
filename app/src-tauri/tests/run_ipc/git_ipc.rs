@@ -299,11 +299,12 @@ fn ac19_a_ac19_b_a_workspace_window_gets_git_status_init_and_open_only() {
 
 #[test]
 fn ac19_b_ac19_c_default_capability_adds_exactly_the_three_git_permissions() {
-    // AC-19.c: "177 quyền `default.json`"; 197 since the Extensions window, templates,
-    // the plugin list, the assistant and `mcp_server_status`, `mcp_server_activity`,
-    // `mcp_server_answer`, `mcp_server_token`, `mcp_server_token_reset`.
+    // AC-19.c: "177 quyền `default.json`"; 199 since the Extensions window, templates,
+    // the plugin list, the assistant (with `ai_continue`, `ai_conversation_end`) and
+    // `mcp_server_status`, `mcp_server_activity`, `mcp_server_answer`, `mcp_server_token`,
+    // `mcp_server_token_reset`.
     let perms = permissions();
-    assert_eq!(perms.len(), 197, "default.json permission count");
+    assert_eq!(perms.len(), 199, "default.json permission count");
     for p in [
         "allow-git-status",
         "allow-git-init",

@@ -79,6 +79,8 @@ describe('AC-24.a prepare', () => {
       include_error: false,
       question: QUESTION,
       locale: 'en',
+      conversation_id: null,
+      agent: false,
     });
     expect(callCount('ai_send')).toBe(0);
   });

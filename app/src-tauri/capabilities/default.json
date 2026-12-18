@@ -199,6 +199,8 @@
     "allow-ai-open-request",
     "allow-ai-models",
     "allow-ai-test-connection",
+    "allow-ai-continue",
+    "allow-ai-conversation-end",
     "allow-mcp-server-status",
     "allow-mcp-server-activity",
     "allow-mcp-server-answer",

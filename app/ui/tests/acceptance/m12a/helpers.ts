@@ -177,6 +177,9 @@ export function anthropicPreview(patch: Json = {}): Json {
     body_text: BODY_TEXT,
     masked_count: 2,
     bytes: BODY_TEXT.length,
+    conversation_id: null,
+    round: 0,
+    appended_text: '',
     ...patch,
   };
 }

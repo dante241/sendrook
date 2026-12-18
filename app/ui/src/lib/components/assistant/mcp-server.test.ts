@@ -82,6 +82,7 @@ describe('McpActivitySheet', () => {
         code: 'mcp_server.permission_timeout',
         status: null,
         elapsed_ms: 45000,
+        in_app: false,
       },
     ]);
     render(McpActivitySheet, { props: { onclose: () => {} } });
@@ -104,6 +105,7 @@ describe('McpAskAlert', () => {
       environment: null,
       snippet: 'ws://x',
       unsaved: false,
+      in_app: false,
     };
     mcpAsk.set(ask);
     render(McpAskAlert, { props: { ask } });
