@@ -145,6 +145,56 @@ pub(crate) struct StoredPreview {
     /// Settings at prepare time; a send under other settings is refused.
     pub(crate) settings: AiSettings,
     pub(crate) at: Instant,
+    /// The conversation round it renders; `None` outside agent mode.
+    pub(crate) bound: Option<agent::Bound>,
+}
+
+/// The kind, default model and endpoint a prepare checked, with the settings they
+/// come from.
+pub(crate) struct Prepared {
+    pub(crate) provider: AiProvider,
+    pub(crate) model: String,
+    pub(crate) endpoint: String,
+    pub(crate) settings: AiSettings,
+}
+
+impl Prepared {
+    /// The preview of `body_text`, its headers as sent with the key masked; outside
+    /// agent mode until the caller binds it to a conversation.
+    pub(crate) fn preview(
+        &self,
+        context_text: String,
+        body_text: String,
+        masked_count: u32,
+    ) -> AiPreview {
+        let key = self.provider.needs_key().then_some(MASK);
+        let headers = sent_headers(&ai_request(
+            "POST",
+            &self.endpoint,
+            wire::headers(
+                self.provider,
+                key,
+                self.settings.gateway.auth_scheme,
+                &self.settings.gateway.custom_headers,
+            ),
+            Some(body_text.clone()),
+            0,
+        ));
+        AiPreview {
+            preview_id: Id::new().to_string(),
+            provider: self.provider,
+            model: self.model.clone(),
+            endpoint: self.endpoint.clone(),
+            headers,
+            context_text,
+            bytes: body_text.len() as u64,
+            body_text,
+            masked_count,
+            conversation_id: None,
+            round: 0,
+            appended_text: String::new(),
+        }
+    }
 }
 
 /// The assistant: its limits and the previews not sent yet. The composition root
@@ -154,11 +204,8 @@ pub(crate) struct StoredPreview {
 pub struct AiService {
     limits: AiLimits,
     previews: Mutex<VecDeque<StoredPreview>>,
-    #[expect(
-        dead_code,
-        reason = "skeleton: the agent loop reads the tools in later tasks"
-    )]
     tools: Option<Arc<dyn sendrook_mcp::server::Tools>>,
+    conversations: Mutex<Vec<agent::Conversation>>,
 }
 
 impl AiService {
@@ -168,6 +215,7 @@ impl AiService {
             limits,
             previews: Mutex::default(),
             tools: None,
+            conversations: Mutex::default(),
         }
     }
 
@@ -186,11 +234,8 @@ impl AiService {
 
     /// Checks the settings and the question, builds the masked context and stores
     /// the preview of exactly what [`AiService::ai_send`] transmits; no network IO.
-    /// `origin` is the label of the window asking.
-    #[expect(
-        unused_variables,
-        reason = "skeleton: origin keys conversations in later tasks"
-    )]
+    /// `origin` is the label of the window asking; an agent question belongs to the
+    /// conversations of that window.
     pub async fn ai_prepare_from(
         &self,
         engine: &Engine,
@@ -204,6 +249,15 @@ impl AiService {
             return Err(EngineError::AiQuestionEmpty);
         }
         let endpoint = check_endpoint(&settings, provider)?;
+        if ask.agent {
+            let target = Prepared {
+                provider,
+                model,
+                endpoint,
+                settings,
+            };
+            return self.agent_prepare(engine, ask, origin, target).await;
+        }
         let (context_text, masked_count) = context::build(engine, &ask).await?;
         let body_text = wire::body(
             provider,
@@ -212,39 +266,33 @@ impl AiService {
             &prompt::user(&context_text, &ask.question),
             AI_MAX_TOKENS,
         );
-        let key = provider.needs_key().then_some(MASK);
-        let headers = sent_headers(&ai_request(
-            "POST",
-            &endpoint,
-            wire::headers(
-                provider,
-                key,
-                settings.gateway.auth_scheme,
-                &settings.gateway.custom_headers,
-            ),
-            Some(body_text.clone()),
-            0,
-        ));
-        let preview = AiPreview {
-            preview_id: Id::new().to_string(),
+        let target = Prepared {
             provider,
             model,
             endpoint,
-            headers,
-            context_text,
-            bytes: body_text.len() as u64,
-            body_text,
-            masked_count,
-            conversation_id: None,
-            round: 0,
-            appended_text: String::new(),
+            settings,
         };
+        let preview = target.preview(context_text, body_text, masked_count);
+        Ok(self.store_preview(engine, preview, ask.snapshot_id, target.settings, None))
+    }
+
+    /// Stores `preview` of `engine` (prepared under `settings`) and returns it; the
+    /// oldest preview of the engine goes past [`AI_PREVIEWS_MAX`].
+    pub(crate) fn store_preview(
+        &self,
+        engine: &Engine,
+        preview: AiPreview,
+        snapshot_id: Option<Id>,
+        settings: AiSettings,
+        bound: Option<agent::Bound>,
+    ) -> AiPreview {
         let stored = StoredPreview {
             preview: preview.clone(),
             owner: engine.downgrade(),
-            snapshot_id: ask.snapshot_id,
+            snapshot_id,
             settings,
             at: Instant::now(),
+            bound,
         };
         let ttl = Duration::from_millis(self.limits.preview_ttl_ms);
         let mut previews = self.previews.lock().unwrap_or_else(|e| e.into_inner());
@@ -256,7 +304,7 @@ impl AiService {
         {
             previews.remove(oldest);
         }
-        Ok(preview)
+        preview
     }
 
     /// Sends the stored preview `preview_id` and streams the reply into `events`;
@@ -274,11 +322,9 @@ impl AiService {
             .await
     }
 
-    /// [`AiService::ai_send`] from the window labelled `origin`.
-    #[expect(
-        unused_variables,
-        reason = "skeleton: origin keys conversations in later tasks"
-    )]
+    /// [`AiService::ai_send`] from the window labelled `origin`. A preview of an
+    /// agent round is `ai.preview_expired` once its conversation is gone or has moved
+    /// on, or when `origin` is not the conversation's window.
     pub async fn ai_send_from(
         &self,
         engine: &Engine,
@@ -291,8 +337,12 @@ impl AiService {
         let StoredPreview {
             preview,
             snapshot_id,
+            bound,
             ..
         } = self.take_preview(engine, preview_id, &user.ai)?;
+        if let Some(bound) = &bound {
+            self.check_bound(engine, origin.as_deref(), bound)?;
+        }
         let provider = preview.provider;
         let key = ai_api_key(engine, provider).await?;
         let limits = self.limits;
@@ -322,6 +372,9 @@ impl AiService {
         };
         let (mut end, status) = reply.read(&request, &opts, &cancel).await;
         if let AiEvent::Done { result } = &mut end {
+            if let Some(bound) = bound {
+                self.keep_reply(bound, &result.text);
+            }
             artifacts::finish(engine, result, snapshot_id).await;
         }
         let code = match &end {
