@@ -1,19 +1,7 @@
 //! The gates of server A in front of the protocol: `Host`, `Origin`, Bearer token, body
 //! size, in that order; no CORS headers; no OAuth metadata.
 //!
-//! | Clause | Test |
-//! |---|---|
-//! | AC-08.a | `ac08_a_only_loopback_hosts_on_the_port_pass` |
-//! | AC-08.b | `ac08_b_only_absent_or_loopback_origins_pass` |
-//! | AC-08.c | `ac08_c_no_answer_carries_cors_headers` |
-//! | AC-08.d | `ac08_d_no_oauth_resource_metadata` |
-//! | AC-08.e | `ac08_e_host_and_origin_are_checked_before_the_token` |
-//! | AC-09.a | `ac09_a_wrong_or_missing_bearer_is_401_without_the_token` |
-//! | AC-09.b | `ac09_b_rejected_requests_reach_no_tool` |
-//! | AC-09.c | `ac09_c_right_bearer_passes` |
-//! | AC-09.d | `ac09_d_body_over_16_mib_is_413` |
-//!
-//! Elsewhere: AC-08.f (header read timeout under a paused clock: lib `listen::`).
+//! Elsewhere: the header read timeout (under a paused clock: lib `listen::`).
 
 use serde_json::json;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};

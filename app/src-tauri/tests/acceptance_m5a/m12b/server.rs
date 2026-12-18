@@ -2,30 +2,7 @@
 //! its access token in the machine store; the activity ring; the connected client and
 //! its status events.
 //!
-//! | Clause | Test |
-//! |---|---|
-//! | AC-07.a | `ac07_a_new_or_disabled_server_is_off_without_listener` |
-//! | AC-07.b | `ac07_b_enabled_server_listens_on_loopback` |
-//! | AC-07.c | `ac07_c_same_settings_keep_the_listener` |
-//! | AC-07.d | `ac07_d_new_port_moves_the_listener` |
-//! | AC-07.e | `ac07_e_busy_port_is_an_error_status` |
-//! | AC-07.f | `ac07_f_stop_frees_the_port_at_once` |
-//! | AC-07.g | `ac07_g_error_status_is_retried_on_apply` |
-//! | AC-10.a | `ac10_a_first_start_creates_the_token_in_the_store` |
-//! | AC-10.b | `ac10_b_token_is_in_no_file` |
-//! | AC-10.c | `ac10_c_token_survives_restart_and_a_new_server` |
-//! | AC-10.d | `ac10_d_reset_token_rejects_the_old_one_at_once` |
-//! | AC-10.e | `ac10_e_unavailable_store_is_an_error_without_listener` |
-//! | AC-19.a | `ac19_a_a_call_adds_one_activity_row` |
-//! | AC-19.b | `ac19_b_rows_carry_outcome_code_and_status` |
-//! | AC-19.c | `ac19_c_ring_keeps_the_last_100` |
-//! | AC-19.d | `ac19_d_subscribe_gets_one_event_per_row` |
-//! | AC-19.e | `ac19_e_rows_hold_no_secret_and_start_empty` |
-//! | AC-20.a | `ac20_a_client_name_comes_from_authenticated_requests` |
-//! | AC-20.b | `ac20_b_rejected_request_does_not_set_the_client` |
-//! | AC-20.c | `ac20_c_one_status_event_per_change` |
-//!
-//! Elsewhere: AC-20.d (client expiry under a paused tokio clock; this binary has no
+//! Elsewhere: client expiry (under a paused tokio clock; this binary has no
 //! tokio `test-util`): lib `service::`.
 
 use std::fs;

@@ -9,31 +9,6 @@
 //! that have not booted (no `window_bootstrap`) and load test windows, and the app is
 //! never focused (the notifier always gets the ask). Asks are answered by the test in
 //! a 20 s window except where the 300 ms limit is the clause.
-//!
-//! | Clause | Test |
-//! |---|---|
-//! | AC-23.a | `ac23_a_default_settings_are_off` |
-//! | AC-23.b | `ac23_b_enabling_runs_and_tells_main_and_settings` |
-//! | AC-23.c | `ac23_c_disabling_stops_and_frees_the_port` |
-//! | AC-23.d | `ac23_d_other_settings_keep_the_address` |
-//! | AC-23.e | `ac23_e_taken_port_is_an_error_and_keeps_the_setting` |
-//! | AC-23.f | `ac23_f_enabled_at_start_runs_and_exit_frees_the_port` |
-//! | AC-24.a | `ac24_a_ask_reaches_only_the_booted_main_window` |
-//! | AC-24.b | `ac24_b_allow_sends_once` |
-//! | AC-24.c | `ac24_c_answer_from_another_window_is_not_found` |
-//! | AC-24.d | `ac24_d_no_answer_times_out_and_closes_the_ask` |
-//! | AC-24.e | `ac24_e_closing_the_asked_window_denies` |
-//! | AC-24.f | `ac24_f_no_main_window_is_unavailable_at_once` |
-//! | AC-24.g | `ac24_g_one_ask_at_a_time` |
-//! | AC-24.h | `ac24_h_ninth_waiting_ask_is_busy` |
-//! | AC-24.i | `ac24_i_unfocused_app_notifies_once` |
-//! | AC-24.j | `ac24_j_*` |
-//! | AC-24.k | `ac24_k_client_gone_closes_the_ask_and_asks_the_next` |
-//! | AC-24.l | `ac24_l_tools_answer_in_process_with_the_server_off` |
-//! | AC-25.a | `ac25_a_commands_registered_bound_and_listed` |
-//! | AC-25.b | `ac25_b_settings_capability_holds_three_commands` |
-//! | AC-25.c | `ac25_c_bindings_and_thin_commands` |
-//! | AC-25.d | `ac25_d_token_is_the_stored_one_and_reset_rejects_the_old` |
 
 use std::collections::BTreeSet;
 use std::fs;

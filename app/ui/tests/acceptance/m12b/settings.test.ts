@@ -1,15 +1,6 @@
 // The MCP server group of Settings > Assistant: switch, port, token copy and reset, the two client
 // snippets (token hidden on screen, real token on the clipboard), the port bounds, search, and the
 // server's error state.
-//
-// | Clause  | Tests |
-// | AC-29.a | ac29_a_* |
-// | AC-29.b | ac29_b_* |
-// | AC-29.c | ac29_c_* |
-// | AC-29.d | ac29_d_* |
-// | AC-29.e | ac29_e_* |
-// | AC-29.f | ac29_f_* |
-// | AC-29.g | ac29_g_* |
 
 import { fireEvent, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, it } from 'vitest';

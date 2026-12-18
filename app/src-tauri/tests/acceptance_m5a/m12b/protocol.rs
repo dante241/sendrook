@@ -1,35 +1,5 @@
 //! The MCP protocol of server A over HTTP (both eras), of `Dispatcher` instances, and of
 //! `serve_lines` on in-memory streams; client C against server A.
-//!
-//! | Clause | Test |
-//! |---|---|
-//! | AC-03.a | `ac03_a_discover_lists_versions_capabilities_and_server` |
-//! | AC-03.b | `ac03_b_tools_list_has_ttl_and_private_cache_scope` |
-//! | AC-03.c | `ac03_c_name_or_method_header_unlike_body_is_refused` |
-//! | AC-03.d | `ac03_d_unsupported_version_header_lists_supported` |
-//! | AC-03.e | `ac03_e_unknown_method_is_not_found` |
-//! | AC-03.f | `ac03_f_modern_meta_without_version_header_is_refused` |
-//! | AC-03.g | `ac03_g_get_options_delete_are_405_other_paths_404` |
-//! | AC-03.h | `ac03_h_modern_answers_carry_no_session_and_ignore_one` |
-//! | AC-03.i | `ac03_i_answers_are_json_and_modern_calls_complete` |
-//! | AC-04.a | `ac04_a_initialize_echoes_known_versions_else_latest_legacy` |
-//! | AC-04.b | `ac04_b_session_ids_come_from_the_given_generator` |
-//! | AC-04.c | `ac04_c_legacy_without_session_is_400_unknown_session_404` |
-//! | AC-04.d | `ac04_d_delete_ends_the_session` |
-//! | AC-04.e | `ac04_e_notification_and_response_are_accepted_without_body` |
-//! | AC-04.f | `ac04_f_ping_answers_empty_object` |
-//! | AC-04.g | `ac04_g_batch_only_in_a_2025_03_26_session` |
-//! | AC-04.h | `ac04_h_at_most_32_sessions_oldest_dropped` |
-//! | AC-04.i | `ac04_i_sessions_belong_to_one_dispatcher` |
-//! | AC-04.j | `ac04_j_session_version_header_checked_missing_means_oldest` |
-//! | AC-05.a | `ac05_a_unparsable_body_is_parse_error_with_null_id` |
-//! | AC-05.b | `ac05_b_missing_method_is_invalid_request` |
-//! | AC-05.c | `ac05_c_unknown_tool_is_invalid_params_not_is_error` |
-//! | AC-05.d | `ac05_d_text_block_parses_to_structured_content` |
-//! | AC-05.e | `ac05_e_structured_content_only_from_2025_06_18` |
-//! | AC-06.a | `ac06_a_serve_lines_writes_one_object_per_line` |
-//! | AC-06.b | `ac06_b_client_connects_modern_and_lists_four_tools` |
-//! | AC-06.c | `ac06_c_serve_lines_legacy_is_one_implicit_session` |
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};

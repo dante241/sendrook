@@ -1,10 +1,6 @@
 // i18n of the MCP server strings. Every contract key is in en and vi with the en text the contract gives and
 // a different vi text; no em dash in the locale files; the server's keys live under `assistant-mcp-`,
 // `settings-assistant-mcp-`, `cli-mcp-` and `mcp_server-`, never as new `mcp-` keys (the MCP client's).
-//
-// | Clause  | Tests |
-// | AC-30.a | ac30_a_* (`cargo test -p sendrook-i18n` and `vitest run src/lib/i18n` run in the gate) |
-// | AC-30.b | ac30_b_* |
 
 import { describe, expect, it } from 'vitest';
 import { tr } from '../harness';

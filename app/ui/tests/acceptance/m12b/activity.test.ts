@@ -1,12 +1,6 @@
 // The MCP activity sheet opened from the card: one row per `McpActivity` (newest last) with time, client,
 // tool, workspace, request, outcome, status and ms; a row appended per activity event while open; the
 // newest 100 rows kept; the empty state and the outcome labels.
-//
-// | Clause  | Tests |
-// | AC-27.a | ac27_a_* |
-// | AC-27.b | ac27_b_* |
-// | AC-27.c | ac27_c_* |
-// | AC-27.d | ac27_d_* |
 
 import { fireEvent, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, it } from 'vitest';

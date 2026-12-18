@@ -2,18 +2,7 @@
 //! the trusted-only reads, the masked request, the permission asked before every send,
 //! the masked answer, and cancellation.
 //!
-//! | Clause | Test |
-//! |---|---|
-//! | AC-11.a–e | `ac11_*` |
-//! | AC-12.a–c | `ac12_*` |
-//! | AC-13.a–e | `ac13_*` |
-//! | AC-14.b–d | `ac14_*` |
-//! | AC-15.b–c | `ac15_*` |
-//! | AC-16.a–i | `ac16_*` |
-//! | AC-17.b–e | `ac17_*` |
-//! | AC-18.a–d | `ac18_*` |
-//!
-//! Elsewhere: AC-14.a, AC-15.a, AC-17.a and the engine half of AC-17.e (engine suite).
+//! Elsewhere: the engine halves of the read, mask and cancellation clauses (engine suite).
 
 use std::path::Path;
 use std::sync::Arc;

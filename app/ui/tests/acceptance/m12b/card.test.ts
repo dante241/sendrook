@@ -2,15 +2,6 @@
 // switch, the state and hint lines for off / idle / connected / error, the switch writing
 // `mcp_server.enabled` once with the current revision, the status event received while the panel is
 // closed, and a switch that cannot be turned on without a keychain. Errors stay in the card (no toast).
-//
-// | Clause  | Tests |
-// | AC-26.a | ac26_a_* |
-// | AC-26.b | ac26_b_* |
-// | AC-26.c | ac26_c_* |
-// | AC-26.d | ac26_d_* |
-// | AC-26.e | ac26_e_* |
-// | AC-26.f | ac26_f_* |
-// | AC-26.h | ac26_h_* |
 // The responsive check of the card (vi, three widths) is a gate step, not a test here.
 
 import { fireEvent, waitFor } from '@testing-library/svelte';
