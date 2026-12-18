@@ -110,6 +110,10 @@ export const SCREENS = [
   { id: 'assistant-off-vi', screen: 'assistant-off', theme: 'light', lang: 'vi' },
   { id: 'settings-assistant', screen: 'settings-assistant', theme: 'light', lang: 'en' },
   { id: 'settings-assistant-vi', screen: 'settings-assistant', theme: 'light', lang: 'vi' },
+  { id: 'mcp-activity', screen: 'mcp-activity', theme: 'light', lang: 'en' },
+  { id: 'mcp-activity-vi', screen: 'mcp-activity', theme: 'light', lang: 'vi' },
+  { id: 'mcp-ask', screen: 'mcp-ask', theme: 'light', lang: 'en' },
+  { id: 'mcp-ask-vi', screen: 'mcp-ask', theme: 'light', lang: 'vi' },
 ];
 export const SIZES = [
   [1024, 700],

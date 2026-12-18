@@ -122,6 +122,8 @@ const TABLE: [string, string][] = [
   ['assistant-checks', 'assistant-artifact'],
   ['assistant-off', 'assistant-off'],
   ['settings-assistant', 'settings-assistant'],
+  ['mcp-activity', 'mcp-activity-sheet'],
+  ['mcp-ask', 'mcp-ask-alert'],
 ];
 const TABLE_ROOT = new Map(TABLE);
 /** Screens of the table whose module exists. */
@@ -1245,6 +1247,67 @@ describe('Assistant screens', () => {
     expect(field('settings-assistant-idle')).toBe('60');
     expect(calls('ai_models')).toEqual([]);
     expect(calls('ai_test_connection')).toEqual([]);
+  }, 60_000);
+});
+
+describe('MCP server screens', () => {
+  const all = (id: string) => [...document.querySelectorAll<HTMLElement>(`[data-testid="${id}"]`)];
+  const one = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+  const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+  it('the responsive gate renders mcp-activity and mcp-ask in English and Vietnamese', () => {
+    const screens = ['mcp-activity', 'mcp-ask'];
+    const got = responsiveScreens()
+      .filter((s) => screens.includes(s.screen))
+      .map(({ id, screen, lang }) => ({ id, screen, lang }));
+    expect(got).toEqual(
+      screens.flatMap((screen) => [
+        { id: screen, screen, lang: 'en' },
+        { id: `${screen}-vi`, screen, lang: 'vi' },
+      ]),
+    );
+  });
+
+  it('mcp-activity shows every outcome, a call without a workspace and the long request name in its title', async () => {
+    for (const lang of ['en', 'vi'] as const) {
+      resetPage();
+      expect((await outcomeOf(`?fixture=mcp-activity&theme=light&lang=${lang}`)).ready, lang).toBe(true);
+      const rows = all('mcp-activity-row').map((r) => [...r.children].map((c) => text(c)));
+      expect(rows.map((r) => r.slice(1, 3)), lang).toEqual([
+        ['Claude Desktop', 'list_workspaces'],
+        ['Claude Desktop', 'list_collections'],
+        ['Claude Desktop', 'send_request'],
+        ['Cursor', 'send_request'],
+        ['Cursor', 'send_request'],
+        ['Claude Desktop', 'get_request'],
+        ['Claude Desktop', 'send_request'],
+      ]);
+      expect(rows.map((r) => r[5]), lang).toEqual(
+        ['ok', 'ok', 'ok', 'denied', 'timeout', 'error', 'ok'].map((outcome) => t('assistant-mcp-outcome', { outcome })),
+      );
+      expect(rows.map((r) => r[3]), lang).toEqual(['', ...Array(6).fill('payments-api')]);
+      expect(rows.map((r) => r[6]), lang).toEqual(['', '', '200', '', '', '', '404']);
+      const long = all('mcp-activity-row')[4]!.children[4] as HTMLElement;
+      expect(long.title.length, lang).toBeGreaterThan(80);
+      expect(text(long), lang).toBe(long.title);
+    }
+    setLang('en');
+  }, 60_000);
+
+  it('mcp-ask asks about Post JSON with unsaved edits and a masked curl, Allow and Deny offered', async () => {
+    for (const lang of ['en', 'vi'] as const) {
+      resetPage();
+      expect((await outcomeOf(`?fixture=mcp-ask&theme=light&lang=${lang}`)).ready, lang).toBe(true);
+      const alert = one('mcp-ask-alert');
+      expect(text(alert), lang).toContain(t('assistant-mcp-ask-title', { client: 'Claude Desktop' }));
+      expect(text(alert), lang).toContain('Post JSON');
+      expect(one('mcp-ask-unsaved'), lang).not.toBeNull();
+      const snippet = one('mcp-ask-snippet')?.textContent ?? '';
+      expect(snippet.startsWith('curl'), lang).toBe(true);
+      expect(snippet.match(/\*\*\*/g), lang).toHaveLength(3);
+      expect([text(one('mcp-ask-allow')), text(one('mcp-ask-deny'))], lang).toEqual([t('assistant-mcp-ask-allow'), t('assistant-mcp-ask-deny')]);
+    }
+    setLang('en');
   }, 60_000);
 });
 

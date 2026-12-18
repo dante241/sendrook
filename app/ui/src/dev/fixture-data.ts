@@ -49,6 +49,7 @@ import type {
   ActiveTheme_Serialize,
   ThemeCatalog_Serialize,
   McpActivity_Serialize,
+  McpAsk_Serialize,
   McpServerStatus_Serialize,
   ThemeInfo_Serialize,
   ThemePreview_Serialize,
@@ -964,6 +965,63 @@ function mcpSample(): FixtureData['protocols']['mcp'] {
       logRow(5, 'received', start + 2_431, 'rpc', `{"jsonrpc":"2.0","id":3,"result":${JSON.stringify(JSON.parse(result))}}`, rpc(null, '3', 31)),
     ],
     result: { result_json: result, is_error: false, input_required: false, elapsed_ms: 31 },
+  };
+}
+
+/** The MCP server's workspace folder in the server screens. */
+const MCP_WORKSPACE = '/Users/me/Projects/payments-api';
+/** A fixed moment of the first sample row; each next row follows seven seconds later. */
+const MCP_AT_MS = Date.UTC(2026, 11, 18, 7, 2, 5);
+
+/** Recent tool calls of the MCP server: every outcome, a long request name, one call without a workspace. */
+export function mcpActivityRows(): McpActivity_Serialize[] {
+  const row = (seq: number, client: string, tool: string, rest: Partial<McpActivity_Serialize>): McpActivity_Serialize => ({
+    seq,
+    at_ms: MCP_AT_MS + seq * 7000,
+    client,
+    tool,
+    workspace: MCP_WORKSPACE,
+    request: null,
+    outcome: 'ok',
+    code: null,
+    status: null,
+    elapsed_ms: 3,
+    ...rest,
+  });
+  return [
+    row(1, 'Claude Desktop', 'list_workspaces', { workspace: null, elapsed_ms: 2 }),
+    row(2, 'Claude Desktop', 'list_collections', { elapsed_ms: 11 }),
+    row(3, 'Claude Desktop', 'send_request', { request: 'Post JSON', status: 200, elapsed_ms: 182 }),
+    row(4, 'Cursor', 'send_request', { request: 'Create user', outcome: 'denied', code: 'mcp_server.permission_denied', elapsed_ms: 4210 }),
+    row(5, 'Cursor', 'send_request', {
+      request: 'Orders › Create order with every optional field, a nested shipping address and three line items',
+      outcome: 'timeout',
+      code: 'mcp_server.permission_timeout',
+      elapsed_ms: 60000,
+    }),
+    row(6, 'Claude Desktop', 'get_request', { request: 'Delete user', outcome: 'error', code: 'mcp_server.not_found', elapsed_ms: 5 }),
+    row(7, 'Claude Desktop', 'send_request', { request: 'Get user', status: 404, elapsed_ms: 96 }),
+  ];
+}
+
+/** A client asking to send `Post JSON` with unsaved edits, its secret header and token masked in the curl. */
+export function mcpAskSample(): McpAsk_Serialize {
+  return {
+    id: 'ask-fixture-1',
+    client: 'Claude Desktop',
+    workspace: 'payments-api',
+    request_name: 'Post JSON',
+    method: 'POST',
+    kind: 'http',
+    environment: 'Staging',
+    snippet: [
+      "curl -X POST 'https://staging.payments.example.com/v1/orders?expand=customer,items&api_key=***' \\",
+      "  -H 'Content-Type: application/json' \\",
+      "  -H 'Authorization: Bearer ***' \\",
+      "  -H 'X-Api-Key: ***' \\",
+      '  --data-raw \'{"name":"Sendrook","customer_id":"cus_9f2c41","items":[{"sku":"SR-001","qty":2}]}\'',
+    ].join('\n'),
+    unsaved: true,
   };
 }
 

@@ -10,6 +10,7 @@ import { setLang } from '../lib/i18n';
 import { setDropBackend } from '../lib/import/drop';
 import { setMenuBackend } from '../lib/native-menu';
 import { resetGit } from '../lib/stores/git';
+import { resetMcpServerStore } from '../lib/stores/mcp-server';
 import { workspace } from '../lib/stores/workspace';
 import { mockCommands } from '../test/ipc-mock';
 import {
@@ -93,6 +94,8 @@ export const FIXTURE_SCREENS = [
   'assistant-checks',
   'assistant-off',
   'settings-assistant',
+  'mcp-activity',
+  'mcp-ask',
 ] as const;
 
 export type FixtureScreen = (typeof FIXTURE_SCREENS)[number];
@@ -186,6 +189,7 @@ export async function installFixture(screen: string, theme: FixtureTheme): Promi
   // Every screen starts from a fresh page's state, whatever an earlier install left open.
   workspace.reset();
   resetGit();
+  resetMcpServerStore();
   mockIpc({});
   mockWindows('main');
   setMenuBackend(async () => {});
