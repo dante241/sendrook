@@ -369,14 +369,29 @@ impl AiService {
             limits,
             idle: Duration::from_secs(user.ai.stream_idle_timeout_sec),
             events: &events,
+            calls: Mutex::default(),
         };
-        let (mut end, status) = reply.read(&request, &opts, &cancel).await;
-        if let AiEvent::Done { result } = &mut end {
-            if let Some(bound) = bound {
-                self.keep_reply(bound, &result.text);
+        let (end, status) = reply.read(&request, &opts, &cancel).await;
+        let calls = reply.calls.into_inner().unwrap_or_else(|e| e.into_inner());
+        let end = match (end, bound) {
+            (AiEvent::Done { result }, Some(bound)) if !calls.is_empty() => {
+                let round = agent::Round {
+                    engine,
+                    origin: origin.as_deref(),
+                    events: &events,
+                    cancel: &cancel,
+                };
+                self.run_tools(round, bound, result.text, calls).await
             }
-            artifacts::finish(engine, result, snapshot_id).await;
-        }
+            (AiEvent::Done { mut result }, bound) => {
+                if let Some(bound) = bound {
+                    self.keep_reply(bound, &result.text);
+                }
+                artifacts::finish(engine, &mut result, snapshot_id).await;
+                AiEvent::Done { result }
+            }
+            (end, _) => end,
+        };
         let code = match &end {
             AiEvent::Done { .. } => "done",
             AiEvent::Cancelled { .. } => "cancelled",
@@ -630,13 +645,23 @@ impl Decoder {
         }
     }
 
-    /// The chunk of an unterminated last line.
-    fn finish(self) -> Option<AiChunk> {
+    /// The chunks of an unterminated last line.
+    fn finish(self) -> Vec<AiChunk> {
         match self {
-            Self::Ndjson(splitter) => wire::decode_ndjson(&splitter.finish()?),
-            Self::Sse(..) => None,
+            Self::Ndjson(splitter) => (splitter.finish())
+                .map(|line| wire::agent::decode_ndjson(&line))
+                .unwrap_or_default(),
+            Self::Sse(..) => Vec::new(),
         }
     }
+}
+
+/// A tool call of a reply as it streams in: `index` of its wire, `args` as text.
+pub(crate) struct PendingCall {
+    index: usize,
+    pub(crate) id: String,
+    pub(crate) name: String,
+    pub(crate) args: String,
 }
 
 /// One reply being read.
@@ -648,6 +673,8 @@ struct Reply<'a> {
     limits: AiLimits,
     idle: Duration,
     events: &'a mpsc::Sender<AiEvent>,
+    /// The tool calls of the reply, in order.
+    calls: Mutex<Vec<PendingCall>>,
 }
 
 impl Reply<'_> {
@@ -725,10 +752,10 @@ impl Reply<'_> {
                 }
             }
         }
-        if let Some(chunk) = decoder.finish()
-            && let Some(end) = self.take(chunk, &mut text, status).await
-        {
-            return (end, status);
+        for chunk in decoder.finish() {
+            if let Some(end) = self.take(chunk, &mut text, status).await {
+                return (end, status);
+            }
         }
         (done(text, vec![]), status)
     }
@@ -761,8 +788,31 @@ impl Reply<'_> {
                 })
             }
             AiChunk::Done => Some(done(std::mem::take(text), vec![])),
-            // Tool calls are not gathered yet: a one-shot reply ignores them.
-            AiChunk::ToolStart { .. } | AiChunk::ToolArgs { .. } => None,
+            AiChunk::ToolStart { index, id, name } => {
+                let mut calls = self.calls.lock().unwrap_or_else(|e| e.into_inner());
+                // Ollama numbers the calls of each line from 0: every start is new.
+                if self.provider == AiProvider::Ollama || !calls.iter().any(|c| c.index == index) {
+                    calls.push(PendingCall {
+                        index,
+                        id,
+                        name,
+                        args: String::new(),
+                    });
+                }
+                None
+            }
+            AiChunk::ToolArgs { index, part } => {
+                let mut calls = self.calls.lock().unwrap_or_else(|e| e.into_inner());
+                let call = if self.provider == AiProvider::Ollama {
+                    calls.last_mut()
+                } else {
+                    calls.iter_mut().rev().find(|c| c.index == index)
+                };
+                if let Some(call) = call {
+                    call.args.push_str(&part);
+                }
+                None
+            }
             AiChunk::ProviderError { message } => {
                 let e = wire::status_error(
                     self.provider,

@@ -3,12 +3,16 @@
 
 use std::sync::{Arc, MutexGuard};
 
-use sendrook_engine::{Engine, EngineError, WeakEngine};
-use sendrook_mcp::server::Tools;
-use sendrook_model::{AiAsk, AiPreview};
+use sendrook_engine::leaks::mask_text;
+use sendrook_engine::{CancellationToken, Engine, EngineError, WeakEngine};
+use sendrook_mcp::server::{CallCx, CallError, ToolResult, Tools};
+use sendrook_model::{AI_CLIENT, AiAsk, AiEvent, AiPreview, AiToolOutcome};
+use serde_json::{Value, json};
+use tokio::sync::mpsc;
 
 use crate::{
-    AI_MAX_TOKENS, AiService, Prepared, check_endpoint, check_model, context, prompt, wire,
+    AI_MAX_TOKENS, AiService, PendingCall, Prepared, check_endpoint, check_model, context, failed,
+    prompt, wire,
 };
 
 /// Conversations kept per engine and window label; the oldest goes first.
@@ -68,6 +72,14 @@ impl Conversation {
     fn is(&self, engine: &Engine, origin: Option<&str>) -> bool {
         self.owner.is(engine) && self.origin.as_deref() == origin
     }
+}
+
+/// The send a tool phase belongs to: its engine, window, event stream and cancel.
+pub(crate) struct Round<'a> {
+    pub(crate) engine: &'a Engine,
+    pub(crate) origin: Option<&'a str>,
+    pub(crate) events: &'a mpsc::Sender<AiEvent>,
+    pub(crate) cancel: &'a CancellationToken,
 }
 
 /// The conversation round a preview renders.
@@ -208,6 +220,98 @@ impl AiService {
         c.locale = bound.locale;
     }
 
+    /// Runs the tool calls of a reply one after another, streaming a `ToolCall`
+    /// and a `ToolResult` for each, keeps the question (first round), the reply
+    /// and the masked results, and ends with the preview of the next round.
+    pub(crate) async fn run_tools(
+        &self,
+        round: Round<'_>,
+        bound: Bound,
+        text: String,
+        pending: Vec<PendingCall>,
+    ) -> AiEvent {
+        let tools = match self.agent_tools() {
+            Ok(tools) => Arc::clone(tools),
+            Err(e) => return failed(&e),
+        };
+        // Calls without an id (Ollama) are numbered over the whole conversation.
+        let mut numbered = {
+            let all = self.conversations();
+            let Some(c) = all.iter().find(|c| c.id == bound.conversation_id) else {
+                return failed(&EngineError::AiConversationMissing);
+            };
+            (c.turns.iter())
+                .map(|t| match t {
+                    Turn::Assistant { calls, .. } => calls.len(),
+                    _ => 0,
+                })
+                .sum::<usize>()
+        };
+        let calls: Vec<Call> = (pending.into_iter())
+            .map(|p| {
+                let id = if p.id.is_empty() {
+                    numbered += 1;
+                    format!("call_{numbered}")
+                } else {
+                    p.id
+                };
+                let args = if p.args.trim().is_empty() {
+                    json!({})
+                } else {
+                    serde_json::from_str(&p.args).unwrap_or(Value::String(p.args))
+                };
+                Call {
+                    id,
+                    name: p.name,
+                    args,
+                }
+            })
+            .collect();
+        let mut outputs = Vec::with_capacity(calls.len());
+        for call in &calls {
+            let shown = match &call.args {
+                Value::String(raw) => raw.clone(),
+                args => args.to_string(),
+            };
+            let event = AiEvent::ToolCall {
+                call_id: call.id.clone(),
+                tool: call.name.clone(),
+                args: mask_text(&shown).0,
+            };
+            // A receiver that is gone has nobody left to tell.
+            let _ = round.events.send(event).await;
+            let cx = CallCx {
+                client: AI_CLIENT.to_owned(),
+                cancel: round.cancel.child_token(),
+                origin: round.origin.map(str::to_owned),
+            };
+            let got = tools.call(&call.name, call.args.clone(), cx).await;
+            let (output, event) = tool_output(call, got);
+            let _ = round.events.send(event).await;
+            outputs.push(output);
+        }
+        {
+            let mut all = self.conversations();
+            let Some(c) = (all.iter_mut())
+                .find(|c| c.id == bound.conversation_id && c.revision == bound.revision)
+            else {
+                return failed(&EngineError::AiConversationMissing);
+            };
+            if let Some(question) = bound.question {
+                c.turns.push(Turn::User { text: question });
+            }
+            c.turns.push(Turn::Assistant { text, calls });
+            c.turns.push(Turn::ToolResults(outputs));
+            c.revision += 1;
+            c.rounds = bound.round;
+            c.locale = bound.locale;
+        }
+        match (self.ai_continue(round.engine, round.origin, &bound.conversation_id)).await {
+            Ok(next) => AiEvent::AwaitingContinue { next },
+            Err(e) => failed(&e),
+        }
+    }
+
     /// The preview of the next round of conversation `conversation_id` of the
     /// window labelled `origin`, after its tool results; no network IO. Rendered
     /// for the current settings; nothing is kept.
@@ -290,6 +394,74 @@ impl AiService {
         self.conversations()
             .retain(|c| c.origin.as_deref() != Some(label));
     }
+}
+
+/// The result of `call` as kept for the provider, and its `ToolResult` event: the
+/// structured content (or the synthetic one of a failed call) as compact JSON,
+/// masked, then cut at [`AI_TOOL_RESULT_LIMIT`].
+fn tool_output(call: &Call, got: Result<ToolResult, CallError>) -> (ToolOutput, AiEvent) {
+    let (structured, is_error) = match got {
+        Ok(ToolResult {
+            structured,
+            is_error,
+        }) => (structured, is_error),
+        Err(CallError::UnknownTool(tool)) => (json!({"code": "unknown_tool", "tool": tool}), true),
+        Err(CallError::InvalidParams(message)) if message == "cancelled" => {
+            (json!({"code": "cancelled"}), true)
+        }
+        Err(CallError::InvalidParams(message)) => {
+            (json!({"code": "invalid_params", "message": message}), true)
+        }
+    };
+    let code = (is_error)
+        .then(|| {
+            structured
+                .get("code")
+                .and_then(Value::as_str)
+                .map(str::to_owned)
+        })
+        .flatten();
+    let outcome = match (is_error, code.as_deref()) {
+        (false, _) => AiToolOutcome::Ok,
+        (true, Some("mcp_server.permission_denied")) => AiToolOutcome::Denied,
+        (true, Some("mcp_server.permission_timeout")) => AiToolOutcome::Timeout,
+        (true, Some("cancelled")) => AiToolOutcome::Cancelled,
+        (true, _) => AiToolOutcome::Error,
+    };
+    let status = (!is_error)
+        .then(|| structured.get("status").and_then(Value::as_u64))
+        .flatten()
+        .and_then(|s| u16::try_from(s).ok());
+    let content = cut(mask_text(&structured.to_string()).0);
+    let event = AiEvent::ToolResult {
+        call_id: call.id.clone(),
+        tool: call.name.clone(),
+        outcome,
+        code,
+        status,
+        detail: content.clone(),
+    };
+    let output = ToolOutput {
+        call_id: call.id.clone(),
+        name: call.name.clone(),
+        content,
+        is_error,
+    };
+    (output, event)
+}
+
+/// `content` cut to at most [`AI_TOOL_RESULT_LIMIT`] bytes on a character boundary,
+/// with a mark when cut.
+fn cut(mut content: String) -> String {
+    if content.len() > AI_TOOL_RESULT_LIMIT {
+        let mut at = AI_TOOL_RESULT_LIMIT;
+        while !content.is_char_boundary(at) {
+            at -= 1;
+        }
+        content.truncate(at);
+        content.push_str("\n[truncated]");
+    }
+    content
 }
 
 /// The body of an agent round: the agent prompt (with the root of the open

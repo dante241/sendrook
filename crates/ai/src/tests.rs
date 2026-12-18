@@ -18,7 +18,7 @@ fn ac07_a_ollama_last_line_without_newline_is_decoded_at_the_end() {
         .push(b"{\"message\":{\"content\":\"Hel\"}}\n{\"message\":{\"content\":\"lo\"}}")
         .unwrap();
     assert_eq!(chunks, [AiChunk::Delta("Hel".into())]);
-    assert_eq!(decoder.finish(), Some(AiChunk::Delta("lo".into())));
+    assert_eq!(decoder.finish(), [AiChunk::Delta("lo".into())]);
 }
 
 /// Engines A and B (two windows) over one shared state with Ollama on loopback.
