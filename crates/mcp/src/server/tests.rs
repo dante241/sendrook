@@ -233,6 +233,26 @@ async fn ac03_d_unsupported_version_header_is_32022_with_supported_list() {
 }
 
 #[tokio::test]
+async fn ac03_modern_notification_and_response_are_202_without_body() {
+    let fake = Arc::new(Fake::default());
+    let d = dispatcher(&fake);
+    let notification = json!({"jsonrpc": "2.0", "method": "notifications/initialized", "params": {
+        "_meta": {"io.modelcontextprotocol/protocolVersion": MODERN}
+    }});
+    let out = answer(&d, modern_post(&notification)).await;
+    assert_eq!(out.status, 202);
+    assert!(out.body.is_empty());
+    let response = json!({"jsonrpc": "2.0", "id": 5, "result": {}});
+    let headers = [
+        ("MCP-Protocol-Version", MODERN),
+        ("Content-Type", "application/json"),
+    ];
+    let out = answer(&d, post(&headers, &response.to_string())).await;
+    assert_eq!(out.status, 202);
+    assert!(out.body.is_empty());
+}
+
+#[tokio::test]
 async fn ac03_e_unknown_modern_method_is_404_32601() {
     let fake = Arc::new(Fake::default());
     let d = dispatcher(&fake);
@@ -422,6 +442,29 @@ async fn ac06_a_serve_lines_keeps_newlines_inside_strings_escaped() {
     assert_eq!(answers.len(), 1);
     assert_eq!(answers[0]["id"], 3);
     assert_eq!(answers[0]["result"]["structuredContent"]["line"], "a\nb");
+}
+
+#[tokio::test]
+async fn ac06_a_serve_lines_never_answers_a_notification_with_an_unsupported_version() {
+    let fake = Arc::new(Fake::default());
+    let d = dispatcher(&fake);
+    let input = format!(
+        "{}\n{}\n",
+        json!({"jsonrpc": "2.0", "method": "notifications/initialized", "params": {
+            "_meta": {"io.modelcontextprotocol/protocolVersion": "2099-01-01"}
+        }}),
+        json!({"jsonrpc": "2.0", "id": 4, "method": "tools/list", "params": {
+            "_meta": {"io.modelcontextprotocol/protocolVersion": "2099-01-01"}
+        }}),
+    );
+    let mut out = Vec::new();
+    d.serve_lines(input.as_bytes(), &mut out, CancellationToken::new())
+        .await
+        .unwrap();
+    let answers = lines(&out);
+    assert_eq!(answers.len(), 1);
+    assert_eq!(answers[0]["id"], 4);
+    assert_eq!(answers[0]["error"]["code"], -32022);
 }
 
 #[tokio::test]

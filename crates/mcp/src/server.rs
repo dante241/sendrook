@@ -16,7 +16,9 @@ use serde_json::{Value, json};
 use tokio::io::{AsyncBufRead, AsyncWrite, AsyncWriteExt};
 use tokio_util::sync::CancellationToken;
 
-use crate::client::{CLIENT_INFO_KEY, VERSION_KEY};
+pub use crate::client::VERSION_KEY;
+
+use crate::client::CLIENT_INFO_KEY;
 use crate::transport::MAX_MESSAGE_BYTES;
 
 /// Protocol versions the server speaks, newest first.
@@ -270,8 +272,10 @@ impl Dispatcher {
                     match message.version() {
                         Some(MODERN) => {}
                         Some(version) if !SUPPORTED_VERSIONS.contains(&version) => {
-                            let reply = unsupported(message.id());
-                            write_line(&mut writer, &reply.body).await?;
+                            if let Message::Request(request) = &message {
+                                let reply = unsupported(request.id.clone());
+                                write_line(&mut writer, &reply.body).await?;
+                            }
                             continue;
                         }
                         _ => {

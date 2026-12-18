@@ -33,7 +33,8 @@ pub const PROBE_TIMEOUT: Duration = Duration::from_secs(3);
 /// Most entries one `list` returns, and most pages it asks for.
 pub const LIST_CAP: usize = 1000;
 
-pub(crate) const VERSION_KEY: &str = "io.modelcontextprotocol/protocolVersion";
+/// The `_meta` key carrying the protocol version of a modern-era message.
+pub const VERSION_KEY: &str = "io.modelcontextprotocol/protocolVersion";
 pub(crate) const CLIENT_INFO_KEY: &str = "io.modelcontextprotocol/clientInfo";
 pub(crate) const CAPABILITIES_KEY: &str = "io.modelcontextprotocol/clientCapabilities";
 /// Stderr kept for `mcp.server_exited`.

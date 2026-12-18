@@ -186,6 +186,20 @@ async fn ac04_d_delete_ends_the_session() {
 }
 
 #[tokio::test]
+async fn ac04_d_second_delete_of_an_ended_session_is_404() {
+    let d = dispatcher();
+    let s1 = open(&d, "2025-06-18").await;
+    let headers = [
+        ("Mcp-Session-Id", s1.as_str()),
+        ("MCP-Protocol-Version", "2025-06-18"),
+    ];
+    let out = send(&d, request("DELETE", &headers, "")).await;
+    assert_eq!(out.status, 204);
+    let out = send(&d, request("DELETE", &headers, "")).await;
+    assert_eq!(out.status, 404);
+}
+
+#[tokio::test]
 async fn ac04_e_notification_and_response_are_202_without_body() {
     let d = dispatcher();
     let s1 = open(&d, "2025-06-18").await;
