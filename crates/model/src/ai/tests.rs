@@ -488,7 +488,6 @@ fn ac01_c_awaiting_continue_event_carries_the_next_preview() {
 }
 
 #[test]
-#[allow(clippy::needless_borrows_for_generic_args)]
 fn ac01_d_tool_outcomes_are_snake_case() {
     for (outcome, text) in [
         (AiToolOutcome::Ok, "ok"),

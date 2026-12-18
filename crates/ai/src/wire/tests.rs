@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use sendrook_model::{AiAuthScheme, AiProvider};
 use serde_json::Value;
 
+use super::agent::{decode_ndjson, decode_sse};
 use super::*;
 use crate::prompt;
 use crate::{AI_MAX_TOKENS, AI_NDJSON_LINE_LIMIT};
@@ -159,28 +160,30 @@ fn ac05_a_anthropic_sse_events() {
                 "content_block_delta",
                 r#"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hel"}}"#
             ),
-            Some(AiChunk::Delta("Hel".to_owned())),
+            vec![AiChunk::Delta("Hel".to_owned())],
             "{p:?}"
         );
         assert_eq!(
             decode_sse(p, "message_stop", r#"{"type":"message_stop"}"#),
-            Some(AiChunk::Done)
+            vec![AiChunk::Done]
         );
-        assert_eq!(decode_sse(p, "ping", r#"{"type":"ping"}"#), None);
+        assert!(decode_sse(p, "ping", r#"{"type":"ping"}"#).is_empty());
         assert_eq!(
             decode_sse(
                 p,
                 "message_start",
                 r#"{"type":"message_start","message":{"id":"msg_1","type":"message","role":"assistant","content":[]}}"#
             ),
-            None
+            Vec::<AiChunk>::new()
         );
         match decode_sse(
             p,
             "error",
             r#"{"type":"error","error":{"type":"overloaded_error","message":"overloaded"}}"#,
-        ) {
-            Some(AiChunk::ProviderError { message }) => assert!(message.contains("overloaded")),
+        )
+        .as_slice()
+        {
+            [AiChunk::ProviderError { message }] => assert!(message.contains("overloaded")),
             other => panic!("{p:?}: {other:?}"),
         }
     }
@@ -270,11 +273,11 @@ fn ac06_a_openai_sse_events() {
                 event,
                 r#"{"choices":[{"index":0,"delta":{"content":"Hel"}}]}"#
             ),
-            Some(AiChunk::Delta("Hel".to_owned()))
+            vec![AiChunk::Delta("Hel".to_owned())]
         );
         assert_eq!(
             decode_sse(AiProvider::OpenAi, event, "[DONE]"),
-            Some(AiChunk::Done)
+            vec![AiChunk::Done]
         );
         assert_eq!(
             decode_sse(
@@ -282,7 +285,7 @@ fn ac06_a_openai_sse_events() {
                 event,
                 r#"{"choices":[{"index":0,"delta":{"role":"assistant"}}]}"#
             ),
-            None
+            Vec::<AiChunk>::new()
         );
     }
 }
@@ -341,7 +344,7 @@ fn ac07_a_ndjson_splitter_joins_a_line_cut_across_chunks() {
     assert_eq!(first.len(), 1);
     assert_eq!(
         decode_ndjson(&first[0]),
-        Some(AiChunk::Delta("Hel".to_owned()))
+        vec![AiChunk::Delta("Hel".to_owned())]
     );
 
     let second = split
@@ -350,11 +353,11 @@ fn ac07_a_ndjson_splitter_joins_a_line_cut_across_chunks() {
     assert_eq!(second.len(), 1);
     assert_eq!(
         decode_ndjson(&second[0]),
-        Some(AiChunk::Delta("lo".to_owned()))
+        vec![AiChunk::Delta("lo".to_owned())]
     );
 
     let last = split.finish().expect("last line without newline");
-    assert_eq!(decode_ndjson(&last), Some(AiChunk::Done));
+    assert_eq!(decode_ndjson(&last), vec![AiChunk::Done]);
 }
 
 #[test]
@@ -363,11 +366,11 @@ fn ac07_a_ndjson_lines_decode() {
         decode_ndjson(
             r#"{"model":"m-1","message":{"role":"assistant","content":"Hel"},"done":false}"#
         ),
-        Some(AiChunk::Delta("Hel".to_owned()))
+        vec![AiChunk::Delta("Hel".to_owned())]
     );
     assert_eq!(
         decode_ndjson(r#"{"model":"m-1","message":{"role":"assistant","content":""},"done":true}"#),
-        Some(AiChunk::Done)
+        vec![AiChunk::Done]
     );
 }
 
@@ -492,12 +495,14 @@ fn ac13_c_mid_stream_errors_decode_as_provider_error() {
         AiProvider::OpenAi,
         "",
         r#"{"error":{"message":"overloaded"}}"#,
-    ) {
-        Some(AiChunk::ProviderError { message }) => assert!(message.contains("overloaded")),
+    )
+    .as_slice()
+    {
+        [AiChunk::ProviderError { message }] => assert!(message.contains("overloaded")),
         other => panic!("{other:?}"),
     }
-    match decode_ndjson(r#"{"error":"overloaded"}"#) {
-        Some(AiChunk::ProviderError { message }) => assert!(message.contains("overloaded")),
+    match decode_ndjson(r#"{"error":"overloaded"}"#).as_slice() {
+        [AiChunk::ProviderError { message }] => assert!(message.contains("overloaded")),
         other => panic!("{other:?}"),
     }
 }

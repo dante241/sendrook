@@ -309,8 +309,9 @@ impl AiService {
 
     /// Sends the stored preview `preview_id` and streams the reply into `events`;
     /// once the request is on the wire exactly one ending event (`Done`, `Failed`,
-    /// `Cancelled`) is sent and the result is `Ok(())`. Before that, `Err` with
-    /// `ai.preview_expired`, `ai.key_missing` or `engine.no_workspace`.
+    /// `Cancelled`, `AwaitingContinue`) is sent and the result is `Ok(())`. Before
+    /// that, `Err` with `ai.preview_expired`, `ai.key_missing` or
+    /// `engine.no_workspace`.
     pub async fn ai_send(
         &self,
         engine: &Engine,

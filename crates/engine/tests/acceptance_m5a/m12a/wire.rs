@@ -29,7 +29,7 @@ use std::collections::BTreeMap;
 
 use sendrook_ai::wire::{self, AiChunk, NdjsonSplitter};
 use sendrook_ai::{AI_MAX_TOKENS, AI_MESSAGE_LIMIT, AI_NDJSON_LINE_LIMIT, ANTHROPIC_VERSION};
-use sendrook_ai::{prompt, wire::decode_sse};
+use sendrook_ai::{prompt, wire::agent::decode_sse};
 use sendrook_model::{AiAuthScheme, AiProvider};
 use sendrook_test_support::ai::{FakeScript, closed_port};
 use serde_json::{Value, json};
@@ -86,20 +86,20 @@ fn ac05_a_anthropic_wire_body_headers_and_sse() {
         let delta = r#"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hel"}}"#;
         assert_eq!(
             decode_sse(p, "content_block_delta", delta),
-            Some(AiChunk::Delta("Hel".into()))
+            vec![AiChunk::Delta("Hel".into())]
         );
         assert_eq!(
             decode_sse(p, "message_stop", r#"{"type":"message_stop"}"#),
-            Some(AiChunk::Done)
+            vec![AiChunk::Done]
         );
-        assert_eq!(decode_sse(p, "ping", r#"{"type":"ping"}"#), None);
-        assert_eq!(
+        assert!(decode_sse(p, "ping", r#"{"type":"ping"}"#).is_empty());
+        assert!(
             decode_sse(
                 p,
                 "message_start",
                 r#"{"type":"message_start","message":{}}"#
-            ),
-            None
+            )
+            .is_empty()
         );
         assert_eq!(
             decode_sse(
@@ -107,9 +107,9 @@ fn ac05_a_anthropic_wire_body_headers_and_sse() {
                 "error",
                 r#"{"type":"error","error":{"message":"overloaded"}}"#
             ),
-            Some(AiChunk::ProviderError {
+            vec![AiChunk::ProviderError {
                 message: "overloaded".into()
-            })
+            }]
         );
     }
     assert_eq!(ANTHROPIC_VERSION, "2023-06-01");
@@ -284,13 +284,10 @@ fn ac06_a_openai_wire_body_and_sse() {
     let p = AiProvider::OpenAi;
     assert_eq!(
         decode_sse(p, "", r#"{"choices":[{"delta":{"content":"Hel"}}]}"#),
-        Some(AiChunk::Delta("Hel".into()))
+        vec![AiChunk::Delta("Hel".into())]
     );
-    assert_eq!(decode_sse(p, "", "[DONE]"), Some(AiChunk::Done));
-    assert_eq!(
-        decode_sse(p, "", r#"{"choices":[{"delta":{"role":"assistant"}}]}"#),
-        None
-    );
+    assert_eq!(decode_sse(p, "", "[DONE]"), vec![AiChunk::Done]);
+    assert!(decode_sse(p, "", r#"{"choices":[{"delta":{"role":"assistant"}}]}"#).is_empty());
     assert_eq!(
         wire::headers(p, Some("k"), AiAuthScheme::Bearer, &BTreeMap::new()),
         pairs(&[
@@ -357,10 +354,13 @@ fn ac07_a_ollama_ndjson_splitter_and_decode() {
     assert_eq!(s.push(b"{\"c\"").unwrap(), Vec::<String>::new());
     assert_eq!(s.finish().as_deref(), Some("{\"c\""));
     assert_eq!(
-        wire::decode_ndjson(r#"{"message":{"content":"Hel"},"done":false}"#),
-        Some(AiChunk::Delta("Hel".into()))
+        wire::agent::decode_ndjson(r#"{"message":{"content":"Hel"},"done":false}"#),
+        vec![AiChunk::Delta("Hel".into())]
     );
-    assert_eq!(wire::decode_ndjson(r#"{"done":true}"#), Some(AiChunk::Done));
+    assert_eq!(
+        wire::agent::decode_ndjson(r#"{"done":true}"#),
+        vec![AiChunk::Done]
+    );
 
     let body = wire::body(AiProvider::Ollama, "m-1", "sys", "usr", AI_MAX_TOKENS);
     assert_in_order(&body, &["model", "messages", "stream"]);

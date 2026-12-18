@@ -6,8 +6,8 @@ use sendrook_model::{AiEvent, AiProvider, AiToolOutcome};
 use serde_json::{Value, json};
 
 use super::{
-    Act, QUESTION, awaiting, code, failed, one, prepare, q, result_blocks, rig, script, tools,
-    with_id,
+    Act, QUESTION, awaiting, code, failed, no_tool_events, one, prepare, q, result_blocks, rig,
+    script, tools, with_id,
 };
 
 /// `{"workspace":"aaa…"}` of exactly `len` bytes.
@@ -67,7 +67,9 @@ async fn ac17_b_args_over_the_limit_drop_the_round() {
     let (ai, e) = (&fx.m.ai, &fx.m.engine);
     let p1 = prepare(ai, e, q(QUESTION)).await.unwrap();
     let id = p1.conversation_id.clone().unwrap();
-    let (c, detail) = failed(&one(&fx, &t, &p1).await);
+    let events = one(&fx, &t, &p1).await;
+    assert!(no_tool_events(&events), "{events:?}");
+    let (c, detail) = failed(&events);
     assert_eq!(c, "ai.tool_args_too_long");
     assert_eq!(detail.get("limit").map(String::as_str), Some("65536"));
     assert_eq!(t.calls(), 0);
@@ -108,6 +110,31 @@ async fn ac17_d_a_long_result_is_cut_with_a_mark() {
     assert_eq!(detail.as_deref(), Some(big_cut().as_str()));
     let blocks = result_blocks(&awaiting(&events).body_text);
     assert_eq!(blocks[0]["content"], Value::String(big_cut()));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn ac17_d_a_secret_across_the_cut_is_masked_before_it() {
+    let header = "eyJhbGciOiJIUzI1NiJ9";
+    let jwt = format!("{header}.eyJ{}.c2lnbmF0dXJlc2ln", "x".repeat(80));
+    // `{"text":"` is 9 bytes: the JWT starts at byte 32 700, the cut falls in its payload.
+    let text = format!("{} {jwt}", "a".repeat(32_690));
+    let s = script(
+        AiProvider::Anthropic,
+        vec![tools(&[("c1", "get_request", "{}")])],
+    );
+    let (fx, t) = rig(AiProvider::Anthropic, AiLimits::default(), s).await;
+    t.then("get_request", Act::Ok(json!({ "text": text })));
+    let p = prepare(&fx.m.ai, &fx.m.engine, q(QUESTION)).await.unwrap();
+    let events = one(&fx, &t, &p).await;
+    let detail = (events.iter())
+        .find_map(|e| match e {
+            AiEvent::ToolResult { detail, .. } => Some(detail.clone()),
+            _ => None,
+        })
+        .expect("result detail");
+    assert!(!detail.contains(header), "{}", &detail[32_600..]);
+    assert!(detail.contains("***"));
+    assert!(!awaiting(&events).body_text.contains(header));
 }
 
 #[tokio::test(flavor = "multi_thread")]

@@ -201,6 +201,53 @@ fn broken_args_render_per_kind() {
 }
 
 #[test]
+fn blank_assistant_reply_is_left_out_and_the_questions_merge() {
+    let turns = [user("Q1"), assistant(" \n", vec![]), user("Q2")];
+    for p in [AiProvider::Anthropic, AiProvider::Gateway] {
+        let msgs = messages(p, &turns);
+        assert_eq!(
+            msgs,
+            vec![json!({"role": "user", "content": [
+                {"type": "text", "text": "Q1"},
+                {"type": "text", "text": "Q2"}
+            ]})],
+            "{p:?}"
+        );
+    }
+    let mut after_results = history();
+    after_results.extend([assistant("", vec![]), user("Q2")]);
+    for p in [AiProvider::Anthropic, AiProvider::Gateway] {
+        let msgs = messages(p, &after_results);
+        assert_eq!(msgs.len(), 3, "{p:?}");
+        assert_eq!(msgs[2]["content"][1], json!({"type": "text", "text": "Q2"}));
+        assert!(
+            !render(p, &after_results).contains(r#""content":"""#),
+            "{p:?}"
+        );
+    }
+}
+
+#[test]
+fn non_object_json_args_render_as_an_empty_object() {
+    let turns = [
+        user("Q1"),
+        assistant("", vec![call(json!([1, 2]))]),
+        results(false),
+    ];
+    for p in [AiProvider::Anthropic, AiProvider::Gateway] {
+        let msgs = messages(p, &turns);
+        assert_eq!(msgs[1]["content"][0]["input"], json!({}), "{p:?}");
+    }
+    let msgs = messages(AiProvider::Ollama, &turns);
+    assert_eq!(msgs[2]["tool_calls"][0]["function"]["arguments"], json!({}));
+    let msgs = messages(AiProvider::OpenAi, &turns);
+    assert_eq!(
+        msgs[2]["tool_calls"][0]["function"]["arguments"],
+        json!("[1,2]")
+    );
+}
+
+#[test]
 fn body_keys_put_tools_right_after_messages() {
     let defs = defs();
     for p in [

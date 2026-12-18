@@ -245,6 +245,22 @@ async fn ac18_a_too_long_new_question_makes_no_conversation() {
 }
 
 #[tokio::test]
+async fn ac18_a_a_body_of_exactly_the_limit_is_kept_one_byte_more_is_too_long() {
+    let ai = a();
+    let e = engine(AiProvider::Anthropic);
+    let base = prepare(&ai, &e, "main", q("a", None)).await.unwrap();
+    let fill = 1 + crate::AI_CONVERSATION_BYTES - base.body_text.len();
+    let at = prepare(&ai, &e, "main", q(&"a".repeat(fill), None))
+        .await
+        .unwrap();
+    assert_eq!(at.body_text.len(), crate::AI_CONVERSATION_BYTES);
+    assert_eq!(
+        code(prepare(&ai, &e, "main", q(&"a".repeat(fill + 1), None)).await),
+        "ai.conversation_too_long"
+    );
+}
+
+#[tokio::test]
 async fn ac21_d_fifth_conversation_of_a_window_drops_its_oldest() {
     let ai = a();
     let e = engine(AiProvider::Anthropic);

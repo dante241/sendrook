@@ -246,7 +246,13 @@ impl AiService {
         let mut numbered = {
             let all = self.conversations();
             let Some(c) = all.iter().find(|c| c.id == bound.conversation_id) else {
-                return failed(&EngineError::AiConversationMissing);
+                return if round.cancel.is_cancelled() {
+                    AiEvent::Cancelled {
+                        text: String::new(),
+                    }
+                } else {
+                    failed(&EngineError::AiConversationMissing)
+                };
             };
             (c.turns.iter())
                 .map(|t| match t {

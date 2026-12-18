@@ -41,13 +41,6 @@ pub enum AiChunk {
     },
 }
 
-impl AiChunk {
-    /// Whether the chunk belongs to a tool call.
-    fn is_tool(&self) -> bool {
-        matches!(self, Self::ToolStart { .. } | Self::ToolArgs { .. })
-    }
-}
-
 /// `base` without its trailing `/`, or the kind's default (a gateway has none).
 fn base_of(p: AiProvider, base: Option<&str>) -> &str {
     let base = base.unwrap_or(match p {
@@ -202,25 +195,10 @@ fn error_message(value: &Value) -> Option<&str> {
     }
 }
 
-/// The text, end or error chunk of one SSE event of kind `p`; `None` for events that
-/// carry none. Tool calls are left out.
-pub fn decode_sse(p: AiProvider, event: &str, data: &str) -> Option<AiChunk> {
-    agent::decode_sse(p, event, data)
-        .into_iter()
-        .find(|c| !c.is_tool())
-}
-
 /// A non-empty text piece.
 fn delta(text: Option<&Value>) -> Option<AiChunk> {
     let text = text?.as_str()?;
     (!text.is_empty()).then(|| AiChunk::Delta(text.to_owned()))
-}
-
-/// The text, end or error chunk of one Ollama NDJSON line. Tool calls are left out.
-pub fn decode_ndjson(line: &str) -> Option<AiChunk> {
-    agent::decode_ndjson(line)
-        .into_iter()
-        .find(|c| !c.is_tool())
 }
 
 /// The error of a non-2xx answer; the code depends on the status alone, whatever the

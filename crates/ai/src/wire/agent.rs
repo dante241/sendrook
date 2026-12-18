@@ -70,22 +70,26 @@ pub fn body(
 }
 
 /// The Anthropic Messages history: tool results go back in a user message, and a
-/// question that follows them joins that message after the results.
+/// question that follows a user message joins it as a text block. An assistant
+/// reply with blank text and no call is left out (the API refuses empty content).
 fn messages_history(turns: &[Turn]) -> Vec<Value> {
     let mut out: Vec<Value> = Vec::with_capacity(turns.len());
     for turn in turns {
         match turn {
             Turn::User { text } => {
-                let after_results = out.last_mut().and_then(|m| {
-                    (m["role"] == "user")
-                        .then(|| m["content"].as_array_mut())
-                        .flatten()
-                });
-                match after_results {
-                    Some(blocks) => blocks.push(json!({"type": "text", "text": text})),
+                let block = json!({"type": "text", "text": text});
+                match out.last_mut().filter(|m| m["role"] == "user") {
+                    Some(m) => match &mut m["content"] {
+                        Value::Array(blocks) => blocks.push(block),
+                        content => {
+                            let first = json!({"type": "text", "text": content.take()});
+                            *content = json!([first, block]);
+                        }
+                    },
                     None => out.push(json!({"role": "user", "content": text})),
                 }
             }
+            Turn::Assistant { text, calls } if calls.is_empty() && text.trim().is_empty() => {}
             Turn::Assistant { text, calls } if calls.is_empty() => {
                 out.push(json!({"role": "assistant", "content": text}));
             }
@@ -172,12 +176,12 @@ fn chat_history(p: AiProvider, system: &str, turns: &[Turn]) -> Vec<Value> {
     out
 }
 
-/// The args of `call` as an object; args that did not parse (kept as their raw
-/// string) become `{}`.
+/// The args of `call` as an object; args that are not an object (unparsed raw
+/// string, or valid JSON of another type) become `{}`.
 fn args_object(call: &Call) -> Value {
     match &call.args {
-        Value::String(_) => json!({}),
-        args => args.clone(),
+        args @ Value::Object(_) => args.clone(),
+        _ => json!({}),
     }
 }
 

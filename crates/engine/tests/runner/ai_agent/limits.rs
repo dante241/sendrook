@@ -183,6 +183,11 @@ fn failed(events: &[AiEvent]) -> (String, BTreeMap<String, String>) {
     }
 }
 
+/// Whether `events` hold no `ToolCall` nor `ToolResult`.
+fn no_tool_events(events: &[AiEvent]) -> bool {
+    !(events.iter()).any(|e| matches!(e, AiEvent::ToolCall { .. } | AiEvent::ToolResult { .. }))
+}
+
 fn awaiting(events: &[AiEvent]) -> AiPreview {
     match events.last() {
         Some(AiEvent::AwaitingContinue { next }) => next.clone(),
@@ -285,7 +290,9 @@ async fn ac16_a_b_c_the_eighth_round_stops_and_a_new_question_restarts() {
         p = awaiting(&one(&fx, &t, &p).await);
         assert_eq!(fx.f.requests().len(), i);
     }
-    let (c, detail) = failed(&one(&fx, &t, &p).await);
+    let events = one(&fx, &t, &p).await;
+    assert!(no_tool_events(&events), "{events:?}");
+    let (c, detail) = failed(&events);
     assert_eq!(c, "ai.agent_round_limit");
     assert_eq!(detail.get("max").map(String::as_str), Some("8"));
     assert_eq!(fx.f.requests().len(), 8);

@@ -16,6 +16,20 @@ fn ends_done(events: &[AiEvent]) -> bool {
     matches!(events.last(), Some(AiEvent::Done { .. }))
 }
 
+fn tool_reply(id: &str) -> FakeReply {
+    FakeReply::Tools {
+        text: String::new(),
+        calls: vec![(id.into(), "list_workspaces".into(), "{}".into())],
+    }
+}
+
+fn next_of(events: &[AiEvent]) -> sendrook_model::AiPreview {
+    match events.last() {
+        Some(AiEvent::AwaitingContinue { next }) => next.clone(),
+        other => panic!("not AwaitingContinue: {other:?}"),
+    }
+}
+
 fn with_id(question: &str, id: &str) -> sendrook_model::AiAsk {
     sendrook_model::AiAsk {
         conversation_id: Some(id.to_owned()),
@@ -155,6 +169,48 @@ async fn ac21_a_preview_of_an_older_revision_expires() {
     assert_eq!(code(sent), "ai.preview_expired");
     assert!(events.is_empty(), "{events:?}");
     assert_eq!(fx.f.requests().len(), 1);
+}
+
+#[tokio::test]
+async fn ac21_a_a_tool_round_expires_the_other_preview_of_its_revision() {
+    let fx = fx(
+        AiProvider::Anthropic,
+        vec![tool_reply("c1"), tool_reply("c2")],
+    )
+    .await;
+    let (ai, e) = (&fx.m.ai, &fx.m.engine);
+    let p = prepare(ai, e, q(QUESTION)).await.unwrap();
+    let id = p.conversation_id.clone().unwrap();
+    let (sent, events) = send(ai, e, &p.preview_id, Some("main")).await;
+    sent.unwrap();
+    let first = next_of(&events);
+    let second = ai.ai_continue(e, Some("main"), &id).await.unwrap();
+    assert_eq!(
+        (first.round, &first.body_text),
+        (second.round, &second.body_text)
+    );
+
+    let (sent, events) = send(ai, e, &first.preview_id, Some("main")).await;
+    sent.unwrap();
+    next_of(&events);
+    assert_eq!(fx.f.requests().len(), 2);
+    let (sent, events) = send(ai, e, &second.preview_id, Some("main")).await;
+    assert_eq!(code(sent), "ai.preview_expired");
+    assert!(events.is_empty(), "{events:?}");
+    assert_eq!(fx.f.requests().len(), 2);
+}
+
+#[tokio::test]
+async fn ac21_b_another_window_cannot_end_the_conversation() {
+    let fx = fx(AiProvider::Anthropic, vec![tool_reply("c1")]).await;
+    let (ai, e) = (&fx.m.ai, &fx.m.engine);
+    let p = prepare(ai, e, q(QUESTION)).await.unwrap();
+    let id = p.conversation_id.clone().unwrap();
+    assert!(!ai.conversation_end(e, Some("w2"), &id));
+    let (sent, events) = send(ai, e, &p.preview_id, Some("main")).await;
+    sent.unwrap();
+    next_of(&events);
+    assert!(ai.ai_continue(e, Some("main"), &id).await.is_ok());
 }
 
 #[tokio::test]
