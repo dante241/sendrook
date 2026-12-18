@@ -1,5 +1,6 @@
 //! Tests of the fixture servers.
 
+use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -17,6 +18,7 @@ use tokio_tungstenite::tungstenite::protocol::CloseFrame;
 use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 
 use super::Io;
+use super::ai::{FakeFormat, FakeProvider, FakeReply, FakeScript};
 use super::graphql_ws::{self, GqlOptions};
 use super::sio::{self, SioOptions};
 
@@ -536,4 +538,444 @@ fn plugin_wasm_compiles_every_fixture() {
 #[should_panic(expected = "no value for __URL__")]
 fn plugin_wasm_panics_on_a_placeholder_without_value() {
     super::plugin_wasm("auth_http", &[]);
+}
+
+// ---- scripted AI fake provider ----
+
+/// One raw HTTP/1.1 POST to the fake; the status and the de-chunked body.
+async fn chat_exchange(base: &str, path: &str, body: &str) -> (u16, String) {
+    let addr = base.trim_start_matches("http://");
+    let addr = addr.split('/').next().unwrap();
+    let mut tcp = TcpStream::connect(addr).await.unwrap();
+    let head = format!(
+        "POST {path} HTTP/1.1\r\nhost: {addr}\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+        body.len()
+    );
+    tcp.write_all(head.as_bytes()).await.unwrap();
+    let mut out = Vec::new();
+    timeout(WAIT, tcp.read_to_end(&mut out))
+        .await
+        .expect("fake provider answered in time")
+        .unwrap();
+    let split = out
+        .windows(4)
+        .position(|w| w == b"\r\n\r\n")
+        .expect("response head");
+    let head = String::from_utf8_lossy(&out[..split]).to_ascii_lowercase();
+    let status: u16 = head.split(' ').nth(1).unwrap().parse().unwrap();
+    let mut rest = &out[split + 4..];
+    let body = if head.contains("transfer-encoding: chunked") {
+        let mut body = Vec::new();
+        loop {
+            let eol = rest.windows(2).position(|w| w == b"\r\n").unwrap();
+            let size = std::str::from_utf8(&rest[..eol]).unwrap();
+            let size = usize::from_str_radix(size.split(';').next().unwrap().trim(), 16).unwrap();
+            rest = &rest[eol + 2..];
+            if size == 0 {
+                break;
+            }
+            body.extend_from_slice(&rest[..size]);
+            rest = &rest[size + 2..];
+        }
+        body
+    } else {
+        rest.to_vec()
+    };
+    (status, String::from_utf8(body).unwrap())
+}
+
+/// `(event name, data JSON)` of every SSE frame; `[DONE]` becomes the string `"[DONE]"`.
+fn sse_frames(body: &str) -> Vec<(Option<String>, Value)> {
+    body.split("\n\n")
+        .filter(|frame| !frame.trim().is_empty())
+        .map(|frame| {
+            let mut event = None;
+            let mut data = String::new();
+            for line in frame.lines() {
+                if let Some(name) = line.strip_prefix("event:") {
+                    event = Some(name.trim().to_string());
+                } else if let Some(d) = line.strip_prefix("data:") {
+                    data.push_str(d.trim_start());
+                }
+            }
+            let data = if data == "[DONE]" {
+                Value::String(data)
+            } else {
+                parse(&data)
+            };
+            (event, data)
+        })
+        .collect()
+}
+
+fn ndjson_lines(body: &str) -> Vec<Value> {
+    body.lines()
+        .filter(|line| !line.trim().is_empty())
+        .map(parse)
+        .collect()
+}
+
+fn script(format: FakeFormat, replies: Vec<FakeReply>) -> FakeScript {
+    FakeScript {
+        format,
+        replies: VecDeque::from(replies),
+        ..FakeScript::default()
+    }
+}
+
+fn call(id: &str, name: &str, args: &str) -> (String, String, String) {
+    (id.into(), name.into(), args.into())
+}
+
+fn anthropic_text_deltas(frames: &[(Option<String>, Value)]) -> Vec<String> {
+    frames
+        .iter()
+        .filter(|(_, d)| d["type"] == "content_block_delta" && d["delta"]["type"] == "text_delta")
+        .map(|(_, d)| d["delta"]["text"].as_str().unwrap().to_string())
+        .collect()
+}
+
+const ANTHROPIC_CHAT: &str = "/v1/messages";
+const OPENAI_CHAT: &str = "/v1/chat/completions";
+const OLLAMA_CHAT: &str = "/api/chat";
+
+#[tokio::test]
+async fn scripted_anthropic_emits_text_tool_use_then_falls_back_to_deltas() {
+    let args = r#"{"workspace":"/w","request_id":"r1"}"#;
+    let p = FakeProvider::start(script(
+        FakeFormat::Anthropic,
+        vec![
+            FakeReply::Tools {
+                text: "Looking.".into(),
+                calls: vec![call("toolu_1", "get_request", args)],
+            },
+            FakeReply::Tools {
+                text: String::new(),
+                calls: vec![call("toolu_2", "list_workspaces", "")],
+            },
+            FakeReply::Text(vec!["A".into(), "B".into()]),
+        ],
+    ))
+    .await;
+
+    // First reply: text block, then one tool_use block.
+    let (status, body) = chat_exchange(&p.base_url(), ANTHROPIC_CHAT, r#"{"model":"m"}"#).await;
+    assert_eq!(status, 200, "{body}");
+    let frames = sse_frames(&body);
+    let pos = |pred: &dyn Fn(&Value) -> bool| frames.iter().position(|(_, d)| pred(d));
+    let text = pos(&|d| d["delta"]["type"] == "text_delta" && d["delta"]["text"] == "Looking.")
+        .expect("text delta");
+    let start = pos(&|d| {
+        d["type"] == "content_block_start"
+            && d["content_block"]["type"] == "tool_use"
+            && d["content_block"]["id"] == "toolu_1"
+            && d["content_block"]["name"] == "get_request"
+    })
+    .expect("tool_use start");
+    assert_eq!(frames[start].0.as_deref(), Some("content_block_start"));
+    let index = frames[start].1["index"].clone();
+    let parts: Vec<(usize, String)> = frames
+        .iter()
+        .enumerate()
+        .filter(|(_, (_, d))| d["delta"]["type"] == "input_json_delta")
+        .map(|(i, (_, d))| {
+            assert_eq!(d["index"], index, "{body}");
+            (i, d["delta"]["partial_json"].as_str().unwrap().to_string())
+        })
+        .collect();
+    assert_eq!(parts.len(), 2, "args are sent in 2 parts: {body}");
+    assert!(parts.iter().all(|(i, _)| *i > start), "{body}");
+    let joined: String = parts.iter().map(|(_, s)| s.as_str()).collect();
+    assert_eq!(joined, args);
+    let stop = pos(&|d| d["type"] == "content_block_stop" && d["index"] == index)
+        .expect("tool block stop");
+    let delta = pos(&|d| d["type"] == "message_delta" && d["delta"]["stop_reason"] == "tool_use")
+        .expect("message_delta tool_use");
+    let end = pos(&|d| d["type"] == "message_stop").expect("message_stop");
+    assert!(
+        text < start && parts[1].0 < stop && stop < delta && delta < end,
+        "{body}"
+    );
+    assert_eq!(end, frames.len() - 1, "{body}");
+
+    // Second reply: no text block; empty args are one empty part.
+    let (status, body) = chat_exchange(&p.base_url(), ANTHROPIC_CHAT, r#"{"model":"m"}"#).await;
+    assert_eq!(status, 200, "{body}");
+    let frames = sse_frames(&body);
+    assert!(anthropic_text_deltas(&frames).is_empty(), "{body}");
+    assert!(
+        !frames
+            .iter()
+            .any(|(_, d)| d["content_block"]["type"] == "text"),
+        "{body}"
+    );
+    assert!(
+        frames
+            .iter()
+            .any(|(_, d)| d["content_block"]["type"] == "tool_use"
+                && d["content_block"]["id"] == "toolu_2"
+                && d["content_block"]["name"] == "list_workspaces"),
+        "{body}"
+    );
+    let parts: Vec<&Value> = frames
+        .iter()
+        .filter(|(_, d)| d["delta"]["type"] == "input_json_delta")
+        .map(|(_, d)| &d["delta"]["partial_json"])
+        .collect();
+    assert_eq!(parts, vec![&json!("")], "{body}");
+
+    // Third reply: scripted text deltas.
+    let (_, body) = chat_exchange(&p.base_url(), ANTHROPIC_CHAT, r#"{"model":"m"}"#).await;
+    let frames = sse_frames(&body);
+    assert_eq!(anthropic_text_deltas(&frames), ["A", "B"], "{body}");
+    assert!(
+        frames
+            .iter()
+            .all(|(_, d)| d["content_block"]["type"] != "tool_use")
+    );
+    assert_eq!(frames.last().unwrap().1["type"], "message_stop");
+
+    // Replies exhausted: the script's deltas, as before.
+    let (_, body) = chat_exchange(&p.base_url(), ANTHROPIC_CHAT, r#"{"model":"m"}"#).await;
+    assert_eq!(
+        anthropic_text_deltas(&sse_frames(&body)),
+        ["Hel", "lo"],
+        "{body}"
+    );
+
+    assert_eq!(p.requests().len(), 4);
+}
+
+#[tokio::test]
+async fn scripted_openai_emits_tool_calls_in_index_order() {
+    let p = FakeProvider::start(script(
+        FakeFormat::OpenAi,
+        vec![
+            FakeReply::Tools {
+                text: String::new(),
+                calls: vec![
+                    call("call_a", "list_workspaces", "{}"),
+                    call("call_b", "list_collections", r#"{"workspace":"/w"}"#),
+                ],
+            },
+            FakeReply::Text(vec!["A".into(), "B".into()]),
+        ],
+    ))
+    .await;
+    let (status, body) = chat_exchange(&p.base_url(), OPENAI_CHAT, r#"{"model":"m"}"#).await;
+    assert_eq!(status, 200, "{body}");
+    let frames = sse_frames(&body);
+    assert_eq!(frames.last().unwrap().1, json!("[DONE]"), "{body}");
+    // (frame position, tool_calls entry)
+    let entries: Vec<(usize, &Value)> = frames
+        .iter()
+        .enumerate()
+        .flat_map(|(i, (_, d))| {
+            d["choices"][0]["delta"]["tool_calls"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(move |e| (i, e))
+        })
+        .collect();
+    let mut first_seen = Vec::new();
+    for (index, id, name, args) in [
+        (0, "call_a", "list_workspaces", "{}"),
+        (1, "call_b", "list_collections", r#"{"workspace":"/w"}"#),
+    ] {
+        let mine: Vec<&(usize, &Value)> = entries
+            .iter()
+            .filter(|(_, e)| e["index"] == index)
+            .collect();
+        let (head_at, head) = *mine.first().expect("tool call entries");
+        assert_eq!(head["id"], id, "{body}");
+        assert_eq!(head["function"]["name"], name, "{body}");
+        assert_eq!(head["function"]["arguments"], "", "{body}");
+        let rest = &mine[1..];
+        assert_eq!(rest.len(), 2, "args are sent in 2 parts: {body}");
+        let joined: String = rest
+            .iter()
+            .map(|(_, e)| e["function"]["arguments"].as_str().unwrap())
+            .collect();
+        assert_eq!(joined, args);
+        first_seen.push(*head_at);
+    }
+    assert!(first_seen[0] < first_seen[1], "{body}");
+    let finish = frames
+        .iter()
+        .position(|(_, d)| d["choices"][0]["finish_reason"] == "tool_calls")
+        .expect("finish_reason tool_calls");
+    assert!(entries.iter().all(|(i, _)| *i < finish), "{body}");
+
+    let (_, body) = chat_exchange(&p.base_url(), OPENAI_CHAT, r#"{"model":"m"}"#).await;
+    let frames = sse_frames(&body);
+    let text: Vec<&str> = frames
+        .iter()
+        .filter_map(|(_, d)| d["choices"][0]["delta"]["content"].as_str())
+        .collect();
+    assert_eq!(text, ["A", "B"], "{body}");
+    assert_eq!(frames.last().unwrap().1, json!("[DONE]"));
+}
+
+#[tokio::test]
+async fn scripted_ollama_emits_one_tool_calls_line_then_done() {
+    let p = FakeProvider::start(script(
+        FakeFormat::Ollama,
+        vec![
+            FakeReply::Tools {
+                text: String::new(),
+                calls: vec![
+                    call("x1", "list_workspaces", "{}"),
+                    call("x2", "list_collections", r#"{"workspace":"/w"}"#),
+                ],
+            },
+            FakeReply::Text(vec!["A".into(), "B".into()]),
+        ],
+    ))
+    .await;
+    let (status, body) = chat_exchange(&p.base_url(), OLLAMA_CHAT, r#"{"model":"m"}"#).await;
+    assert_eq!(status, 200, "{body}");
+    let lines = ndjson_lines(&body);
+    let with_calls: Vec<&Value> = lines
+        .iter()
+        .filter(|l| l["message"]["tool_calls"].is_array())
+        .collect();
+    assert_eq!(with_calls.len(), 1, "{body}");
+    let calls = with_calls[0]["message"]["tool_calls"].as_array().unwrap();
+    assert_eq!(calls.len(), 2, "{body}");
+    assert_eq!(calls[0]["function"]["name"], "list_workspaces");
+    assert_eq!(calls[0]["function"]["arguments"], json!({}));
+    assert_eq!(calls[1]["function"]["name"], "list_collections");
+    assert_eq!(
+        calls[1]["function"]["arguments"],
+        json!({"workspace": "/w"})
+    );
+    assert!(calls.iter().all(|c| c.get("id").is_none()), "{body}");
+    assert_eq!(lines.last().unwrap()["done"], true, "{body}");
+
+    let (_, body) = chat_exchange(&p.base_url(), OLLAMA_CHAT, r#"{"model":"m"}"#).await;
+    let lines = ndjson_lines(&body);
+    let text: Vec<&str> = lines
+        .iter()
+        .filter_map(|l| l["message"]["content"].as_str())
+        .collect();
+    assert_eq!(text, ["A", "B"], "{body}");
+    assert_eq!(lines.last().unwrap()["done"], true);
+}
+
+/// Sends a plain first request, then `history` as the second; asserts the
+/// second is answered `expect`.
+async fn second_request(format: FakeFormat, path: &str, history: Value, expect: u16) {
+    let p = FakeProvider::start(script(format, Vec::new())).await;
+    let first = json!({"model": "m", "messages": [{"role": "user", "content": "Q"}]});
+    let (status, body) = chat_exchange(&p.base_url(), path, &first.to_string()).await;
+    assert_eq!(status, 200, "{body}");
+    let second = json!({
+        "model": "m",
+        "tools": [{"name": "list_workspaces"}],
+        "messages": history,
+    });
+    let (status, body) = chat_exchange(&p.base_url(), path, &second.to_string()).await;
+    assert_eq!(status, expect, "{history} -> {body}");
+    if expect == 400 {
+        let error = parse(&body);
+        let message = error["error"]["message"].as_str().expect("error.message");
+        assert!(message.starts_with("invalid tool history: "), "{body}");
+    }
+    let got = p.requests();
+    assert_eq!(got.len(), 2);
+    assert_eq!(got[1].body, second.to_string().into_bytes());
+}
+
+fn anthropic_assistant(text: &str) -> Value {
+    let mut content = Vec::new();
+    if text != "-" {
+        content.push(json!({"type": "text", "text": text}));
+    }
+    content
+        .push(json!({"type": "tool_use", "id": "toolu_1", "name": "list_workspaces", "input": {}}));
+    json!({"role": "assistant", "content": content})
+}
+
+fn anthropic_result() -> Value {
+    json!({"type": "tool_result", "tool_use_id": "toolu_1", "content": "ok"})
+}
+
+#[tokio::test]
+async fn scripted_anthropic_history_check() {
+    let user = json!({"role": "user", "content": "Q"});
+    let q2 = json!({"type": "text", "text": "Q2"});
+    let ok = json!([
+        user,
+        anthropic_assistant("Looking."),
+        {"role": "user", "content": [anthropic_result(), q2]},
+    ]);
+    second_request(FakeFormat::Anthropic, ANTHROPIC_CHAT, ok, 200).await;
+    let ok_no_text = json!([
+        user,
+        anthropic_assistant("-"),
+        {"role": "user", "content": [anthropic_result()]},
+    ]);
+    second_request(FakeFormat::Anthropic, ANTHROPIC_CHAT, ok_no_text, 200).await;
+
+    let missing_result = json!([
+        user,
+        anthropic_assistant("Looking."),
+        {"role": "user", "content": [q2]},
+    ]);
+    second_request(FakeFormat::Anthropic, ANTHROPIC_CHAT, missing_result, 400).await;
+    let result_after_text = json!([
+        user,
+        anthropic_assistant("Looking."),
+        {"role": "user", "content": [q2, anthropic_result()]},
+    ]);
+    second_request(
+        FakeFormat::Anthropic,
+        ANTHROPIC_CHAT,
+        result_after_text,
+        400,
+    )
+    .await;
+    let empty_text = json!([
+        user,
+        anthropic_assistant(""),
+        {"role": "user", "content": [anthropic_result()]},
+    ]);
+    second_request(FakeFormat::Anthropic, ANTHROPIC_CHAT, empty_text, 400).await;
+}
+
+#[tokio::test]
+async fn scripted_openai_history_check() {
+    let user = json!({"role": "user", "content": "Q"});
+    let assistant = |arguments: Value| {
+        json!({"role": "assistant", "content": null, "tool_calls": [
+            {"id": "call_a", "type": "function", "function": {"name": "list_workspaces", "arguments": arguments}}
+        ]})
+    };
+    let tool = json!({"role": "tool", "tool_call_id": "call_a", "content": "ok"});
+    let q2 = json!({"role": "user", "content": "Q2"});
+    let ok = json!([user, assistant(json!("{}")), tool, q2]);
+    second_request(FakeFormat::OpenAi, OPENAI_CHAT, ok, 200).await;
+
+    let missing_tool = json!([user, assistant(json!("{}")), q2]);
+    second_request(FakeFormat::OpenAi, OPENAI_CHAT, missing_tool, 400).await;
+    let object_args = json!([user, assistant(json!({})), tool, q2]);
+    second_request(FakeFormat::OpenAi, OPENAI_CHAT, object_args, 400).await;
+}
+
+#[tokio::test]
+async fn scripted_ollama_history_check() {
+    let user = json!({"role": "user", "content": "Q"});
+    let assistant = json!({"role": "assistant", "content": "", "tool_calls": [
+        {"function": {"name": "list_workspaces", "arguments": {}}}
+    ]});
+    let ok = json!([
+        user,
+        assistant,
+        {"role": "tool", "tool_name": "list_workspaces", "content": "ok"},
+    ]);
+    second_request(FakeFormat::Ollama, OLLAMA_CHAT, ok, 200).await;
+
+    let missing_name = json!([user, assistant, {"role": "tool", "content": "ok"}]);
+    second_request(FakeFormat::Ollama, OLLAMA_CHAT, missing_name, 400).await;
 }

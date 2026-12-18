@@ -6,6 +6,7 @@
 //! Every server is hyper HTTP/1.1 on `127.0.0.1` on its own thread and runtime, so a
 //! test blocking its own runtime never stalls it; dropping a server stops it.
 
+use std::collections::VecDeque;
 use std::convert::Infallible;
 use std::future::Future;
 use std::net::SocketAddr;
@@ -55,10 +56,24 @@ pub enum Stall {
     Drip(u64),
 }
 
+/// One scripted chat reply of a [`FakeProvider`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FakeReply {
+    /// Text pieces, one event (or NDJSON line) each.
+    Text(Vec<String>),
+    /// Optional text, then tool calls `(id, name, JSON args)` in order.
+    Tools {
+        text: String,
+        calls: Vec<(String, String, String)>,
+    },
+}
+
 /// What a [`FakeProvider`] answers.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FakeScript {
     pub format: FakeFormat,
+    /// One per chat request, in order; once empty, chat replies stream `deltas`.
+    pub replies: VecDeque<FakeReply>,
     /// Path prefix of every route (part of [`FakeProvider::base_url`]).
     pub prefix: String,
     /// Text pieces of the chat reply, one event (or NDJSON line) each.
@@ -84,6 +99,7 @@ impl Default for FakeScript {
     fn default() -> Self {
         Self {
             format: FakeFormat::Anthropic,
+            replies: VecDeque::new(),
             prefix: String::new(),
             deltas: vec!["Hel".into(), "lo".into()],
             status: 200,
@@ -131,16 +147,18 @@ impl FakeProvider {
     async fn serve(script: FakeScript, acceptor: Option<TlsAcceptor>) -> FakeProvider {
         let tls = acceptor.is_some();
         let captured = Arc::new(Mutex::new(Vec::new()));
+        let replies = Arc::new(Mutex::new(script.replies.clone()));
         let script = Arc::new(script);
         let record = Arc::clone(&captured);
         let prefix = script.prefix.clone();
         let handler: Handler = Arc::new(move |req| {
             let script = Arc::clone(&script);
             let record = Arc::clone(&record);
+            let replies = Arc::clone(&replies);
             Box::pin(async move {
                 let captured = capture(req).await;
                 record.lock().unwrap().push(captured.clone());
-                provider_reply(&script, &captured).await
+                provider_reply(&script, &captured, &replies).await
             })
         });
         let server = Served::start("ai-fake-provider", acceptor, handler).await;
@@ -282,7 +300,11 @@ fn full(status: StatusCode, content_type: &str, body: impl Into<Bytes>) -> Respo
         .unwrap()
 }
 
-async fn provider_reply(script: &FakeScript, req: &Captured) -> Response<Body> {
+async fn provider_reply(
+    script: &FakeScript,
+    req: &Captured,
+    replies: &Mutex<VecDeque<FakeReply>>,
+) -> Response<Body> {
     if let Some(location) = &script.redirect_to {
         return Response::builder()
             .status(StatusCode::FOUND)
@@ -319,7 +341,125 @@ async fn provider_reply(script: &FakeScript, req: &Captured) -> Response<Body> {
             .body(Full::new(Bytes::from(body)).boxed_unsync())
             .unwrap();
     }
-    stream_reply(script)
+    if let Err(reason) = check_history(script.format, &req.body) {
+        let body =
+            serde_json::json!({"error": {"message": format!("invalid tool history: {reason}")}});
+        return full(
+            StatusCode::BAD_REQUEST,
+            "application/json",
+            body.to_string(),
+        );
+    }
+    let reply = replies.lock().unwrap().pop_front();
+    stream_reply(script, reply)
+}
+
+/// Checks the tool-use history of a chat request that offers `tools`; the reason
+/// of the first violation.
+fn check_history(format: FakeFormat, body: &[u8]) -> Result<(), String> {
+    use serde_json::Value;
+    let Ok(body) = serde_json::from_slice::<Value>(body) else {
+        return Ok(());
+    };
+    if body.get("tools").is_none() {
+        return Ok(());
+    }
+    let empty = Vec::new();
+    let messages = body["messages"].as_array().unwrap_or(&empty);
+    for (i, message) in messages.iter().enumerate() {
+        let next = messages.get(i + 1);
+        match format {
+            FakeFormat::Anthropic => {
+                let Some(content) = message["content"].as_array() else {
+                    continue;
+                };
+                if content
+                    .iter()
+                    .any(|b| b["type"] == "text" && b["text"].as_str().is_none_or(str::is_empty))
+                {
+                    return Err(format!("message {i} has an empty text block"));
+                }
+                let mut text_seen = false;
+                for block in content {
+                    match block["type"].as_str() {
+                        Some("text") => text_seen = true,
+                        Some("tool_result") if text_seen => {
+                            return Err(format!("message {i} has a tool_result after text"));
+                        }
+                        _ => {}
+                    }
+                }
+                if message["role"] != "assistant" {
+                    continue;
+                }
+                let results: Vec<&Value> = next
+                    .filter(|m| m["role"] == "user")
+                    .and_then(|m| m["content"].as_array())
+                    .map(|c| {
+                        c.iter()
+                            .filter(|b| b["type"] == "tool_result")
+                            .map(|b| &b["tool_use_id"])
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                for block in content.iter().filter(|b| b["type"] == "tool_use") {
+                    if !results.contains(&&block["id"]) {
+                        return Err(format!("tool_use {} has no tool_result", block["id"]));
+                    }
+                }
+            }
+            FakeFormat::OpenAi => {
+                let Some(calls) = message["tool_calls"].as_array() else {
+                    continue;
+                };
+                let answered: Vec<&Value> = messages[i + 1..]
+                    .iter()
+                    .take_while(|m| m["role"] == "tool")
+                    .map(|m| &m["tool_call_id"])
+                    .collect();
+                for call in calls {
+                    if !call["function"]["arguments"].is_string() {
+                        return Err(format!(
+                            "tool call {} arguments is not a string",
+                            call["id"]
+                        ));
+                    }
+                    if !answered.contains(&&call["id"]) {
+                        return Err(format!("tool call {} has no tool message", call["id"]));
+                    }
+                }
+            }
+            FakeFormat::Ollama => {
+                let Some(calls) = message["tool_calls"].as_array() else {
+                    continue;
+                };
+                let tools: Vec<&Value> = messages[i + 1..]
+                    .iter()
+                    .take_while(|m| m["role"] == "tool")
+                    .collect();
+                if tools.len() < calls.len() || tools.iter().any(|m| !m["tool_name"].is_string()) {
+                    return Err(format!(
+                        "tool calls of message {i} have no tool message with tool_name"
+                    ));
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+/// `args` in two parts (one empty part when `args` is empty).
+fn halves(args: &str) -> Vec<&str> {
+    if args.is_empty() {
+        return vec![""];
+    }
+    let mid = args
+        .char_indices()
+        .map(|(i, _)| i)
+        .find(|&i| i >= args.len() / 2)
+        .unwrap_or(0);
+    let (a, b) = args.split_at(mid);
+    vec![a, b]
 }
 
 fn models_reply(script: &FakeScript) -> Response<Body> {
@@ -358,8 +498,20 @@ fn sse(event: Option<&str>, data: &serde_json::Value) -> Vec<u8> {
     }
 }
 
-fn pieces(script: &FakeScript) -> Vec<Piece> {
+fn pieces(script: &FakeScript, reply: Option<FakeReply>) -> Vec<Piece> {
     use serde_json::json;
+    let (deltas, calls) = match reply {
+        None => (script.deltas.clone(), Vec::new()),
+        Some(FakeReply::Text(deltas)) => (deltas, Vec::new()),
+        Some(FakeReply::Tools { text, calls }) => (
+            if text.is_empty() {
+                Vec::new()
+            } else {
+                vec![text]
+            },
+            calls,
+        ),
+    };
     let mut out = Vec::new();
     let error_after = |out: &mut Vec<Piece>, index: usize| -> bool {
         if !(script.error_mid_stream && index == 0) {
@@ -383,7 +535,7 @@ fn pieces(script: &FakeScript) -> Vec<Piece> {
                 &json!({"type": "message_start", "message": {"id": "msg_fake", "type": "message", "role": "assistant", "content": []}}),
             )));
             out.push(Piece::Head(sse(Some("ping"), &json!({"type": "ping"}))));
-            for (i, d) in script.deltas.iter().enumerate() {
+            for (i, d) in deltas.iter().enumerate() {
                 out.push(Piece::Delta(vec![sse(
                     Some("content_block_delta"),
                     &json!({"type": "content_block_delta", "delta": {"type": "text_delta", "text": d}}),
@@ -392,13 +544,37 @@ fn pieces(script: &FakeScript) -> Vec<Piece> {
                     return out;
                 }
             }
+            let base = usize::from(!deltas.is_empty());
+            for (i, (id, name, args)) in calls.iter().enumerate() {
+                let index = base + i;
+                out.push(Piece::Tail(sse(
+                    Some("content_block_start"),
+                    &json!({"type": "content_block_start", "index": index, "content_block": {"type": "tool_use", "id": id, "name": name, "input": {}}}),
+                )));
+                for part in halves(args) {
+                    out.push(Piece::Tail(sse(
+                        Some("content_block_delta"),
+                        &json!({"type": "content_block_delta", "index": index, "delta": {"type": "input_json_delta", "partial_json": part}}),
+                    )));
+                }
+                out.push(Piece::Tail(sse(
+                    Some("content_block_stop"),
+                    &json!({"type": "content_block_stop", "index": index}),
+                )));
+            }
+            if !calls.is_empty() {
+                out.push(Piece::Tail(sse(
+                    Some("message_delta"),
+                    &json!({"type": "message_delta", "delta": {"stop_reason": "tool_use"}}),
+                )));
+            }
             out.push(Piece::Tail(sse(
                 Some("message_stop"),
                 &json!({"type": "message_stop"}),
             )));
         }
         FakeFormat::OpenAi => {
-            for (i, d) in script.deltas.iter().enumerate() {
+            for (i, d) in deltas.iter().enumerate() {
                 out.push(Piece::Delta(vec![sse(
                     None,
                     &json!({"choices": [{"delta": {"content": d}}]}),
@@ -407,10 +583,31 @@ fn pieces(script: &FakeScript) -> Vec<Piece> {
                     return out;
                 }
             }
+            for (index, (id, name, args)) in calls.iter().enumerate() {
+                out.push(Piece::Tail(sse(
+                    None,
+                    &json!({"choices": [{"delta": {"tool_calls": [{"index": index, "id": id, "type": "function", "function": {"name": name, "arguments": ""}}]}}]}),
+                )));
+                if args.is_empty() {
+                    continue;
+                }
+                for part in halves(args) {
+                    out.push(Piece::Tail(sse(
+                        None,
+                        &json!({"choices": [{"delta": {"tool_calls": [{"index": index, "function": {"arguments": part}}]}}]}),
+                    )));
+                }
+            }
+            if !calls.is_empty() {
+                out.push(Piece::Tail(sse(
+                    None,
+                    &json!({"choices": [{"delta": {}, "finish_reason": "tool_calls"}]}),
+                )));
+            }
             out.push(Piece::Tail(b"data: [DONE]\n\n".to_vec()));
         }
         FakeFormat::Ollama => {
-            for (i, d) in script.deltas.iter().enumerate() {
+            for (i, d) in deltas.iter().enumerate() {
                 let line =
                     format!("{}\n", json!({"message": {"content": d}, "done": false})).into_bytes();
                 // Cut mid-line: a client must join chunks before splitting lines.
@@ -420,6 +617,23 @@ fn pieces(script: &FakeScript) -> Vec<Piece> {
                     return out;
                 }
             }
+            if !calls.is_empty() {
+                let calls: Vec<serde_json::Value> = calls
+                    .iter()
+                    .map(|(_, name, args)| {
+                        let arguments = serde_json::from_str::<serde_json::Value>(args)
+                            .unwrap_or_else(|_| json!({}));
+                        json!({"function": {"name": name, "arguments": arguments}})
+                    })
+                    .collect();
+                out.push(Piece::Tail(
+                    format!(
+                        "{}\n",
+                        json!({"message": {"role": "assistant", "content": "", "tool_calls": calls}, "done": false})
+                    )
+                    .into_bytes(),
+                ));
+            }
             out.push(Piece::Tail(
                 format!("{}\n", json!({"done": true})).into_bytes(),
             ));
@@ -428,13 +642,13 @@ fn pieces(script: &FakeScript) -> Vec<Piece> {
     out
 }
 
-fn stream_reply(script: &FakeScript) -> Response<Body> {
+fn stream_reply(script: &FakeScript, reply: Option<FakeReply>) -> Response<Body> {
     let content_type = match script.format {
         FakeFormat::Anthropic | FakeFormat::OpenAi => "text/event-stream",
         FakeFormat::Ollama => "application/x-ndjson",
     };
     let (tx, rx) = mpsc::channel::<Bytes>(16);
-    let pieces = pieces(script);
+    let pieces = pieces(script, reply);
     let stall = script.stall;
     tokio::spawn(async move {
         let mut deltas = 0;
