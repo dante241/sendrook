@@ -1,10 +1,5 @@
 //! The CLI side: the stdio bridge to the running app, its probe, the stdio server for a
 //! single workspace, and the ports that server uses.
-#![expect(
-    unused_variables,
-    dead_code,
-    reason = "skeleton until its module is implemented"
-)]
 
 use std::collections::{BTreeMap, HashMap};
 use std::io::{BufRead, Write};
@@ -17,8 +12,9 @@ use futures_util::StreamExt;
 use futures_util::stream::FuturesUnordered;
 use sendrook_engine::{CancellationToken, Engine, EngineError};
 use sendrook_http::{SendOptions, send_streaming};
+use sendrook_mcp::client::PROBE_TIMEOUT;
 use sendrook_mcp::error::McpError;
-use sendrook_mcp::server::{BoxFuture, Dispatcher, ServerInfo, Tools};
+use sendrook_mcp::server::{BoxFuture, Dispatcher, ServerInfo, Tools, VERSION_KEY};
 use sendrook_model::{
     HeaderOrigin, RawLang, RequestSettings, ResolvedBody, ResolvedHeader, ResolvedRequest,
 };
@@ -28,8 +24,6 @@ use tokio::sync::mpsc;
 
 use crate::tools::{Decision, PermissionAsk, PermissionAsker, Workspaces};
 
-/// `_meta` key naming the protocol version of a modern request.
-const VERSION_KEY: &str = "io.modelcontextprotocol/protocolVersion";
 /// JSON-RPC code of the answer the bridge gives itself when the app gives none.
 const INTERNAL_ERROR: i64 = -32603;
 /// Stdin lines read ahead of the bridge.
@@ -122,10 +116,17 @@ impl App {
         EngineError::McpServerAppUnreachable { port: self.port }
     }
 
+    /// Pings the app; no answer within [`PROBE_TIMEOUT`] counts as an unreachable app.
     async fn probe(&self) -> Result<(), EngineError> {
-        self.post(Vec::new(), PROBE.to_owned(), CancellationToken::new())
-            .await
-            .map(drop)
+        let cancel = CancellationToken::new();
+        let ping = self.post(Vec::new(), PROBE.to_owned(), cancel.clone());
+        match tokio::time::timeout(PROBE_TIMEOUT, ping).await {
+            Ok(answer) => answer.map(drop),
+            Err(_) => {
+                cancel.cancel();
+                Err(self.unreachable())
+            }
+        }
     }
 
     /// Posts `body` with `extra` headers; `401` is a rejected token, no answer an
@@ -444,7 +445,7 @@ impl<W: Write> AsyncWrite for SyncWriter<W> {
 pub struct NoAsker;
 
 impl PermissionAsker for NoAsker {
-    fn ask(&self, ask: PermissionAsk, cancel: CancellationToken) -> BoxFuture<'_, Decision> {
+    fn ask(&self, _ask: PermissionAsk, _cancel: CancellationToken) -> BoxFuture<'_, Decision> {
         Box::pin(async { Decision::Unavailable })
     }
 }

@@ -14,9 +14,9 @@ use std::sync::atomic::Ordering;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use sendrook_model::{
-    FileChangePolicy, HistoryLimitError, Id, Item, LocalState, Monitor, RequestSettings,
-    SavedLoadTest, SavedMock, SettingsExplain, SettingsLevel, SettingsSnapshot, SettingsTarget,
-    UserSettings, WindowLocalState, explain,
+    FileChangePolicy, HistoryLimitError, Id, Item, LocalState, MCP_SERVER_PORT_MIN, Monitor,
+    RequestSettings, SavedLoadTest, SavedMock, SettingsExplain, SettingsLevel, SettingsSnapshot,
+    SettingsTarget, UserSettings, WindowLocalState, explain,
 };
 use sendrook_workspace::WorkspaceError;
 
@@ -315,7 +315,7 @@ impl Engine {
             });
         }
         let port = settings.mcp_server.port;
-        if port < 1024 {
+        if port < MCP_SERVER_PORT_MIN {
             return Err(EngineError::McpServerPortInvalid { port });
         }
         if let Some(path) = &self.shared.options.settings_path {

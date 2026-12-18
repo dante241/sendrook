@@ -401,3 +401,24 @@ async fn ac21_f_cancelled_notification_drops_the_request_in_flight() {
     assert!(out.by_id(3).is_none(), "{}", out.text());
     assert!(out.messages().is_empty(), "{}", out.text());
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn probe_of_a_port_that_accepts_but_never_answers_is_app_unreachable_in_time() {
+    let silent = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = silent.local_addr().unwrap().port();
+    let held = tokio::spawn(async move {
+        let mut streams = Vec::new();
+        while let Ok((stream, _)) = silent.accept().await {
+            streams.push(stream);
+        }
+    });
+    let probe = tokio::task::spawn_blocking(move || super::probe_blocking(port, "x"));
+    let result = tokio::time::timeout(WAIT, probe)
+        .await
+        .expect("probe gives up in time")
+        .unwrap();
+    held.abort();
+    let error = result.unwrap_err();
+    assert_eq!(error.code(), "mcp_server.app_unreachable");
+    assert_eq!(error.args().get("port"), Some(&port.to_string()));
+}

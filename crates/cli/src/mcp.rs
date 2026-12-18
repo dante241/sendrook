@@ -33,9 +33,18 @@ pub fn mcp(t: &Translator, args: McpArgs) -> ExitCode {
         Ok(built) => built,
         Err(e) => return failed(t, &e, 1),
     };
-    let port = engine.user_settings().mcp_server.port;
+    let settings = engine.user_settings().mcp_server;
+    let port = settings.port;
+    // The token leaves this process only when the app's server is on: with it off,
+    // whatever holds the port is not Sendrook.
     let token = block_on(read_token(machine_store().as_ref()));
-    let probed = token.and_then(|token| probe_blocking(port, &token).map(|()| token));
+    let probed = token.and_then(|token| {
+        if settings.enabled {
+            probe_blocking(port, &token).map(|()| token)
+        } else {
+            Err(EngineError::McpServerAppUnreachable { port })
+        }
+    });
     let e = match probed {
         Ok(token) => {
             return match bridge_blocking(

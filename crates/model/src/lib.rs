@@ -94,8 +94,8 @@ pub use load::{
     LoadThresholdKind, LoadThresholds, LoadTotals, ReportFile, SavedLoadTest, ThresholdResult,
 };
 pub use mcp_server::{
-    MCP_SERVER_DEFAULT_PORT, McpActivity, McpAsk, McpAskClosed, McpOutcome, McpServerSettings,
-    McpServerState, McpServerStatus,
+    MCP_SERVER_DEFAULT_PORT, MCP_SERVER_PORT_MIN, McpActivity, McpAsk, McpAskClosed, McpOutcome,
+    McpServerSettings, McpServerState, McpServerStatus,
 };
 pub use mock::{
     MOCK_DEFAULT_PORT, MOCK_EXAMPLE_LIMIT, MOCK_LATENCY_MAX_MS, MOCK_TRAFFIC_LIMIT, MockDef,

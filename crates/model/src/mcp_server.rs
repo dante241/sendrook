@@ -8,6 +8,9 @@ use crate::{Diagnostic, Extra, RequestKind};
 /// Port the MCP server listens on when the settings name none.
 pub const MCP_SERVER_DEFAULT_PORT: u16 = 7731;
 
+/// Lowest port the MCP server may listen on.
+pub const MCP_SERVER_PORT_MIN: u16 = 1024;
+
 fn default_port() -> u16 {
     MCP_SERVER_DEFAULT_PORT
 }

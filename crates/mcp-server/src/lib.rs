@@ -33,4 +33,4 @@ pub const CLIENT_SEEN_MS: u64 = 600_000;
 /// How long the listener waits for the request headers.
 pub const HEADER_READ_TIMEOUT: Duration = Duration::from_secs(30);
 /// Lowest port the server may listen on.
-pub const PORT_MIN: u16 = 1024;
+pub const PORT_MIN: u16 = sendrook_model::MCP_SERVER_PORT_MIN;
