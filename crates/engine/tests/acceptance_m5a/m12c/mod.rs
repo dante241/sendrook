@@ -6,15 +6,10 @@
 //!
 //! Run: `cargo test -p sendrook-engine --features acceptance --test acceptance_m5a m12c::`.
 //!
-//! | Clause | Tests |
-//! |---|---|
-//! | AC-01.a–f | `codes::ac01_*` |
-//! | AC-02.a–c | `codes::ac02_*` |
-//! | AC-04.d, AC-05.d–e, AC-06.d, AC-07.c–d, AC-08.g, AC-09.d | `wire::*` |
-//! | AC-10–AC-14, AC-23 | `rounds::*` |
-//! | AC-15–AC-18, AC-20 | `limits::*` |
-//! | AC-19 | `cancel::*` |
-//! | AC-21, AC-22, AC-39.b–c | `binding::*` |
+//! Modules: `codes` (agent types and error codes), `wire` (provider bodies and replies
+//! end to end), `rounds` (tool rounds, events and masking), `limits` (round, call and
+//! size caps), `cancel` (cancelling a round), `binding` (previews bound to their
+//! conversation, provider switches and one-shot questions).
 //!
 //! Elsewhere: the pure wire, history and prompt clauses (library tests), layering, the
 //! app (`app/src-tauri` suite), the UI and the manual checks.
