@@ -1,0 +1,9 @@
+{
+  "id": "assistant-dark",
+  "url": "http://localhost:5191/?fixture=assistant&theme=dark&lang=en",
+  "viewport": {
+    "width": 1416,
+    "height": 854
+  },
+  "src_hash": "14a0e1ffedc2f3a7afe0d888b97eaf0679f436a1f4516fc4f94124deb08f83e3"
+}
