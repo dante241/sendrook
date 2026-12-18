@@ -1833,6 +1833,97 @@ export function assistantHandlers(result: AiResult_Serialize = assistantResult()
   };
 }
 
+/** The question of the Agent demo. */
+export const AGENT_QUESTION = 'find the login request and try it';
+
+/** The reply that ends the Agent demo. */
+const AGENT_REPLY = 'Login returned 200.';
+
+/** The workspace tools the assistant offers the model. */
+const AGENT_TOOLS = ['list_workspaces', 'list_collections', 'get_request', 'send_request'].map((name) => ({
+  name,
+  input_schema: { type: 'object' },
+}));
+
+/** What each tool call of the Agent demo returns, as sent back to the model. */
+const AGENT_RESULTS = {
+  list_collections: JSON.stringify({
+    nodes: [
+      { id: ID.postJson, name: 'Post JSON', method: 'POST' },
+      { id: ID.login, name: 'Login', method: 'POST' },
+    ],
+  }),
+  get_request: JSON.stringify({ name: 'Login', method: 'POST', url: 'https://httpbin.org/auth/login' }),
+  send_request: JSON.stringify({ status: 200, body: '{"token":"***"}' }),
+} as const;
+
+type AgentTool = keyof typeof AGENT_RESULTS;
+
+/** The tool each round of the Agent demo calls; the round after the last one answers. */
+export const AGENT_ROUNDS: readonly AgentTool[] = ['list_collections', 'get_request', 'send_request'];
+
+/** The preview of round `round` (1-based) of the Agent demo: the question, then one tool result per round. */
+export function agentPreview(round: number): AiPreview_Serialize {
+  const appended = [`\n\nQuestion: ${AGENT_QUESTION}`, ...AGENT_ROUNDS.map((tool) => `${tool}: ${AGENT_RESULTS[tool]}`)];
+  const body_text = JSON.stringify({
+    model: 'claude-sonnet-4-5',
+    max_tokens: 4096,
+    system: 'You are the Sendrook API assistant.',
+    messages: appended.slice(0, round).map((content) => ({ role: 'user', content: content.trim() })),
+    tools: AGENT_TOOLS,
+    stream: true,
+  });
+  return {
+    ...assistantPreview(),
+    preview_id: `pv-agent-${round}`,
+    context_text: '',
+    body_text,
+    masked_count: 0,
+    bytes: new TextEncoder().encode(body_text).length,
+    conversation_id: '0123456789abcdef0123456789abcdef',
+    round,
+    appended_text: appended[round - 1]!,
+  };
+}
+
+/**
+ * The assistant's commands for the Agent demo in workspace `root`: `ai_prepare` answers round 1, and each
+ * `ai_send` plays its round on `ai://<stream>`: one tool call and its result, then the next round waiting for
+ * Continue; the round after the last tool answers.
+ */
+export function agentHandlers(root: string): FixtureHandlers {
+  return {
+    ai_key_state: () => true,
+    ai_prepare: () => agentPreview(1),
+    ai_send: async (a: { previewId: string; streamId: string }) => {
+      const round = Number(a.previewId.replace('pv-agent-', ''));
+      const tool = AGENT_ROUNDS[round - 1];
+      const callId = `c${round}`;
+      const args = tool === 'list_collections' ? { workspace: root } : { workspace: root, request_id: ID.login };
+      const events: AiEvent_Serialize[] = tool
+        ? [
+            { type: 'tool_call', call_id: callId, tool, args: JSON.stringify(args) },
+            {
+              type: 'tool_result',
+              call_id: callId,
+              tool,
+              outcome: 'ok',
+              code: null,
+              status: tool === 'send_request' ? 200 : null,
+              detail: AGENT_RESULTS[tool],
+            },
+            { type: 'awaiting_continue', next: agentPreview(round + 1) },
+          ]
+        : [
+            { type: 'delta', text: AGENT_REPLY },
+            { type: 'done', result: { text: AGENT_REPLY, segments: [{ type: 'text', text: AGENT_REPLY }], warnings: [] } },
+          ];
+      for (const event of events) await emit(`ai://${a.streamId}`, event);
+      return null;
+    },
+  };
+}
+
 /**
  * IPC double serving `data`: the workspace opens on its tree and tabs, sends answer with its
  * response, and the environment, cookie and console commands read and write its copies.

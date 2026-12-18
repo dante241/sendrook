@@ -88,10 +88,12 @@ const SCREENS: [string, string][] = [
   ['extensions-no-plugins', 'ext-gallery'],
   ['auth-plugin-missing', 'auth-plugin-banner'],
   // The AI assistant: a reviewed artifact after a send, the MCP server card under it connected to Claude Desktop;
-  // the panel while the assistant is off; its Settings section.
+  // the panel while the assistant is off; the Agent demo done, and waiting for Continue; its Settings section.
   ['assistant', 'assistant-artifact'],
   ['assistant-checks', 'assistant-artifact'],
   ['assistant-off', 'assistant-off'],
+  ['assistant-agent', 'assistant-agent-step'],
+  ['assistant-agent-review', 'assistant-agent-review'],
   ['settings-assistant', 'settings-assistant'],
   // The MCP server's Activity sheet over the main window; the Allow / Deny Alert of a send asked by a client.
   ['mcp-activity', 'mcp-activity-sheet'],

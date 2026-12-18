@@ -93,6 +93,8 @@ export const FIXTURE_SCREENS = [
   'assistant',
   'assistant-checks',
   'assistant-off',
+  'assistant-agent',
+  'assistant-agent-review',
   'settings-assistant',
   'mcp-activity',
   'mcp-ask',

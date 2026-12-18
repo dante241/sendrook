@@ -121,6 +121,8 @@ const TABLE: [string, string][] = [
   ['assistant', 'assistant-artifact'],
   ['assistant-checks', 'assistant-artifact'],
   ['assistant-off', 'assistant-off'],
+  ['assistant-agent', 'assistant-agent-step'],
+  ['assistant-agent-review', 'assistant-agent-review'],
   ['settings-assistant', 'settings-assistant'],
   ['mcp-activity', 'mcp-activity-sheet'],
   ['mcp-ask', 'mcp-ask-alert'],
@@ -144,7 +146,7 @@ const uiRoot = node.cwd().replace(/\/$/, '');
 const repo = `${uiRoot}/../..`;
 
 /** The responsive gate's screen list, read by Node itself (the gate lives outside the UI sources Vite serves). */
-function responsiveScreens(): { id: string; screen: string; lang: string }[] {
+function responsiveScreens(): { id: string; screen: string; theme: string; lang: string }[] {
   const { execFileSync } = node.getBuiltinModule('node:child_process') as {
     execFileSync(cmd: string, args: string[], opts: { encoding: 'utf8' }): string;
   };
@@ -214,11 +216,12 @@ describe('screen table', () => {
     expect(screenIds().sort()).toEqual(TABLE.map(([s]) => s).sort());
   });
 
+  // The first test to import every screen module: it pays for their cold transform.
   it('every screen module names the root its table row gives', async () => {
     for (const screen of BUILT_SCREENS) {
       expect((await moduleOf(screen)).default.root, screen).toBe(TABLE_ROOT.get(screen));
     }
-  });
+  }, 60_000);
 
   it.for(['light', 'dark'] as const)('every screen module is ready with its root (%s)', { timeout: 600_000 }, async (theme, ctx) => {
     if (BUILT_SCREENS.length === 0) return ctx.skip();
@@ -1093,7 +1096,7 @@ describe('Assistant screens', () => {
       expect([header.app[1], header.ref[1]], pair.id).toEqual([44, 44]);
       for (const r of regions) expect([r.app[2], r.app[3]], `${pair.id} ${r.name}`).toEqual([r.ref[2], r.ref[3]]);
       // The light field border (3:1 contrast token) is masked as four 1 px strips, D49; dark meets the gate without.
-      const phases = pair.theme === 'light' ? ['D46', 'D49', 'native'] : ['D46', 'native'];
+      const phases = pair.theme === 'light' ? ['D46', 'D49', 'M12C', 'native'] : ['D46', 'M12C', 'native'];
       expect([...new Set(pair.masks.map((m) => m.phase))].sort(), pair.id).toEqual(phases);
       const border = pair.masks.filter((m) => m.phase === 'D49');
       expect(border.length, pair.id).toBe(pair.theme === 'light' ? 4 : 0);
@@ -1249,6 +1252,76 @@ describe('Assistant screens', () => {
     expect(field('settings-assistant-idle')).toBe('60');
     expect(calls('ai_models')).toEqual([]);
     expect(calls('ai_test_connection')).toEqual([]);
+  }, 60_000);
+
+  it('ac37_a_assistant_pairs_mask_the_agent_toggle_once_clear_of_the_vibrancy_mask', () => {
+    // The toggle's box on the fixture DOM (headless Chrome, 1416×854): [1195.9, 55.1, 43.1, 16.8].
+    const toggle = [1195.875, 55.125, 43.125, 16.75];
+    const vibrancy = [1300, 44, 109, 29];
+    const meets = (a: number[], b: number[]) => a[0]! < b[0]! + b[2]! && b[0]! < a[0]! + a[2]! && a[1]! < b[1]! + b[3]! && b[1]! < a[1]! + a[3]!;
+    for (const id of ['assistant-light', 'assistant-dark']) {
+      const masks = pairs().find((p) => p.id === id)!.masks.filter((m) => m.phase === 'M12C');
+      expect(masks.map((m) => m.reason), id).toEqual(['agent toggle has no artboard']);
+      const box = [masks[0]!.x, masks[0]!.y, masks[0]!.w, masks[0]!.h];
+      expect(box[0]! <= toggle[0]! && box[1]! <= toggle[1]!, id).toBe(true);
+      expect(box[0]! + box[2]! >= toggle[0]! + toggle[2]! && box[1]! + box[3]! >= toggle[1]! + toggle[3]!, id).toBe(true);
+      box.forEach((v, i) => expect(Math.abs(v - toggle[i]!), `${id} [${i}]`).toBeLessThanOrEqual(2));
+      expect(meets(box, vibrancy), id).toBe(false);
+    }
+  });
+
+  it('ac37_e_assistant_keeps_agent_off_with_no_step_or_continue_card', async () => {
+    resetPage();
+    setLang('en');
+    expect((await outcomeOf('?fixture=assistant&theme=light&lang=en')).ready, 'assistant').toBe(true);
+    expect(one('assistant-agent')?.getAttribute('aria-pressed')).toBe('false');
+    expect(all('assistant-agent-step')).toEqual([]);
+    expect(one('assistant-agent-review')).toBeNull();
+  }, 60_000);
+
+  it('ac38_a_the_responsive_gate_renders_both_agent_screens_in_english_and_vietnamese_with_no_pair', () => {
+    const screens = ['assistant-agent', 'assistant-agent-review'];
+    const got = responsiveScreens()
+      .filter((s) => screens.includes(s.screen))
+      .map(({ id, screen, theme, lang }) => ({ id, screen, theme, lang }));
+    expect(got).toEqual(
+      screens.flatMap((screen) => [
+        { id: screen, screen, theme: 'light', lang: 'en' },
+        { id: `${screen}-vi`, screen, theme: 'light', lang: 'vi' },
+      ]),
+    );
+    expect(pairs().filter((p) => screens.includes(p.screen))).toEqual([]);
+  });
+
+  it('ac38_c_assistant_agent_shows_three_passed_steps_and_the_reply', async () => {
+    resetPage();
+    setLang('en');
+    expect((await outcomeOf('?fixture=assistant-agent&theme=light&lang=en')).ready, 'assistant-agent').toBe(true);
+    expect(one('assistant-agent')?.getAttribute('aria-pressed')).toBe('true');
+    expect(text(one('assistant-bubble-user'))).toBe('find the login request and try it');
+    const steps = all('assistant-agent-step');
+    expect(steps.map((s) => [s.dataset.tool, s.dataset.state])).toEqual([
+      ['list_collections', 'ok'],
+      ['get_request', 'ok'],
+      ['send_request', 'ok'],
+    ]);
+    expect(steps.map((s) => s.querySelector('[data-testid="assistant-agent-step-detail"]') === null)).toEqual([false, false, false]);
+    expect(text(steps[2])).toContain(t('assistant-agent-step-send_request', { request: 'POST Login', status: '200' }));
+    expect(text(all('assistant-bubble-reply').at(-1))).toBe('Login returned 200.');
+    expect(one('assistant-agent-review')).toBeNull();
+    expect(calls('ai_send').map((c) => (c as { previewId: string }).previewId)).toEqual(['pv-agent-1', 'pv-agent-2', 'pv-agent-3', 'pv-agent-4']);
+  }, 60_000);
+
+  it('ac38_c_assistant_agent_review_waits_for_continue_after_the_first_round', async () => {
+    resetPage();
+    setLang('en');
+    expect((await outcomeOf('?fixture=assistant-agent-review&theme=light&lang=en')).ready, 'assistant-agent-review').toBe(true);
+    expect(all('assistant-agent-step').map((s) => [s.dataset.tool, s.dataset.state])).toEqual([['list_collections', 'ok']]);
+    const card = one('assistant-agent-review');
+    expect(text(card)).toContain(t('assistant-agent-review-title', { provider: 'Claude' }));
+    expect(text(one('assistant-agent-review-text'))).toMatch(/^list_collections: \{"nodes":/);
+    expect(one('assistant-agent-continue')).not.toBeNull();
+    expect(calls('ai_send').map((c) => (c as { previewId: string }).previewId)).toEqual(['pv-agent-1']);
   }, 60_000);
 });
 

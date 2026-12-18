@@ -189,9 +189,13 @@ preview box is 22 px taller for its closed Request details disclosure, which hol
 card at the panel bottom, both not moved. The fixture's card is enabled and running on 7731 with Claude Desktop
 connected. The 120 px body between preview and composer is exempt on both sides. Masks: the native chrome, the
 panel's backdrop vibrancy over the D62 Send button (`native`, D47, manual AC-29.d),
-the Review and Send button, disabled under the empty question (D46, AC-24.e) and, light only, the four 1 px
-strips of the question field's border (`--field-border` 3:1 vs the artboard's .20, D49). The responsive-only
-screens `assistant-off`, `assistant-checks` (the reply with a passing, a failing and a not evaluated check under the cut-reply warning) and `settings-assistant` (+ `-vi`) have no pair.
+the Review and Send button, disabled under the empty question (D46, AC-24.e), the Agent toggle left of the
+provider PopUp (`[1195,55,45,17]`, measured on the fixture DOM in headless Chrome; off, as the fixture keeps
+it; `phase "M12C"`, "agent toggle has no artboard") and, light only, the four 1 px strips of the question
+field's border (`--field-border` 3:1 vs the artboard's .20, D49). The responsive-only screens `assistant-off`,
+`assistant-checks` (the reply with a passing, a failing and a not evaluated check under the cut-reply warning),
+`assistant-agent` (Agent on, the demo done: three passed tool steps and the reply), `assistant-agent-review`
+(the demo's second round waiting for Continue) and `settings-assistant` (+ `-vi`) have no pair.
 
 Sanity, original export vs ref over the whole artboard (text rendering differs, layout does not):
 

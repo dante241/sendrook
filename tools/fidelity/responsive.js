@@ -108,6 +108,10 @@ export const SCREENS = [
   { id: 'assistant-checks-vi', screen: 'assistant-checks', theme: 'light', lang: 'vi' },
   { id: 'assistant-off', screen: 'assistant-off', theme: 'light', lang: 'en' },
   { id: 'assistant-off-vi', screen: 'assistant-off', theme: 'light', lang: 'vi' },
+  { id: 'assistant-agent', screen: 'assistant-agent', theme: 'light', lang: 'en' },
+  { id: 'assistant-agent-vi', screen: 'assistant-agent', theme: 'light', lang: 'vi' },
+  { id: 'assistant-agent-review', screen: 'assistant-agent-review', theme: 'light', lang: 'en' },
+  { id: 'assistant-agent-review-vi', screen: 'assistant-agent-review', theme: 'light', lang: 'vi' },
   { id: 'settings-assistant', screen: 'settings-assistant', theme: 'light', lang: 'en' },
   { id: 'settings-assistant-vi', screen: 'settings-assistant', theme: 'light', lang: 'vi' },
   { id: 'mcp-activity', screen: 'mcp-activity', theme: 'light', lang: 'en' },
@@ -139,7 +143,8 @@ export const SIZES = [
  * - `overlap`: two visible interactive elements (`button`, `a[href]`, `input`, `select`, `textarea`,
  *   `[contenteditable]`, `[tabindex]` ≥ 0, control roles), neither inside the other, whose boxes (cut to
  *   their clipping ancestors) intersect by more than 2 px both ways, in the same layer (popups: `[popover]`,
- *   menu/listbox/dialog/tooltip roles, `position: fixed`), with one of the two on top at the middle of the
+ *   menu/listbox/dialog/tooltip roles, `position: fixed`; a floating panel, `.float-panel`, which covers the
+ *   window content under it by design), with one of the two on top at the middle of the
  *   intersection. While an `aria-modal` dialog is open only the controls of the topmost one count.
  * - `hscroll`: the document scrolls sideways, or a visible `overflow-x: auto|scroll` element outside
  *   `INTENTIONAL_HSCROLL` is wider inside than its box (more than 1 px).
@@ -152,7 +157,7 @@ function pageChecks() {
     '[role="link"]', '[role="menuitem"]', '[role="checkbox"]', '[role="radio"]', '[role="switch"]',
     '[role="option"]', '[role="combobox"]', '[role="textbox"]',
   ].join(',');
-  const LAYER = '[popover], [role="menu"], [role="listbox"], [role="dialog"], [role="alertdialog"], [role="tooltip"]';
+  const LAYER = '[popover], [role="menu"], [role="listbox"], [role="dialog"], [role="alertdialog"], [role="tooltip"], .float-panel';
   const styles = new Map();
   const css = (el) => {
     let s = styles.get(el);

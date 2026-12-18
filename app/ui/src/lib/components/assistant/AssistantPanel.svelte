@@ -24,6 +24,7 @@
   import Disclosure from '../../ui/Disclosure.svelte';
   import Empty from '../../ui/Empty.svelte';
   import FloatPanel from '../../ui/FloatPanel.svelte';
+  import Icon from '../../ui/Icon.svelte';
   import PopUp from '../../ui/PopUp.svelte';
   import TextField from '../../ui/TextField.svelte';
   import ToggleChip from '../../ui/ToggleChip.svelte';
@@ -175,11 +176,13 @@
 
 <FloatPanel label={t('assistant-title')} testid="assistant-panel">
   {#snippet header()}
-    <b class="panel-name">{t('assistant-title')}</b>
+    <b class="panel-name" title={t('assistant-title')}>{t('assistant-title')}</b>
     <span class="sp"></span>
     {#if agentOn}
-      <span class="new" title={t('assistant-agent-new')}>
-        <Button size="sm" testid="assistant-agent-new" onclick={() => void newConversation()}>{t('assistant-agent-new')}</Button>
+      <span class="new">
+        <Button variant="icon" size="sm" testid="assistant-agent-new" title={t('assistant-agent-new')} onclick={() => void newConversation()}
+          ><Icon name="plus" size={12} /><span class="visually-hidden">{t('assistant-agent-new')}</span></Button
+        >
       </span>
     {/if}
     <ToggleChip
@@ -387,21 +390,21 @@
 {/snippet}
 
 <style>
+  /* The title gives way first when the header is tight; its tooltip keeps the whole name. */
   .panel-name {
-    flex: none;
-  }
-  /* New conversation gives way first when the header is tight; its title keeps the whole label. */
-  .new {
     flex: 0 1 auto;
-    min-inline-size: 0;
-    display: grid;
-    grid-template-columns: minmax(0, auto);
-  }
-  .new :global(button) {
     min-inline-size: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  /* New conversation (an icon button, its label in the tooltip) and the Agent toggle keep their size. */
+  .new,
+  .panel-name ~ :global(.chip) {
+    flex: none;
+  }
+  .new {
+    display: flex;
   }
   .assistant-footer {
     flex: none;

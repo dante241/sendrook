@@ -59301,6 +59301,14 @@
     "phase": "D46"
    },
    {
+    "x": 1195,
+    "y": 55,
+    "w": 45,
+    "h": 17,
+    "reason": "agent toggle has no artboard",
+    "phase": "M12C"
+   },
+   {
     "x": 1049,
     "y": 629,
     "w": 348,
@@ -59590,6 +59598,14 @@
     "h": 25,
     "reason": "disabled while the question is empty (AC-24.e) vs enabled in the artboard, D46",
     "phase": "D46"
+   },
+   {
+    "x": 1195,
+    "y": 55,
+    "w": 45,
+    "h": 17,
+    "reason": "agent toggle has no artboard",
+    "phase": "M12C"
    }
   ]
  }
