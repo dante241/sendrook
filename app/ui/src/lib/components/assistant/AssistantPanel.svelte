@@ -1,9 +1,22 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import type { AiProvider, AiSettings_Serialize, Id } from '../../bindings';
+  import type { AiPreview, AiProvider, AiResult_Serialize, AiSettings_Serialize, ErrorInfo, Id } from '../../bindings';
   import { currentLang, t, tCode } from '../../i18n';
   import { errorInfo, ipc } from '../../ipc';
-  import { cancelReview, exchange, explainTarget, review, send, stop, type ExplainTarget } from '../../stores/assistant';
+  import {
+    agentMode,
+    cancelReview,
+    continueAgent,
+    conversation,
+    exchange,
+    explainTarget,
+    newConversation,
+    review,
+    send,
+    stop,
+    stopStream,
+    type ExplainTarget,
+  } from '../../stores/assistant';
   import { notify } from '../../stores/notify';
   import { settings } from '../../stores/settings';
   import Button from '../../ui/Button.svelte';
@@ -13,14 +26,19 @@
   import FloatPanel from '../../ui/FloatPanel.svelte';
   import PopUp from '../../ui/PopUp.svelte';
   import TextField from '../../ui/TextField.svelte';
+  import ToggleChip from '../../ui/ToggleChip.svelte';
+  import AgentReview from './AgentReview.svelte';
+  import AgentStep from './AgentStep.svelte';
   import ArtifactCard from './ArtifactCard.svelte';
   import McpServerCard from './McpServerCard.svelte';
 
   // The Assistant: the provider pop-up (Off plus the configured kinds), then either a set-up prompt (off,
   // or a kind without its key) or the exchange and the composer. Review and Send asks the engine what would
   // be sent and shows exactly that; only Send sends it. Everything shown (the masked context, headers, the
-  // reply and its artifacts) is the engine's: the panel builds, masks and parses nothing. Closing the panel
-  // unmounts it, which stops a reply still streaming.
+  // reply and its artifacts) is the engine's: the panel builds, masks and parses nothing. With Agent on, the
+  // panel shows the conversation instead: each round's reply with its tool steps and the preview it sent,
+  // and the next round waiting for Continue. Closing the panel unmounts it, which stops a reply still
+  // streaming; a round waiting for Continue stays.
   let {
     subject,
   }: {
@@ -113,7 +131,13 @@
   });
 
   const ex = $derived($exchange);
-  const phase = $derived(ex?.phase ?? null);
+  const agentOn = $derived($agentMode);
+  const conv = $derived($conversation);
+  const phase = $derived(agentOn ? conv.phase : (ex?.phase ?? null));
+  /** Agent cannot be switched while a reply streams or a round waits for Continue. */
+  const agentLocked = $derived(conv.phase === 'streaming' || conv.phase === 'awaiting_continue' || ex?.phase === 'streaming');
+  /** Every step of the conversation: a send names the request a `get_request` of any round read. */
+  const allSteps = $derived(conv.turns.flatMap((turn) => turn.steps));
 
   function ask() {
     const text = question.trim();
@@ -135,18 +159,11 @@
     void send();
   }
 
-  // Each new question opens its preview with the request details and JSON folded.
-  let previewOpen = $state(true);
-  let showJson = $state(false);
-  const asked = $derived(ex?.ask);
-  $effect(() => {
-    void asked;
-    previewOpen = true;
-    showJson = false;
-  });
+  // Each preview opens with its request details and JSON folded; the JSON shows per preview.
+  let jsonShown = $state<Record<string, boolean>>({});
 
-  // Closing the panel stops the reply in flight; the text received so far stays with the exchange.
-  $effect(() => () => void stop());
+  // Closing the panel stops the reply in flight; the text received so far and a waiting round stay.
+  $effect(() => () => void stopStream());
 </script>
 
 <!-- A key saved in the Settings window meanwhile shows once this window is back in front. -->
@@ -160,6 +177,18 @@
   {#snippet header()}
     <b class="panel-name">{t('assistant-title')}</b>
     <span class="sp"></span>
+    {#if agentOn}
+      <span class="new" title={t('assistant-agent-new')}>
+        <Button size="sm" testid="assistant-agent-new" onclick={() => void newConversation()}>{t('assistant-agent-new')}</Button>
+      </span>
+    {/if}
+    <ToggleChip
+      testid="assistant-agent"
+      pressed={agentOn}
+      disabled={agentLocked}
+      title={t('assistant-agent-toggle-tooltip')}
+      onclick={() => agentMode.update((on) => !on)}>{t('assistant-agent-toggle')}</ToggleChip
+    >
     <span class="provider">
       <PopUp
         testid="assistant-provider"
@@ -186,83 +215,48 @@
         <Button testid="assistant-setup" onclick={() => void setUp()}>{t('assistant-setup')}</Button>
       {/snippet}
     </Empty>
+  {:else if ready && agentOn}
+    {#each conv.turns as turn, i (turn.streamId)}
+      {#if turn.question !== null}
+        <div class="bubble user" data-testid="assistant-bubble-user">{turn.question}</div>
+      {/if}
+      <div
+        class="bubble reply"
+        data-testid="assistant-bubble-reply"
+        aria-live="polite"
+        aria-busy={i === conv.turns.length - 1 && conv.phase === 'streaming'}
+      >
+        {@render replyContent(turn.result, turn.reply, null)}
+        {#each turn.steps as step (step.callId)}
+          <AgentStep {step} steps={allSteps} />
+        {/each}
+      </div>
+      {@render warnings(turn.result)}
+      {@render previewBlock(turn.sentPreview, true)}
+    {/each}
+    {@render failure(conv.error)}
+    {#if conv.pending && conv.phase === 'review'}
+      {@render previewBlock(conv.pending, false)}
+    {:else if conv.pending && conv.phase === 'awaiting_continue'}
+      {@const next = conv.pending}
+      <AgentReview preview={next} provider={nameOf(next.provider)} oncontinue={() => void continueAgent()} onstop={() => void stop()}>
+        {#snippet details()}
+          {@render requestDetails(next)}
+        {/snippet}
+      </AgentReview>
+    {/if}
   {:else if ready && ex}
     {@const sent = ex.streamId !== null}
     {#if sent}
       <div class="bubble user" data-testid="assistant-bubble-user">{ex.ask.question}</div>
       <div class="bubble reply" data-testid="assistant-bubble-reply" aria-live="polite" aria-busy={phase === 'streaming'}>
-        {#if ex.result && ex.result.segments.length > 0}
-          {#each ex.result.segments as segment, i (i)}
-            {#if segment.type === 'text'}
-              <p class="text">{segment.text}</p>
-            {:else if segment.type === 'code'}
-              <pre class="code block" data-selectable>{segment.text}</pre>
-            {:else}
-              <ArtifactCard artifact={segment} requestId={ex.ask.request_id ?? null} />
-            {/if}
-          {/each}
-        {:else if ex.result}
-          <p class="text">{ex.result.text}</p>
-        {:else if ex.reply}
-          <p class="text">{ex.reply}</p>
-        {/if}
+        {@render replyContent(ex.result, ex.reply, ex.ask.request_id ?? null)}
       </div>
     {/if}
-    {#each ex.result?.warnings ?? [] as warning, i (i)}
-      <p class="warning" role="status" data-testid="assistant-warning" data-code={warning.code}>{tCode(warning.code, warning.args)}</p>
-    {/each}
-    {#if ex.error}
-      <p class="error" role="alert" data-testid="assistant-error" data-code={ex.error.code}>
-        {tCode(ex.error.code, { message: ex.error.message, ...ex.error.detail })}
-      </p>
-    {/if}
+    {@render warnings(ex.result)}
+    {@render failure(ex.error)}
     {#if ex.preview}
-      {@const preview = ex.preview}
-      <Disclosure
-        testid="assistant-preview"
-        summary={t(sent ? 'assistant-preview-after' : 'assistant-preview-before', { provider: nameOf(preview.provider) })}
-        bind:open={previewOpen}
-      >
-        <div>
-          <pre class="code context" data-testid="assistant-preview-context" data-selectable>{preview.context_text}</pre>
-          <!-- The caption runs inline in a body-text line, so its lines keep the body's spacing. -->
-          <div>
-            <span
-              class="cap"
-              data-testid="assistant-preview-caption"
-              data-count={preview.masked_count}
-              title={t('assistant-preview-masked', { count: preview.masked_count })}>{t('assistant-preview-caption')}</span
-            >
-          </div>
-        </div>
-        <Disclosure plain testid="assistant-preview-details" summary={t('assistant-preview-details')}>
-          <dl class="details">
-            <dt>{t('assistant-preview-endpoint')}</dt>
-            <dd class="mono" data-testid="assistant-preview-endpoint" data-selectable>{preview.endpoint}</dd>
-            <dt>{t('assistant-preview-model')}</dt>
-            <dd class="mono" data-testid="assistant-preview-model" data-selectable>{preview.model}</dd>
-            <dt>{t('assistant-preview-headers')}</dt>
-            <dd>
-              <ul class="mono headers" data-testid="assistant-preview-headers" data-selectable>
-                {#each preview.headers as [name, value], i (i)}
-                  <li data-testid="assistant-preview-header">{name}: {value}</li>
-                {/each}
-              </ul>
-            </dd>
-          </dl>
-          <span class="json-toggle">
-            <Button
-              variant="link"
-              testid="assistant-preview-json-toggle"
-              aria-expanded={showJson}
-              onclick={() => (showJson = !showJson)}>{t('assistant-preview-show-json')}</Button
-            >
-          </span>
-          {#if showJson}
-            <pre class="code context" data-testid="assistant-preview-json" data-selectable>{preview.body_text}</pre>
-          {/if}
-        </Disclosure>
-      </Disclosure>
+      {@render previewBlock(ex.preview, sent)}
     {/if}
   {/if}
 
@@ -287,7 +281,11 @@
         {:else if phase === 'streaming'}
           <Button testid="assistant-stop" onclick={() => void stop()}>{t('assistant-stop')}</Button>
         {:else}
-          <Button variant="default" testid="assistant-review" disabled={question.trim() === '' || phase === 'preparing'} onclick={ask}
+          <Button
+            variant="default"
+            testid="assistant-review"
+            disabled={question.trim() === '' || phase === 'preparing' || phase === 'awaiting_continue'}
+            onclick={ask}
             >{t('assistant-review')}</Button
           >
         {/if}
@@ -300,9 +298,110 @@
   {/snippet}
 </FloatPanel>
 
+{#snippet replyContent(result: AiResult_Serialize | null, reply: string, requestId: Id | null)}
+  {#if result && result.segments.length > 0}
+    {#each result.segments as segment, i (i)}
+      {#if segment.type === 'text'}
+        <p class="text">{segment.text}</p>
+      {:else if segment.type === 'code'}
+        <pre class="code block" data-selectable>{segment.text}</pre>
+      {:else}
+        <ArtifactCard artifact={segment} {requestId} />
+      {/if}
+    {/each}
+  {:else if result}
+    <p class="text">{result.text}</p>
+  {:else if reply}
+    <p class="text">{reply}</p>
+  {/if}
+{/snippet}
+
+{#snippet warnings(result: AiResult_Serialize | null)}
+  {#each result?.warnings ?? [] as warning, i (i)}
+    <p class="warning" role="status" data-testid="assistant-warning" data-code={warning.code}>{tCode(warning.code, warning.args)}</p>
+  {/each}
+{/snippet}
+
+{#snippet failure(error: ErrorInfo | null)}
+  {#if error}
+    <p class="error" role="alert" data-testid="assistant-error" data-code={error.code}>
+      {tCode(error.code, { message: error.message, ...error.detail })}
+    </p>
+  {/if}
+{/snippet}
+
+<!-- A question's preview opens with its context; a sent round's preview of a conversation stays folded. -->
+{#snippet previewBlock(preview: AiPreview, sent: boolean)}
+  {#key preview.preview_id}
+    <Disclosure
+      testid="assistant-preview"
+      summary={t(sent ? 'assistant-preview-after' : 'assistant-preview-before', { provider: nameOf(preview.provider) })}
+      open={!agentOn || !sent}
+    >
+      <div>
+        <pre class="code context" data-testid="assistant-preview-context" data-selectable>{preview.context_text}</pre>
+        <!-- The caption runs inline in a body-text line, so its lines keep the body's spacing. -->
+        <div>
+          <span
+            class="cap"
+            data-testid="assistant-preview-caption"
+            data-count={preview.masked_count}
+            title={t('assistant-preview-masked', { count: preview.masked_count })}>{t('assistant-preview-caption')}</span
+          >
+        </div>
+      </div>
+      {@render requestDetails(preview)}
+    </Disclosure>
+  {/key}
+{/snippet}
+
+{#snippet requestDetails(preview: AiPreview)}
+  {@const shown = jsonShown[preview.preview_id] ?? false}
+  <Disclosure plain testid="assistant-preview-details" summary={t('assistant-preview-details')}>
+    <dl class="details">
+      <dt>{t('assistant-preview-endpoint')}</dt>
+      <dd class="mono" data-testid="assistant-preview-endpoint" data-selectable>{preview.endpoint}</dd>
+      <dt>{t('assistant-preview-model')}</dt>
+      <dd class="mono" data-testid="assistant-preview-model" data-selectable>{preview.model}</dd>
+      <dt>{t('assistant-preview-headers')}</dt>
+      <dd>
+        <ul class="mono headers" data-testid="assistant-preview-headers" data-selectable>
+          {#each preview.headers as [name, value], i (i)}
+            <li data-testid="assistant-preview-header">{name}: {value}</li>
+          {/each}
+        </ul>
+      </dd>
+    </dl>
+    <span class="json-toggle">
+      <Button
+        variant="link"
+        testid="assistant-preview-json-toggle"
+        aria-expanded={shown}
+        onclick={() => (jsonShown[preview.preview_id] = !shown)}>{t('assistant-preview-show-json')}</Button
+      >
+    </span>
+    {#if shown}
+      <pre class="code context" data-testid="assistant-preview-json" data-selectable>{preview.body_text}</pre>
+    {/if}
+  </Disclosure>
+{/snippet}
+
 <style>
   .panel-name {
     flex: none;
+  }
+  /* New conversation gives way first when the header is tight; its title keeps the whole label. */
+  .new {
+    flex: 0 1 auto;
+    min-inline-size: 0;
+    display: grid;
+    grid-template-columns: minmax(0, auto);
+  }
+  .new :global(button) {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .assistant-footer {
     flex: none;

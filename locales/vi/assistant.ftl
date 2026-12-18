@@ -90,3 +90,19 @@ assistant-mcp-notify-body = { $client } muốn gửi { $request }
 
 # Agent mode.
 assistant-agent-client = Trợ lý Sendrook
+assistant-agent-toggle = Agent
+assistant-agent-toggle-tooltip = Cho trợ lý dùng công cụ của workspace
+assistant-agent-new = Cuộc trò chuyện mới
+assistant-agent-continue = Tiếp tục
+assistant-agent-review-title = Gửi kết quả công cụ tới { $provider }
+assistant-agent-step-list_workspaces = Đã liệt kê workspace
+assistant-agent-step-list_collections = Đã liệt kê request trong { $workspace }
+assistant-agent-step-get_request = Đã đọc { $request }
+assistant-agent-step-send_request = Đã gửi { $request } → { $status }
+assistant-agent-step-running = Đang chạy…
+assistant-agent-waiting-allow = Đang chờ bạn trả lời…
+assistant-agent-step-denied = Bạn đã từ chối
+assistant-agent-step-cancelled = Đã dừng
+assistant-agent-details = Chi tiết
+assistant-agent-step-unknown_tool = Công cụ không tồn tại: { $tool }
+assistant-agent-step-invalid_params = Dữ liệu cho công cụ không hợp lệ: { $message }

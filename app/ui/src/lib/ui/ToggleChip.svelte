@@ -4,12 +4,15 @@
 
   let {
     pressed,
+    disabled = false,
     onclick,
     testid,
     title,
     children,
   }: {
     pressed: boolean;
+    /** Not pressable now (the state it shows cannot change yet). */
+    disabled?: boolean;
     onclick: () => void;
     testid?: string;
     /** The whole label, shown when the chip ends in `…`. */
@@ -18,7 +21,7 @@
   } = $props();
 </script>
 
-<button type="button" class="chip" data-testid={testid} aria-pressed={pressed} {title} {onclick}>{@render children()}</button>
+<button type="button" class="chip" data-testid={testid} aria-pressed={pressed} {title} {disabled} {onclick}>{@render children()}</button>
 
 <style>
   .chip {
@@ -43,5 +46,9 @@
     background: var(--sel-bg);
     color: var(--sel-fg);
     box-shadow: var(--sh-sel-mark);
+  }
+  /* Disabled keeps its tint and ring but reads in the tertiary text colour. */
+  .chip:disabled {
+    color: var(--fg-3);
   }
 </style>

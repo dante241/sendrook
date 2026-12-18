@@ -47,9 +47,10 @@
         </thead>
         <tbody>
           {#each rows as row (row.seq)}
+            {@const client = row.in_app ? t('assistant-agent-client') : row.client}
             <tr data-testid="mcp-activity-row">
               <td class="mono">{time.format(row.at_ms)}</td>
-              <td title={row.client}>{row.client}</td>
+              <td title={client}>{client}</td>
               <td class="mono" title={row.tool}>{row.tool}</td>
               <td title={row.workspace ?? undefined}>{row.workspace ? folder(row.workspace) : ''}</td>
               <td title={row.request ?? undefined}>{row.request ?? ''}</td>

@@ -93,3 +93,19 @@ assistant-mcp-notify-body = { $client } wants to send { $request }
 
 # Agent mode.
 assistant-agent-client = Sendrook Assistant
+assistant-agent-toggle = Agent
+assistant-agent-toggle-tooltip = Let the assistant use your workspace tools
+assistant-agent-new = New conversation
+assistant-agent-continue = Continue
+assistant-agent-review-title = Send tool results to { $provider }
+assistant-agent-step-list_workspaces = Listed workspaces
+assistant-agent-step-list_collections = Listed requests in { $workspace }
+assistant-agent-step-get_request = Read { $request }
+assistant-agent-step-send_request = Sent { $request } → { $status }
+assistant-agent-step-running = Working…
+assistant-agent-waiting-allow = Waiting for your answer…
+assistant-agent-step-denied = Denied by you
+assistant-agent-step-cancelled = Stopped
+assistant-agent-details = Details
+assistant-agent-step-unknown_tool = Unknown tool { $tool }
+assistant-agent-step-invalid_params = The tool input was not valid: { $message }

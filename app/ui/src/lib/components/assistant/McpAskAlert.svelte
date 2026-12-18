@@ -1,7 +1,8 @@
 <script lang="ts">
   // The MCP server's question before it sends a request: which app asks, in which workspace, which request
   // (its method, environment and whether it has unsaved changes) and the masked request as it would go out.
-  // Deny starts focused and is what Esc answers; Allow sends.
+  // Deny starts focused and is what Esc answers; Allow sends. This window's own assistant is named in the
+  // app's language; another app keeps the name it gave.
   import { t } from '../../i18n';
   import { answerMcpAsk, type McpAsk } from '../../stores/mcp-server';
   import Alert from '../../ui/Alert.svelte';
@@ -13,7 +14,7 @@
 
 <Alert
   titleKey="assistant-mcp-ask-title"
-  title={t('assistant-mcp-ask-title', { client: ask.client })}
+  title={t('assistant-mcp-ask-title', { client: ask.in_app ? t('assistant-agent-client') : ask.client })}
   testid="mcp-ask-alert"
   wide
   onclose={() => void answerMcpAsk(false)}
