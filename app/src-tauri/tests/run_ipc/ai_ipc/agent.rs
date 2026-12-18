@@ -276,17 +276,46 @@ fn ac30_b_reloading_the_window_forgets_its_conversation() {
 }
 
 #[test]
+fn ac30_b_reloading_the_window_with_the_alert_open_cancels_its_stream() {
+    let f = fx(LONG, |w| {
+        let mut r = send_then_answer(&w.w, "Echo");
+        r.push(text(&["Again."]));
+        r
+    });
+    let closed = on_window(&f.m1, ASK_CLOSED);
+    let (r, ask) = asked(&f);
+    f.a.state().page_loading(f.m1.label());
+    closed.wait("ask-closed", |v| v["id"] == ask["id"]);
+    let result = r.result_of("send_request");
+    assert_eq!(result["outcome"], "cancelled", "{result}");
+    assert_eq!(r.end()["type"], "cancelled");
+    assert_eq!(f.world.s.hits(), 0);
+    let p2 = prepare(&f.m1, None);
+    // `end` requires `ai_send` to resolve without error (no `ai.busy`).
+    send(&f.m1, &p2, "s2").end();
+}
+
+#[test]
 fn ac30_c_closing_the_window_with_the_alert_open_frees_its_stream() {
     let f = fx(LONG, |w| send_then_answer(&w.w, "Echo"));
     let closed = on_window(&f.m1, ASK_CLOSED);
-    let (r, ask) = asked(&f);
+    let p1 = prepare(&f.m1, None);
+    let id = p1["conversation_id"].clone();
+    let r = send(&f.m1, &p1, "s1");
+    let ask = nth(&f.asks, 1);
     ok(&f.m1, "window_close", json!({}));
     closed.wait("ask-closed", |v| v["id"] == ask["id"]);
+    // The stream is cancelled before the ask is denied.
+    let result = r.result_of("send_request");
+    assert_eq!(result["outcome"], "cancelled", "{result}");
     assert_eq!(r.end()["type"], "cancelled");
+    assert_eq!(f.world.s.hits(), 0);
     // `MockRuntime` keeps label M1 registered: the same handle, bound and booted again,
     // stands for a new window with that label.
     ok(&f.m1, "workspace_open", json!({ "path": f.world.w.root }));
     ok(&f.m1, "window_bootstrap", json!({}));
+    let e = err(&f.m1, "ai_continue", json!({ "conversationId": id }));
+    assert_eq!(e["code"], "ai.conversation_missing", "{e}");
     let p2 = prepare(&f.m1, None);
     round(&f.m1, &p2, "s2", "done");
 }

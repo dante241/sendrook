@@ -108,7 +108,8 @@ pub async fn ai_conversation_end<R: Runtime>(
 }
 
 // An error before the request is on the wire rejects with no event; otherwise the
-// command resolves once the ending event (`done`, `failed`, `cancelled`) went out.
+// command resolves once the ending event (`done`, `failed`, `cancelled`,
+// `awaiting_continue`) went out.
 /// Sends preview `preview_id`, streaming the reply to the calling window as
 /// `ai://<stream_id>`; `ai.busy` while the window streams another reply.
 #[tauri::command]

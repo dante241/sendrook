@@ -1158,9 +1158,7 @@ impl AppState {
     /// run or load test, unbinds it, drops the responses of its tabs and, for a
     /// secondary window, its entry in `local.yaml`. A second call finds nothing to do.
     async fn release(&self, label: &str) -> Result<(), ErrorInfo> {
-        self.ai_streams.release(label);
-        self.mcp_asks.release(label);
-        self.forget_conversations(label);
+        self.end_assistant(label);
         if let Some(cancel) = lock(&self.windows.runs)
             .remove(label)
             .and_then(|s| s.cancel)
@@ -1214,15 +1212,20 @@ impl AppState {
     }
 
     /// The page of window `label` started loading: its UI no longer answers events and
-    /// its assistant conversations end.
+    /// its assistant work ends as on a close.
     pub fn page_loading(&self, label: &str) {
         if let Some(b) = lock(&self.windows.bound).get_mut(label) {
             b.booted = false;
         }
-        self.forget_conversations(label);
+        self.end_assistant(label);
     }
 
-    fn forget_conversations(&self, label: &str) {
+    /// Cancels the assistant stream of `label` first, so its waiting tool call ends
+    /// `cancelled` rather than `denied`, then denies its permission question and drops
+    /// its conversations.
+    fn end_assistant(&self, label: &str) {
+        self.ai_streams.release(label);
+        self.mcp_asks.release(label);
         if let Some(ai) = &self.ai {
             ai.forget_origin(label);
         }

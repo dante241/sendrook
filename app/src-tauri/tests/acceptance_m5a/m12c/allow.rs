@@ -25,7 +25,7 @@ fn asked(f: &Fx) -> (super::support::Round, Value) {
     (r, ask)
 }
 
-// ---------------------------------------------------------------- AC-24
+// ---------------------------------------------------------------- reads and allowed sends
 
 #[test]
 fn ac24_a_reads_ask_nobody_and_stream_only_to_m1() {
@@ -108,7 +108,7 @@ fn ac24_e_one_more_continue_ends_done_with_the_masked_result() {
     assert_no_secret(&bodies[3]);
 }
 
-// ---------------------------------------------------------------- AC-25
+// ---------------------------------------------------------------- deny, timeout and a full queue
 
 #[test]
 fn ac25_a_deny_is_a_denied_result_the_model_sees() {
@@ -172,7 +172,7 @@ fn ac25_c_full_ask_queue_is_busy_without_a_new_ask() {
     assert_eq!(f.world.s.hits(), 0);
 }
 
-// ---------------------------------------------------------------- AC-26
+// ---------------------------------------------------------------- which window is asked
 
 #[test]
 fn ac26_a_agent_send_asks_its_own_window() {
@@ -297,7 +297,7 @@ fn ac26_f_toolbox_passes_the_origin_to_the_ask() {
     }
 }
 
-// ---------------------------------------------------------------- AC-27
+// ---------------------------------------------------------------- untrusted workspaces
 
 #[test]
 fn ac27_a_untrusted_workspace_is_not_found_to_the_agent() {
@@ -331,7 +331,7 @@ fn ac27_b_send_into_an_untrusted_workspace_is_not_found() {
     assert_eq!(f.world.s.hits(), 0);
 }
 
-// ---------------------------------------------------------------- AC-28
+// ---------------------------------------------------------------- activity and notices
 
 #[test]
 fn ac28_a_activity_lists_the_three_in_app_calls() {

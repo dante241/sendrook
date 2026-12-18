@@ -6,7 +6,7 @@
 //! only for the timeout clause).
 //!
 //! `MockRuntime` emits no focus events, so "focused last" cannot be driven: M1 gets a
-//! `workspace-<id>` label and M2 the label `main`, which the window rule of M12B picks
+//! `workspace-<id>` label and M2 the label `main`, which the plain window rule picks
 //! before M1 when no window was ever focused (ties go by label). The app is never
 //! focused, so the notifier gets every ask.
 
