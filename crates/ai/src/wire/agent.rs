@@ -3,9 +3,11 @@
 
 use sendrook_mcp::server::ToolDef;
 use sendrook_model::AiProvider;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use super::{AiChunk, delta, error_message, is_messages};
+use crate::AI_MAX_TOKENS;
+use crate::agent::{Call, ToolOutput, Turn};
 
 /// The `tools` array of kind `p`: name, description and input schema of each
 /// definition, in order.
@@ -29,6 +31,162 @@ pub fn tools(p: AiProvider, defs: &[ToolDef]) -> Value {
         }
     });
     Value::Array(list.collect())
+}
+
+/// The JSON body of an agent request of kind `p`: the keys of the one-shot body, with
+/// the history as `messages` and `tools` right after it (left out without `defs`).
+pub fn body(
+    p: AiProvider,
+    model: &str,
+    system: &str,
+    turns: &[Turn],
+    defs: &[ToolDef],
+    max_tokens: u32,
+) -> String {
+    let mut out = Map::new();
+    out.insert("model".into(), model.into());
+    let messages = if is_messages(p) {
+        out.insert("max_tokens".into(), max_tokens.into());
+        if !system.is_empty() {
+            out.insert("system".into(), system.into());
+        }
+        messages_history(turns)
+    } else {
+        chat_history(p, system, turns)
+    };
+    out.insert("messages".into(), Value::Array(messages));
+    if !defs.is_empty() {
+        out.insert("tools".into(), tools(p, defs));
+    }
+    out.insert("stream".into(), true.into());
+    if !is_messages(p) && max_tokens != AI_MAX_TOKENS {
+        if p == AiProvider::Ollama {
+            out.insert("options".into(), json!({"num_predict": max_tokens}));
+        } else {
+            out.insert("max_tokens".into(), max_tokens.into());
+        }
+    }
+    Value::Object(out).to_string()
+}
+
+/// The Anthropic Messages history: tool results go back in a user message, and a
+/// question that follows them joins that message after the results.
+fn messages_history(turns: &[Turn]) -> Vec<Value> {
+    let mut out: Vec<Value> = Vec::with_capacity(turns.len());
+    for turn in turns {
+        match turn {
+            Turn::User { text } => {
+                let after_results = out.last_mut().and_then(|m| {
+                    (m["role"] == "user")
+                        .then(|| m["content"].as_array_mut())
+                        .flatten()
+                });
+                match after_results {
+                    Some(blocks) => blocks.push(json!({"type": "text", "text": text})),
+                    None => out.push(json!({"role": "user", "content": text})),
+                }
+            }
+            Turn::Assistant { text, calls } if calls.is_empty() => {
+                out.push(json!({"role": "assistant", "content": text}));
+            }
+            Turn::Assistant { text, calls } => {
+                let text_block = (!text.is_empty()).then(|| json!({"type": "text", "text": text}));
+                let blocks = text_block.into_iter().chain(calls.iter().map(|c| {
+                    json!({"type": "tool_use", "id": c.id, "name": c.name, "input": args_object(c)})
+                }));
+                out.push(json!({"role": "assistant", "content": blocks.collect::<Vec<_>>()}));
+            }
+            Turn::ToolResults(outputs) => {
+                let blocks: Vec<Value> = outputs.iter().map(tool_result).collect();
+                out.push(json!({"role": "user", "content": blocks}));
+            }
+        }
+    }
+    out
+}
+
+/// An Anthropic `tool_result` block; `is_error` only when set.
+fn tool_result(output: &ToolOutput) -> Value {
+    let mut block = json!({
+        "type": "tool_result",
+        "tool_use_id": output.call_id,
+        "content": output.content,
+    });
+    if output.is_error {
+        block["is_error"] = true.into();
+    }
+    block
+}
+
+/// The OpenAI / Ollama chat history: the system message first, one `tool` message per
+/// result.
+fn chat_history(p: AiProvider, system: &str, turns: &[Turn]) -> Vec<Value> {
+    let mut out = Vec::with_capacity(turns.len() + 1);
+    if !system.is_empty() {
+        out.push(json!({"role": "system", "content": system}));
+    }
+    for turn in turns {
+        match turn {
+            Turn::User { text } => out.push(json!({"role": "user", "content": text})),
+            Turn::Assistant { text, calls } if calls.is_empty() => {
+                out.push(json!({"role": "assistant", "content": text}));
+            }
+            Turn::Assistant { text, calls } if p == AiProvider::Ollama => {
+                let calls: Vec<Value> = (calls.iter().enumerate())
+                    .map(|(index, c)| {
+                        json!({"type": "function", "function": {
+                            "index": index,
+                            "name": c.name,
+                            "arguments": args_object(c),
+                        }})
+                    })
+                    .collect();
+                out.push(json!({"role": "assistant", "content": text, "tool_calls": calls}));
+            }
+            Turn::Assistant { text, calls } => {
+                let content = if text.is_empty() {
+                    Value::Null
+                } else {
+                    text.as_str().into()
+                };
+                let calls: Vec<Value> = calls
+                    .iter()
+                    .map(|c| {
+                        json!({"id": c.id, "type": "function", "function": {
+                            "name": c.name,
+                            "arguments": args_text(c),
+                        }})
+                    })
+                    .collect();
+                out.push(json!({"role": "assistant", "content": content, "tool_calls": calls}));
+            }
+            Turn::ToolResults(outputs) => out.extend(outputs.iter().map(|o| {
+                if p == AiProvider::Ollama {
+                    json!({"role": "tool", "tool_name": o.name, "content": o.content})
+                } else {
+                    json!({"role": "tool", "tool_call_id": o.call_id, "content": o.content})
+                }
+            })),
+        }
+    }
+    out
+}
+
+/// The args of `call` as an object; args that did not parse (kept as their raw
+/// string) become `{}`.
+fn args_object(call: &Call) -> Value {
+    match &call.args {
+        Value::String(_) => json!({}),
+        args => args.clone(),
+    }
+}
+
+/// The args of `call` as a JSON string; args that did not parse go back raw.
+fn args_text(call: &Call) -> String {
+    match &call.args {
+        Value::String(raw) => raw.clone(),
+        args => args.to_string(),
+    }
 }
 
 /// The chunks of one SSE event of kind `p`, text before tool calls.
