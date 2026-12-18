@@ -34,6 +34,8 @@ use tokio::task::JoinHandle;
 
 use crate::support::{Server, Shop, Window, err, invoke, ok, record, server, shop};
 
+mod origin;
+
 const ASK: &str = "mcp-server://ask";
 const ASK_CLOSED: &str = "mcp-server://ask-closed";
 const STATUS: &str = "mcp-server://status";
