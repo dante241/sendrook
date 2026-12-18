@@ -460,7 +460,8 @@ Người dùng bật công tắc "Agent" trong header panel Assistant rồi hỏ
 | D61 | (go, T14) Header panel khi Agent bật: "New conversation" là nút icon (dấu cộng) với nhãn trong `.visually-hidden` + tooltip, chip và control `flex-shrink: 0`; Agent tắt giữ nguyên pixel. Bộ quét overlap của `tools/fidelity/responsive.js` coi `.float-panel` là một lớp riêng (như popover): panel nổi che toolbar theo thiết kế, control trong panel vẫn so với nhau. | auto |
 | D62 | (go, T7) Mệnh đề AC-22.a/b và AC-39.c cần hội thoại đang chờ Continue (chỉ có sau lượt có lời gọi tool) → chuyển sang T8 (task sở hữu lượt tool); T7 không viết test cho chúng. | auto |
 | D63 | (go, T11) Fixture app `acceptance_m5a/m12c/support.rs`: ngôn ngữ ghi vào `settings.json` trước khi build app (đổi ngôn ngữ sau khi chạy dựng lại menu ngoài main thread → panic dưới MockRuntime); secret chỉ đặt cho W (Ping của V không dùng secret). | auto |
-| D64 | (go, T11) Lượt tool bị huỷ sau khi hội thoại đã bị xoá (đóng/tải lại cửa sổ: huỷ stream → đóng ask → `forget_origin`) kết thúc `Cancelled{text:""}`, không `Failed ai.conversation_missing`. | auto |
+| D64 | (go, T11) Đóng và tải lại cửa sổ đi qua cùng một bước giải phóng (`AppState::end_assistant`, gọi từ `release` và `page_loading`): huỷ stream của trợ lý → từ chối ask đang chờ của cửa sổ → `forget_origin` (xoá hội thoại). Lượt tool bị huỷ sau khi hội thoại đã bị xoá kết thúc `Cancelled{text:""}`, không `Failed ai.conversation_missing`. | auto |
+| D65 | (ship) Lịch sử gửi Anthropic/Gateway (`messages_history`) bỏ lượt assistant có text trống và không có lời gọi, và gộp các lượt user liền nhau vào một message (khối text); args của lời gọi không phải JSON object được gửi lại là `{}` (Anthropic/Gateway, Ollama), riêng OpenAI gửi nguyên chuỗi gốc. | auto |
 
 ## Plan-review notes
 

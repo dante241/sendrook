@@ -67,11 +67,11 @@ graph TD
 - Cookie jar (`sendrook_http::CookieJar`) nằm trong http; file jar lưu qua port `CookieFiles` của `sendrook-storage` (`DirCookieFiles`, `<data dir>/cookies/<ws>.json`). History là SQLite (`sendrook_storage::History`) sau port `HistoryStore`. Hai adapter này engine mở qua hàm của `storage` vì data dir đổi được lúc chạy (xem [Seam platform](#seam-platform)).
 - Secret store: port `SecretStore` / `SecretStores` ở `storage`; keychain theo OS và file age ở `platform` (`sendrook_platform::secrets`). Engine không có store mặc định: app và cli dựng `PlatformSecretStores` / `stores_for_mode` rồi truyền vào `SharedOptions::new(stores)` (AR-80).
 - Giao thức phiên ngoài engine (vd MQTT ở `proto-mqtt`) cài `sendrook_model::protocol_api::Protocol` và được đăng ký một lần trong `sendrook_platform::protocols::registry()`; app và cli truyền registry vào `SharedOptions.protocols`.
-- `sendrook-mcp` (L3) chứa client MCP và cả dispatcher server không gắn transport (`sendrook_mcp::server`: `Dispatcher`, `answer_http`, `serve_lines`; kiểm Host/Origin/token/kích thước là việc của nơi gọi); nhãn "(client)" ở AR-01 chỉ nêu phần client, dispatcher server cũng nằm ở crate này. MCP server cục bộ (`mcp-server`, L5) nối với composition root qua các port sau (AR-06):
+- `sendrook-mcp` (L3) chứa client MCP và cả dispatcher server không gắn transport (`sendrook_mcp::server`: `Dispatcher`, `answer_http`, `serve_lines`; kiểm Host/Origin/token/kích thước là việc của nơi gọi); nhãn "(client)" ở AR-01 chỉ nêu phần client, dispatcher server cũng nằm ở crate này. MCP server cục bộ (`mcp-server`, L5) và agent của `ai` (L5, chỉ dùng `Tools`) nối với composition root qua các port sau (AR-06):
 
 | Port (khai ở) | Cài đặt | Nơi dựng |
 |---|---|---|
-| `Tools` (`mcp`, `sendrook_mcp::server`) | `Toolbox` (`mcp-server`) | app (`AppState.mcp_tools`, phục vụ qua `McpServer`), cli (`serve_stdio_blocking`) |
+| `Tools` (`mcp`, `sendrook_mcp::server`) | `Toolbox` (`mcp-server`) | app (`AppState.mcp_tools`, phục vụ qua `McpServer` và truyền cùng `Arc` vào `AiService::with_tools`), cli (`serve_stdio_blocking`) |
 | `Workspaces` (`mcp-server`) | `AppWorkspaces` (app, `mcp_asks.rs`); `OneWorkspace` (`mcp-server`, cho cli) | app, cli |
 | `PermissionAsker` (`mcp-server`) | `AppAsker` (app, `mcp_asks.rs`); `NoAsker` (`mcp-server`, cho cli: mọi lần gửi bị từ chối) | app, cli |
 

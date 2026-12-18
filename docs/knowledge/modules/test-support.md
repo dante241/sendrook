@@ -10,7 +10,7 @@
 | `graphql_ws` | graphql-transport-ws + legacy graphql-ws server: `GqlOptions`, `GqlFixture`, `spawn` |
 | `mqtt` | MQTT 3.1.1 / 5 broker over TCP, TLS or WebSocket: records every `MqttRecord` packet, retained store, subscriptions per client id, wills; `MqttOptions`, `MqttFixture` (`publish`, `server_disconnect`, `kill` / `restart` keeping both stores), `spawn` |
 | `soap` | SOAP server: serves the currency WSDL of `sendrook_soap::fixture` and answers `POST /currency.asmx`; one request per connection, optional TLS and Basic, every `RecordedRequest` kept; `SoapOptions`, `SoapFixture`, `spawn` |
-| `ai` | fake AI provider (Anthropic, OpenAI-compatible, Ollama wires; model lists, errors, stalls, redirects: `FakeProvider`, `FakeScript`, `FakeFormat`, `Stall`, `Captured`), an echo server, a 502 recorder, a closed port |
+| `ai` | fake AI provider (Anthropic, OpenAI-compatible, Ollama wires; model lists, errors, stalls, redirects: `FakeProvider`, `FakeScript`, `FakeFormat`, `Stall`, `Captured`; scripted replies `FakeScript.replies: VecDeque<FakeReply>`, `FakeReply::{Text, Tools}`, and a tool-history check that answers 400 `invalid tool history` on a malformed history), an echo server, a 502 recorder, a closed port |
 | `plugins` | `plugin_wasm(name, vars)`: the `.wat` modules of `crates/plugin/tests/fixtures/` compiled after their `__KEY__` placeholders are filled |
 | `trace` | one global `tracing` subscriber per test binary into one buffer; `mark()` / `since(mark)` so parallel tests read only their own lines |
 
