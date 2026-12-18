@@ -556,7 +556,7 @@ impl Decoder {
     fn push(&mut self, bytes: &[u8]) -> Result<Vec<AiChunk>, ()> {
         match self {
             Self::Ndjson(splitter) => Ok((splitter.push(bytes)?.iter())
-                .filter_map(|line| wire::decode_ndjson(line))
+                .flat_map(|line| wire::agent::decode_ndjson(line))
                 .collect()),
             Self::Sse(provider, parser) => {
                 let mut chunks = Vec::new();
@@ -566,7 +566,7 @@ impl Decoder {
                         // reads the kind from the data.
                         SseEvent::Event { event, data, .. } => {
                             let name = if event == "message" { "" } else { &event };
-                            chunks.extend(wire::decode_sse(*provider, name, &data));
+                            chunks.extend(wire::agent::decode_sse(*provider, name, &data));
                         }
                         SseEvent::TooLarge(_) => return Err(()),
                         SseEvent::Comment(_) | SseEvent::Retry(_) => {}
@@ -708,6 +708,8 @@ impl Reply<'_> {
                 })
             }
             AiChunk::Done => Some(done(std::mem::take(text), vec![])),
+            // Tool calls are not gathered yet: a one-shot reply ignores them.
+            AiChunk::ToolStart { .. } | AiChunk::ToolArgs { .. } => None,
             AiChunk::ProviderError { message } => {
                 let e = wire::status_error(
                     self.provider,

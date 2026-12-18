@@ -25,7 +25,27 @@ const WIRE_HEADERS: [&str; 5] = [
 pub enum AiChunk {
     Delta(String),
     Done,
-    ProviderError { message: String },
+    ProviderError {
+        message: String,
+    },
+    /// A tool call begins: its slot in the reply, the provider's call id and the tool.
+    ToolStart {
+        index: usize,
+        id: String,
+        name: String,
+    },
+    /// A piece of the JSON arguments of the call in slot `index`.
+    ToolArgs {
+        index: usize,
+        part: String,
+    },
+}
+
+impl AiChunk {
+    /// Whether the chunk belongs to a tool call.
+    fn is_tool(&self) -> bool {
+        matches!(self, Self::ToolStart { .. } | Self::ToolArgs { .. })
+    }
 }
 
 /// `base` without its trailing `/`, or the kind's default (a gateway has none).
@@ -182,32 +202,12 @@ fn error_message(value: &Value) -> Option<&str> {
     }
 }
 
-/// The chunk of one SSE event of kind `p`; `None` for events that carry none.
+/// The text, end or error chunk of one SSE event of kind `p`; `None` for events that
+/// carry none. Tool calls are left out.
 pub fn decode_sse(p: AiProvider, event: &str, data: &str) -> Option<AiChunk> {
-    let data = data.trim();
-    if !is_messages(p) && data == "[DONE]" {
-        return Some(AiChunk::Done);
-    }
-    let value: Value = serde_json::from_str(data).ok()?;
-    let kind = if event.is_empty() || !is_messages(p) {
-        value.get("type").and_then(Value::as_str).unwrap_or("")
-    } else {
-        event
-    };
-    if kind == "error" || value.get("error").is_some() {
-        let message = error_message(&value).unwrap_or(data).to_owned();
-        return Some(AiChunk::ProviderError { message });
-    }
-    let text = if is_messages(p) {
-        match kind {
-            "message_stop" => return Some(AiChunk::Done),
-            "content_block_delta" => value.pointer("/delta/text"),
-            _ => None,
-        }
-    } else {
-        value.pointer("/choices/0/delta/content")
-    };
-    delta(text)
+    agent::decode_sse(p, event, data)
+        .into_iter()
+        .find(|c| !c.is_tool())
 }
 
 /// A non-empty text piece.
@@ -216,17 +216,11 @@ fn delta(text: Option<&Value>) -> Option<AiChunk> {
     (!text.is_empty()).then(|| AiChunk::Delta(text.to_owned()))
 }
 
-/// The chunk of one Ollama NDJSON line.
+/// The text, end or error chunk of one Ollama NDJSON line. Tool calls are left out.
 pub fn decode_ndjson(line: &str) -> Option<AiChunk> {
-    let value: Value = serde_json::from_str(line.trim()).ok()?;
-    if value.get("error").is_some() {
-        let message = error_message(&value).unwrap_or(line).to_owned();
-        return Some(AiChunk::ProviderError { message });
-    }
-    if value.get("done").and_then(Value::as_bool) == Some(true) {
-        return Some(AiChunk::Done);
-    }
-    delta(value.pointer("/message/content"))
+    agent::decode_ndjson(line)
+        .into_iter()
+        .find(|c| !c.is_tool())
 }
 
 /// The error of a non-2xx answer; the code depends on the status alone, whatever the
