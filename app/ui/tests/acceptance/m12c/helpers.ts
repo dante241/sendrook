@@ -1,6 +1,6 @@
 // Helpers of the agent acceptance files, over the assistant helpers of `../m12a` and the MCP server helpers
 // of `../m12b`. The Agent Fixture GUI as mocked IPC: `ai_prepare` answers P1 (the agent preview with a
-// conversation id) when the ask has `agent: true` and the M12A preview otherwise; `ai_send` stays pending
+// conversation id) when the ask has `agent: true` and the one-shot assistant preview otherwise; `ai_send` stays pending
 // until a test ends its stream (`done`, `failed`, `cancelled`, `awaiting_continue`) or rejects with a queued
 // error; `ai_cancel` runs `agent.onCancel`; `ai_continue` answers P2′ and `ai_conversation_end` `true`.
 // Tool events carry the real result shapes of the Toolbox (`{code, args, message}`). The new chip, steps
@@ -126,7 +126,7 @@ export const UNKNOWN = toolResult('c4', 'drop_db', 'error', '{"code":"unknown_to
 export const INVALID_CALL = toolCall('c5', 'get_request', { workspace: WORKSPACE });
 export const INVALID = toolResult('c5', 'get_request', 'error', '{"code":"invalid_params","message":"bad"}', { code: 'invalid_params' });
 
-/** The McpAsk sample of the agent: the M12B sample from the in-app assistant. */
+/** The McpAsk sample of the agent: the MCP server ask sample, from the in-app assistant. */
 export const ASK_AGENT: Json = { ...ASK, client: 'Sendrook Assistant', in_app: true };
 
 // ---------------------------------------------------------------- fake backend
@@ -162,7 +162,7 @@ const answer = (v: Json): Json => {
   return v;
 };
 
-/** The agent commands; `ai_prepare` keeps the M12A preview for an ask without `agent`. */
+/** The agent commands; `ai_prepare` keeps the one-shot assistant preview for an ask without `agent`. */
 export function agentHandlers(): Record<string, Handler> {
   return {
     ai_prepare: (a) => answer(arg(a, 'ask')?.agent === true ? agent.preview : anthropicPreview()),

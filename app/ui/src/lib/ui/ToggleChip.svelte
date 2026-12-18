@@ -47,8 +47,9 @@
     color: var(--sel-fg);
     box-shadow: var(--sh-sel-mark);
   }
-  /* Disabled keeps its tint and ring but reads in the tertiary text colour. */
+  /* Disabled drops its fill and shows a not-allowed cursor; the text colour and the pressed ring stay, so it still reads. */
   .chip:disabled {
-    color: var(--fg-3);
+    background: none;
+    cursor: not-allowed;
   }
 </style>

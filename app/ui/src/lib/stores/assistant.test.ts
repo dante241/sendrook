@@ -311,6 +311,17 @@ describe('assistant agent conversation', () => {
     expect(lastStep()).toMatchObject({ state: 'failed', code: 'mcp_server.permission_timeout' });
   });
 
+  it('ac32_e_a_send_called_while_an_in_app_ask_is_open_starts_waiting_for_allow', async () => {
+    await agentStreaming({ mcp_server_status: () => null, mcp_server_activity: () => [], mcp_server_answer: () => null });
+    startMcpServerStore();
+    await flush();
+    await emitEvent('mcp-server://ask', inAppAsk(true));
+    await toAi({ type: 'tool_call', call_id: 'c2', tool: 'get_request', args: '{"request_id":"r1"}' });
+    expect(lastStep()?.state).toBe('running');
+    await toAi({ type: 'tool_call', call_id: 'c3', tool: 'send_request', args: '{"request_id":"r1"}' });
+    expect(lastStep()?.state).toBe('waiting_allow');
+  });
+
   it('ac32_d_step_lines_read_error_args_from_detail_args_and_fall_back_to_scalars', () => {
     const timeout = step({
       state: 'failed',

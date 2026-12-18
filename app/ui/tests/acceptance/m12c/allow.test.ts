@@ -3,11 +3,11 @@
 // name; the activity sheet translates the client cell of in-app rows only; in-app activity never changes the
 // "Connected:" line of the MCP card.
 //
-// | Clause  | Tests |
-// | AC-35.a | ac35_a_* |
-// | AC-35.b | ac35_b_* |
-// | AC-35.c | ac35_c_* |
-// | AC-35.d | ac35_d_* |
+// | Topic           | Tests     |
+// | in-app ask      | ac35_a_* |
+// | outside ask     | ac35_b_* |
+// | activity client | ac35_c_* |
+// | card line       | ac35_d_* |
 
 import { fireEvent, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, it } from 'vitest';

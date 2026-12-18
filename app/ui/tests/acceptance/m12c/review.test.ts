@@ -4,11 +4,11 @@
 // preview is rebuilt once with `ai_continue` and the card shows the new one, without a panel error. After
 // Continue the card goes and the sent round keeps its own request JSON.
 //
-// | Clause  | Tests |
-// | AC-33.a | ac33_a_* |
-// | AC-33.b | ac33_b_* |
-// | AC-33.c | ac33_c_* |
-// | AC-33.d | ac33_d_* |
+// | Topic          | Tests     |
+// | card           | ac33_a_* |
+// | continue       | ac33_b_* |
+// | expired        | ac33_c_* |
+// | after continue | ac33_d_* |
 
 import { fireEvent, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, it } from 'vitest';

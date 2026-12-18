@@ -218,6 +218,8 @@ function textPairs(s: State): Pair[] {
     // The solid lead tags of a pop-up option (the A / B markers of a comparison).
     ['--bg', '--m-post'],
     ['--fg-on-accent', '--accent'],
+    // A disabled toggle chip, off and pressed, on the assistant header (--bg-2 light, --bg-elev dark).
+    ...pairs(['--badge-fg', '--sel-fg'], ['--bg-2', '--bg-elev']),
   ];
 }
 

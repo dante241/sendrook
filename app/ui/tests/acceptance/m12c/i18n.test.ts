@@ -2,9 +2,9 @@
 // en and vi with the en text of the contract; vi differs from en except the mode name "Agent"; the touched
 // files have no em dash; no `mcp-` key was added since the phase base; en and vi hold the same keys.
 //
-// | Clause  | Tests |
-// | AC-36.a | ac36_a_* |
-// | AC-36.b | ac36_b_* (`cargo test -p sendrook-i18n` runs in the gate) |
+// | Topic  | Tests     |
+// | keys   | ac36_a_* |
+// | parity | ac36_b_* (`cargo test -p sendrook-i18n` runs in the gate) |
 
 import { describe, expect, it } from 'vitest';
 import { localeSources, tr } from '../harness';

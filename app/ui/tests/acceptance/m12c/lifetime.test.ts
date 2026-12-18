@@ -4,13 +4,13 @@
 // `resetAssistant()` clears them. A round-limit failure shows its sentence; closing the panel while a send
 // waits for Allow cancels the stream once and the step ends stopped.
 //
-// | Clause  | Tests |
-// | AC-34.a | ac34_a_* |
-// | AC-34.b | ac34_b_* |
-// | AC-34.c | ac34_c_* |
-// | AC-34.d | ac34_d_* |
-// | AC-34.e | ac34_e_* |
-// | AC-34.f | ac34_f_* |
+// | Topic                          | Tests     |
+// | stop                           | ac34_a_* |
+// | new conversation               | ac34_b_* |
+// | panel reopen                   | ac34_c_* |
+// | reset                          | ac34_d_* |
+// | round limit                    | ac34_e_* |
+// | close while waiting for Allow  | ac34_f_* |
 
 import { fireEvent, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, it } from 'vitest';

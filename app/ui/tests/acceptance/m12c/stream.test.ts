@@ -5,15 +5,15 @@
 // while `send_request` runs shows "Waiting for your answer…"; Details holds the result as text. Denied and
 // timed-out sends are step states, never the panel error.
 //
-// | Clause  | Tests |
-// | AC-32.a | ac32_a_* |
-// | AC-32.b | ac32_b_* |
-// | AC-32.c | ac32_c_* |
-// | AC-32.d | ac32_d_* |
-// | AC-32.e | ac32_e_* |
-// | AC-32.f | ac32_f_* |
-// | AC-32.g | ac32_g_* |
-// | AC-32.h | ac32_h_* |
+// | Topic                  | Tests     |
+// | ending events          | ac32_a_* |
+// | steps                  | ac32_b_* |
+// | request names          | ac32_c_* |
+// | failed outcomes        | ac32_d_* |
+// | waiting for Allow      | ac32_e_* |
+// | details                | ac32_f_* |
+// | no panel error         | ac32_g_* |
+// | synthetic results      | ac32_h_* |
 
 import { fireEvent, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -32,12 +32,14 @@ import {
   C3_TIMEOUT,
   INVALID,
   INVALID_CALL,
+  P2,
   UNKNOWN,
   UNKNOWN_CALL,
   WORKSPACE,
   agentStreaming,
   assistantStore,
   awaitingContinue,
+  callCount,
   closeAll,
   codeText,
   delta,
@@ -109,6 +111,19 @@ describe('AC-32.c request names', () => {
     await emit(C2_CALL);
     await emit(C2_OK);
     expect(stepSummary(await stepIn('get_request', 'ok'))).toContain('Read POST Login');
+    await emit(C3_CALL);
+    await emit(C3_OK);
+    expect(stepSummary(await stepIn('send_request', 'ok'))).toContain('Sent POST Login → 200');
+  });
+
+  it('ac32_c_get_in_one_round_and_send_in_the_next_uses_method_and_name', async () => {
+    await agentStreaming();
+    await emit(C2_CALL);
+    await emit(C2_OK);
+    expect(stepSummary(await stepIn('get_request', 'ok'))).toContain('Read POST Login');
+    await awaitingContinue(P2);
+    await fireEvent.click(await find('assistant-agent-continue'));
+    await waitFor(() => expect(callCount('ai_send')).toBe(2));
     await emit(C3_CALL);
     await emit(C3_OK);
     expect(stepSummary(await stepIn('send_request', 'ok'))).toContain('Sent POST Login → 200');

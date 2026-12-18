@@ -1,15 +1,15 @@
 // The Agent chip in the panel header: off by default, labelled "Agent" with its tooltip, before the provider
-// pop-up. Off, Review asks the M12A way (`agent: false`, no conversation) and there is no New conversation;
+// pop-up. Off, Review asks the one-shot assistant way (`agent: false`, no conversation) and there is no New conversation;
 // on, the ask has `agent: true` and the next question carries the conversation id of the last preview. The
 // chip is disabled while a stream runs or a Continue card waits, survives closing the panel, goes back to
 // off on `resetAssistant()` and never writes settings.
 //
-// | Clause  | Tests |
-// | AC-31.a | ac31_a_* |
-// | AC-31.b | ac31_b_* |
-// | AC-31.c | ac31_c_* |
-// | AC-31.d | ac31_d_* |
-// | AC-31.e | ac31_e_* |
+// | Topic    | Tests     |
+// | chip     | ac31_a_* |
+// | off      | ac31_b_* |
+// | on       | ac31_c_* |
+// | disabled | ac31_d_* |
+// | lifetime | ac31_e_* |
 
 import { waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, it } from 'vitest';
