@@ -2,7 +2,7 @@
 
 Written by `python3 tools/fidelity/compare.py`; captures by `tools/fidelity/capture.js`.
 Gate per pair: ≥ 98 % of unmasked window pixels within 16/255 on every channel and mean grey SSIM over 16 px blocks ≥ 0.95. Masks list reason and phase; heatmaps in `diff/` hatch masked areas. A pair with regions (D64) is gated on the union of its aligned regions (app box against ref box); its row shows the union. A region under the same thresholds is a WARN, listed with its cause below the table, not a failure.
-Source hash `a22b36f6f44d8b99` (app/ui/src + locales).
+Source hash `32c751e93b78269a` (app/ui/src + locales).
 
 **4 / 62 pairs pass.**
 

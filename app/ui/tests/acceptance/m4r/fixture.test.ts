@@ -93,6 +93,9 @@ const SCREENS: [string, string][] = [
   ['assistant-checks', 'assistant-artifact'],
   ['assistant-off', 'assistant-off'],
   ['settings-assistant', 'settings-assistant'],
+  // The MCP server's Activity sheet over the main window; the Allow / Deny Alert of a send asked by a client.
+  ['mcp-activity', 'mcp-activity-sheet'],
+  ['mcp-ask', 'mcp-ask-alert'],
 ];
 
 const html = () => document.documentElement;
