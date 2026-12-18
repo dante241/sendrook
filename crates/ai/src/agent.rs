@@ -318,7 +318,14 @@ impl AiService {
             outputs.push(output);
         }
         if !self.keep_tools(bound, text, calls, outputs) {
-            return failed(&EngineError::AiConversationMissing);
+            // A cancelled stream whose window is gone ends as cancelled, not failed.
+            return if round.cancel.is_cancelled() {
+                AiEvent::Cancelled {
+                    text: String::new(),
+                }
+            } else {
+                failed(&EngineError::AiConversationMissing)
+            };
         }
         if round.cancel.is_cancelled() {
             return AiEvent::Cancelled {

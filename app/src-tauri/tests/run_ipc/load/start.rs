@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
+use super::fixture::Sink;
 use super::fixture::*;
 use crate::support::*;
 

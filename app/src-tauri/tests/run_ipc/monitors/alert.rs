@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 use tauri::Manager;
 use tauri::test::MockRuntime;
 
+use super::fixture::Sink;
 use super::fixture::*;
 use crate::support::*;
 

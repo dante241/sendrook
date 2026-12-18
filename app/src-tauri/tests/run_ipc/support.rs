@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use sendrook_model::Id;
 use serde_json::{Value, json};
@@ -246,6 +246,43 @@ pub fn record(w: &Window, event: &str) -> Arc<Mutex<Vec<Value>>> {
     let events = sink.clone();
     listen_live(w, event, move |v| events.lock().unwrap().push(v));
     sink
+}
+
+/// Upper bound of [`eventually`] and [`Sink::wait`].
+pub const WAIT: Duration = Duration::from_secs(5);
+
+/// Polls `f` until it yields a value (≤ [`WAIT`]).
+pub fn eventually<T>(what: &str, mut f: impl FnMut() -> Option<T>) -> T {
+    let until = Instant::now() + WAIT;
+    loop {
+        if let Some(v) = f() {
+            return v;
+        }
+        assert!(Instant::now() < until, "timed out waiting for {what}");
+        thread::sleep(Duration::from_millis(10));
+    }
+}
+
+/// Payloads of an event delivered to the listeners of one window.
+#[derive(Clone)]
+pub struct Sink(Arc<Mutex<Vec<Value>>>);
+
+impl Sink {
+    pub fn all(&self) -> Vec<Value> {
+        self.0.lock().unwrap().clone()
+    }
+
+    /// Waits (≤ [`WAIT`]) for an event matching `pred`; returns it.
+    pub fn wait(&self, what: &str, pred: impl Fn(&Value) -> bool) -> Value {
+        eventually(&format!("{what} in {:?}", self.all()), || {
+            self.all().into_iter().find(|v| pred(v))
+        })
+    }
+}
+
+/// [`record`] as a [`Sink`].
+pub fn on_window(w: &Window, event: &str) -> Sink {
+    Sink(record(w, event))
 }
 
 pub fn is_terminal(v: &Value) -> bool {

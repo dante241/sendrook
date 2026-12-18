@@ -30,6 +30,8 @@ use tauri::{App, Manager};
 
 use crate::support::{Window, WsDir, build_mock_app, create_workspace, err, invoke, ok, record};
 
+mod agent;
+
 /// Upper bound of every wait of this module.
 const WAIT: Duration = Duration::from_secs(5);
 /// P's pause after the first delta: far beyond [`WAIT`], and below the default

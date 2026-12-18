@@ -625,7 +625,9 @@ fn app_state(
         windows: windows::Windows::default(),
         monitors: monitors::Scheduler::default(),
         ai_streams: commands::ai::AiStreams::default(),
-        ai: Some(Arc::new(AiService::new(AiLimits::default()))),
+        ai: Some(Arc::new(
+            AiService::new(AiLimits::default()).with_tools(Arc::clone(&mcp_tools)),
+        )),
         mcp_tools,
         mcp_server,
         mcp_asks: asks,

@@ -5,5 +5,7 @@
 //!
 //! Run: `cargo test -p sendrook-app --features acceptance --test acceptance_m5a m12c::`.
 
+mod allow;
 mod ipc;
+mod lifetime;
 mod support;

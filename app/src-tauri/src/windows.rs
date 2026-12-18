@@ -1153,13 +1153,14 @@ impl AppState {
         entry.view = Some(view.clone());
     }
 
-    /// Denies the permission question asked of `label`, cancels its run, load test or
-    /// assistant stream and drops its slot, unbinds it, drops the responses of its tabs
-    /// and, for a secondary window, its entry in `local.yaml`. A second call finds
-    /// nothing to do.
+    /// Cancels the assistant stream of `label` and drops its slot, then denies the
+    /// permission question asked of it, drops its assistant conversations, cancels its
+    /// run or load test, unbinds it, drops the responses of its tabs and, for a
+    /// secondary window, its entry in `local.yaml`. A second call finds nothing to do.
     async fn release(&self, label: &str) -> Result<(), ErrorInfo> {
-        self.mcp_asks.release(label);
         self.ai_streams.release(label);
+        self.mcp_asks.release(label);
+        self.forget_conversations(label);
         if let Some(cancel) = lock(&self.windows.runs)
             .remove(label)
             .and_then(|s| s.cancel)
@@ -1212,10 +1213,18 @@ impl AppState {
         }
     }
 
-    /// The page of window `label` started loading: its UI no longer answers events.
-    pub(crate) fn page_loading(&self, label: &str) {
+    /// The page of window `label` started loading: its UI no longer answers events and
+    /// its assistant conversations end.
+    pub fn page_loading(&self, label: &str) {
         if let Some(b) = lock(&self.windows.bound).get_mut(label) {
             b.booted = false;
+        }
+        self.forget_conversations(label);
+    }
+
+    fn forget_conversations(&self, label: &str) {
+        if let Some(ai) = &self.ai {
+            ai.forget_origin(label);
         }
     }
 

@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 use tauri::test::MockRuntime;
 use tauri::{App, Listener, Manager};
 
+use super::fixture::Sink;
 use super::fixture::*;
 use crate::support::*;
 

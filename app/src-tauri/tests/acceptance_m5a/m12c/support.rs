@@ -371,8 +371,12 @@ pub struct App {
     _data: tempfile::TempDir,
 }
 
-pub fn build(wait: Duration) -> App {
+/// The settings file holds `{"language": lang}` before setup: a language changed
+/// later rebuilds the native menu, which `MockRuntime` tests cannot do.
+pub fn build(wait: Duration, lang: &str) -> App {
     let data = tempfile::tempdir().unwrap();
+    let settings = json!({ "language": lang }).to_string();
+    fs::write(data.path().join("settings.json"), settings).unwrap();
     let options = AppOptions {
         data_dir: data.path().to_path_buf(),
         transform_worker: None,
@@ -430,29 +434,29 @@ pub fn edit_settings(w: &Window, edit: impl FnOnce(&mut Value)) {
     );
 }
 
-/// The app trusts W and V (U stays untrusted), sets the `token` secret of their `Dev`,
-/// lists W, V, U as recent, uses Ollama at `base` with model `m1` and language `lang`.
-fn configure(world: &World, w: &Window, base: &str, lang: &str) {
+/// The app trusts W and V (U stays untrusted), sets the `token` secret of W's `Dev`
+/// (a secret goes to the engine of `w`, which shows W; V's `Ping` uses no secret),
+/// lists W, V, U as recent and uses Ollama at `base` with model `m1`.
+fn configure(world: &World, w: &Window, base: &str) {
     for ws in [&world.w, &world.v] {
         ok(
             w,
             "workspace_trust_set",
             json!({ "decision": "trust", "path": ws.root }),
         );
-        ok(
-            w,
-            "secret_set",
-            json!({
-                "scope": { "type": "environment", "id": ws.dev },
-                "key": "token",
-                "value": SECRET,
-            }),
-        );
     }
+    ok(
+        w,
+        "secret_set",
+        json!({
+            "scope": { "type": "environment", "id": world.w.dev },
+            "key": "token",
+            "value": SECRET,
+        }),
+    );
     let recent = [&world.w, &world.v, &world.u].map(|ws| ws.root.display().to_string());
     edit_settings(w, |s| {
         s["recent_workspaces"] = json!(recent);
-        s["language"] = json!(lang);
         s["ai"] = json!({
             "provider": "ollama",
             "ollama": { "base_url": base, "models": ["m1"] },
@@ -478,9 +482,9 @@ pub fn fx(wait: Duration, script: impl FnOnce(&World) -> Vec<FakeReply>) -> Fx {
 pub fn fx_in(wait: Duration, lang: &str, script: impl FnOnce(&World) -> Vec<FakeReply>) -> Fx {
     let world = world();
     let f = world.provider(script(&world));
-    let a = build(wait);
+    let a = build(wait, lang);
     let m1 = main_on(&a, &workspace_label(), &world.w.root);
-    configure(&world, &m1, &f.base_url(), lang);
+    configure(&world, &m1, &f.base_url());
     let asks = on_window(&m1, ASK);
     Fx {
         world,
