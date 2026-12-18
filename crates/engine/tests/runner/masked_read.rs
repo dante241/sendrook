@@ -17,14 +17,17 @@
 //!   holds none of them and holds `***`
 //! - `leaks::mask_text` gives the strings and counts of the former context
 //!   masking on its five samples
+//! - `request_masked` of a plugin auth → every typed field `***`, `{{…}}` kept
+//! - `send_json_masked` of a text body holding a GitHub token (no sensitive key) → the
+//!   token masked; one across the 32 KiB cut → none of its head left, `truncated`
 
 use std::time::Duration;
 
 use sendrook_engine::leaks::mask_text;
 use sendrook_engine::{CancellationToken, Engine};
 use sendrook_model::{
-    Auth, BearerAuth, Body, Extra, Id, KeyValue, NewItem, ParentRef, RawLang, RequestEdit,
-    RequestKind, SendContext, TrustDecision, Variable, WorkspaceTemplate,
+    Auth, BearerAuth, Body, Extra, Id, KeyValue, NewItem, ParentRef, PluginAuth, RawLang,
+    RequestEdit, RequestKind, SendContext, TrustDecision, Variable, WorkspaceTemplate,
 };
 use sendrook_test_support::ai::EchoServer;
 use tempfile::TempDir;
@@ -415,4 +418,136 @@ fn ac32_c_mask_text_gives_the_old_results_on_the_five_samples() {
             2
         )
     );
+}
+
+// ---- one masked read path: plugin auth and secret shapes in any body ----
+
+/// A GitHub token shape, built so the source holds none.
+fn github_token() -> String {
+    format!("ghp_{}", "A1b2".repeat(9))
+}
+
+fn text(text: String) -> Body {
+    Body::Raw {
+        lang: RawLang::Text,
+        text,
+        extra: Extra::new(),
+    }
+}
+
+/// `POST {{base}}/echo` with the text body `body`, saved under folder `Auth`.
+async fn text_echo(w: &Open, body: String) -> Id {
+    let body = text(body);
+    let edits = vec![
+        RequestEdit::Method("POST".into()),
+        RequestEdit::Url("{{base}}/echo".into()),
+        RequestEdit::Body(body),
+    ];
+    add(
+        &w.m.engine,
+        ParentRef::Folder(w.ws.auth),
+        "Text Echo",
+        edits,
+    )
+    .await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn ac14_a_request_masked_hides_the_typed_plugin_auth_fields() {
+    let s = EchoServer::start().await;
+    let w = open(&s.url(), 9).await;
+    let fields = [
+        ("secret", "plugin-lit-secret-1"),
+        ("ref", "{{token}}"),
+        ("blank", ""),
+    ];
+    let plugin = PluginAuth {
+        plugin: "acme".into(),
+        auth_type: "sign".into(),
+        fields: (fields.iter())
+            .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+            .collect(),
+        extra: Extra::new(),
+    };
+    let id = add(
+        &w.m.engine,
+        ParentRef::Folder(w.ws.auth),
+        "Plugin",
+        vec![RequestEdit::Auth(Auth::Plugin(plugin))],
+    )
+    .await;
+    let masked = w.m.engine.request_masked(id).await.unwrap();
+    let Auth::Plugin(got) = &masked.request.auth else {
+        panic!("auth {:?}", masked.request.auth);
+    };
+    assert_eq!(got.fields["secret"], "***");
+    assert_eq!(got.fields["ref"], "{{token}}");
+    assert_eq!(got.fields["blank"], "");
+    let json = serde_json::to_string(&masked).unwrap();
+    assert!(!json.contains("plugin-lit-secret-1"), "{json}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn ac17_a_send_json_masked_masks_a_secret_shape_under_no_sensitive_key() {
+    let s = EchoServer::start().await;
+    let w = open(&s.url(), 9).await;
+    let token = github_token();
+    let id = text_echo(&w, format!("hello {token} bye")).await;
+    let sent =
+        w.m.engine
+            .send_json_masked(id, SendContext::default(), CancellationToken::new(), CAP)
+            .await
+            .unwrap();
+    assert_eq!(sent.status, 200);
+    let body = sent.body.as_deref().unwrap();
+    assert!(!body.contains("ghp_"), "{body}");
+    assert!(body.contains("hello *** bye"), "{body}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn ac17_a_send_json_masked_masks_a_secret_shape_across_the_cut() {
+    let s = EchoServer::start().await;
+    let w = open(&s.url(), 9).await;
+    let e = &w.m.engine;
+    let token = github_token();
+    let len = 40_000;
+    let padded = |head: usize| {
+        format!(
+            "{}{token}{}",
+            " ".repeat(head),
+            " ".repeat(len - head - token.len())
+        )
+    };
+    let id = text_echo(&w, padded(0)).await;
+    let reflected_at = |plain: serde_json::Value| {
+        let text = plain["response"]["body"]["text"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        text.find(&token).unwrap()
+    };
+    let plain = e
+        .send_json(id, SendContext::default(), CancellationToken::new())
+        .await
+        .unwrap();
+    // The token starts 10 bytes before the cut.
+    let head = CAP - 10 - reflected_at(plain);
+    e.edit_request(id, RequestEdit::Body(text(padded(head))))
+        .await
+        .unwrap();
+    e.save_request(id).await.unwrap();
+    let plain = e
+        .send_json(id, SendContext::default(), CancellationToken::new())
+        .await
+        .unwrap();
+    assert_eq!(reflected_at(plain), CAP - 10);
+    let sent = e
+        .send_json_masked(id, SendContext::default(), CancellationToken::new(), CAP)
+        .await
+        .unwrap();
+    assert!(sent.truncated);
+    let body = sent.body.as_deref().unwrap();
+    assert!(body.len() <= CAP);
+    assert!(!body.contains("ghp_"), "{}", &body[body.len() - 40..]);
+    assert_eq!(&body[CAP - 10..CAP - 7], "***");
 }

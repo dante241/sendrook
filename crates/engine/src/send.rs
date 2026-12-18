@@ -91,10 +91,15 @@ impl MaskedSend {
     }
 }
 
+/// How far past the cap a masked send body is read, at least: longer than any secret
+/// shape [`mask_text`] finds, so one across the cut is still matched whole.
+const LEAK_REACH: usize = 8 * 1024;
+
 /// The text of a body prefix masked with `secrets` and the secret shapes, at most `cap`
-/// bytes; a character cut by the prefix end is dropped.
+/// bytes; a character cut by the prefix end is dropped. The whole prefix is masked
+/// before the cut, so a secret across the cut leaves none of its head behind.
 fn masked_body_text(prefix: &[u8], secrets: &Secrets, cap: usize) -> String {
-    let (bytes, _) = response_body(prefix, secrets, cap);
+    let (bytes, _) = response_body(prefix, secrets, usize::MAX);
     let valid = match std::str::from_utf8(&bytes) {
         Err(e) if e.error_len().is_none() => &bytes[..e.valid_up_to()],
         _ => &bytes[..],
@@ -1554,9 +1559,9 @@ impl Engine {
         };
         let mut secrets = Secrets::of(&ran.secrets);
         let exchange = console_redact::redact_exchange(&mut secrets, &sent, &response.headers);
-        // Read past the cap by the longest secret, so a secret across the cut is still
-        // found whole.
-        let reach = body_cap.saturating_add(secrets.longest());
+        // Read past the cap by the longest secret or secret shape, so one across the cut
+        // is still found whole.
+        let reach = body_cap.saturating_add(secrets.longest().max(LEAK_REACH));
         let prefix = match self.body_prefix(&response, reach).await {
             Ok(prefix) => prefix,
             Err(e) => {

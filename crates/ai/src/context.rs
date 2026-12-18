@@ -79,18 +79,9 @@ fn write_request(out: &mut String, request: &Request) {
     for h in request.headers.iter().filter(|h| h.enabled) {
         let _ = write!(out, "\n{}: {}", h.key, h.value);
     }
-    let mut auth = request.auth.clone();
-    if let Auth::Plugin(plugin) = &mut auth {
-        // A plugin's fields hold whatever it asks for, secrets included; only the
-        // variable references (`{{…}}`) are kept.
-        for value in plugin.fields.values_mut() {
-            if !value.trim().is_empty() && !value.contains("{{") {
-                *value = MASK.to_owned();
-            }
-        }
-    }
+    let auth = &request.auth;
     if !matches!(auth, Auth::Inherit | Auth::None)
-        && let Ok(auth) = serde_json::to_string(&auth)
+        && let Ok(auth) = serde_json::to_string(auth)
     {
         let _ = write!(out, "\nAuth: {auth}");
     }

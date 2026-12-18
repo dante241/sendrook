@@ -6,7 +6,7 @@ use std::fs;
 use sendrook_grpc::error::GrpcError;
 use sendrook_mcp::error::McpError;
 use sendrook_model::{
-    Body, HistoryBody, HistoryPart, Id, McpTransport, MessageFormat, PartValue, Request,
+    Auth, Body, HistoryBody, HistoryPart, Id, McpTransport, MessageFormat, PartValue, Request,
     ResolvedBody,
 };
 use serde::Serialize;
@@ -128,11 +128,24 @@ impl Engine {
         };
         let mut request = draft.request;
         mask_template(&mut request);
+        mask_plugin_fields(&mut request.auth);
         mask_body_leaks(&mut request.body);
         Ok(MaskedRequest {
             request,
             unsaved: draft.dirty,
         })
+    }
+}
+
+/// Masks every typed value of a plugin auth: its fields hold whatever the plugin asks
+/// for, secrets included; only the variable references (`{{…}}`) are kept.
+fn mask_plugin_fields(auth: &mut Auth) {
+    if let Auth::Plugin(plugin) = auth {
+        for value in plugin.fields.values_mut() {
+            if !value.trim().is_empty() && !value.contains("{{") {
+                *value = MASK.to_owned();
+            }
+        }
     }
 }
 
