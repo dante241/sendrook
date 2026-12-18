@@ -161,3 +161,10 @@ The MCP server plan has 35 AC and 19 tasks. Details: `phases/M12B-mcp-server/M12
 7. **Send results:** body cut at 32 KiB of text, binary bodies left out (Bruno returns the full body).
 8. **No network switch:** the server listens on 127.0.0.1 only. A send is refused when neither the app nor the bridge is running.
 
+## M12B-mcp-server (ship) — 2026-12-18 — closed with conditions
+
+1. **AC-34 (test-release):** under load (other omp sessions open), each run of `test-release` failed a different timing test from earlier phases (perf `ac21_b`, `perf_load opening_5000`, `m7a session_ws ac10_f`). Two genuine test races were fixed (`sio_heartbeat`, `ai_models ac34_b`). Rerun when the machine is idle: `python3 ~/.omp/skills/feature/scripts/gate_run.py agents/planning/sendrook/phases/M12B-mcp-server/M12B-GATE.steps --failed`.
+2. **AC-35 (manual):** try it with real Claude Desktop: turn on the MCP server, trust a workspace, configure `{"mcpServers":{"sendrook":{"command":"<path to sendrook>","args":["mcp"]}}}`, then ask "list my Sendrook collections, show Post JSON, then send it". Expect: the list appears, no secret is shown, Sendrook asks Allow/Deny, Allow → 200, Deny → refused.
+3. **AC-31.e (manual):** the native window chrome around the Assistant panel when the MCP card is shown.
+4. Ship decisions D56–D60 (auto): 4 new engine module edges accepted; `bridge` builds its own tokio runtime; on the app an untrusted workspace answers `not_found` (not `trust_required`); accepted contract deviations; one equivalent mutation.
+
