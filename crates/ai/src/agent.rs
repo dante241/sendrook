@@ -223,6 +223,9 @@ impl AiService {
     /// Runs the tool calls of a reply one after another, streaming a `ToolCall`
     /// and a `ToolResult` for each, keeps the question (first round), the reply
     /// and the masked results, and ends with the preview of the next round.
+    /// Args over [`AI_TOOL_ARGS_LIMIT`] drop the round; the last allowed round runs
+    /// nothing and keeps synthetic results; calls past [`AI_TOOL_CALLS_MAX`] and
+    /// those left once cancelled get synthetic results.
     pub(crate) async fn run_tools(
         &self,
         round: Round<'_>,
@@ -234,6 +237,11 @@ impl AiService {
             Ok(tools) => Arc::clone(tools),
             Err(e) => return failed(&e),
         };
+        if pending.iter().any(|p| p.args.len() > AI_TOOL_ARGS_LIMIT) {
+            return failed(&EngineError::AiToolArgsTooLong {
+                limit: AI_TOOL_ARGS_LIMIT,
+            });
+        }
         // Calls without an id (Ollama) are numbered over the whole conversation.
         let mut numbered = {
             let all = self.conversations();
@@ -267,8 +275,21 @@ impl AiService {
                 }
             })
             .collect();
+        let id = bound.conversation_id.clone();
+        if bound.round >= AI_AGENT_ROUNDS_MAX {
+            let content = json!({"code": "ai.agent_round_limit", "max": AI_AGENT_ROUNDS_MAX});
+            let outputs = (calls.iter())
+                .map(|call| tool_output(call, synthetic(content.clone())).0)
+                .collect();
+            if !self.keep_tools(bound, text, calls, outputs) {
+                return failed(&EngineError::AiConversationMissing);
+            }
+            return failed(&EngineError::AiAgentRoundLimit {
+                max: AI_AGENT_ROUNDS_MAX,
+            });
+        }
         let mut outputs = Vec::with_capacity(calls.len());
-        for call in &calls {
+        for (i, call) in calls.iter().enumerate() {
             let shown = match &call.args {
                 Value::String(raw) => raw.clone(),
                 args => args.to_string(),
@@ -285,31 +306,56 @@ impl AiService {
                 cancel: round.cancel.child_token(),
                 origin: round.origin.map(str::to_owned),
             };
-            let got = tools.call(&call.name, call.args.clone(), cx).await;
+            let got = if round.cancel.is_cancelled() {
+                synthetic(json!({"code": "cancelled"}))
+            } else if i >= AI_TOOL_CALLS_MAX {
+                synthetic(json!({"code": "ai.tool_calls_limit", "max": AI_TOOL_CALLS_MAX}))
+            } else {
+                tools.call(&call.name, call.args.clone(), cx).await
+            };
             let (output, event) = tool_output(call, got);
             let _ = round.events.send(event).await;
             outputs.push(output);
         }
-        {
-            let mut all = self.conversations();
-            let Some(c) = (all.iter_mut())
-                .find(|c| c.id == bound.conversation_id && c.revision == bound.revision)
-            else {
-                return failed(&EngineError::AiConversationMissing);
-            };
-            if let Some(question) = bound.question {
-                c.turns.push(Turn::User { text: question });
-            }
-            c.turns.push(Turn::Assistant { text, calls });
-            c.turns.push(Turn::ToolResults(outputs));
-            c.revision += 1;
-            c.rounds = bound.round;
-            c.locale = bound.locale;
+        if !self.keep_tools(bound, text, calls, outputs) {
+            return failed(&EngineError::AiConversationMissing);
         }
-        match (self.ai_continue(round.engine, round.origin, &bound.conversation_id)).await {
+        if round.cancel.is_cancelled() {
+            return AiEvent::Cancelled {
+                text: String::new(),
+            };
+        }
+        match (self.ai_continue(round.engine, round.origin, &id)).await {
             Ok(next) => AiEvent::AwaitingContinue { next },
             Err(e) => failed(&e),
         }
+    }
+
+    /// Keeps a round that ended with tool calls: the question of its first round,
+    /// the reply with its calls and their results; `false` once the conversation
+    /// is gone or has moved on.
+    fn keep_tools(
+        &self,
+        bound: Bound,
+        text: String,
+        calls: Vec<Call>,
+        outputs: Vec<ToolOutput>,
+    ) -> bool {
+        let mut all = self.conversations();
+        let Some(c) = (all.iter_mut())
+            .find(|c| c.id == bound.conversation_id && c.revision == bound.revision)
+        else {
+            return false;
+        };
+        if let Some(question) = bound.question {
+            c.turns.push(Turn::User { text: question });
+        }
+        c.turns.push(Turn::Assistant { text, calls });
+        c.turns.push(Turn::ToolResults(outputs));
+        c.revision += 1;
+        c.rounds = bound.round;
+        c.locale = bound.locale;
+        true
     }
 
     /// The preview of the next round of conversation `conversation_id` of the
@@ -448,6 +494,14 @@ fn tool_output(call: &Call, got: Result<ToolResult, CallError>) -> (ToolOutput, 
         is_error,
     };
     (output, event)
+}
+
+/// The error result of a call Sendrook answers itself.
+fn synthetic(structured: Value) -> Result<ToolResult, CallError> {
+    Ok(ToolResult {
+        structured,
+        is_error: true,
+    })
 }
 
 /// `content` cut to at most [`AI_TOOL_RESULT_LIMIT`] bytes on a character boundary,

@@ -370,6 +370,7 @@ impl AiService {
             idle: Duration::from_secs(user.ai.stream_idle_timeout_sec),
             events: &events,
             calls: Mutex::default(),
+            agent: bound.is_some(),
         };
         let (end, status) = reply.read(&request, &opts, &cancel).await;
         let calls = reply.calls.into_inner().unwrap_or_else(|e| e.into_inner());
@@ -675,6 +676,8 @@ struct Reply<'a> {
     events: &'a mpsc::Sender<AiEvent>,
     /// The tool calls of the reply, in order.
     calls: Mutex<Vec<PendingCall>>,
+    /// A round of an agent conversation (its request offers tools).
+    agent: bool,
 }
 
 impl Reply<'_> {
@@ -721,14 +724,25 @@ impl Reply<'_> {
             let retry_after = (streamed.head.headers.iter())
                 .find(|(name, _)| name.eq_ignore_ascii_case("retry-after"))
                 .map(|(_, value)| value.as_str());
-            let e = wire::status_error(
+            let e = match wire::status_error(
                 self.provider,
                 status,
                 retry_after,
                 &body,
                 self.model,
                 self.key,
-            );
+            ) {
+                // A model that takes no tools refuses an agent round with a 400
+                // naming them.
+                EngineError::AiProviderError { message, .. }
+                    if self.agent && status == 400 && message.to_lowercase().contains("tool") =>
+                {
+                    EngineError::AiToolsUnsupported {
+                        model: self.model.to_owned(),
+                    }
+                }
+                e => e,
+            };
             return (failed(&e), status);
         }
         let mut text = String::new();
