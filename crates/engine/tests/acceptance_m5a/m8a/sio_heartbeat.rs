@@ -27,7 +27,12 @@ async fn ac10_a_each_ping_answered_with_pong() {
         assert_eq!(pong.preview, "3");
         assert!(pong.at_unix_us - ping.at_unix_us <= 1_000_000);
     }
-    assert!(fx.sio.frames().iter().filter(|f| *f == "3").count() >= 3);
+    // The engine reports a pong as sent before the server has read it.
+    eventually(
+        || fx.sio.frames().iter().filter(|f| *f == "3").count() >= 3,
+        "three pongs at the server",
+    )
+    .await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
