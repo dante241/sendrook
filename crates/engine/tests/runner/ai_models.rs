@@ -432,7 +432,13 @@ async fn ac34_b_test_connection_records_no_history_or_console() {
         .await
         .unwrap()
         .unwrap();
-    let before = records(&engine).await;
+    // History is written after the send returns.
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    let mut before = records(&engine).await;
+    while before.0 == 0 && std::time::Instant::now() < deadline {
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        before = records(&engine).await;
+    }
     assert!(before.0 >= 1, "history is off: {before:?}");
     let c = ai.ai_test_connection(&engine, AiProvider::Anthropic).await;
     assert_eq!(c.unwrap().status, 200);
