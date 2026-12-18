@@ -23,6 +23,7 @@ sendrook send ping.req.yaml --format json     # one sendrook.send/1 JSON documen
 sendrook run my-api --env Staging             # run every collection of the workspace
 sendrook run my-api/collections/shop --data customers.csv --reporter junit,json
 sendrook run my-api/collections/shop --format json --trust
+sendrook mcp my-api                           # MCP server over stdio for AI apps (Claude Desktop)
 ```
 
 - `send` exit code: `0` when a response is received (any HTTP status, even with failed tests), `1` on error (`error[<code>]: <message>` on stderr), `130` when cancelled with Ctrl-C.
@@ -31,6 +32,20 @@ sendrook run my-api/collections/shop --format json --trust
 - `--format json` prints exactly one JSON document (`sendrook.send/1` or `sendrook.run/1`) on stdout, secrets masked as `***`.
 - Scripts of a workspace not trusted on this machine are skipped (with a `script.skipped_untrusted` warning); `--trust` runs them for that one call without saving the trust.
 - A `.req.yaml` inside a workspace inherits settings from its folders, collection and workspace; a file outside any workspace uses defaults.
+- `mcp [path]` speaks MCP (JSON-RPC) on stdin/stdout. When the app's MCP server is on (Settings › Assistant › MCP server, off by default), it bridges to it: the trusted workspaces of the app's recent list, and each send is asked in the app first. Otherwise it serves the trusted workspace at `path` (default: the one containing the current folder) read-only; sending is refused. Exit code `2` when that workspace is missing or not trusted.
+
+Connecting an AI app (the token comes from Settings › Assistant › MCP server › Copy token):
+
+```sh
+# Claude Code, to the running app over HTTP (loopback only)
+claude mcp add --transport http sendrook http://127.0.0.1:7731/mcp --header "Authorization: Bearer <token>"
+```
+
+```json
+{ "mcpServers": { "sendrook": { "command": "sendrook", "args": ["mcp"] } } }
+```
+
+The JSON goes into Claude Desktop's `claude_desktop_config.json`; use the full path to `sendrook` if it is not on Claude Desktop's `PATH`.
 
 ## Workspace format
 

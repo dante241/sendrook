@@ -9,11 +9,12 @@
 | `shell.rs` (`pub mod shell`) | `ShellPath` (`new() -> Arc`, `prefetch` on a background thread, `get` waits for what is left; `None` = process `PATH` when the shell is missing/fails/takes > 3 s, and on Windows) over `sendrook_process::login_shell_path($SHELL)` |
 | `protocols.rs` (`pub mod protocols`) | `registry()` → `ProtocolRegistry` with every protocol crate (today `MqttProtocol`) |
 
-Ports live where they are needed (`SecretStore`, `SecretStores`, `MemoryStore`, `UnavailableStore`, `OneStore` in `sendrook-storage`; `Protocol` / `ProtocolRegistry` in `sendrook_model::protocol_api`); this crate only implements or assembles them.
+Ports live where they are needed (`SecretStore`, `SecretStores`, `MemoryStore`, `UnavailableStore`, `OneStore` in `sendrook-storage`; `Protocol` / `ProtocolRegistry` in `sendrook_model::protocol_api`); this crate only implements or assembles them. `lib.rs` re-exports `SecretStore`, `SecretStores` and `UnavailableStore` so the roots need no `sendrook-storage` dependency.
 
 ## Wiring in the roots
 - App (`app/src-tauri/src/lib.rs` `app_state`): `SharedOptions { command_path_fn: Some(move || shell.get()), protocols: protocols::registry(), ..SharedOptions::new(Arc::new(PlatformSecretStores::new())) }`; `ShellPath::new()` + `prefetch()` in `run`.
 - CLI (`crates/cli/src/main.rs`): `cli_engine` (send, run, load, mock) takes `secret_options()` = `stores_for_mode(&mode, passphrase, Arc::new(keychain))` (`SENDROOK_SECRET_STORE`, `SENDROOK_SECRETS_PASSPHRASE`) + `protocols::registry()`; `export` and `init` use `SharedOptions::new(Arc::new(PlatformSecretStores::new()))` + `protocols::registry()`.
+- MCP server token (one machine key, not per workspace): the app passes `McpAppOptions::new(keychain())`; `sendrook mcp` reads it from `keychain()`, or `UnavailableStore` when `SENDROOK_SECRET_STORE=none`.
 
 ## Want to change X → touch
 | Want | Change |

@@ -50,7 +50,7 @@ Plain data types shared by every crate (no IO, no async). Persisted structs keep
 
 ## Auth, secrets, network (M3B)
 - `InheritedAuth { auth, owner: Option<HeaderOrigin> }`: the effective auth of a request (never `Inherit`) and the container it comes from (`None` = the request's own or none).
-- `SecretScope` (tag `type`): `Globals | Environment { id } | Collection { id } | Folder { id } | ClientCert { host } | Proxy { host } | Ai { provider }` (`provider: AiProvider`; the assistant API key) — where a secret lives (store keys: [engine.md](engine.md#auth-secrets-oauth2-cookies-network)).
+- `SecretScope` (tag `type`): `Globals | Environment { id } | Collection { id } | Folder { id } | ClientCert { host } | Proxy { host } | Ai { provider } | McpServer` (`provider: AiProvider`; the assistant API key; `McpServer` = the MCP server access token, one machine key, never a workspace variable) — where a secret lives (store keys: [engine.md](engine.md#auth-secrets-oauth2-cookies-network)).
 - `TokenInfo { token_type, scope, expires_at, has_refresh }` (never the token), `OAuth2Flow { flow_id, authorize_url, user_code, verification_uri, interval_secs }`.
 - `UserSettings.network: NetworkSettings { proxy_mode: ProxyMode (off|system|env|manual|pac; default system), proxy_url, no_proxy, pac_url, ca_cert_paths, client_certs: Vec<HostClientCert { host, cert_path, key_path? }>, extra }` (`network.rs`). Proxy password and PKCS#12 passphrase are never here (secret store). Tree-level `settings.proxy` / `client_cert` still win per request.
 - Cookie jar view: `CookieRow { domain, path, name, value, expires, secure, http_only, same_site, host_only, persistent }`, `CookieSnapshot { revision, cookies }`. `cookie::{CookieInfo, parse_set_cookie}` stays display-only (response cookies, examples); the jar itself is `sendrook_http::CookieJar`.
@@ -110,6 +110,13 @@ Types of the assistant; behaviour in [ai.md](ai.md). All derive `specta::Type`.
 - Ask and preview: `AiAsk { request_id, snapshot_id, include_body, include_error, question, locale }`, `AiPreview { preview_id, provider, model, endpoint, headers: Vec<(String, String)> (key `***`), context_text, body_text, masked_count, bytes }`.
 - Answer: `AiEvent` (tag `type`: `delta { text } | done { result: AiResult } | failed { error: ErrorInfo } | cancelled { text }`), `AiResult { text, segments, warnings }`, `AiSegment` (tag `type`: `text { text } | code { lang, text } | artifact` — `Artifact(Box<AiArtifact>)`, boxed for size, the artifact's fields flattened next to `type`), `AiArtifact { kind, raw, copy_text, request: Option<Request>, assertions, results: Vec<TestResult>, script, problems }`.
 - Settings tools: `AiModels { discovered, configured, warnings }`, `AiConnection { model, status }`.
+
+## MCP server (`mcp_server.rs`)
+Types of the local MCP server; behaviour in [mcp-server.md](mcp-server.md). All derive `specta::Type`.
+- Settings (`UserSettings.mcp_server: McpServerSettings`, left out of the file while default): `McpServerSettings { enabled, port, extra }` (`enabled` default false, `port` default `MCP_SERVER_DEFAULT_PORT` 7731); `MCP_SERVER_PORT_MIN` 1024 is the lowest port the engine accepts.
+- Status: `McpServerStatus { state: McpServerState, port, addr, client, error: Option<Diagnostic> }` (`state` off | running | error; `port` of the settings; `addr` = `127.0.0.1:<bound port>` while running; `client` = last client seen).
+- Activity (memory only): `McpActivity { seq, at_ms, client, tool, workspace?, request?, outcome: McpOutcome (ok | denied | timeout | cancelled | error), code?, status?, elapsed_ms }`.
+- Permission ask (payload of `mcp-server://ask`): `McpAsk { id, client, workspace, request_name, method?, kind, environment?, snippet (the masked request as text), unsaved }`; `McpAskClosed { id }` (`mcp-server://ask-closed`).
 
 ## Want to change X → touch
 | Want | Change |

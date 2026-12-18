@@ -31,7 +31,8 @@ sequenceDiagram
 - **Marks:** `workspace_trust_roots(roots)` → `Engine::trusted_roots` compares `fs::canonicalize(root)` with the entries (unresolvable → not trusted) without opening workspaces. `untrustedMarks()` (`lib/trust.ts`) is the one store behind `· not trusted` in `WorkspaceSwitcher`, `Welcome` and the Workspaces window list; it re-asks when `settings.trusted_workspaces` changes and drops replies to older questions.
 - **Settings › Privacy:** the trusted workspaces table lists every `trusted_workspaces` entry (folder name, root, trusted date); Revoke Trust saves the settings without that entry through `settings.update` (`settings_set`, revision-checked) — no workspace needs to be open, and every window gets `settings://changed` ([modules/ui.md](../modules/ui.md#flows)).
 - **Runner window:** a run asks like a send: `run_start` runs `run_preflight` with `UntrustedScripts::Ask`, so `workspace.trust_required` comes back before any event and the runner shows the same `TrustAlert` through `sendWithTrust` ([run-collection.md](run-collection.md#gui-runner-window)).
-- **Workspaces window:** `WorkspaceDetail` shows the Trust group (`Untrusted` badge / "Trusted") for every row, but `Trust…` / `Revoke Trust` act only on the row of an open workspace: they pass `path`, and `trust_engine` uses that root's live engine (`registry.is_live` → `open`), else `engine.no_workspace` (D93). Main windows pass `path: null` (their own engine).
+- **Workspaces window:** `WorkspaceDetail` shows the Trust group (`Untrusted` badge / "Trusted") for every row, but `Trust…` / `Revoke Trust` act only on the row of an open workspace: they pass `path`, and `trust_engine` takes `registry.open(path)`: the live engine of that root, or one opened for it when no window has it open (the backend accepts any workspace root; the UI still offers the buttons on the open row only); a folder that does not open → `engine.no_workspace` (a live root keeps its own error). Main windows pass `path: null` (their own engine).
+- **MCP server:** its tools ([../modules/mcp-server.md](../modules/mcp-server.md)) reach only a workspace in the recent list that is trusted now (`Engine::trusted_gate`: Unknown and Denied are `workspace.trust_required`, never a question); `sendrook mcp` refuses an untrusted fallback workspace with exit code 2.
 
 ## Want to change X → touch
 | Want | Change |
@@ -44,7 +45,7 @@ sequenceDiagram
 ## Traps
 - Never read trust from the workspace: a cloned repo could ship `trusted: true`. Only `trusted_workspaces` counts, matched by id **and** canonical root.
 - The gate must run before any network: a dependency sent before asking would run its scripts' effects (cookies, server state) for an untrusted workspace.
-- Trust commands from the Workspaces window must name the open root (`path`); the window's own engine is the idle one, and acting on it was the original bug (nothing changed, no event).
+- Trust commands from the Workspaces window must name the root (`path`); the window's own engine is the idle one, and acting on it was the original bug (nothing changed, no event).
 - A command that changes `trusted_workspaces` must emit `settings://changed`, or the marks of other windows stay stale until the next settings event. `import_commit` returning `Err` after `untrust` emits nothing (fails safe: the next send asks again).
 - `TrustAlert` is a kit `Alert` (`holdModal`); answering it must go through the pending promise of `sendWithTrust` so a newer question or a closed window drops the old send.
 
