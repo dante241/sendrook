@@ -1,0 +1,23 @@
+{
+  "command": "cargo test -p sendrook-engine --features acceptance --no-run -j 6",
+  "jobs": 6,
+  "tree_sha": "3cb8ab9e7b60c1dfbcb2c09595b0cbb4dc7b7304-dirty",
+  "runs": [
+    {
+      "real_s": 27.12,
+      "peak_rss_mb": 4606.5,
+      "loadavg": 7.35,
+      "swap_used_mb": 7947.5,
+      "free_mb": 2469.2
+    },
+    {
+      "real_s": 26.05,
+      "peak_rss_mb": 3770.4,
+      "loadavg": 6.61,
+      "swap_used_mb": 7947.5,
+      "free_mb": 2733.0
+    }
+  ],
+  "min_real_s": 26.05,
+  "min_peak_rss_mb": 3770.4
+}

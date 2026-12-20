@@ -47,7 +47,10 @@ export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARG
 C=agents/planning/sendrook/phases/M12T-test-binaries/check/m12t.py
 E=agents/planning/sendrook/phases/M12T-test-binaries/evidence
 python3 $C snapshot --out "$TMPDIR/list-after-default.tsv"
-python3 $C compare $E/list-before-default.tsv "$TMPDIR/list-after-default.tsv"
+# The 7 guard tests in layering test_binaries:: are the only tests this phase adds; they have no before row.
+test "$(awk -F'\t' '$1=="sendrook-engine" && $3=="layering" && $4 ~ /^test_binaries::/' "$TMPDIR/list-after-default.tsv" | wc -l | tr -d ' ')" = 7
+awk -F'\t' '!($1=="sendrook-engine" && $3=="layering" && $4 ~ /^test_binaries::/)' "$TMPDIR/list-after-default.tsv" > "$TMPDIR/list-after-default-old.tsv"
+python3 $C compare $E/list-before-default.tsv "$TMPDIR/list-after-default-old.tsv"
 
 === list-all
 set -e
@@ -55,7 +58,9 @@ export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARG
 C=agents/planning/sendrook/phases/M12T-test-binaries/check/m12t.py
 E=agents/planning/sendrook/phases/M12T-test-binaries/evidence
 python3 $C snapshot --all-features --out "$TMPDIR/list-after-all.tsv"
-python3 $C compare $E/list-before-all.tsv "$TMPDIR/list-after-all.tsv"
+test "$(awk -F'\t' '$1=="sendrook-engine" && $3=="layering" && $4 ~ /^test_binaries::/' "$TMPDIR/list-after-all.tsv" | wc -l | tr -d ' ')" = 7
+awk -F'\t' '!($1=="sendrook-engine" && $3=="layering" && $4 ~ /^test_binaries::/)' "$TMPDIR/list-after-all.tsv" > "$TMPDIR/list-after-all-old.tsv"
+python3 $C compare $E/list-before-all.tsv "$TMPDIR/list-after-all-old.tsv"
 
 === compare-edge
 # AC-02.d: a dropped row, a duplicated row and an unpaired AFTER row must each fail and name the full row.
