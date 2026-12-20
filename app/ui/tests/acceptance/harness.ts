@@ -845,28 +845,13 @@ export function installBrowserStubs(opts: { darkScheme?: boolean } = {}) {
   }
 }
 
-export function dataTransfer(): Json {
-  const data: Record<string, string> = {};
-  return {
-    data,
-    dropEffect: 'move',
-    effectAllowed: 'all',
-    files: [],
-    items: [],
-    get types() {
-      return Object.keys(data);
-    },
-    setData(k: string, v: string) {
-      data[k] = v;
-    },
-    getData(k: string) {
-      return data[k] ?? '';
-    },
-    clearData() {
-      for (const k of Object.keys(data)) delete data[k];
-    },
-    setDragImage() {},
-  };
+/** Presses `from`, moves the pointer onto `to` (at `at`, client coordinates) and releases there. In-page
+ *  drags follow the pointer; jsdom has no `elementFromPoint`, so the move's target is the element under it. */
+export async function pointerDrag(from: Element, to: Element, at: { clientX?: number; clientY?: number } = {}) {
+  const end = { pointerId: 1, clientX: at.clientX ?? 10, clientY: at.clientY ?? 0 };
+  await fireEvent.pointerDown(from, { pointerId: 1, button: 0, clientX: end.clientX + 100, clientY: end.clientY });
+  await fireEvent.pointerMove(to, { ...end, buttons: 1 });
+  await fireEvent.pointerUp(to, { ...end, button: 0 });
 }
 
 // ---------------------------------------------------------------- boot

@@ -134,23 +134,12 @@ async function drag(from: number, to: number) {
     r.getBoundingClientRect = rect;
     r.querySelectorAll<HTMLElement>('*').forEach((c) => (c.getBoundingClientRect = rect));
   });
-  const handle = list[from].querySelector<HTMLElement>('[draggable="true"]') ?? list[from];
+  const handle = list[from].querySelector<HTMLElement>('.handle') ?? list[from];
   const target = list[to];
-  const data: Record<string, string> = {};
-  const dataTransfer = {
-    effectAllowed: 'all',
-    dropEffect: 'move',
-    types: [] as string[],
-    setData: (k: string, v: string) => void (data[k] = v),
-    getData: (k: string) => data[k] ?? '',
-    setDragImage() {},
-  };
-  const end = { clientX: 8, clientY: to * H + 4, dataTransfer };
-  await fireEvent.dragStart(handle, { clientX: 8, clientY: from * H + H / 2, dataTransfer });
-  await fireEvent.dragEnter(target, end);
-  await fireEvent.dragOver(target, end);
-  await fireEvent.drop(target, end);
-  await fireEvent.dragEnd(handle, end);
+  const end = { pointerId: 1, clientX: 8, clientY: to * H + 4 };
+  await fireEvent.pointerDown(handle, { pointerId: 1, button: 0, clientX: 8, clientY: from * H + H / 2 });
+  await fireEvent.pointerMove(target, { ...end, buttons: 1 });
+  await fireEvent.pointerUp(target, { ...end, button: 0 });
 }
 
 afterEach(() => {

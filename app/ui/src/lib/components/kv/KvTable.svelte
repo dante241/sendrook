@@ -12,6 +12,7 @@
   import Icon from '../../ui/Icon.svelte';
   import Menu from '../../ui/Menu.svelte';
   import Table from '../../ui/Table.svelte';
+  import { Reorder } from '../../ui/pointer-drag.svelte';
   import TemplateOverlay from '../template/TemplateOverlay.svelte';
 
   // Key-value rows (params, headers, form fields) as one table: toggle, describe, reorder, add,
@@ -93,8 +94,7 @@
     items.map((label, i) => ({ id: `${uid}-suggest-${i}`, label, hint: open ? suggestHint?.(open.field, label) : undefined, testid: 'header-suggest-item' })),
   );
 
-  let dragFrom = $state<number | null>(null);
-  let dropAt = $state<{ index: number; after: boolean } | null>(null);
+  const reorder = new Reorder((from, to) => move(from, to));
 
   let list = $state<HTMLElement>();
 
@@ -110,6 +110,7 @@
   const revealKey = (key: string) => `${JSON.stringify(secretScope ?? null)}\n${key}`;
 
   onDestroy(disposeContextMenus);
+  onDestroy(() => reorder.cancel());
 
   function out(r: KeyValue_Serialize): KeyValue_Deserialize {
     const { description, ...rest } = r;
@@ -307,42 +308,6 @@
     }
   }
 
-  // ---------------------------------------------------------------- drag and drop
-
-  function onDragStart(e: DragEvent, index: number) {
-    dragFrom = index;
-    if (e.dataTransfer) {
-      e.dataTransfer.effectAllowed = 'move';
-      e.dataTransfer.setData('text/plain', String(index));
-      const row = (e.currentTarget as HTMLElement).closest<HTMLElement>('[data-row]');
-      if (row) e.dataTransfer.setDragImage?.(row, 12, 12);
-    }
-  }
-
-  function onDragOver(e: DragEvent, index: number) {
-    if (dragFrom === null) return;
-    e.preventDefault();
-    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    dropAt = { index, after: e.clientY > rect.top + rect.height / 2 };
-  }
-
-  function onDrop(e: DragEvent, index: number) {
-    if (dragFrom === null) return;
-    e.preventDefault();
-    const after = dropAt?.index === index ? dropAt.after : false;
-    let to = after ? index + 1 : index;
-    if (dragFrom < to) to -= 1;
-    move(dragFrom, to);
-    dragFrom = null;
-    dropAt = null;
-  }
-
-  function onDragEnd() {
-    dragFrom = null;
-    dropAt = null;
-  }
-
   function onHandleKey(e: KeyboardEvent, index: number) {
     if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
     e.preventDefault();
@@ -473,7 +438,7 @@
         </tr>
       </thead>
       {@render beforeRows?.(describe)}
-      <tbody bind:this={list}>
+      <tbody bind:this={list} data-reorder-list>
         {#each rows as r, index (index)}
           {@render row(r, index)}
         {/each}
@@ -515,14 +480,13 @@
   {@const off = r !== null && r.enabled === false}
   <tr
     class:off
-    class:dragging={dragFrom === index}
-    class:drop-before={dropAt?.index === index && !dropAt.after && dragFrom !== null}
-    class:drop-after={dropAt?.index === index && dropAt.after && dragFrom !== null}
+    class:dragging={reorder.from === index}
+    class:drop-before={reorder.line(index, 'before')}
+    class:drop-after={reorder.line(index, 'after')}
     data-row={index}
+    data-reorder={r ? index : undefined}
     data-testid={r ? 'kv-row' : undefined}
     data-key={r ? r.key : undefined}
-    ondragover={r ? (e) => onDragOver(e, index) : undefined}
-    ondrop={r ? (e) => onDrop(e, index) : undefined}
     oncontextmenu={r ? (e) => rowMenu(e, index) : undefined}
   >
     <td class="cc">
@@ -530,12 +494,10 @@
         <button
           type="button"
           class="ib handle"
-          draggable="true"
           data-testid="kv-drag-handle"
           aria-label={t('editor-kv-drag', { name: name(r) })}
           title={t('editor-kv-drag', { name: name(r) })}
-          ondragstart={(e) => onDragStart(e, index)}
-          ondragend={onDragEnd}
+          onpointerdown={(e) => reorder.press(e, index)}
           onkeydown={(e) => onHandleKey(e, index)}
         >
           <Icon name="grip-vertical" size={13} />

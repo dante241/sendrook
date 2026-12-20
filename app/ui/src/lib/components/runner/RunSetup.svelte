@@ -3,6 +3,7 @@
   // drafts notice with Save All, Environment, Iterations, Delay, Data file, Stop on first failure, and
   // the `sendrook run` command that repeats this setup in CI.
   import { open as pickFile } from '@tauri-apps/plugin-dialog';
+  import { onDestroy } from 'svelte';
   import { t } from '../../i18n';
   import { NO_ENV, run, runCiInput, runIsSubset, wholeAtLeast } from '../../stores/run';
   import Button from '../../ui/Button.svelte';
@@ -11,6 +12,7 @@
   import Icon from '../../ui/Icon.svelte';
   import MethodBadge from '../../ui/MethodBadge.svelte';
   import PopUp from '../../ui/PopUp.svelte';
+  import { Reorder } from '../../ui/pointer-drag.svelte';
   import Switch from '../../ui/Switch.svelte';
   import { ciCommand } from './ci-hint';
   import { requestKindOf, workspace } from '../../stores/workspace';
@@ -24,39 +26,8 @@
   const delayBad = $derived(wholeAtLeast($run.delay, 0) === null);
   const command = $derived(ciCommand($runCiInput));
 
-  let dragFrom = $state<number | null>(null);
-  let dropAt = $state<{ index: number; after: boolean } | null>(null);
-
-  function onDragStart(e: DragEvent, index: number) {
-    dragFrom = index;
-    if (e.dataTransfer) {
-      e.dataTransfer.effectAllowed = 'move';
-      e.dataTransfer.setData('text/plain', String(index));
-    }
-  }
-
-  function onDragOver(e: DragEvent, index: number) {
-    if (dragFrom === null) return;
-    e.preventDefault();
-    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    dropAt = { index, after: e.clientY > rect.top + rect.height / 2 };
-  }
-
-  function onDrop(e: DragEvent, index: number) {
-    if (dragFrom === null) return;
-    e.preventDefault();
-    const after = dropAt?.index === index ? dropAt.after : false;
-    let to = after ? index + 1 : index;
-    if (dragFrom < to) to -= 1;
-    run.move(dragFrom, to);
-    onDragEnd();
-  }
-
-  function onDragEnd() {
-    dragFrom = null;
-    dropAt = null;
-  }
+  const reorder = new Reorder((from, to) => run.move(from, to));
+  onDestroy(() => reorder.cancel());
 
   /** Alt+Up / Alt+Down on a row's checkbox moves the row, the keyboard way to reorder. */
   function onRowKey(e: KeyboardEvent, index: number) {
@@ -87,22 +58,19 @@
     {/if}
     <div class="order">
       <table class="tbl" data-table data-testid="runner-order">
-        <tbody>
+        <tbody data-reorder-list>
           {#each rows as item, index (item.id)}
             {@const included = !$run.excluded.includes(item.id)}
             <tr
-              draggable="true"
               title={t('runner-order-drag')}
               data-testid="runner-order-row"
               data-id={item.id}
               data-included={String(included)}
-              class:dragging={dragFrom === index}
-              class:drop-before={dragFrom !== null && dropAt?.index === index && !dropAt.after}
-              class:drop-after={dragFrom !== null && dropAt?.index === index && dropAt.after}
-              ondragstart={(e) => onDragStart(e, index)}
-              ondragover={(e) => onDragOver(e, index)}
-              ondrop={(e) => onDrop(e, index)}
-              ondragend={onDragEnd}
+              data-reorder={index}
+              class:dragging={reorder.from === index}
+              class:drop-before={reorder.line(index, 'before')}
+              class:drop-after={reorder.line(index, 'after')}
+              onpointerdown={(e) => reorder.press(e, index)}
             >
               <td class="cc">
                 <Check
@@ -228,7 +196,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  tr[draggable='true'] {
+  tr[data-reorder] {
     cursor: grab;
   }
   tr.dragging {

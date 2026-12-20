@@ -708,15 +708,16 @@ describe('drag and drop', () => {
     expect(calls('item_move')).toHaveLength(1);
   });
 
-  it('a press that does not move is a click, and the click ending a drag does not select or toggle', async () => {
+  it('a press that does not move is a click, and the click a drag release makes on the dragged row does not toggle it', async () => {
     await mount();
     await fireEvent.pointerDown(row(ACCOUNT), { button: 0, pointerId: 1, clientX: 10, clientY: 0 });
     await fireEvent.pointerMove(row(ACCOUNT), { pointerId: 1, buttons: 1, clientX: 12, clientY: 1 });
     await fireEvent.pointerUp(row(ACCOUNT), { pointerId: 1, button: 0 });
     expect(row(ACCOUNT).classList.contains('dragging')).toBe(false);
-    await dragTo(LIST, ACCOUNT, 0.5);
+    await dragTo(ACCOUNT, USERS, 0.5);
+    // The browser's click for that release, sent in the same task to the pressed row.
     await fireEvent.click(row(ACCOUNT));
-    await waitFor(() => expect(calls('item_move')).toHaveLength(1));
+    await waitFor(() => expect(calls('item_move')).toContainEqual({ ids: [ACCOUNT], parent: { Collection: USERS }, index: 2 }));
     expect(row(ACCOUNT).getAttribute('aria-expanded')).toBe('true');
   });
 });

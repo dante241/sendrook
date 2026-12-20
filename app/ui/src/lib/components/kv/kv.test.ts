@@ -227,23 +227,6 @@ async function dragRow(from: string, to: string, keys: string[]) {
   const target = row(to) as HTMLElement;
   const start = { clientX: 8, clientY: keys.indexOf(from) * ROW + ROW / 2, pointerId: 1, button: 0, buttons: 1, isPrimary: true };
   const end = { ...start, clientY: keys.indexOf(to) * ROW + 4 };
-  const data: Record<string, string> = {};
-  const dataTransfer = {
-    effectAllowed: 'all',
-    dropEffect: 'move',
-    get types() {
-      return Object.keys(data);
-    },
-    setData(type: string, value: string) {
-      data[type] = value;
-    },
-    getData(type: string) {
-      return data[type] ?? '';
-    },
-    clearData() {},
-    setDragImage() {},
-  };
-
   try {
     await fireEvent.pointerDown(handle, start);
     await fireEvent.mouseDown(handle, start);
@@ -251,11 +234,6 @@ async function dragRow(from: string, to: string, keys: string[]) {
       await fireEvent.pointerMove(el, end);
       await fireEvent.mouseMove(el, end);
     }
-    await fireEvent.dragStart(handle, { ...start, dataTransfer });
-    await fireEvent.dragEnter(target, { ...end, dataTransfer });
-    await fireEvent.dragOver(target, { ...end, dataTransfer });
-    await fireEvent.drop(target, { ...end, dataTransfer });
-    await fireEvent.dragEnd(handle, { ...end, dataTransfer });
     await fireEvent.pointerUp(target, { ...end, buttons: 0 });
     await fireEvent.mouseUp(target, { ...end, buttons: 0 });
     await fireEvent.pointerUp(document, { ...end, buttons: 0 });

@@ -193,10 +193,6 @@ describe('moving tabs to other windows', () => {
     await fireEvent.pointerUp(tab, { clientX: 200, clientY: 10, pointerId: 1 });
     await settle();
     expect(callCount('window_detach'), 'a drag dropped inside the window does not detach').toBe(0);
-    await fireEvent.dragStart(tab, { dataTransfer: { setData: () => {}, effectAllowed: 'move' } });
-    await fireEvent.dragEnd(tab, { clientX: 200, clientY: 10, dataTransfer: { dropEffect: 'none' } });
-    await settle();
-    expect(callCount('window_detach'), 'a native drag ended inside the window does not detach').toBe(0);
 
     await fireEvent.pointerDown(tabOf(ID.list), { clientX: 10, clientY: 10, pointerId: 1, buttons: 1 });
     await fireEvent.pointerMove(tabOf(ID.list), { clientX: 10 + DETACH_THRESHOLD_PX + 5, clientY: 10, pointerId: 1, buttons: 1 });

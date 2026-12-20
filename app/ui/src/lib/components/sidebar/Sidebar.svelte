@@ -35,6 +35,7 @@
   import Segmented from '../../ui/Segmented.svelte';
   import ToolbarButton from '../../ui/ToolbarButton.svelte';
   import VirtualList from '../../ui/VirtualList.svelte';
+  import { pointerDrag } from '../../ui/pointer-drag.svelte';
   import ItemConfigDialog from '../config/ItemConfigDialog.svelte';
   import { requestLabel } from '../../request-label';
   import { matchFilter, splitByRanges, type FilterMatch } from './filter';
@@ -83,10 +84,6 @@
   let drop = $state<{ id: string; at: 'before' | 'after' | 'into' } | null>(null);
   /** The row a drag started on, drawn under the pointer while it moves. */
   let ghost = $state<{ id: string; x: number; y: number } | null>(null);
-  /** A pressed row, dragging once the pointer moved past `DRAG_SLOP_PX`. */
-  let press: { id: string; x: number; y: number } | null = null;
-  /** A drag just ended: the click its release makes on the row neither selects nor toggles. */
-  let dragged = false;
   /** Collection or folder whose variables and headers are being configured. */
   let configuring = $state<string | null>(null);
 
@@ -297,10 +294,6 @@
   }
 
   function onRowClick(e: MouseEvent, row: Row) {
-    if (dragged) {
-      dragged = false;
-      return;
-    }
     const id = row.node.id;
     if (e.shiftKey) {
       // Every visible row between the anchor and this one, in display order.
@@ -699,75 +692,50 @@
     if (id) selected = [id];
   }
 
-  // Rows move with pointer events, not HTML5 drag and drop: the desktop WebView hands every native drag to
-  // the window's file-drop handler, so `dragover`/`drop` never reach the page there.
-  const DRAG_SLOP_PX = 4;
   /** Distance from the tree's top or bottom edge where a drag scrolls the list. */
   const EDGE_PX = 24;
+  /** Cancels the press being followed, if any. */
+  let cancelDrag = () => {};
 
+  /** Drags the selection (or the pressed row alone when it is not selected) through the tree. */
   function onPointerDown(e: PointerEvent, row: Row) {
-    dragged = false;
-    if (e.button !== 0 || e.shiftKey || e.metaKey || e.ctrlKey || renaming === row.node.id) return;
-    press = { id: row.node.id, x: e.clientX, y: e.clientY };
-    window.addEventListener('pointermove', onPointerMove);
-    window.addEventListener('pointerup', onPointerUp);
-    window.addEventListener('pointercancel', endDrag);
-    window.addEventListener('keydown', onDragKey, true);
+    if (e.shiftKey || e.metaKey || e.ctrlKey || renaming === row.node.id) return;
+    const id = row.node.id;
+    cancelDrag();
+    cancelDrag = pointerDrag(e, {
+      start: () => {
+        if (!selected.includes(id)) selected = [id];
+        dragging = ordered(selected);
+      },
+      move: (m, under) => onDragMove(m, under, id),
+      drop: () => {
+        const target = drop;
+        const row = target && byId.get(target.id);
+        if (row && target) moveTo(dragging, row, target.at);
+      },
+      end: () => {
+        dragging = [];
+        drop = null;
+        ghost = null;
+      },
+    });
   }
 
-  function onPointerMove(e: PointerEvent) {
-    if (!press) return;
-    if (dragging.length === 0) {
-      if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < DRAG_SLOP_PX) return;
-      if (!selected.includes(press.id)) selected = [press.id];
-      dragging = ordered(selected);
-    }
-    e.preventDefault();
-    ghost = { id: press.id, x: e.clientX, y: e.clientY };
+  function onDragMove(e: PointerEvent, under: Element | null, id: string) {
+    ghost = { id, x: e.clientX, y: e.clientY };
     const box = treeEl?.getBoundingClientRect();
     const viewport = treeEl?.querySelector<HTMLElement>('.viewport');
     if (box && viewport && box.height > 0) {
       if (e.clientY < box.top + EDGE_PX) viewport.scrollTop -= ROW_PX / 2;
       else if (e.clientY > box.bottom - EDGE_PX) viewport.scrollTop += ROW_PX / 2;
     }
-    const under = document.elementFromPoint?.(e.clientX, e.clientY) ?? (e.target as Element | null);
     const el = under?.closest<HTMLElement>('[data-testid="tree-row"]');
     const row = el && treeEl?.contains(el) ? byId.get(el.dataset.id ?? '') : undefined;
     const at = row && !dragging.includes(row.node.id) ? dropAt(row, e.clientY, el!.getBoundingClientRect()) : null;
     drop = row && at ? { id: row.node.id, at } : null;
   }
 
-  function onPointerUp() {
-    const moved = dragging.length > 0;
-    const target = drop;
-    const ids = dragging;
-    endDrag();
-    if (!moved) return;
-    dragged = true;
-    const row = target && byId.get(target.id);
-    if (row && target) moveTo(ids, row, target.at);
-  }
-
-  /** Escape cancels a drag: its release then changes nothing. */
-  function onDragKey(e: KeyboardEvent) {
-    if (e.key !== 'Escape' || dragging.length === 0) return;
-    e.preventDefault();
-    e.stopPropagation();
-    endDrag();
-  }
-
-  onDestroy(() => endDrag());
-
-  function endDrag() {
-    press = null;
-    dragging = [];
-    drop = null;
-    ghost = null;
-    window.removeEventListener('pointermove', onPointerMove);
-    window.removeEventListener('pointerup', onPointerUp);
-    window.removeEventListener('pointercancel', endDrag);
-    window.removeEventListener('keydown', onDragKey, true);
-  }
+  onDestroy(() => cancelDrag());
 
   /** Whether row `id` is `ancestor` or lies inside it. */
   function within(id: string, ancestor: string): boolean {

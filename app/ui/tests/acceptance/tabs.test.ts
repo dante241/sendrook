@@ -9,7 +9,7 @@ import {
   bootWorkspace,
   callCount,
   contextMenu,
-  dataTransfer,
+  pointerDrag,
   emitEvent,
   has,
   lastCall,
@@ -103,10 +103,7 @@ describe('tabs', () => {
 
   it('ac12_e_drag_reorders_tabs', async () => {
     await three();
-    const dt = dataTransfer();
-    await fireEvent.dragStart(tab(ID.stats), { dataTransfer: dt });
-    await fireEvent.dragOver(tab(ID.login), { dataTransfer: dt });
-    await fireEvent.drop(tab(ID.login), { dataTransfer: dt });
+    await pointerDrag(tab(ID.stats), tab(ID.login));
     await waitFor(() => expect(tabIds()).toEqual([ID.stats, ID.login, ID.list]));
   });
 

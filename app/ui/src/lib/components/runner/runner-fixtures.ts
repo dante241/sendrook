@@ -298,9 +298,9 @@ export const check = (id: string) => row(id).querySelector<HTMLInputElement>('[d
 /** The `run_id` of the latest `run_start` call (`calls` of the ipc mock). */
 export const lastRunId = (calls: (cmd: 'run_start') => unknown[]) => (calls('run_start').at(-1) as { runId: string }).runId;
 
-/** Drags the whole row `from` onto the top edge of row `to` (HTML5 drag events, 40 px rows). */
+/** Drags the whole row `from` onto the top edge of row `to` with the pointer (40 px rows). */
 export async function drag(
-  fireEvent: Record<'dragStart' | 'dragEnter' | 'dragOver' | 'drop' | 'dragEnd', (el: Element, init: object) => Promise<unknown>>,
+  fireEvent: Record<'pointerDown' | 'pointerMove' | 'pointerUp', (el: Element, init: object) => Promise<unknown>>,
   from: string,
   to: string,
 ) {
@@ -311,23 +311,9 @@ export async function drag(
     r.getBoundingClientRect = rect;
     r.querySelectorAll<HTMLElement>('*').forEach((c) => (c.getBoundingClientRect = rect));
   });
-  const data: Record<string, string> = {};
-  const dataTransfer = {
-    effectAllowed: 'all',
-    dropEffect: 'move',
-    get types() {
-      return Object.keys(data);
-    },
-    setData: (k: string, v: string) => (data[k] = v),
-    getData: (k: string) => data[k] ?? '',
-    clearData() {},
-    setDragImage() {},
-  };
   const [src, dst] = [row(from), row(to)];
-  const at = { clientX: 8, clientY: rows.indexOf(dst) * H + 2, dataTransfer };
-  await fireEvent.dragStart(src, { clientX: 8, clientY: rows.indexOf(src) * H + 20, dataTransfer });
-  await fireEvent.dragEnter(dst, at);
-  await fireEvent.dragOver(dst, at);
-  await fireEvent.drop(dst, at);
-  await fireEvent.dragEnd(src, at);
+  const at = { pointerId: 1, clientX: 8, clientY: rows.indexOf(dst) * H + 2 };
+  await fireEvent.pointerDown(src, { pointerId: 1, button: 0, clientX: 8, clientY: rows.indexOf(src) * H + 20 });
+  await fireEvent.pointerMove(dst, { ...at, buttons: 1 });
+  await fireEvent.pointerUp(dst, { ...at, button: 0 });
 }

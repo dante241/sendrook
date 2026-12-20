@@ -266,8 +266,8 @@ export function disabled(el: Element | null): boolean {
 }
 
 /**
- * Drags `rows[from]` onto the top edge of `rows[to]` with HTML5 drag events, starting on the row's
- * `draggable` part (whole row when none). jsdom has no layout, so rows get stacked 40 px rects.
+ * Drags `rows[from]` onto the top edge of `rows[to]` with the pointer, starting on the row's drag handle
+ * (whole row when none). jsdom has no layout, so rows get stacked 40 px rects.
  */
 export async function drag(rows: HTMLElement[], from: number, to: number): Promise<void> {
   const H = 40;
@@ -276,23 +276,12 @@ export async function drag(rows: HTMLElement[], from: number, to: number): Promi
     r.getBoundingClientRect = rect;
     r.querySelectorAll<HTMLElement>('*').forEach((c) => (c.getBoundingClientRect = rect));
   });
-  const handle = rows[from].querySelector<HTMLElement>('[draggable="true"]') ?? rows[from];
+  const handle = rows[from].querySelector<HTMLElement>('.handle') ?? rows[from];
   const target = rows[to];
-  const data: Record<string, string> = {};
-  const dataTransfer = {
-    effectAllowed: 'all',
-    dropEffect: 'move',
-    types: [] as string[],
-    setData: (k: string, v: string) => void (data[k] = v),
-    getData: (k: string) => data[k] ?? '',
-    setDragImage() {},
-  };
-  const end = { clientX: 8, clientY: to * H + 4, dataTransfer };
-  await fireEvent.dragStart(handle, { clientX: 8, clientY: from * H + H / 2, dataTransfer });
-  await fireEvent.dragEnter(target, end);
-  await fireEvent.dragOver(target, end);
-  await fireEvent.drop(target, end);
-  await fireEvent.dragEnd(handle, end);
+  const end = { pointerId: 1, clientX: 8, clientY: to * H + 4 };
+  await fireEvent.pointerDown(handle, { pointerId: 1, button: 0, clientX: 8, clientY: from * H + H / 2 });
+  await fireEvent.pointerMove(target, { ...end, buttons: 1 });
+  await fireEvent.pointerUp(target, { ...end, button: 0 });
   await settle(30);
 }
 

@@ -12,7 +12,7 @@ import {
   callCount,
   calls,
   contextMenu,
-  dataTransfer,
+  pointerDrag,
   emitEvent,
   kv,
   lastCall,
@@ -131,10 +131,8 @@ describe('request editor', () => {
       expect(edits('Headers').at(-1)[0]).toEqual(expect.objectContaining({ key: 'A', description: 'first' })),
     );
 
-    const dt = dataTransfer();
-    await fireEvent.dragStart(within(kvRow('C')).getByTestId('kv-drag-handle'), { dataTransfer: dt });
-    await fireEvent.dragOver(kvRow('A'), { dataTransfer: dt });
-    await fireEvent.drop(kvRow('A'), { dataTransfer: dt });
+    // jsdom has no layout: row A is 0 px tall, so the pointer reads as its top half (before it).
+    await pointerDrag(within(kvRow('C')).getByTestId('kv-drag-handle'), kvRow('A'));
     await waitFor(() =>
       expect(edits('Headers').at(-1).map((h: Json) => h.key)).toEqual(['C', 'A', 'B']),
     );

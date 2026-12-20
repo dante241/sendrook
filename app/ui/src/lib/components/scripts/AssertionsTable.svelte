@@ -1,6 +1,6 @@
 <script lang="ts">
   import { open } from '@tauri-apps/plugin-dialog';
-  import { untrack } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import type { Assertion, AssertOp, AssertTarget } from '../../bindings';
   import { t } from '../../i18n';
   import { errorInfo, ipc } from '../../ipc';
@@ -8,6 +8,7 @@
   import Button from '../../ui/Button.svelte';
   import Icon from '../../ui/Icon.svelte';
   import PopUp from '../../ui/PopUp.svelte';
+  import { Reorder } from '../../ui/pointer-drag.svelte';
   import Table from '../../ui/Table.svelte';
 
   // A request's no-code assertion rows in the key-value table's row style: a toggle and a drag handle,
@@ -20,8 +21,8 @@
 
   // The table owns the rows while it lives; its owner remounts it to show rows reloaded from disk.
   let rows = $state<Assertion[]>(untrack(() => assertions.map((r) => ({ ...r }))));
-  let dragFrom = $state<number | null>(null);
-  let dropAt = $state<{ index: number; after: boolean } | null>(null);
+  const reorder = new Reorder((from, to) => move(from, to));
+  onDestroy(() => reorder.cancel());
 
   const KINDS: { value: Kind; key: string }[] = [
     { value: 'status', key: 'assertions-target-status' },
@@ -92,40 +93,6 @@
     }
   }
 
-  function onDragStart(e: DragEvent, index: number) {
-    dragFrom = index;
-    if (e.dataTransfer) {
-      e.dataTransfer.effectAllowed = 'move';
-      e.dataTransfer.setData('text/plain', String(index));
-      const row = (e.currentTarget as HTMLElement).closest<HTMLElement>('tr');
-      if (row) e.dataTransfer.setDragImage?.(row, 12, 12);
-    }
-  }
-
-  function onDragOver(e: DragEvent, index: number) {
-    if (dragFrom === null) return;
-    e.preventDefault();
-    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    dropAt = { index, after: e.clientY > rect.top + rect.height / 2 };
-  }
-
-  function onDrop(e: DragEvent, index: number) {
-    if (dragFrom === null) return;
-    e.preventDefault();
-    const after = dropAt?.index === index ? dropAt.after : false;
-    let to = after ? index + 1 : index;
-    if (dragFrom < to) to -= 1;
-    move(dragFrom, to);
-    dragFrom = null;
-    dropAt = null;
-  }
-
-  function onDragEnd() {
-    dragFrom = null;
-    dropAt = null;
-  }
-
   function onHandleKey(e: KeyboardEvent, index: number) {
     if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
     e.preventDefault();
@@ -145,7 +112,7 @@
         <th>{t('assertions-col-expected')}</th>
       </tr>
     </thead>
-    <tbody>
+    <tbody data-reorder-list>
       {#each rows as r, index (index)}
         {@const n = index + 1}
         {@const text = param(r.target)}
@@ -153,21 +120,18 @@
         <tr
           data-testid="assertion-row"
           class:off={r.enabled === false}
-          class:dragging={dragFrom === index}
-          class:drop-before={dropAt?.index === index && !dropAt.after && dragFrom !== null}
-          class:drop-after={dropAt?.index === index && dropAt.after && dragFrom !== null}
-          ondragover={(e) => onDragOver(e, index)}
-          ondrop={(e) => onDrop(e, index)}
+          data-reorder={index}
+          class:dragging={reorder.from === index}
+          class:drop-before={reorder.line(index, 'before')}
+          class:drop-after={reorder.line(index, 'after')}
         >
           <td class="cc">
             <button
               type="button"
               class="ib handle"
-              draggable="true"
               aria-label={t('assertions-drag', { n })}
               title={t('assertions-drag', { n })}
-              ondragstart={(e) => onDragStart(e, index)}
-              ondragend={onDragEnd}
+              onpointerdown={(e) => reorder.press(e, index)}
               onkeydown={(e) => onHandleKey(e, index)}
             >
               <Icon name="grip-vertical" size={13} />

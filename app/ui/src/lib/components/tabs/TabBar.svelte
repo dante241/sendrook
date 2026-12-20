@@ -11,6 +11,7 @@
   import { requestLabel } from '../../request-label';
   import Icon from '../../ui/Icon.svelte';
   import MethodBadge from '../../ui/MethodBadge.svelte';
+  import { pointerDrag } from '../../ui/pointer-drag.svelte';
   import { detachTab, openInNewWindow } from '../../windows';
   import ConflictDialog from './ConflictDialog.svelte';
 
@@ -20,15 +21,14 @@
   let { onopenbeside }: { onopenbeside?: (tabId: string) => void } = $props();
 
   let bar: HTMLElement;
-  let dragged: string | null = null;
+  /** The tab a drag would drop the dragged tab on (it takes that tab's place). */
   let dropTarget = $state<string | null>(null);
+  /** Cancels the press being followed, if any. */
+  let cancelDrag = () => {};
   /** Conflicts the user put aside with Esc; the tab keeps its marker and can reopen the question. */
   let dismissed = $state<string[]>([]);
   /** Tab holding the roving focus after arrow keys; `null` = the active tab. */
   let focusId = $state<string | null>(null);
-  /** A pressed tab, being dragged once it moved past the threshold. */
-  let press: { tab: Tab; x: number; y: number; dragging: boolean } | null = null;
-
   const activeId = $derived($tabs.active);
   const roving = $derived(
     focusId && $tabs.items.some((tab) => tab.id === focusId) ? focusId : (activeId ?? $tabs.items[0]?.id ?? null),
@@ -100,50 +100,35 @@
     e.preventDefault();
   }
 
-  function drop(target: string) {
-    const from = dragged;
-    dragged = null;
-    dropTarget = null;
-    if (!from || from === target) return;
-    tabs.move(from, get(tabs).items.findIndex((tab) => tab.id === target));
-  }
-
   const windowRect = () => ({ left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight });
 
+  /** A dragged tab takes the place of the tab it is dropped on; released beyond the window, once it moved
+   *  past the detach threshold, it detaches. Escape cancels the drag. */
   function onPointerDown(e: PointerEvent, tab: Tab) {
-    if (e.button > 0) return;
-    press = { tab, x: e.clientX, y: e.clientY, dragging: false };
+    if (e.button !== 0) return;
     try {
       (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
     } catch {
       // Capture only keeps moves outside the bar coming; without it a drop out of the window is missed.
     }
-  }
-
-  function onPointerMove(e: PointerEvent) {
-    if (!press || press.dragging) return;
-    press.dragging = Math.hypot(e.clientX - press.x, e.clientY - press.y) >= DETACH_THRESHOLD_PX;
-  }
-
-  function onPointerUp(e: PointerEvent) {
-    const done = press;
-    press = null;
-    if (done?.dragging && isOutside({ x: e.clientX, y: e.clientY }, windowRect())) void detachTab(done.tab.id);
-  }
-
-  /** Escape cancels a drag, pointer or native: its end then changes nothing. */
-  function onWindowKey(e: KeyboardEvent) {
-    if (e.key !== 'Escape' || (!press && !dragged)) return;
-    press = null;
-    dragged = null;
-    dropTarget = null;
-    e.preventDefault();
+    cancelDrag();
+    cancelDrag = pointerDrag(e, {
+      move: (_, under) => {
+        const cell = under?.closest<HTMLElement>('[data-tab]');
+        dropTarget = cell && bar.contains(cell) && cell.dataset.tab !== tab.id ? cell.dataset.tab! : null;
+      },
+      drop: (up) => {
+        const far = Math.hypot(up.clientX - e.clientX, up.clientY - e.clientY) >= DETACH_THRESHOLD_PX;
+        if (far && isOutside({ x: up.clientX, y: up.clientY }, windowRect())) void detachTab(tab.id);
+        else if (dropTarget) tabs.move(tab.id, get(tabs).items.findIndex((other) => other.id === dropTarget));
+      },
+      end: () => (dropTarget = null),
+    });
   }
 
   onDestroy(disposeContextMenus);
+  onDestroy(() => cancelDrag());
 </script>
-
-<svelte:window onkeydown={onWindowKey} />
 
 <div class="tabs">
   <div class="strip" role="tablist" aria-label={t('tabs-label')} data-testid="tabbar" bind:this={bar}>
@@ -164,37 +149,12 @@
         class:on={tab.id === $tabs.active}
         class:pinned={tab.pinned}
         class:drop={dropTarget === tab.id}
-        draggable="true"
+        data-tab={tab.id}
         onclick={() => tabs.activate(tab.id)}
         ondblclick={() => tabs.openPinned(tab.requestId)}
         onauxclick={(e) => e.button === 1 && tabs.requestClose(tab.id)}
         oncontextmenu={(e) => openContextMenu(e, menuItems(tab))}
         onpointerdown={(e) => onPointerDown(e, tab)}
-        onpointermove={onPointerMove}
-        onpointerup={onPointerUp}
-        onpointercancel={() => (press = null)}
-        ondragstart={(e) => {
-          dragged = tab.id;
-          e.dataTransfer?.setData('text/plain', tab.id);
-          if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
-        }}
-        ondragover={(e) => {
-          if (!dragged) return;
-          e.preventDefault();
-          dropTarget = tab.id;
-        }}
-        ondragleave={() => dropTarget === tab.id && (dropTarget = null)}
-        ondrop={(e) => {
-          e.preventDefault();
-          drop(tab.id);
-        }}
-        ondragend={(e) => {
-          // The webview took over the drag from the pointer: a drag that ended beyond the window detaches.
-          const out = dragged === tab.id && e.dataTransfer?.dropEffect === 'none';
-          dragged = null;
-          dropTarget = null;
-          if (out && isOutside({ x: e.clientX, y: e.clientY }, windowRect())) void detachTab(tab.id);
-        }}
       >
         <!-- Mouse shortcut on the left of the tab; a tablist owns only tabs, so it stays out of the
              accessibility tree (Mod+W and the menu close too). A pinned tab closes from its menu only. -->

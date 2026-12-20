@@ -192,25 +192,6 @@ function tabIdOf(requestId: string): string {
   return get(tabs).items.find((t) => t.requestId === requestId)!.id;
 }
 
-/** A minimal DataTransfer: jsdom has none. */
-function dataTransfer() {
-  const data = new Map<string, string>();
-  return {
-    data,
-    dropEffect: 'move',
-    effectAllowed: 'all',
-    types: [] as string[],
-    setData(type: string, value: string) {
-      data.set(type, value);
-    },
-    getData: (type: string) => data.get(type) ?? '',
-    clearData() {
-      data.clear();
-    },
-    setDragImage() {},
-  };
-}
-
 afterEach(() => cleanup());
 
 // ---------------------------------------------------------------- preview / permanent / dirty / pin
@@ -291,12 +272,9 @@ describe('drag to reorder', () => {
   it('dropping C on A puts C first, in the store and on screen', async () => {
     await boot();
     await openThree();
-    const dt = dataTransfer();
-    await fireEvent.dragStart(tabEl(C)!, { dataTransfer: dt });
-    await fireEvent.dragEnter(tabEl(A)!, { dataTransfer: dt });
-    await fireEvent.dragOver(tabEl(A)!, { dataTransfer: dt });
-    await fireEvent.drop(tabEl(A)!, { dataTransfer: dt });
-    await fireEvent.dragEnd(tabEl(C)!, { dataTransfer: dt });
+    await fireEvent.pointerDown(tabEl(C)!, { pointerId: 1, button: 0, clientX: 300, clientY: 10 });
+    await fireEvent.pointerMove(tabEl(A)!, { pointerId: 1, buttons: 1, clientX: 10, clientY: 10 });
+    await fireEvent.pointerUp(tabEl(A)!, { pointerId: 1, button: 0, clientX: 10, clientY: 10 });
     await waitFor(() => expect(get(tabs).items.map((t) => t.requestId)).toEqual([C, A, B]));
     expect(order()).toEqual([C, A, B]);
   });
