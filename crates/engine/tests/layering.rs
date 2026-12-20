@@ -27,6 +27,8 @@ mod ratchet;
 mod spawns;
 #[path = "layering/statics.rs"]
 mod statics;
+#[path = "layering/test_binaries.rs"]
+mod test_binaries;
 
 // ---- runner window hooks of the engine: signatures pinned by fn-pointer coercion ----
 

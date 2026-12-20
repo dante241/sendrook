@@ -2,7 +2,7 @@
 
 // Contract: (a) move steps in order through `DataDirFs`, a failed step keeps the old folder;
 // (b) an unusable folder falls back to the default with a warning; (c) error codes are
-// checked by `--test data_dir`; (d) storage depends on exactly model.
+// checked by `--test it data_dir::`; (d) storage depends on exactly model.
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeSet;
 use std::io;
