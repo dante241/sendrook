@@ -5,7 +5,7 @@
 //! snippet/Postman text comes from an in-process engine on the same workspace.
 //! Fixtures are the hand-built ones of `crates/import/tests/acceptance_m4/fixtures/`.
 //!
-//! Run: `cargo test -p sendrook-cli --features acceptance --test acceptance_m4`.
+//! Run: `cargo test -p sendrook-cli --features acceptance --test acceptance m4::`.
 
 use std::collections::BTreeMap;
 use std::fs;

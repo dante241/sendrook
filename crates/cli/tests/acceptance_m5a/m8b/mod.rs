@@ -1,7 +1,7 @@
 //! MQTT and SOAP acceptance of the CLI, black-box through the `sendrook` binary.
 //! Fixture: `support.rs` (the `mqtt-soap-api` workspace, `sendrook_test_support`).
 //!
-//! Run: `cargo test -p sendrook-cli --features acceptance --test acceptance_m5a m8b::`.
+//! Run: `cargo test -p sendrook-cli --features acceptance --test acceptance m8b::`.
 //!
 //! | Clause | Tests |
 //! |---|---|

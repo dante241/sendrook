@@ -5,7 +5,7 @@
 //! (AC-13). Expected export text comes from an in-process engine on the same workspace;
 //! the `drop/` fixture is written into a temp directory.
 //!
-//! Run: `cargo test -p sendrook-cli --features acceptance --test acceptance_m4c`.
+//! Run: `cargo test -p sendrook-cli --features acceptance --test acceptance m4c::`.
 
 #[path = "../../../import/tests/acceptance_m4c/drop.rs"]
 mod drop;

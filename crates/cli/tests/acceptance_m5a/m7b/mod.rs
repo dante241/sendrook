@@ -2,7 +2,7 @@
 //! `sendrook send` calls gRPC methods and MCP tools, `sendrook run` skips them.
 //! Fixture: `support.rs` (the `rpc-api` workspace, gRPC and MCP fixture servers).
 //!
-//! Run: `cargo test -p sendrook-cli --features acceptance --test acceptance_m5a m7b::`.
+//! Run: `cargo test -p sendrook-cli --features acceptance --test acceptance m7b::`.
 //!
 //! | Clause | Tests |
 //! |---|---|

@@ -3,7 +3,7 @@
 //! Toolbox X) and the single-workspace server of the binary when no app answers.
 //! Fixture: `support.rs`.
 //!
-//! Run: `cargo test -p sendrook-cli --features acceptance --test acceptance_m5a m12b::`.
+//! Run: `cargo test -p sendrook-cli --features acceptance --test acceptance m12b::`.
 //!
 //! The bridge mode of the binary with the OS keychain is checked by hand.
 

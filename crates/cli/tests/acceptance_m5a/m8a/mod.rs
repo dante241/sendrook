@@ -2,7 +2,7 @@
 //! `sendrook` binary: `sendrook send` refuses both with a setup error.
 //! Fixture: `support.rs` (the `dialects-api` workspace, `sendrook_test_support`).
 //!
-//! Run: `cargo test -p sendrook-cli --features acceptance --test acceptance_m5a m8a::`.
+//! Run: `cargo test -p sendrook-cli --features acceptance --test acceptance m8a::`.
 //!
 //! | Clause | Tests |
 //! |---|---|

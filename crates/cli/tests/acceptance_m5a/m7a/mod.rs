@@ -2,7 +2,7 @@
 //! `sendrook send` posts a GraphQL request and refuses WebSocket / SSE requests.
 //! Fixture: `support.rs`.
 //!
-//! Run: `cargo test -p sendrook-cli --features acceptance --test acceptance_m5a m7a::`.
+//! Run: `cargo test -p sendrook-cli --features acceptance --test acceptance m7a::`.
 //!
 //! | Clause | Tests |
 //! |---|---|

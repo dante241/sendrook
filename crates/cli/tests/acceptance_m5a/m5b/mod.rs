@@ -4,7 +4,7 @@
 //! records each request with its arrival time and the `shop-api` workspace made with
 //! `sendrook init`.
 //!
-//! Run: `cargo test -p sendrook-cli --features acceptance --test acceptance_m5a m5b::`.
+//! Run: `cargo test -p sendrook-cli --features acceptance --test acceptance m5b::`.
 //!
 //! | Clause | Tests |
 //! |---|---|

@@ -3,11 +3,11 @@
 //! data folders point into temp dirs; HTTP goes through a small HTTP/1.1 client on
 //! `std::net::TcpStream` (`mock.rs`).
 //!
-//! Run: `cargo test -p sendrook-cli --features acceptance --test acceptance_m5a m9b::`.
+//! Run: `cargo test -p sendrook-cli --features acceptance --test acceptance m9b::`.
 //!
 //! | Clause | Tests |
 //! |---|---|
-//! | AC-21.a–d | `mock::ac21_*` (AC-21.e: `--test no_hardcoded`) |
+//! | AC-21.a–d | `mock::ac21_*` (AC-21.e: `--test it no_hardcoded::`) |
 //! | AC-22.a–g | `mock::ac22_*` |
 //! | AC-23.a–c | `mock::ac23_*` |
 

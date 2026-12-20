@@ -6,6 +6,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+autotests = false
 
 [[bin]]
 name = "sendrook"
@@ -42,11 +43,14 @@ tempfile.workspace = true
 acceptance = []
 
 [[test]]
-name = "acceptance_m1"
-path = "tests/acceptance_m1/main.rs"
-required-features = ["acceptance"]
+name = "it"
+path = "tests/it/main.rs"
 
 [[test]]
-name = "acceptance_m3b"
-path = "tests/acceptance_m3b/main.rs"
+name = "run_cli"
+path = "tests/run_cli/main.rs"
+
+[[test]]
+name = "acceptance"
+path = "tests/acceptance_m5a/main.rs"
 required-features = ["acceptance"]

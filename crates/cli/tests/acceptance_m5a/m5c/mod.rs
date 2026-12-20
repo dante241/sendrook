@@ -4,7 +4,7 @@
 //! (`support.rs`): `shop-api` made with `sendrook init` plus collection `Shop`, and the
 //! local server, in temp folders.
 //!
-//! Run: `cargo test -p sendrook-cli --features acceptance --test acceptance_m5a m5c::`.
+//! Run: `cargo test -p sendrook-cli --features acceptance --test acceptance m5c::`.
 //!
 //! | Clause | Tests |
 //! |---|---|

@@ -5,7 +5,7 @@
 //! server of the "Fixture chung" and the `load-api` workspace made by `sendrook init`;
 //! `reports.rs` (the engine suite's literals) gives `shop` to `summary.sh`.
 //!
-//! Run: `cargo test -p sendrook-cli --features acceptance --test acceptance_m5a m6a::`.
+//! Run: `cargo test -p sendrook-cli --features acceptance --test acceptance m6a::`.
 //!
 //! | Clause | Tests |
 //! |---|---|

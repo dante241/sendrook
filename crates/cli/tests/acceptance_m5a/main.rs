@@ -6,7 +6,8 @@
 //! environment `Development`) and the local fixture server; HOME and the XDG/AppData
 //! folders point into temp directories.
 //!
-//! Run: `cargo test -p sendrook-cli --features acceptance --test acceptance_m5a`.
+//! Run: `cargo test -p sendrook-cli --features acceptance --test acceptance`. The older
+//! suites load as modules `m1`, `m3`, `m3b`, `m4`, `m4b`, `m4c` (filter `m4c::`).
 //!
 //! | Clause | Tests |
 //! |---|---|
@@ -14,8 +15,20 @@
 //! | AC-15.h | `ac15_h_trusted_send_prints_test_lines` |
 #![allow(clippy::disallowed_methods)]
 
+#[path = "../acceptance_m1/main.rs"]
+mod m1;
 mod m11b;
 mod m12b;
+#[path = "../acceptance_m3/main.rs"]
+mod m3;
+#[path = "../acceptance_m3b/main.rs"]
+mod m3b;
+#[path = "../acceptance_m4/main.rs"]
+mod m4;
+#[path = "../acceptance_m4b/main.rs"]
+mod m4b;
+#[path = "../acceptance_m4c/main.rs"]
+mod m4c;
 mod m5b;
 mod m5c;
 mod m6a;
