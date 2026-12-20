@@ -1,7 +1,7 @@
 //! Extra transport checks not asserted by the per-feature suites: final URL and sizes,
 //! redirect chains, SOCKS5 proxy errors, user Content-Type. Local servers only, deterministic.
 
-mod common;
+use crate::common;
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;

@@ -1,7 +1,7 @@
 //! TLS details captured after the handshake (also with verification off) and extra
 //! trusted roots. Local servers only.
 
-mod common;
+use crate::common;
 #[path = "tls_info/h2_connect.rs"]
 mod h2_connect;
 

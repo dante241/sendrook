@@ -1,7 +1,7 @@
 //! Every header in `SentRequest` carries its origin: user rows keep the origin of their
 //! `ResolvedHeader`, rows the transport generates or rewrites are `auto`. Local servers only.
 
-mod common;
+use crate::common;
 
 use common::{OK_EMPTY, capture_server, captured_headers, redirect, resolved, route_server};
 use sendrook_http::{Outcome, SendOptions, send};

@@ -1,7 +1,7 @@
 //! Exact request bytes; response, sizes, timing, SentRequest; timeout, cancel,
 //! connect/dns errors. Local servers only.
 
-mod common;
+use crate::common;
 
 use std::time::{Duration, Instant};
 

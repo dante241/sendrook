@@ -1,7 +1,7 @@
 //! Request body encoding + Content-Type, response decompression + spill.
 //! Local servers only.
 
-mod common;
+use crate::common;
 
 use std::io::Write;
 use std::time::Duration;

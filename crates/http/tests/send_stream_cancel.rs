@@ -5,7 +5,7 @@
 //! Spill files are random `sendrook-*` names in `std::env::temp_dir()`; the tests track
 //! only files created after their own snapshot and run one at a time.
 
-mod common;
+use crate::common;
 
 use std::collections::HashSet;
 use std::io::Write;
@@ -15,12 +15,8 @@ use std::time::{Duration, Instant};
 use common::{keep_alive_server, resolved, scripted_server};
 use sendrook_http::{HttpError, Outcome, SendOptions, send};
 use sendrook_model::ResolvedRequest;
-use tokio::sync::Mutex;
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
-
-/// Serialises the tests in this file so each one sees only its own spill files.
-static SERIAL: Mutex<()> = Mutex::const_new(());
 
 fn spill_files() -> HashSet<PathBuf> {
     std::fs::read_dir(std::env::temp_dir())
@@ -81,7 +77,7 @@ async fn assert_cancelled(task: JoinHandle<Result<Outcome, HttpError>>) {
 #[tokio::test(flavor = "multi_thread")]
 async fn receiving_body_is_on_disk_before_it_ends_and_cancel_removes_it() {
     const SPILL: u64 = 64 * 1024;
-    let _serial = SERIAL.lock().await;
+    let _serial = crate::serial_guard();
     let before = spill_files();
 
     // Read-to-close body of 2×SPILL, then the server holds the connection open: the body
@@ -104,7 +100,7 @@ async fn receiving_body_is_on_disk_before_it_ends_and_cancel_removes_it() {
 #[tokio::test(flavor = "multi_thread")]
 async fn cancel_during_decode_stops_and_removes_the_spill_file() {
     const SPILL: u64 = 1024 * 1024;
-    let _serial = SERIAL.lock().await;
+    let _serial = crate::serial_guard();
     let before = spill_files();
 
     // 64 concatenated gzip members of 8 MiB zeros: ~512 KiB on the wire (stays in memory),

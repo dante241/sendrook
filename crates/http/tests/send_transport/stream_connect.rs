@@ -24,7 +24,7 @@ use tokio_util::sync::CancellationToken;
 use url::{Host, Url};
 
 use crate::common::{client_auth, http_proxy, read_request, split_head};
-use crate::ws_connect::{Pki, ca_file, pki, server_config};
+use crate::send_transport::ws_connect::{Pki, ca_file, pki, server_config};
 
 // ---------------------------------------------------------------- helpers
 

@@ -2,7 +2,7 @@
 //! encodings, cross-origin `Host`, request validation, structured URL/file errors, proxy
 //! userinfo, response-head cap and keep-alive peers. Local servers only.
 
-mod common;
+use crate::common;
 
 use std::time::Duration;
 

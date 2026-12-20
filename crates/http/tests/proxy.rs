@@ -2,7 +2,7 @@
 //! failover and errors, per-hop routes, `settings.proxy` override, proxy Basic auth, Debug
 //! masking. Local servers only (AR-101); the real OS proxy (System mode) is [manual].
 
-mod common;
+use crate::common;
 
 use std::collections::HashMap;
 use std::net::SocketAddr;

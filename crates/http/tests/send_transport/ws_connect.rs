@@ -15,7 +15,7 @@ use tokio_util::sync::CancellationToken;
 use url::Url;
 
 use crate::common::{OK_EMPTY, Recorded, http_proxy, resolved, split_head, tls_server};
-use crate::ws_upgrade::{serve_ws, upgrade, upgraded, values, ws_get, ws_server};
+use crate::send_transport::ws_upgrade::{serve_ws, upgrade, upgraded, values, ws_get, ws_server};
 
 /// A test CA (PEM, trusted through `extra_roots`) and a `localhost`/`127.0.0.1` leaf it signed.
 pub(crate) struct Pki {

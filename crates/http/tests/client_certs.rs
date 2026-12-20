@@ -2,7 +2,7 @@
 //! files and secret masking in `Debug`. Local servers only; every certificate and
 //! PKCS#12 archive is generated at test runtime.
 
-mod common;
+use crate::common;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};

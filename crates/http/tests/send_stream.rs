@@ -1,7 +1,7 @@
 //! Response bodies larger than `spill_bytes` are streamed to disk — identity bodies
 //! as they arrive, encoded bodies through the decoder. Local servers only.
 
-mod common;
+use crate::common;
 
 use std::io::Write;
 use std::time::Duration;

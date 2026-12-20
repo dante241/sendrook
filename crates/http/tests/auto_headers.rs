@@ -1,7 +1,7 @@
 //! `auto_headers` is the single source for the headers the transport adds: what it
 //! reports as active is exactly what goes on the wire. Local servers only.
 
-mod common;
+use crate::common;
 
 use common::{OK_EMPTY, capture_server, captured_headers, headers, resolved};
 use sendrook_http::{Outcome, SendOptions, auto_headers, send};

@@ -1,7 +1,7 @@
 //! Redirects, TLS (verify, ALPN h2, client certs), HTTP/SOCKS5 proxies.
 //! Local servers only.
 
-mod common;
+use crate::common;
 
 use common::{
     OK_EMPTY, ProxyLog, client_auth, h2_server, http_proxy, ok_with, redirect, resolved,
