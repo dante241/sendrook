@@ -1,4 +1,4 @@
-import { cleanup, createEvent, fireEvent, render, waitFor } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { FluentBundle, FluentResource } from '@fluent/bundle';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRawSnippet } from 'svelte';
@@ -628,28 +628,25 @@ describe('read-only workspace', () => {
 });
 
 describe('drag and drop', () => {
+  /** Presses `from` and moves the pointer over `to` at fraction `f` of its 28 px height (jsdom has no layout,
+   *  and no `elementFromPoint`, so the move's target is the row under the pointer), then releases when `release`. */
+  async function dragTo(from: string, to: string, f: number, release = true) {
+    const target = row(to);
+    target.getBoundingClientRect = () => ({ top: 0, bottom: 28, left: 0, right: 200, height: 28, width: 200, x: 0, y: 0, toJSON: () => ({}) });
+    await fireEvent.pointerDown(row(from), { button: 0, pointerId: 1, clientX: 100, clientY: 0 });
+    await fireEvent.pointerMove(target, { pointerId: 1, buttons: 1, clientX: 10, clientY: f * 28 });
+    if (release) await fireEvent.pointerUp(target, { pointerId: 1, button: 0, clientX: 10, clientY: f * 28 });
+    return target;
+  }
+
   it('dropping the selected rows on a folder row moves them to that index', async () => {
     await mount();
     await fireEvent.click(row(LIST));
     await fireEvent.click(row(REMOVE), { ctrlKey: true, metaKey: true });
     await waitFor(() => expect(row(REMOVE).hasAttribute('data-selected')).toBe(true));
 
-    const target = row(REFRESH);
-    expect(target.dataset.index).toBe('2');
-    const store = new Map<string, string>();
-    const dataTransfer = {
-      setData: (type: string, value: string) => void store.set(type, value),
-      getData: (type: string) => store.get(type) ?? '',
-      clearData: () => store.clear(),
-      get types() {
-        return [...store.keys()];
-      },
-      effectAllowed: 'all',
-      dropEffect: 'move',
-    };
-    await fireEvent.dragStart(row(LIST), { dataTransfer });
-    await fireEvent.dragOver(target, { dataTransfer });
-    await fireEvent.drop(target, { dataTransfer });
+    expect(row(REFRESH).dataset.index).toBe('2');
+    await dragTo(LIST, REFRESH, 0.2);
     await waitFor(() =>
       expect(calls('item_move')).toContainEqual({
         ids: [LIST, REMOVE],
@@ -665,21 +662,7 @@ describe('drag and drop', () => {
     await fireEvent.click(row(LIST), { ctrlKey: true, metaKey: true });
     await waitFor(() => expect(row(LIST).hasAttribute('data-selected')).toBe(true));
 
-    const store = new Map<string, string>();
-    const dataTransfer = {
-      setData: (type: string, value: string) => void store.set(type, value),
-      getData: (type: string) => store.get(type) ?? '',
-      clearData: () => store.clear(),
-      get types() {
-        return [...store.keys()];
-      },
-      effectAllowed: 'all',
-      dropEffect: 'move',
-    };
-    const target = row(REFRESH);
-    await fireEvent.dragStart(row(LOGIN), { dataTransfer });
-    await fireEvent.dragOver(target, { dataTransfer });
-    await fireEvent.drop(target, { dataTransfer });
+    await dragTo(LOGIN, REFRESH, 0.2);
     // LOGIN leaves index 0 of Account, so "before REFRESH" is index 1 once it is removed.
     await waitFor(() =>
       expect(calls('item_move')).toContainEqual({
@@ -690,42 +673,14 @@ describe('drag and drop', () => {
     );
   });
 
-  /** A drag transfer the handlers can write to and read back. */
-  function transfer() {
-    const store = new Map<string, string>();
-    return {
-      setData: (type: string, value: string) => void store.set(type, value),
-      getData: (type: string) => store.get(type) ?? '',
-      clearData: () => store.clear(),
-      get types() {
-        return [...store.keys()];
-      },
-      effectAllowed: 'all',
-      dropEffect: 'move',
-    };
-  }
-
-  /** Drags `from` over `to` at fraction `f` of its 28 px height (jsdom has no layout), then drops when `release`. */
-  async function dragTo(from: string, to: string, f: number, release = true) {
-    const dataTransfer = transfer();
-    const target = row(to);
-    target.getBoundingClientRect = () => ({ top: 0, bottom: 28, left: 0, right: 200, height: 28, width: 200, x: 0, y: 0, toJSON: () => ({}) });
-    await fireEvent.dragStart(row(from), { dataTransfer });
-    for (const kind of ['dragOver', 'drop'] as const) {
-      if (kind === 'drop' && !release) break;
-      const ev = createEvent[kind](target, { dataTransfer });
-      Object.defineProperty(ev, 'clientY', { value: f * 28 });
-      await fireEvent(target, ev);
-    }
-    return target;
-  }
-
-  it('the lower half of a request row drops after it', async () => {
+  it('the lower half of a request row drops after it; Escape cancels the drag', async () => {
     await mount();
     await fireEvent.click(row(LIST));
     const target = await dragTo(LIST, LOGIN, 0.8, false);
     expect(target.classList.contains('drop-after')).toBe(true);
-    await fireEvent.dragEnd(row(LIST));
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    await fireEvent.pointerUp(target, { pointerId: 1, button: 0 });
+    expect(target.classList.contains('drop-after')).toBe(false);
     expect(calls('item_move')).toHaveLength(0);
     await dragTo(LIST, LOGIN, 0.8);
     await waitFor(() => expect(calls('item_move')).toContainEqual({ ids: [LIST], parent: { Folder: ACCOUNT }, index: 1 }));
@@ -751,6 +706,18 @@ describe('drag and drop', () => {
     await dragTo(USERS, AUTH, 0.2);
     await waitFor(() => expect(calls('item_move')).toContainEqual({ ids: [USERS], parent: 'Workspace', index: 0 }));
     expect(calls('item_move')).toHaveLength(1);
+  });
+
+  it('a press that does not move is a click, and the click ending a drag does not select or toggle', async () => {
+    await mount();
+    await fireEvent.pointerDown(row(ACCOUNT), { button: 0, pointerId: 1, clientX: 10, clientY: 0 });
+    await fireEvent.pointerMove(row(ACCOUNT), { pointerId: 1, buttons: 1, clientX: 12, clientY: 1 });
+    await fireEvent.pointerUp(row(ACCOUNT), { pointerId: 1, button: 0 });
+    expect(row(ACCOUNT).classList.contains('dragging')).toBe(false);
+    await dragTo(LIST, ACCOUNT, 0.5);
+    await fireEvent.click(row(ACCOUNT));
+    await waitFor(() => expect(calls('item_move')).toHaveLength(1));
+    expect(row(ACCOUNT).getAttribute('aria-expanded')).toBe('true');
   });
 });
 

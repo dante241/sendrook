@@ -18,7 +18,7 @@
 
 import { fireEvent, waitFor } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
-import { MAC, byTestId, callCount, contextMenu, dataTransfer, menuIds, menuItem, menus, one, openMenu, openRequest, press, row, rowIds, rows, tr, treeOf, typeInto } from '../harness';
+import { MAC, byTestId, callCount, contextMenu, menuIds, menuItem, menus, one, openMenu, openRequest, press, row, rowIds, rows, tr, treeOf, typeInto } from '../harness';
 import { ID, bootShop, calledTimes, click, dialogs, find, gone, lastArg, settle, shopRequests, statusMessage, text } from './helpers';
 
 type Json = any;
@@ -194,15 +194,14 @@ describe('commands', () => {
   it('ac15_j_drag_ghost_and_move', async () => {
     await bootShop();
     await expandAll();
-    const dt = dataTransfer();
-    await fireEvent.dragStart(await row(ID.del), { dataTransfer: dt });
+    await fireEvent.pointerDown(await row(ID.del), { button: 0, pointerId: 1, clientX: 100, clientY: 0 });
+    const target = await row(ID.list);
+    await fireEvent.pointerMove(target, { pointerId: 1, buttons: 1, clientX: 10, clientY: 1 });
     await waitFor(() => {
       const ghost = document.querySelector('.ghost');
       expect(ghost?.textContent).toContain('Delete user');
     });
-    const target = await row(ID.list);
-    await fireEvent.dragOver(target, { dataTransfer: dt, clientY: 1 });
-    await fireEvent.drop(target, { dataTransfer: dt, clientY: 1 });
+    await fireEvent.pointerUp(target, { pointerId: 1, button: 0, clientX: 10, clientY: 1 });
     await calledTimes('item_move', 1);
     expect(lastArg('item_move', 'ids')).toEqual([ID.del]);
   });

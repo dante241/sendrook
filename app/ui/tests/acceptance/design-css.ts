@@ -549,7 +549,8 @@ export const RUNTIME_EXCEPTIONS: Record<string, RegExp> = {
   'lib/components/kv/KvTable.svelte': /^(left|top|min-inline-size)$/,
   'lib/components/layout/SplitPane.svelte': /^flex-basis$/,
   'lib/components/sent/TimelinePanel.svelte': /^(margin-inline-start|inline-size)$/,
-  'lib/components/sidebar/Sidebar.svelte': /^padding-inline-start$/,
+  // A tree row's depth indent, and the drag ghost that follows the pointer.
+  'lib/components/sidebar/Sidebar.svelte': /^(padding-inline-start|left|top)$/,
   'lib/components/template/TemplateOverlay.svelte': /^translate$/,
   'lib/components/template/TemplateSuggest.svelte': /^(left|top)$/,
   'lib/components/template/VariableCard.svelte': /^(left|top)$/,

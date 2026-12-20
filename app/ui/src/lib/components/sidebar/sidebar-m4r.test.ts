@@ -290,11 +290,12 @@ describe('rows', () => {
 
   it('dragging a row draws a ghost with its name', async () => {
     await mount();
-    await fireEvent.dragStart(row(REMOVE), { dataTransfer: { setData: () => {}, effectAllowed: 'all' } });
+    await fireEvent.pointerDown(row(REMOVE), { button: 0, pointerId: 1, clientX: 10, clientY: 10 });
+    await fireEvent.pointerMove(row(REMOVE), { pointerId: 1, buttons: 1, clientX: 40, clientY: 30 });
     const ghost = document.querySelector('.ghost');
     expect(ghost?.textContent).toContain('Delete user');
     expect(row(REMOVE).classList.contains('dragging')).toBe(true);
-    await fireEvent.dragEnd(row(REMOVE));
+    await fireEvent.pointerUp(row(REMOVE), { pointerId: 1, button: 0 });
     expect(document.querySelector('.ghost')).toBeNull();
   });
 });

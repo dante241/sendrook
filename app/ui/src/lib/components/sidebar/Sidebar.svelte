@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { flushSync, onDestroy, onMount, tick, untrack } from 'svelte';
+  import { onDestroy, onMount, tick, untrack } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import type {
     LoadTestSection,
@@ -81,8 +81,12 @@
   let dragging = $state<string[]>([]);
   /** Where the dragged rows would land: before or after row `id` among its siblings, or into it (at its end). */
   let drop = $state<{ id: string; at: 'before' | 'after' | 'into' } | null>(null);
-  /** The row a drag started on, drawn as the drag image; hidden once the browser has taken it. */
-  let ghost = $state<{ id: string; shown: boolean } | null>(null);
+  /** The row a drag started on, drawn under the pointer while it moves. */
+  let ghost = $state<{ id: string; x: number; y: number } | null>(null);
+  /** A pressed row, dragging once the pointer moved past `DRAG_SLOP_PX`. */
+  let press: { id: string; x: number; y: number } | null = null;
+  /** A drag just ended: the click its release makes on the row neither selects nor toggles. */
+  let dragged = false;
   /** Collection or folder whose variables and headers are being configured. */
   let configuring = $state<string | null>(null);
 
@@ -105,7 +109,7 @@
   /** Row that last had keyboard focus; the tree's single tab stop (roving tabindex). */
   let focusId = $state<string | null>(null);
   let list = $state<{ scrollToIndex: (index: number) => void; pin: (index: number) => void }>();
-  let ghostEl = $state<HTMLElement>();
+  let treeEl = $state<HTMLElement>();
 
   const section = $derived<Section>($view === 'environments' || $view === 'history' ? $view : 'collections');
 
@@ -293,6 +297,10 @@
   }
 
   function onRowClick(e: MouseEvent, row: Row) {
+    if (dragged) {
+      dragged = false;
+      return;
+    }
     const id = row.node.id;
     if (e.shiftKey) {
       // Every visible row between the anchor and this one, in display order.
@@ -691,18 +699,74 @@
     if (id) selected = [id];
   }
 
-  function onDragStart(e: DragEvent, row: Row) {
-    if (!selected.includes(row.node.id)) selected = [row.node.id];
-    dragging = ordered(selected);
-    e.dataTransfer?.setData('text/plain', dragging.join('\n'));
-    if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
-    // The ghost has to be in the page while this handler runs for the browser to take it as the drag image.
-    ghost = { id: row.node.id, shown: true };
-    flushSync();
-    if (ghostEl) e.dataTransfer?.setDragImage?.(ghostEl, 0, 0);
-    requestAnimationFrame(() => {
-      if (ghost?.id === row.node.id) ghost = { id: row.node.id, shown: false };
-    });
+  // Rows move with pointer events, not HTML5 drag and drop: the desktop WebView hands every native drag to
+  // the window's file-drop handler, so `dragover`/`drop` never reach the page there.
+  const DRAG_SLOP_PX = 4;
+  /** Distance from the tree's top or bottom edge where a drag scrolls the list. */
+  const EDGE_PX = 24;
+
+  function onPointerDown(e: PointerEvent, row: Row) {
+    dragged = false;
+    if (e.button !== 0 || e.shiftKey || e.metaKey || e.ctrlKey || renaming === row.node.id) return;
+    press = { id: row.node.id, x: e.clientX, y: e.clientY };
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', endDrag);
+    window.addEventListener('keydown', onDragKey, true);
+  }
+
+  function onPointerMove(e: PointerEvent) {
+    if (!press) return;
+    if (dragging.length === 0) {
+      if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < DRAG_SLOP_PX) return;
+      if (!selected.includes(press.id)) selected = [press.id];
+      dragging = ordered(selected);
+    }
+    e.preventDefault();
+    ghost = { id: press.id, x: e.clientX, y: e.clientY };
+    const box = treeEl?.getBoundingClientRect();
+    const viewport = treeEl?.querySelector<HTMLElement>('.viewport');
+    if (box && viewport && box.height > 0) {
+      if (e.clientY < box.top + EDGE_PX) viewport.scrollTop -= ROW_PX / 2;
+      else if (e.clientY > box.bottom - EDGE_PX) viewport.scrollTop += ROW_PX / 2;
+    }
+    const under = document.elementFromPoint?.(e.clientX, e.clientY) ?? (e.target as Element | null);
+    const el = under?.closest<HTMLElement>('[data-testid="tree-row"]');
+    const row = el && treeEl?.contains(el) ? byId.get(el.dataset.id ?? '') : undefined;
+    const at = row && !dragging.includes(row.node.id) ? dropAt(row, e.clientY, el!.getBoundingClientRect()) : null;
+    drop = row && at ? { id: row.node.id, at } : null;
+  }
+
+  function onPointerUp() {
+    const moved = dragging.length > 0;
+    const target = drop;
+    const ids = dragging;
+    endDrag();
+    if (!moved) return;
+    dragged = true;
+    const row = target && byId.get(target.id);
+    if (row && target) moveTo(ids, row, target.at);
+  }
+
+  /** Escape cancels a drag: its release then changes nothing. */
+  function onDragKey(e: KeyboardEvent) {
+    if (e.key !== 'Escape' || dragging.length === 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    endDrag();
+  }
+
+  onDestroy(() => endDrag());
+
+  function endDrag() {
+    press = null;
+    dragging = [];
+    drop = null;
+    ghost = null;
+    window.removeEventListener('pointermove', onPointerMove);
+    window.removeEventListener('pointerup', onPointerUp);
+    window.removeEventListener('pointercancel', endDrag);
+    window.removeEventListener('keydown', onDragKey, true);
   }
 
   /** Whether row `id` is `ancestor` or lies inside it. */
@@ -714,11 +778,10 @@
   /** Where a drop at height `y` of `row` lands. A request row splits in halves (before/after); a folder or
    *  collection row keeps a quarter at each edge for before/after and takes the middle as "into". Collections
    *  only reorder among themselves, other rows never sit beside a collection, and nothing drops inside itself. */
-  function dropAt(e: DragEvent, row: Row): 'before' | 'after' | 'into' | null {
+  function dropAt(row: Omit<Row, 'count'>, y: number, box: DOMRect): 'before' | 'after' | 'into' | null {
     const n = row.node;
     if (dragging.some((id) => within(n.id, id))) return null;
-    const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const f = box.height > 0 ? (e.clientY - box.top) / box.height : 0;
+    const f = box.height > 0 ? (y - box.top) / box.height : 0;
     const lists = dragging.some((id) => byId.get(id)?.node.kind === 'Collection');
     if (lists) return n.kind === 'Collection' ? (f < 0.5 ? 'before' : 'after') : null;
     if (n.kind === 'Collection') return 'into';
@@ -726,23 +789,9 @@
     return f < 0.25 ? 'before' : f > 0.75 ? 'after' : 'into';
   }
 
-  function onDragOver(e: DragEvent, row: Row) {
-    if (dragging.length === 0 || dragging.includes(row.node.id)) return;
-    const at = dropAt(e, row);
-    if (!at) return;
-    e.preventDefault();
-    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-    drop = { id: row.node.id, at };
-  }
-
   /** `item_move` counts `index` after the moved items are taken out, so dragged siblings above it don't count.
    *  "After" an open folder means first inside it, where the line is drawn (above its first child). */
-  function onDrop(e: DragEvent, row: Row) {
-    e.preventDefault();
-    const at = dragging.includes(row.node.id) ? null : dropAt(e, row);
-    const ids = dragging;
-    onDragEnd();
-    if (ids.length === 0 || !at) return;
+  function moveTo(ids: string[], row: Omit<Row, 'count'>, at: 'before' | 'after' | 'into') {
     const first = at === 'after' && isOpen(row.node) && row.node.children.length > 0;
     const into = at === 'into' || first;
     const parent = into ? childRef(row.node) : row.parent;
@@ -753,12 +802,6 @@
       return r !== undefined && r.index < index && JSON.stringify(r.parent) === key;
     }).length;
     void workspace.move(ids, parent, index - above);
-  }
-
-  function onDragEnd() {
-    dragging = [];
-    drop = null;
-    ghost = null;
   }
 
   function clearFilter() {
@@ -833,12 +876,22 @@
   {:else}
     <!-- Focus lives on the rows (roving tabindex): the tree itself is not a tab stop. -->
     <!-- svelte-ignore a11y_interactive_supports_focus -->
-    <div class="list side-tree" role="tree" aria-label={t('sidebar-tree-label')} aria-multiselectable="true" onkeydown={onTreeKey}>
+    <div class="list side-tree" role="tree" aria-label={t('sidebar-tree-label')} aria-multiselectable="true" onkeydown={onTreeKey} bind:this={treeEl}>
       <VirtualList items={rows} rowHeight={ROW_PX} row={treeRow} keep={stop} edge bind:this={list} />
     </div>
   {/if}
   {/if}
 </div>
+
+{#if ghost}
+  {@const g = byId.get(ghost.id)?.node}
+  {#if g}
+    <div class="ghost follow" style:left="{ghost.x}px" style:top="{ghost.y}px" aria-hidden="true">
+      {#if g.kind === 'Request'}<MethodBadge method={draftMethods.get(g.id) ?? g.method ?? ''} kind={g.request_kind ?? 'http'} />{/if}
+      {requestLabel(g)}
+    </div>
+  {/if}
+{/if}
 
 {#if configuring}
   <ItemConfigDialog id={configuring} onclose={() => (configuring = null)} />
@@ -881,17 +934,12 @@
     data-index={row.index}
     data-selected={isSelected ? '' : undefined}
     data-block={block}
-    draggable={renaming !== n.id}
     style:padding-inline-start="calc(var(--s1) * 2.5 + {row.depth} * var(--indent-tree))"
     title={label === n.name ? (n.url ?? undefined) : `${n.name}\n${n.url}`}
     onclick={(e) => onRowClick(e, row)}
     ondblclick={() => n.kind === 'Request' && tabs.openPinned(n.id)}
     oncontextmenu={(e) => openMenu(e, row)}
-    ondragstart={(e) => onDragStart(e, row)}
-    ondragover={(e) => onDragOver(e, row)}
-    ondragleave={() => drop?.id === n.id && (drop = null)}
-    ondrop={(e) => onDrop(e, row)}
-    ondragend={onDragEnd}
+    onpointerdown={(e) => onPointerDown(e, row)}
   >
     <!-- One lead grid for every kind: a chevron column (empty on a request) and an icon column holding the
          method badge or the folder glyph, so names at one depth start at one x. -->
@@ -931,12 +979,6 @@
       {/if}
     {/if}
   </div>
-  {#if ghost?.id === n.id}
-    <div class="ghost" class:taken={!ghost.shown} bind:this={ghostEl} aria-hidden="true">
-      {#if n.kind === 'Request'}<MethodBadge {method} kind={n.request_kind ?? 'http'} />{/if}
-      {label}
-    </div>
-  {/if}
 {/snippet}
 
 <style>
@@ -1013,9 +1055,13 @@
     color: var(--warn);
     font-weight: var(--fw-semibold);
   }
-  /* The browser has its snapshot of the ghost; the element only waits for the drag to end. */
-  .taken {
-    visibility: hidden;
+  /* The ghost follows the pointer from just below its tip; it never takes the pointer, so the row under it
+     stays the drop target. */
+  .ghost.follow {
+    position: fixed;
+    pointer-events: none;
+    translate: var(--s2) var(--s2);
+    white-space: nowrap;
   }
   /* A field of its own inside the row: on the selected row it would otherwise inherit the row's tint
      and accent text; it keeps the field background and the normal text colour. */

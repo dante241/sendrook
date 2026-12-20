@@ -12,7 +12,6 @@ import {
   contextMenu,
   menuItem,
   openMenu,
-  dataTransfer,
   lastCall,
   one,
   row,
@@ -122,13 +121,12 @@ describe('sidebar', () => {
   it('ac03_i_drop_selection_into_folder_at_index', async () => {
     await bootWorkspace();
     await select([ID.list, ID.del]);
-    const dt = dataTransfer();
-    await fireEvent.dragStart(await row(ID.del), { dataTransfer: dt });
+    await fireEvent.pointerDown(await row(ID.del), { button: 0, pointerId: 1, clientX: 100, clientY: 0 });
     const target = await row(ID.refresh);
     expect(target.dataset.index).toBe('2');
-    await fireEvent.dragEnter(target, { dataTransfer: dt });
-    await fireEvent.dragOver(target, { dataTransfer: dt });
-    await fireEvent.drop(target, { dataTransfer: dt });
+    // jsdom has no layout: the row is 0 px tall, so the pointer reads as its top half (before it).
+    await fireEvent.pointerMove(target, { pointerId: 1, buttons: 1, clientX: 10, clientY: 0 });
+    await fireEvent.pointerUp(target, { pointerId: 1, button: 0 });
     await waitFor(() =>
       expect(lastCall('item_move')).toEqual({ ids: [ID.list, ID.del], parent: { Folder: ID.auth }, index: 2 }),
     );
