@@ -1,0 +1,306 @@
+M12T acceptance + quality gate, run with:
+  python3 ~/.omp/skills/feature/scripts/gate_run.py agents/planning/sendrook/phases/M12T-test-binaries/M12T-GATE.steps
+One check per step; every step runs whatever the others did (no fail-fast). M12T_BASE = HEAD when the plan was written
+(fd00da1fb15d8619a2646f31d06cf9fb49098c75; update it in every step below if the branch is rebased before T1).
+Disk/RAM: 16 GB machine, every cargo step caps CARGO_BUILD_JOBS=4 and shares CARGO_TARGET_DIR=$PWD/target and
+CARGO_BUILD_BUILD_DIR=$PWD/target/build-dir (the warm cache, same as the tasks), except steps that run sendrook-i18n
+tests: its parity probe breaks with a shared build dir, so the workspace steps exclude it and test-i18n runs it with
+the variable unset. Each cargo step uses its own TMPDIR from mktemp, so spill scans never see another step's files.
+test-workspace runs at the default thread count; the release step keeps --test-threads=4 (recorded deviation D17),
+never 1. The release step adds about 11 GB to target/. The measure-compare step only compares the evidence files
+written by T12 (measured alone); it does not rebuild. Steps that read evidence/list-after-all.tsv need T12 done.
+
+=== fmt
+cargo fmt --all --check
+
+=== clippy-all
+export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo clippy --workspace --all-targets --all-features -- -D warnings
+
+=== test-workspace
+# AC-05.c: the brief/CI command at the default thread count (merged binaries run at full parallelism).
+export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test --workspace --no-fail-fast --exclude sendrook-i18n
+
+=== test-release-all-features
+# AC-05.d: --test-threads=4 is the recorded deviation D17 (16 GB RAM, 50 MB bodies per thread in release).
+export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test --release --workspace --all-features --no-fail-fast --exclude sendrook-i18n -- --test-threads=4
+
+=== test-i18n
+# AC-05.c/d for sendrook-i18n: its parity probe breaks with a shared CARGO_BUILD_BUILD_DIR (KNOWLEDGE).
+export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target"
+unset CARGO_BUILD_BUILD_DIR
+cargo test -p sendrook-i18n --no-fail-fast
+cargo test --release -p sendrook-i18n --all-features --no-fail-fast
+
+=== deny
+cargo deny check licenses bans
+
+=== binaries
+export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+python3 agents/planning/sendrook/phases/M12T-test-binaries/check/m12t.py binaries
+
+=== list-default
+set -e
+export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+C=agents/planning/sendrook/phases/M12T-test-binaries/check/m12t.py
+E=agents/planning/sendrook/phases/M12T-test-binaries/evidence
+python3 $C snapshot --out "$TMPDIR/list-after-default.tsv"
+python3 $C compare $E/list-before-default.tsv "$TMPDIR/list-after-default.tsv"
+
+=== list-all
+set -e
+export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+C=agents/planning/sendrook/phases/M12T-test-binaries/check/m12t.py
+E=agents/planning/sendrook/phases/M12T-test-binaries/evidence
+python3 $C snapshot --all-features --out "$TMPDIR/list-after-all.tsv"
+python3 $C compare $E/list-before-all.tsv "$TMPDIR/list-after-all.tsv"
+
+=== compare-edge
+# AC-02.d: a dropped row, a duplicated row and an unpaired AFTER row must each fail and name the full row.
+# The row comes from a kept root (runner), so its name is the same before and after.
+set -e
+C=agents/planning/sendrook/phases/M12T-test-binaries/check/m12t.py
+E=agents/planning/sendrook/phases/M12T-test-binaries/evidence
+T=$(mktemp -d /tmp/sendrook-gate.XXXX)
+row=$(rg -m1 $'^sendrook-engine\ttest\trunner\t' $E/list-after-all.tsv)
+name=$(printf '%s' "$row" | cut -f4)
+rg -v -F -x "$row" $E/list-after-all.tsv > "$T/dropped.tsv"
+if python3 $C compare $E/list-before-all.tsv "$T/dropped.tsv" > "$T/dropped.out" 2>&1; then echo "dropped row not detected"; exit 1; fi
+rg -F -q -- "$name" "$T/dropped.out"
+{ cat $E/list-after-all.tsv; printf '%s\n' "$row"; } > "$T/dup.tsv"
+if python3 $C compare $E/list-before-all.tsv "$T/dup.tsv" > "$T/dup.out" 2>&1; then echo "duplicated row not detected"; exit 1; fi
+rg -F -q -- "$name" "$T/dup.out"
+extra=$(printf '%s' "$row" | awk -F'\t' -v OFS='\t' '{ $4 = $4 "_m12t_unpaired"; print }')
+{ cat $E/list-after-all.tsv; printf '%s\n' "$extra"; } > "$T/extra.tsv"
+if python3 $C compare $E/list-before-all.tsv "$T/extra.tsv" > "$T/extra.out" 2>&1; then echo "unpaired AFTER row not detected"; exit 1; fi
+rg -F -q -- "${name}_m12t_unpaired" "$T/extra.out"
+echo "compare rejects a dropped, a duplicated and an unpaired row ($name)"
+
+=== ignore-count
+base=$(git grep -h '#\[ignore' fd00da1fb15d8619a2646f31d06cf9fb49098c75 -- 'crates/*/tests/*' 'app/src-tauri/tests' | wc -l | tr -d ' ')
+now=$(git grep -h '#\[ignore' -- 'crates/*/tests/*' 'app/src-tauri/tests' | wc -l | tr -d ' ')
+echo "#[ignore lines: base $base, now $now"
+test "$base" -eq "$now"
+
+=== refs
+# AC-06.a: every --test target exists and every filter selects >= 1 test in the after snapshot.
+python3 agents/planning/sendrook/phases/M12T-test-binaries/check/m12t.py refs --list agents/planning/sendrook/phases/M12T-test-binaries/evidence/list-after-all.tsv
+
+=== refs-edge
+# AC-06.c: a stale target, a filter that selects nothing and --test acceptance without the feature each fail
+# with file:line; a real `-p sendrook-model --test it <filter>` passes.
+set -e
+C=agents/planning/sendrook/phases/M12T-test-binaries/check/m12t.py
+L=agents/planning/sendrook/phases/M12T-test-binaries/evidence/list-after-all.tsv
+T=$(mktemp -d /tmp/sendrook-gate.XXXX)
+printf 'cargo test -p sendrook-engine --features acceptance --test acceptance_m5a m12c::\n' > "$T/stale.steps"
+printf 'cargo test -p sendrook-model --test it no_such_test_m12t\n' > "$T/nohit.steps"
+printf 'cargo test -p sendrook-engine --test acceptance m12c::\n' > "$T/nofeature.steps"
+for k in stale nohit nofeature; do
+  if python3 $C refs --list $L "$T/$k.steps" > "$T/$k.out" 2>&1; then cat "$T/$k.out"; echo "refs accepted $k"; exit 1; fi
+  cat "$T/$k.out"
+  rg -q -F "$k.steps:1" "$T/$k.out"
+done
+rg -q -F 'acceptance_m5a' "$T/stale.out"
+f=$(rg -m1 $'^sendrook-model\ttest\tit\t' $L | cut -f4)
+printf 'cargo test -p sendrook-model --test it %s\n' "$f" > "$T/good.steps"
+python3 $C refs --list $L "$T/good.steps"
+
+=== rule-text
+set -e
+f=.omp/rules/rust-tests.md
+for s in 'autotests = false' 'tests/it/main.rs' '#[path' '--test acceptance' '(crates/test-support/'; do rg -q -F -- "$s" $f || { echo "$f lacks: $s"; exit 1; }; done
+if rg -q -F 'until the suites are merged' $f; then echo "$f still says: until the suites are merged"; exit 1; fi
+d=docs/knowledge/modules/tests.md
+n=$(rg -c '^\| *sendrook-[a-z0-9-]+ *\| *`?(it|runner|layering|acceptance|serial|run_ipc|run_cli)`? *\|' $d)
+echo "binary table rows in $d: $n (want 24)"
+test "$n" -eq 24
+
+=== guard
+# AC-01.c-g: every clause-named guard test must run and pass.
+set -e
+export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+out="$TMPDIR/guard.out"
+cargo test -p sendrook-engine --test layering --no-fail-fast test_binaries:: 2>&1 | tee "$out"
+rg -q '^running [1-9]' "$out"
+for t in ac01_c_missing_autotests_fails ac01_d_acceptance_without_feature_fails ac01_e_workspace_layout_holds ac01_f_unlisted_file_fails ac01_f_orphan_main_fails ac01_f_path_include_counts_as_reached ac01_g_too_many_targets_fails; do
+  rg -q "^test test_binaries::$t \.\.\. ok$" "$out" || { echo "missing or failing: test_binaries::$t"; exit 1; }
+done
+
+=== acceptance-needs-feature
+# AC-01.d edge: without the feature cargo refuses the acceptance target instead of building an empty binary.
+export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+if out=$(cargo test -p sendrook-engine --test acceptance --no-run 2>&1); then echo "$out"; echo "acceptance built without the feature"; exit 1; fi
+echo "$out"
+rg -q 'requires the features' <<<"$out"
+
+=== guard-arch
+set -o pipefail
+export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-engine --test layering --no-fail-fast arch:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+
+=== serial-repeat-engine
+export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+for i in 1 2 3; do echo "run $i"; cargo test -p sendrook-engine --test serial --no-fail-fast || exit 1; done
+
+=== serial-repeat-http
+export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+for i in 1 2 3; do echo "run $i"; cargo test -p sendrook-http --test serial --no-fail-fast || exit 1; done
+
+=== isolation-sites
+set -e
+n=$({ rg -c 'override_temp_dir\(' crates/engine/tests || true; } | awk -F: '{ s += $2 } END { print s + 0 }')
+echo "engine override_temp_dir call sites: $n (want 1, in the serial tree)"
+test "$n" -eq 1
+rg -q 'override_temp_dir\(' crates/engine/tests/serial
+rg -q 'fn serial_guard\(\)' crates/engine/tests/serial/main.rs
+rg -q 'fn private_temp_dir\(\)' crates/engine/tests/serial/main.rs
+h=$({ rg -c 'override_temp_dir\(' crates/http/tests || true; } | awk -F: '{ s += $2 } END { print s + 0 }')
+echo "http override_temp_dir call sites: $h (want at most 1)"
+test "$h" -le 1
+rg -q 'fn serial_guard\(\)' crates/http/tests/serial/main.rs
+envs=$(rg -l 'env::(set_var|remove_var)\(' crates/*/tests app/src-tauri/tests | sort | tr '\n' ' ')
+echo "set_var/remove_var files: $envs"
+test "$envs" = "crates/engine/tests/acceptance_m5a/m10/git_lib.rs crates/engine/tests/acceptance_m5a/m7b/mcp_stdio.rs "
+g=$({ rg -c 'tauri::generate_context!\(' app/src-tauri/tests || true; } | awk -F: '{ s += $2 } END { print s + 0 }')
+echo "generate_context!( expansions in app tests: $g (want 3: one pub fn context() per root)"
+test "$g" -eq 3
+# AC-03.i: mutable statics in test code only in the audited files (layering/ holds them only as sample strings).
+re='^\s*(pub(\([a-z]+\))?\s+)?static\s+(mut\s+)?[A-Z_0-9]+\s*:\s*[^=]*(Mutex|RwLock|Atomic|OnceLock|OnceCell|LazyLock|Lazy<|Cell|Once\b)|^\s*static\s+mut\s|^\s*thread_local!'
+found=$({ rg -l "$re" crates/*/tests app/src-tauri/tests -g '!crates/engine/tests/layering/**' || true; } | sort)
+echo "files with mutable statics:"; printf '%s\n' "$found"
+known='app/src-tauri/tests/acceptance_m2/main.rs
+app/src-tauri/tests/acceptance_m2/transform.rs
+app/src-tauri/tests/run_ipc/support.rs
+crates/cli/tests/acceptance_m5a/m9b/mock.rs
+crates/engine/tests/acceptance_m5a/m10/git_lib.rs
+crates/engine/tests/acceptance_m5a/m7b/mcp_stdio.rs
+crates/engine/tests/history_record.rs
+crates/engine/tests/perf_transform.rs
+crates/engine/tests/response_files.rs
+crates/engine/tests/response_store.rs
+crates/engine/tests/serial/main.rs
+crates/engine/tests/transform.rs
+crates/http/tests/send_stream_cancel.rs
+crates/http/tests/serial/main.rs
+crates/i18n/tests/parity.rs'
+new=$(comm -23 <(printf '%s\n' "$found" | sed '/^$/d') <(printf '%s\n' "$known" | sort))
+echo "unaudited: ${new:-none}"
+test -z "$new"
+
+=== cli-port-lock
+# AC-03.d: the port-4010 lock (acceptance m9b/mock.rs, shared with run_cli) is not part of the cli `it` tree.
+set -e
+root=crates/cli/tests/it/main.rs
+files=$(rg -o --no-filename '#\[path = "\.\./([^"]+)"\]' -r 'crates/cli/tests/$1' $root)
+echo "cli it includes:"; printf '%s\n' "$files"
+test -n "$files"
+if rg -n -e 'm9b/mock' -e 'PORT_LOCK' -e 'run_cli/' $root $files; then echo "cli it reaches the port-4010 lock"; exit 1; fi
+
+=== self-exec-one
+# AC-03.f: each re-exec test asserts its child ran exactly one test.
+set -e
+for f in app/src-tauri/tests/ipc.rs app/src-tauri/tests/run_ipc/rpc_live.rs app/src-tauri/tests/acceptance_m5a/m7b/ipc.rs crates/engine/tests/runner/git_init.rs; do
+  rg -q -F -e 'running 1 test' -e '1 passed' "$f" || { echo "$f: no single-test assertion on the child"; exit 1; }
+done
+
+=== app-acceptance-link
+# AC-03.e: the app acceptance binary links in debug (one _EMBED_INFO_PLIST per binary).
+export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-app --features acceptance --no-run
+
+=== self-exec-app-ipc
+set -o pipefail
+export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-app --test it --no-fail-fast ipc::startup_ms 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+
+=== self-exec-runner-git-init
+set -o pipefail
+export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-engine --test runner --no-fail-fast git_init:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+
+=== self-exec-app-rpc-live
+set -o pipefail
+export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-app --test run_ipc --no-fail-fast rpc_live:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+
+=== self-exec-app-m7b-ipc
+set -o pipefail
+export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-app --features acceptance --test acceptance --no-fail-fast m7b::ipc:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+
+=== sample-filters-engine-m12c
+set -o pipefail
+export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-engine --features acceptance --test acceptance --no-fail-fast m12c::codes:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+
+=== sample-filters-engine-m1
+set -o pipefail
+export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-engine --features acceptance --test acceptance --no-fail-fast m1:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+
+=== sample-filters-app-bindings
+set -o pipefail
+export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-app --test it --no-fail-fast bindings:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+
+=== sample-filters-auth-purity
+set -o pipefail
+export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-auth --features acceptance --test acceptance --no-fail-fast purity:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+
+=== sample-filters-i18n-parity
+set -o pipefail
+# No shared build dir: the parity probe breaks with it (KNOWLEDGE).
+export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target"; unset CARGO_BUILD_BUILD_DIR
+cargo test -p sendrook-i18n --test it --no-fail-fast parity:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+
+=== sample-filters-engine-transform-worker
+set -o pipefail
+export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-engine --test serial --no-fail-fast transform:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+
+=== nested-cargo-i18n-probe
+set -o pipefail
+export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-engine --features acceptance --test acceptance --no-fail-fast m1::i18n:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+
+=== nested-cargo-layering
+set -o pipefail
+export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-engine --test layering --no-fail-fast 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+
+=== nested-cargo-import-purity
+set -o pipefail
+export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-import --features acceptance --test acceptance --no-fail-fast m4::purity:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+
+=== nested-cargo-script-runtime
+set -o pipefail
+export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-script --features acceptance --test acceptance --no-fail-fast runtime:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+
+=== measure-compare
+E=agents/planning/sendrook/phases/M12T-test-binaries/evidence
+python3 agents/planning/sendrook/phases/M12T-test-binaries/check/m12t.py measure-compare $E/measure-before.json $E/measure-after.json
+test -s $E/MEASURE.md
+rg -q -F 'cargo test -p sendrook-engine --features acceptance --no-run -j 6' $E/MEASURE.md
+
+=== product-unchanged
+git diff --stat fd00da1fb15d8619a2646f31d06cf9fb49098c75 -- 'crates/*/src/*' app/src-tauri/src app/src-tauri/build.rs app/ui Cargo.lock Cargo.toml
+git diff --quiet fd00da1fb15d8619a2646f31d06cf9fb49098c75 -- 'crates/*/src/*' app/src-tauri/src app/src-tauri/build.rs app/ui Cargo.lock Cargo.toml
+
+=== manifest-diff
+other=$(git diff -U0 fd00da1fb15d8619a2646f31d06cf9fb49098c75 -- 'crates/*/Cargo.toml' app/src-tauri/Cargo.toml | rg '^[+-]' | rg -v '^(\+\+\+|---) ' | rg -v '^[+-]\s*($|#|autotests = false\s*$|\[\[test\]\]\s*$|name = "[a-z0-9_]+"\s*$|path = "tests/[A-Za-z0-9_/.]+"\s*$|required-features = \["acceptance"\]\s*$)' || true)
+echo "${other:-manifest diff limited to autotests and [[test]] blocks}"
+test -z "$other"
+
+=== no-test-file-moved
+moved=$(git diff --name-only --diff-filter=DR fd00da1fb15d8619a2646f31d06cf9fb49098c75 -- 'crates/*/tests/*' app/src-tauri/tests)
+echo "deleted or renamed test files: ${moved:-none}"
+test -z "$moved"
+
+=== no-threads-1
+! rg -n 'test-threads=1' .github AGENTS.md

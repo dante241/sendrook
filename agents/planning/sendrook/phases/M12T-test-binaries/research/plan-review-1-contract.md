@@ -1,0 +1,24 @@
+# Plan review round 1 — lens contract
+
+**Verdict: NEEDS-FIX.** Nine contract and clause gaps below. F1 makes the gate fail by design, and the others leave AC clauses unchecked or the contracts ambiguous. I read the plan files and checked the repo with `rg`; I did not run cargo.
+
+1. **P1, the `generate_context!` count fails by design.** GATE:121–123, the T5 contract (PLAN:23) and AC-03.e (CTX:64) run `rg -c 'generate_context!'`, which also counts comment lines. Five comment lines in the base already match it: `cookies_ipc.rs:2`, `history_ipc.rs:2,87`, `windows.rs:2` and `acceptance_m4c/support.rs:101`. Comments are not on the list of allowed mechanical edits, so the total is 5 + 3 and the `≤ 3` check always fails. Count `tauri::generate_context!\(` instead.
+2. **P2, D6 contradicts T4/T5 on where `context()` lives.** D6 (CTX:173) keeps the one expansion in `acceptance_m4c/support.rs`, shared by it/run_ipc/acceptance. T4 (PLAN:20) and T5 (PLAN:22) put a `fn context()` in each root and have support call it. The contract needs one rule, including the exact path support uses, `crate::context()`.
+3. **P2, AC-01.a/b are not enforced.** AC-01.a requires output to match the 24-row table, but `binaries` (CTX:135, GATE:30–32) only checks engine ≤ 5, total ≤ 30 and the feature rule. A wrong name, root or target count still passes. `binaries` should embed the D3 table (CTX:103–124) and compare package, name, path and features exactly. Its output format (also `binaries-before.txt`, T1 PLAN:15) is not in the T0 contract (PLAN:14).
+4. **P2, guard edge clauses AC-01.f/g have no checkable names.** The T11 contract (PLAN:35) only says `test_binaries::…`, and the gate `guard` step (GATE:92) only needs `running [1-9]`. A missing fake-tree test would go unnoticed. Also:
+   - T11 says the message names the file *or* the package; AC-01.f (CTX:49) requires both.
+   - The "workspace 31 targets" edge (CTX:50) can't be tested by a core function that takes a single package directory. The contract needs a multi-package entry point.
+   - Fix: name each test by clause (`ac01_f_orphan_file` …) and grep those names in the gate.
+5. **P2, two edge clauses have no gate step.**
+   - AC-02.d (CTX:56), third case: an unpaired row in AFTER. `compare-edge` (GATE:52–67) only tests dropped and duplicated rows, and only greps the last name segment, not package and binary.
+   - AC-06.c (CTX:85): no `refs-edge` step. Both cases are easy to automate: a temp `.steps` file containing `--test acceptance_m5a` must exit 1 and print `file:1`, and `-p sendrook-model --test it` must pass.
+6. **P2, `refs` checks only that the target exists, not the filter.** CTX:136 accepts `--test acceptance layering::` even when the `m1::` prefix was forgotten (D4). That command exits 0 while running 0 tests, which breaks brief gạch 4 ("chạy được"). Fix: `refs --list <snapshot.tsv>` requires every filter after `--test <t>` to match ≥ 1 test. Also, the default set leaves out `AGENTS.md` and `.github/workflows/ci.yml`, although brief gạch 4 names them.
+7. **P2, these clauses point to steps that don't check them:**
+   - AC-01.d edge (CTX:47): no step checks that `cargo test -p sendrook-engine --test acceptance` without the feature exits non-zero with "requires the features". It is easy to automate.
+   - AC-03.d (CTX:63): neither `binaries` nor the guard checks that `m9b/mock.rs` is outside the `it` tree. A negative `rg` on `crates/cli/tests/it/main.rs` would do it.
+   - AC-03 "1 khoá chung" (CTX:34, 60): T2's contract (PLAN:17) doesn't name the lock, so nothing can check it.
+   - AC-03.f "con chạy đúng 1" (CTX:65): only the ship mutation, which is manual, checks it. Today only `rpc_live.rs:596` and `m7b/ipc.rs:361` assert `1 passed`, so a static `rg` for `running 1 test|1 passed` in the 4 files would automate the clause. Steps GATE:125–143 only prove the parent test ran.
+8. **P2, AC-07.b (CTX:92) is not checked.** The gate only runs `test -s MEASURE.md` (GATE:199). The T0 JSON schema (PLAN:14) has no swap, free RAM, tree sha or command fields, yet T1 (PLAN:15) says it records swap and free RAM. T12 (PLAN:36) has no contract line. Add the fields to the JSON and have `measure-compare` or an `rg` check them.
+9. **P3, AC-03.e (CTX:64) points to the wrong step.** It cites `test-workspace`, which builds without the `acceptance` feature, so the app acceptance binary is never linked in debug. Point it to `test-release-all-features`, or add a debug `--no-run` step. Minor contract gap: T0's `kind` set leaves out `bench`, although the CLI parses `: bench` (CTX:133).
+
+**Luật trích:** every source cited in Nguồn is quoted verbatim. The only liberties are flattened bullets in Ràng buộc 2 (CTX:147) and a "…" cut in Ràng buộc 3 and §Vấn đề, which is acceptable. AC-06.e's `scope:` requirement comes from `layering/arch.rs rule_scope`, which is cited at CTX:18 but not quoted. That is fine, because it is code, not a rule.
