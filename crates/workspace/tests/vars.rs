@@ -1,7 +1,7 @@
 //! M3 storage: global/collection/folder variables, container headers and
 //! `environments/<slug>.env.yaml` (D1), format version 3, `.gitignore` `.env`.
 
-mod common;
+use crate::common;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;

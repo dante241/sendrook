@@ -6,7 +6,7 @@
 //!   post-response leaves what `pm.request` reads unchanged, raises no error and returns no
 //!   edited request
 
-mod pm_support;
+use crate::pm_support;
 
 use pm_support::*;
 use sendrook_script::Phase;

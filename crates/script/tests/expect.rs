@@ -6,7 +6,7 @@
 //! - AC-08.e: `.not` flips the result and the message (`expected 1 to not equal 1`)
 //! - AC-08 (text): a failing `pm.expect` outside `pm.test` is a script error
 
-mod pm_support;
+use crate::pm_support;
 
 use pm_support::*;
 

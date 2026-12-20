@@ -1,7 +1,7 @@
 //! Runner acceptance clauses of `sendrook-script`: the iteration and data row a job carries
 //! reach `pm.info` and `pm.iterationData`.
 //!
-//! Run: `cargo test -p sendrook-script --features acceptance --test acceptance_m5a m5b::`.
+//! Run: `cargo test -p sendrook-script --features acceptance --test acceptance m5b::`.
 //!
 //! | Clause | Tests |
 //! |---|---|

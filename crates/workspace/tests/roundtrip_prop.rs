@@ -1,7 +1,7 @@
 //! Random trees → save → open equal → save again byte-identical (AR-102), with
 //! every `Auth` variant and secret variable rows (M3B AC-01.f, AC-06.g).
 
-mod common;
+use crate::common;
 
 use common::{changed, snapshot};
 use proptest::prelude::*;

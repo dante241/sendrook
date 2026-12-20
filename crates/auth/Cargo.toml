@@ -6,6 +6,11 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+autotests = false
+
+[[test]]
+name = "it"
+path = "tests/it/main.rs"
 
 [dependencies]
 sendrook-model.workspace = true
@@ -21,6 +26,6 @@ url.workspace = true
 acceptance = []
 
 [[test]]
-name = "acceptance_m3b"
+name = "acceptance"
 path = "tests/acceptance_m3b/main.rs"
 required-features = ["acceptance"]

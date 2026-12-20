@@ -4,7 +4,7 @@
 //! and the `pm.*` API. Jobs are built in `support.rs`; `pm.sendRequest` goes to a
 //! recording in-process `Host`, nothing touches the network.
 //!
-//! Run: `cargo test -p sendrook-script --features acceptance --test acceptance_m5a`.
+//! Run: `cargo test -p sendrook-script --features acceptance --test acceptance`.
 //!
 //! | Clause | Tests |
 //! |---|---|

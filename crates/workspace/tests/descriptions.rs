@@ -1,6 +1,6 @@
 //! Markdown `description` on requests, `_folder.yaml` and `_collection.yaml`.
 
-mod common;
+use crate::common;
 
 use std::fs;
 use std::path::Path;

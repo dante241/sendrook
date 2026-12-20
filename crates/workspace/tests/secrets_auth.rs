@@ -2,7 +2,7 @@
 //! scope, `vars.secret_in_file`), every `Auth` variant in request/folder/collection
 //! files, and the lazy format version 4.
 
-mod common;
+use crate::common;
 #[path = "secrets_auth/plugin_auth.rs"]
 mod plugin_auth;
 

@@ -6,7 +6,7 @@
 //!   control: ~1200 ms of JS after the same wait does time out (the deadline is still
 //!   checked after the host call)
 
-mod pm_support;
+use crate::pm_support;
 
 use std::time::Duration;
 

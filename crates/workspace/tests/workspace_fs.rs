@@ -1,6 +1,6 @@
 //! Workspace layout on disk: create, save, rename/delete, load order, errors.
 
-mod common;
+use crate::common;
 
 use std::fs;
 use std::path::Path;

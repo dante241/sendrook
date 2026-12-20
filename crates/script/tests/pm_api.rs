@@ -28,7 +28,7 @@
 
 #[path = "pm_support/api_http.rs"]
 mod api_http;
-mod pm_support;
+use crate::pm_support;
 
 use std::time::Duration;
 

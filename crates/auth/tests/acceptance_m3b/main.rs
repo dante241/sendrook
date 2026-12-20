@@ -1,8 +1,8 @@
 #![cfg(feature = "acceptance")]
 //! Acceptance suite of phase M3B (auth-net) for the pure `sendrook-auth` crate:
 //! RFC/AWS vectors checked black-box through the public API, signatures verified
-//! independently with `ring`. Run: `cargo test -p sendrook-auth --features acceptance
-//! --test acceptance_m3b`.
+//! independently with `ring`.
+//! Run: `cargo test -p sendrook-auth --features acceptance --test acceptance`.
 //!
 //! Clause → test
 //! - AC-12.a → purity::ac12_a_auth_crate_has_no_io_or_banned_dependencies

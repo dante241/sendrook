@@ -8,7 +8,7 @@
 //! `ac01_b_assertionless_request_bytes_unchanged`; AC-01.c `ac01_c_format_version_6_never_lowered`,
 //! `ac01_c_scripts_without_assertions_stay_5`, `ac01_c_empty_assertions_keep_version`.
 
-mod common;
+use crate::common;
 mod scripts_store_support;
 
 use std::fs;

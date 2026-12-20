@@ -13,7 +13,7 @@
 //!   past `memory_bytes` of written text, the job ends `script.memory`, also when the script
 //!   catches the error
 
-mod script_support;
+use crate::script_support;
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};

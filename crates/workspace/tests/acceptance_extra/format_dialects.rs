@@ -186,7 +186,7 @@ fn ac02_e_versions_are_9_and_newer_manifest_is_read_only() {
 /// The older pins this clause moves (`CURRENT_FORMAT_VERSION == 8` in the M7A/M7B
 /// model, workspace and engine tests; "newest kind = `CURRENT_FORMAT_VERSION`" in
 /// `m2_model.rs` / `scripts_types.rs`) run in this task's verify (`cargo test -p
-/// sendrook-model`, `--test acceptance_extra`); here: what they move to.
+/// sendrook-model`, `--test it acceptance_extra::`); here: what they move to.
 #[test]
 fn ac02_f_socketio_stays_9_and_rpc_version_stays_8() {
     use RequestKind::*;

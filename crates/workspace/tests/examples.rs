@@ -1,7 +1,7 @@
 //! Saved response examples: `*.example.yaml` + `*.example.body` next to their
 //! request, format v2 on first example, sidecars follow request rename/move/delete.
 
-mod common;
+use crate::common;
 
 use std::fs;
 use std::path::{Path, PathBuf};

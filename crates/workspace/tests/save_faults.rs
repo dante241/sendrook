@@ -1,6 +1,6 @@
 //! Save interrupted by an injected write failure never loses a request file.
 
-mod common;
+use crate::common;
 
 #[cfg(any(feature = "fault-injection", target_os = "linux"))]
 use std::collections::BTreeMap;

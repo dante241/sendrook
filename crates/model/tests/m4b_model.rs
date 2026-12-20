@@ -2,7 +2,7 @@
 //! check, unknown keys kept), the data folder settings, and the JSON shape of history DTOs.
 //!
 //! The TypeScript side of these types (`specta` derive) is checked by the bindings drift test
-//! of the app (`cargo test -p sendrook-app --test bindings`), since this crate's tests build
+//! of the app (`cargo test -p sendrook-app --test it bindings::`), since this crate's tests build
 //! without the `specta` feature.
 
 use sendrook_model::{

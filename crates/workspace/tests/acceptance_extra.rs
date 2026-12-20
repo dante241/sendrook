@@ -2,7 +2,7 @@
 //! elsewhere: on-disk YAML shape of a saved `.req.yaml`, parse errors naming the
 //! column, and several hand-added files appended in name order.
 
-mod common;
+use crate::common;
 #[path = "acceptance_extra/format_dialects.rs"]
 mod format_dialects;
 #[path = "acceptance_extra/format_mqtt_soap.rs"]

@@ -9,7 +9,7 @@
 //!   with a non-empty `location` and `limit` = "500"
 //! - Contract: a throw stops the job with `script.error`, `owner`, 1-based `line`, `message` = `String(err)`
 
-mod script_support;
+use crate::script_support;
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
