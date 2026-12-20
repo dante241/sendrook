@@ -62,7 +62,7 @@ const COMMAND_IDS: &[&str] = &[
 ];
 
 struct TestApp {
-    _app: tauri::App<MockRuntime>,
+    _app: sendrook_app::ReleaseOnDrop<MockRuntime>,
     webview: WebviewWindow<MockRuntime>,
     built: Arc<Mutex<Vec<MenuLabels>>>,
     _data: tempfile::TempDir,
@@ -87,8 +87,9 @@ impl TestApp {
         };
         let app = sendrook_app::build_app(builder, options)
             .build(mock_context(noop_assets()))
+            .map(sendrook_app::ReleaseOnDrop)
             .unwrap();
-        let webview = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
+        let webview = tauri::WebviewWindowBuilder::new(&*app, "main", Default::default())
             .build()
             .unwrap();
         let t = TestApp {

@@ -123,10 +123,10 @@ fn ac16_c_a_runner_window_is_not_a_main_window() {
     // window is one where only the settings window and a runner window were created.
     let data = tempfile::tempdir().unwrap();
     let app = build(mock_builder(), data.path());
-    let settings = tauri::WebviewWindowBuilder::new(&app, "settings", Default::default())
+    let settings = tauri::WebviewWindowBuilder::new(&*app, "settings", Default::default())
         .build()
         .unwrap();
-    tauri::WebviewWindowBuilder::new(&app, label, Default::default())
+    tauri::WebviewWindowBuilder::new(&*app, label, Default::default())
         .build()
         .unwrap();
     assert_eq!(ok(&settings, "window_has_main", json!({})), json!(false));

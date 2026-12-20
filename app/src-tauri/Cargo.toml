@@ -64,6 +64,9 @@ tempfile.workspace = true
 tokio = { workspace = true, features = ["full"] }
 tokio-tungstenite = { workspace = true, features = ["handshake"] }
 
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+libc.workspace = true
+
 [features]
 acceptance = []
 

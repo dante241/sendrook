@@ -135,7 +135,7 @@ fn ac16_e_runner_may_plan_but_not_send() {
     let shop = shop_dir();
     // Any `runner-*` window gets the runner capability (ACL only, no engine binding needed).
     let runner = tauri::WebviewWindowBuilder::new(
-        &h.app,
+        &*h.app,
         "runner-01ARZ3NDEKTSV4RRFFQ69G5FAV",
         Default::default(),
     )

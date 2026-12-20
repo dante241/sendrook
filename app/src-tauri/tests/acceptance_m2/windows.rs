@@ -127,7 +127,7 @@ fn bootstrap_describes_the_calling_window_only() {
 #[test]
 fn commands_from_webviews_outside_the_allowlist_are_rejected() {
     let h = harness();
-    let evil = tauri::WebviewWindowBuilder::new(&h.app, "evil", Default::default())
+    let evil = tauri::WebviewWindowBuilder::new(&*h.app, "evil", Default::default())
         .build()
         .unwrap();
     assert!(invoke(&evil, "settings_get", json!({})).is_err());

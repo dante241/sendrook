@@ -131,7 +131,7 @@ fn fx(stall: Stall) -> Fx {
 
 /// A bare second window `label` (a listener only: it holds no workspace).
 fn listener_window(h: &AppFx, label: &str) -> Window {
-    tauri::WebviewWindowBuilder::new(&h.app, label, Default::default())
+    tauri::WebviewWindowBuilder::new(&*h.app, label, Default::default())
         .build()
         .unwrap()
 }

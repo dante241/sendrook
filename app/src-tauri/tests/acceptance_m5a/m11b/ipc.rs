@@ -227,7 +227,7 @@ fn ac30_b_capabilities_hold_exactly_the_plugin_permissions() {
         "git-01ARZ3NDEKTSV4RRFFQ69G5FAV",
         "runner-01ARZ3NDEKTSV4RRFFQ69G5FAV",
     ] {
-        let w = tauri::WebviewWindowBuilder::new(&fx.h.app, label, Default::default())
+        let w = tauri::WebviewWindowBuilder::new(&*fx.h.app, label, Default::default())
             .build()
             .unwrap();
         let r = invoke(

@@ -24,7 +24,7 @@ use tauri::webview::InvokeRequest;
 use tauri::{Listener, Manager, WebviewWindow};
 
 struct TestApp {
-    app: tauri::App<MockRuntime>,
+    app: sendrook_app::ReleaseOnDrop<MockRuntime>,
     webview: WebviewWindow<MockRuntime>,
 }
 
@@ -44,8 +44,9 @@ impl TestApp {
         };
         let app = sendrook_app::build_app(builder, options)
             .build(mock_context(noop_assets()))
+            .map(sendrook_app::ReleaseOnDrop)
             .unwrap();
-        let webview = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
+        let webview = tauri::WebviewWindowBuilder::new(&*app, "main", Default::default())
             .build()
             .unwrap();
         TestApp { app, webview }

@@ -2121,7 +2121,7 @@ fn app_crate_enables_macos_private_api_on_its_own_tauri_dependency() {
     );
 }
 
-fn test_app() -> (tempfile::TempDir, tauri::App<MockRuntime>) {
+fn test_app() -> (tempfile::TempDir, sendrook_app::ReleaseOnDrop<MockRuntime>) {
     let data = tempfile::tempdir().unwrap();
     let options = AppOptions {
         data_dir: data.path().to_path_buf(),
@@ -2133,6 +2133,7 @@ fn test_app() -> (tempfile::TempDir, tauri::App<MockRuntime>) {
     };
     let app = sendrook_app::build_app(mock_builder(), options)
         .build(mock_context(noop_assets()))
+        .map(sendrook_app::ReleaseOnDrop)
         .unwrap();
     (data, app)
 }
@@ -2152,7 +2153,7 @@ fn invoke_on(webview: &WebviewWindow<MockRuntime>, cmd: &str, args: Value) -> Re
 
 fn invoke(cmd: &str, args: Value) -> Result<Value, Value> {
     let (_data, app) = test_app();
-    let webview = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
+    let webview = tauri::WebviewWindowBuilder::new(&*app, "main", Default::default())
         .build()
         .unwrap();
     invoke_on(&webview, cmd, args)

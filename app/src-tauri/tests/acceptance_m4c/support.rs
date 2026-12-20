@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use serde_json::{Value, json};
 use tauri::test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder};
 use tauri::webview::InvokeRequest;
-use tauri::{App, Manager, WebviewWindow};
+use tauri::{Manager, WebviewWindow};
 
 pub type Window = WebviewWindow<MockRuntime>;
 
@@ -92,14 +92,16 @@ pub fn commands_in_source() -> Vec<(String, usize)> {
 }
 
 pub struct Harness {
-    _app: App<MockRuntime>,
+    _app: sendrook_app::ReleaseOnDrop<MockRuntime>,
     pub main: Window,
     _data: tempfile::TempDir,
 }
 
 /// The app on `MockRuntime` with its data in `data`, and its `main` window, built on the
 /// binary root's `crate::context()`.
-pub fn build_mock_app(data: &std::path::Path) -> (App<MockRuntime>, Window) {
+pub fn build_mock_app(
+    data: &std::path::Path,
+) -> (sendrook_app::ReleaseOnDrop<MockRuntime>, Window) {
     let app = sendrook_app::build_app(
         mock_builder(),
         sendrook_app::AppOptions {
@@ -112,10 +114,11 @@ pub fn build_mock_app(data: &std::path::Path) -> (App<MockRuntime>, Window) {
         },
     )
     .build(crate::context())
+    .map(sendrook_app::ReleaseOnDrop)
     .unwrap();
     let main = match app.get_webview_window("main") {
         Some(w) => w,
-        None => tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
+        None => tauri::WebviewWindowBuilder::new(&*app, "main", Default::default())
             .build()
             .unwrap(),
     };

@@ -28,7 +28,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 use tauri::test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder};
 use tauri::webview::InvokeRequest;
-use tauri::{App, Emitter, EventTarget, Listener, Manager, WebviewWindow};
+use tauri::{Emitter, EventTarget, Listener, Manager, WebviewWindow};
 
 pub(crate) type Window = WebviewWindow<MockRuntime>;
 
@@ -52,7 +52,7 @@ pub(crate) fn new_id() -> String {
 // ---------------------------------------------------------------- app harness
 
 pub(crate) struct Harness {
-    pub app: App<MockRuntime>,
+    pub app: sendrook_app::ReleaseOnDrop<MockRuntime>,
     pub main: Window,
     pub data: PathBuf,
     _owned: Option<tempfile::TempDir>,
@@ -87,10 +87,11 @@ pub(crate) fn harness_at(data: &Path) -> Harness {
         },
     )
     .build(crate::context())
+    .map(sendrook_app::ReleaseOnDrop)
     .unwrap();
     let main = match app.get_webview_window("main") {
         Some(w) => w,
-        None => tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
+        None => tauri::WebviewWindowBuilder::new(&*app, "main", Default::default())
             .build()
             .unwrap(),
     };

@@ -76,7 +76,7 @@ impl Notifier for Notes {
 /// The app (no window yet) with the machine store `store` of the MCP token, the port
 /// override `port` and the answer wait `wait`; `settings` is written before setup.
 struct App {
-    app: tauri::App<MockRuntime>,
+    app: sendrook_app::ReleaseOnDrop<MockRuntime>,
     store: Arc<MemoryStore>,
     _data: tempfile::TempDir,
 }
@@ -100,6 +100,7 @@ fn build(port: Option<u16>, wait: Duration, settings: Option<Value>) -> App {
     let context = tauri::test::mock_context(tauri::test::noop_assets());
     let app = sendrook_app::build_app(tauri::test::mock_builder(), options)
         .build(context)
+        .map(sendrook_app::ReleaseOnDrop)
         .unwrap();
     App {
         app,
@@ -110,7 +111,7 @@ fn build(port: Option<u16>, wait: Duration, settings: Option<Value>) -> App {
 
 impl App {
     fn window(&self, label: &str) -> Window {
-        tauri::WebviewWindowBuilder::new(&self.app, label, Default::default())
+        tauri::WebviewWindowBuilder::new(&*self.app, label, Default::default())
             .build()
             .unwrap()
     }

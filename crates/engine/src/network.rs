@@ -19,6 +19,14 @@ use sendrook_storage::{SecretStore, secret_key};
 #[derive(Default)]
 pub(crate) struct NetworkCache(Mutex<Option<Arc<Built>>>);
 
+impl NetworkCache {
+    /// Forgets the built settings, with the proxy resolver and its OS watcher.
+    pub(crate) fn clear(&self) {
+        let built = self.0.lock().unwrap_or_else(PoisonError::into_inner).take();
+        drop(built);
+    }
+}
+
 struct Built {
     /// Workspace root whose secret store was read, and its `vars_revision` then.
     root: PathBuf,

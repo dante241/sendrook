@@ -10,8 +10,8 @@ use std::time::{Duration, Instant};
 
 use sendrook_model::Id;
 use serde_json::{Value, json};
+use tauri::Manager;
 use tauri::test::MockRuntime;
-use tauri::{App, Manager};
 
 use super::m6b_server::{Server, serve};
 use crate::support::*;
@@ -22,7 +22,7 @@ pub const REMOTE_HOST: &str = "sendrook-remote.invalid";
 
 /// The app on `MockRuntime`, its `main` window and its data folder.
 pub struct AppFx {
-    _app: App<MockRuntime>,
+    _app: sendrook_app::ReleaseOnDrop<MockRuntime>,
     pub main: Window,
     _data: tempfile::TempDir,
 }

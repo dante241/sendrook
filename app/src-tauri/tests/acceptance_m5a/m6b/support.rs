@@ -232,7 +232,7 @@ pub fn ops_dir(base: &str) -> OpsDir {
 
 /// The app with `ops-api` open and trusted in `main`.
 pub struct OpsFx {
-    pub app: App<MockRuntime>,
+    pub app: sendrook_app::ReleaseOnDrop<MockRuntime>,
     pub main: Window,
     pub ws: OpsDir,
     pub server: Server,

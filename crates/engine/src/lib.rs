@@ -292,7 +292,7 @@ impl EngineShared {
         Ok(Arc::new(EngineShared {
             runtime: OwnedRuntime {
                 handle: rt.handle().clone(),
-                rt: Some(rt),
+                rt: std::sync::Mutex::new(Some(rt)),
             },
             options,
             settings,
@@ -314,6 +314,15 @@ impl EngineShared {
             undo_ids: AtomicU32::new(0),
             ids: Default::default(),
         }))
+    }
+
+    /// Stops the runtime (its tasks are dropped, so are the engines and servers they held)
+    /// and the OS proxy watcher, for a process that goes on after its app is done with this
+    /// state: the desktop app never drops its managed state before the process exits. Every
+    /// engine over this state is unusable afterwards.
+    pub fn shut_down(&self) {
+        self.runtime.shut_down();
+        self.network.clear();
     }
 
     /// Ids that sort in the order they were made, shared by every engine over this state.
@@ -481,15 +490,26 @@ pub(crate) fn publish(paths: &Paths, s: &Session) {
 
 /// The engine runtime; shut down without blocking, so dropping inside async never panics.
 struct OwnedRuntime {
-    rt: Option<Runtime>,
+    rt: std::sync::Mutex<Option<Runtime>>,
     handle: Handle,
+}
+
+impl OwnedRuntime {
+    fn shut_down(&self) {
+        let rt = self
+            .rt
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+        if let Some(rt) = rt {
+            rt.shutdown_background();
+        }
+    }
 }
 
 impl Drop for OwnedRuntime {
     fn drop(&mut self) {
-        if let Some(rt) = self.rt.take() {
-            rt.shutdown_background();
-        }
+        self.shut_down();
     }
 }
 

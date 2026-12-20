@@ -20,7 +20,7 @@ use crate::support::*;
 /// `mon-api` open and trusted in an en app with a recording notifier, plus request
 /// `Teapot` (`/status/200`, asserts status 201).
 struct AlertFx {
-    app: tauri::App<MockRuntime>,
+    app: sendrook_app::ReleaseOnDrop<MockRuntime>,
     main: Window,
     lt: Window,
     me: Id,

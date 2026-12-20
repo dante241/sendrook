@@ -35,7 +35,7 @@ impl Notifier for Recorded {
 }
 
 pub struct MonFx {
-    pub app: App<MockRuntime>,
+    pub app: sendrook_app::ReleaseOnDrop<MockRuntime>,
     pub main: Window,
     pub lt: Window,
     _srv: Server,

@@ -685,6 +685,33 @@ pub fn run() -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Frees what an app holds that its process would otherwise keep until it exits (tauri
+/// drops managed state only then): [`on_exit`], then the engine runtime, the proxy
+/// watcher and every window's engine with its file watcher. For a process that builds
+/// many apps (tests); the app is unusable afterwards.
+pub fn release<R: Runtime>(app: &AppHandle<R>) {
+    on_exit(app);
+    let state = app.state::<AppState>();
+    state.idle.shared().shut_down();
+    state.windows.clear();
+}
+
+/// An app that is [`release`]d when dropped, for a process that builds many apps (tests).
+pub struct ReleaseOnDrop<R: Runtime>(pub tauri::App<R>);
+
+impl<R: Runtime> std::ops::Deref for ReleaseOnDrop<R> {
+    type Target = tauri::App<R>;
+    fn deref(&self) -> &tauri::App<R> {
+        &self.0
+    }
+}
+
+impl<R: Runtime> Drop for ReleaseOnDrop<R> {
+    fn drop(&mut self) {
+        release(self.0.handle());
+    }
+}
+
 /// Cleanup of an app about to quit: the monitor loop stops, and since the process exits
 /// without dropping its state, the spilled bodies of the responses still shown are
 /// deleted here.

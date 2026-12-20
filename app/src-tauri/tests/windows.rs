@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 use tauri::test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder};
 use tauri::webview::InvokeRequest;
-use tauri::{App, AppHandle, Listener, Manager, WebviewWindow};
+use tauri::{AppHandle, Listener, Manager, WebviewWindow};
 
 type Window = WebviewWindow<MockRuntime>;
 
@@ -229,12 +229,15 @@ fn ac30_l_the_workspaces_window_spec_is_shaped_like_main_and_escapes_its_path() 
 // ---------------------------------------------------------------- app harness
 
 struct Harness {
-    app: App<MockRuntime>,
+    app: sendrook_app::ReleaseOnDrop<MockRuntime>,
     main: Window,
     _data: tempfile::TempDir,
 }
 
-fn build(builder: tauri::Builder<MockRuntime>, data: &Path) -> App<MockRuntime> {
+fn build(
+    builder: tauri::Builder<MockRuntime>,
+    data: &Path,
+) -> sendrook_app::ReleaseOnDrop<MockRuntime> {
     sendrook_app::build_app(
         builder,
         sendrook_app::AppOptions {
@@ -247,6 +250,7 @@ fn build(builder: tauri::Builder<MockRuntime>, data: &Path) -> App<MockRuntime> 
         },
     )
     .build(crate::context())
+    .map(sendrook_app::ReleaseOnDrop)
     .unwrap()
 }
 
@@ -260,7 +264,7 @@ fn harness() -> Harness {
 fn harness_with(builder: tauri::Builder<MockRuntime>) -> Harness {
     let data = tempfile::tempdir().unwrap();
     let app = build(builder, data.path());
-    let main = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
+    let main = tauri::WebviewWindowBuilder::new(&*app, "main", Default::default())
         .build()
         .unwrap();
     Harness {
@@ -781,7 +785,7 @@ fn ac26_c_bootstrap_describes_the_calling_window() {
 #[test]
 fn ac26_f_commands_from_webviews_outside_the_allowlist_are_rejected() {
     let h = harness();
-    let evil = tauri::WebviewWindowBuilder::new(&h.app, "evil", Default::default())
+    let evil = tauri::WebviewWindowBuilder::new(&*h.app, "evil", Default::default())
         .build()
         .unwrap();
     for cmd in ["settings_get", "window_bootstrap", "workspace_tree"] {

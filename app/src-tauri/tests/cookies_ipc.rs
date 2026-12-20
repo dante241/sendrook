@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 use tauri::test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder};
 use tauri::webview::InvokeRequest;
-use tauri::{App, AppHandle, Listener, Manager, WebviewWindow};
+use tauri::{AppHandle, Listener, Manager, WebviewWindow};
 
 type Window = WebviewWindow<MockRuntime>;
 
@@ -21,7 +21,7 @@ const PERSISTENT_VALUE: &str = "appval7";
 // ---------------------------------------------------------------- app harness
 
 struct Harness {
-    app: App<MockRuntime>,
+    app: sendrook_app::ReleaseOnDrop<MockRuntime>,
     main: Window,
     data: tempfile::TempDir,
 }
@@ -40,8 +40,9 @@ fn harness() -> Harness {
         },
     )
     .build(crate::context())
+    .map(sendrook_app::ReleaseOnDrop)
     .unwrap();
-    let main = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
+    let main = tauri::WebviewWindowBuilder::new(&*app, "main", Default::default())
         .build()
         .unwrap();
     Harness { app, main, data }

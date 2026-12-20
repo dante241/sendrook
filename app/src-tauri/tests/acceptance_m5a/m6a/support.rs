@@ -151,7 +151,7 @@ fn on_window(w: &Window, event: &str) -> Arc<Mutex<Vec<Value>>> {
 /// The main window with `load-api` open and trusted, and a runner on `Load` whose run of
 /// `Ok` has ended.
 pub struct ExportFx {
-    pub app: App<MockRuntime>,
+    pub app: sendrook_app::ReleaseOnDrop<MockRuntime>,
     pub main: Window,
     pub ws: LoadDir,
     pub runner: Window,

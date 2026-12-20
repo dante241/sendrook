@@ -11,7 +11,7 @@ use sendrook_app::appearance::{Appearance, Rgba, native_theme, to_rgba};
 use serde_json::{Value, json};
 use tauri::test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder};
 use tauri::webview::InvokeRequest;
-use tauri::{App, Manager, WebviewWindow};
+use tauri::{Manager, WebviewWindow};
 
 /// Every custom command the app registers; window chrome adds none.
 const COMMANDS: &[&str] = &[
@@ -93,7 +93,7 @@ fn main_window(conf: &Value) -> &Value {
 // ---------------------------------------------------------------- runtime harness
 
 struct Harness {
-    _app: App<MockRuntime>,
+    _app: sendrook_app::ReleaseOnDrop<MockRuntime>,
     window: WebviewWindow<MockRuntime>,
     _data: tempfile::TempDir,
 }
@@ -110,10 +110,11 @@ fn harness() -> Harness {
     };
     let app = sendrook_app::build_app(mock_builder(), options)
         .build(crate::context())
+        .map(sendrook_app::ReleaseOnDrop)
         .unwrap();
     let window = match app.get_webview_window("main") {
         Some(w) => w,
-        None => tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
+        None => tauri::WebviewWindowBuilder::new(&*app, "main", Default::default())
             .build()
             .unwrap(),
     };

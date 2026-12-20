@@ -15,7 +15,7 @@ use sendrook_app::menu::{MenuLabels, MenuOverride};
 use serde_json::{Value, json};
 use tauri::test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder};
 use tauri::webview::InvokeRequest;
-use tauri::{App, Listener, Manager, WebviewWindow};
+use tauri::{Listener, Manager, WebviewWindow};
 
 const COMMANDS: &[&str] = &[
     "workspace_open",
@@ -70,7 +70,7 @@ fn crate_dir() -> PathBuf {
 // ---------------------------------------------------------------- harness
 
 struct Harness {
-    app: App<MockRuntime>,
+    app: sendrook_app::ReleaseOnDrop<MockRuntime>,
     window: WebviewWindow<MockRuntime>,
     data: tempfile::TempDir,
 }
@@ -91,10 +91,11 @@ fn harness_with(builder: tauri::Builder<MockRuntime>) -> Harness {
     };
     let app = sendrook_app::build_app(builder, options)
         .build(crate::context())
+        .map(sendrook_app::ReleaseOnDrop)
         .unwrap();
     let window = match app.get_webview_window("main") {
         Some(w) => w,
-        None => tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
+        None => tauri::WebviewWindowBuilder::new(&*app, "main", Default::default())
             .build()
             .unwrap(),
     };

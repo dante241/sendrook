@@ -19,7 +19,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 use tauri::test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder};
 use tauri::webview::InvokeRequest;
-use tauri::{App, Manager, WebviewWindow};
+use tauri::{Manager, WebviewWindow};
 
 type Window = WebviewWindow<MockRuntime>;
 
@@ -53,7 +53,7 @@ fn new_id() -> String {
 // ---------------------------------------------------------------- app harness
 
 struct Harness {
-    app: App<MockRuntime>,
+    app: sendrook_app::ReleaseOnDrop<MockRuntime>,
     main: Window,
     data: tempfile::TempDir,
 }
@@ -77,10 +77,11 @@ fn harness(settings: Option<Value>) -> Harness {
         },
     )
     .build(crate::context())
+    .map(sendrook_app::ReleaseOnDrop)
     .unwrap();
     let main = match app.get_webview_window("main") {
         Some(w) => w,
-        None => tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
+        None => tauri::WebviewWindowBuilder::new(&*app, "main", Default::default())
             .build()
             .unwrap(),
     };
@@ -559,7 +560,7 @@ fn ac13_h_data_dir_set_only_records_pending() {
 }
 
 /// An app whose only window is Settings: no main window was ever created.
-fn settings_only(data: &Path) -> (App<MockRuntime>, Window) {
+fn settings_only(data: &Path) -> (sendrook_app::ReleaseOnDrop<MockRuntime>, Window) {
     let mut context = crate::context();
     context.config_mut().app.windows.clear();
     let app = sendrook_app::build_app(
@@ -574,9 +575,10 @@ fn settings_only(data: &Path) -> (App<MockRuntime>, Window) {
         },
     )
     .build(context)
+    .map(sendrook_app::ReleaseOnDrop)
     .unwrap();
     assert!(app.get_webview_window("main").is_none());
-    let settings = tauri::WebviewWindowBuilder::new(&app, "settings", Default::default())
+    let settings = tauri::WebviewWindowBuilder::new(&*app, "settings", Default::default())
         .build()
         .unwrap();
     (app, settings)

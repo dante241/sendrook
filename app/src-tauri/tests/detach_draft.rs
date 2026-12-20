@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 use tauri::test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder};
 use tauri::webview::InvokeRequest;
-use tauri::{App, Listener, Manager, WebviewWindow};
+use tauri::{Listener, Manager, WebviewWindow};
 
 type Window = WebviewWindow<MockRuntime>;
 
@@ -61,7 +61,7 @@ fn new_id() -> String {
 /// The app with its `main` window bound to a fresh workspace holding collection `Users`
 /// and request `List users` (aimed at a closed port: sends fail at once).
 struct Setup {
-    app: App<MockRuntime>,
+    app: sendrook_app::ReleaseOnDrop<MockRuntime>,
     main: Window,
     collection: String,
     request: String,
@@ -83,8 +83,9 @@ fn setup() -> Setup {
         },
     )
     .build(crate::context())
+    .map(sendrook_app::ReleaseOnDrop)
     .unwrap();
-    let main = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
+    let main = tauri::WebviewWindowBuilder::new(&*app, "main", Default::default())
         .build()
         .unwrap();
     let parent = tempfile::tempdir().unwrap();

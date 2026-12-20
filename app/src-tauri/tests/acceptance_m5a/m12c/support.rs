@@ -367,7 +367,7 @@ impl Notifier for Notes {
 
 /// The app (no window yet); permission asks wait `wait`.
 pub struct App {
-    pub app: tauri::App<MockRuntime>,
+    pub app: sendrook_app::ReleaseOnDrop<MockRuntime>,
     _data: tempfile::TempDir,
 }
 
@@ -390,13 +390,14 @@ pub fn build(wait: Duration, lang: &str) -> App {
     let context = tauri::test::mock_context(tauri::test::noop_assets());
     let app = sendrook_app::build_app(tauri::test::mock_builder(), options)
         .build(context)
+        .map(sendrook_app::ReleaseOnDrop)
         .unwrap();
     App { app, _data: data }
 }
 
 impl App {
     pub fn window(&self, label: &str) -> Window {
-        tauri::WebviewWindowBuilder::new(&self.app, label, Default::default())
+        tauri::WebviewWindowBuilder::new(&*self.app, label, Default::default())
             .build()
             .unwrap()
     }

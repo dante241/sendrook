@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 use tauri::test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder};
 use tauri::webview::InvokeRequest;
-use tauri::{App, Listener, Manager, WebviewWindow};
+use tauri::{Listener, Manager, WebviewWindow};
 
 const NEW_COMMANDS: &[&str] = &[
     "history_list",
@@ -44,7 +44,7 @@ fn new_id() -> String {
 // ---------------------------------------------------------------- app harness
 
 struct Harness {
-    app: App<MockRuntime>,
+    app: sendrook_app::ReleaseOnDrop<MockRuntime>,
     main: Window,
     data: tempfile::TempDir,
 }
@@ -77,8 +77,9 @@ fn start(data: tempfile::TempDir) -> Harness {
         },
     )
     .build(crate::context())
+    .map(sendrook_app::ReleaseOnDrop)
     .unwrap();
-    let main = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
+    let main = tauri::WebviewWindowBuilder::new(&*app, "main", Default::default())
         .build()
         .unwrap();
     Harness { app, main, data }
@@ -704,8 +705,9 @@ fn window_has_main_and_run_command_without_a_main_window() {
         },
     )
     .build(crate::context())
+    .map(sendrook_app::ReleaseOnDrop)
     .unwrap();
-    let settings = tauri::WebviewWindowBuilder::new(&app, "settings", Default::default())
+    let settings = tauri::WebviewWindowBuilder::new(&*app, "settings", Default::default())
         .build()
         .unwrap();
     let commands = on_window(&settings, "menu://command");

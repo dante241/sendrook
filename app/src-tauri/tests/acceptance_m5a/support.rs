@@ -22,8 +22,8 @@ use sendrook_model::{
     to_yaml,
 };
 use serde_json::Value;
+use tauri::Listener;
 use tauri::test::MockRuntime;
-use tauri::{App, Listener};
 
 pub const COLLECTION_PRE: &str = r#"pm.collectionVariables.set("calls", String(Number(pm.collectionVariables.get("calls")) + 1));"#;
 pub const COLLECTION_POST: &str =
@@ -41,7 +41,7 @@ pub const ECHO_POST: &str = concat!(
 // ---------------------------------------------------------------- app
 
 pub struct AppFx {
-    pub app: App<MockRuntime>,
+    pub app: sendrook_app::ReleaseOnDrop<MockRuntime>,
     pub main: Window,
     _data: tempfile::TempDir,
 }

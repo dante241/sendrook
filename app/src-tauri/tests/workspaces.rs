@@ -10,12 +10,12 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 use tauri::test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder};
 use tauri::webview::InvokeRequest;
-use tauri::{App, Listener, Manager, WebviewWindow};
+use tauri::{Listener, Manager, WebviewWindow};
 
 type Window = WebviewWindow<MockRuntime>;
 
 struct Harness {
-    app: App<MockRuntime>,
+    app: sendrook_app::ReleaseOnDrop<MockRuntime>,
     main: Window,
     _data: tempfile::TempDir,
 }
@@ -36,8 +36,9 @@ fn harness() -> Harness {
         },
     )
     .build(crate::context())
+    .map(sendrook_app::ReleaseOnDrop)
     .unwrap();
-    let main = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
+    let main = tauri::WebviewWindowBuilder::new(&*app, "main", Default::default())
         .build()
         .unwrap();
     Harness {
@@ -101,6 +102,45 @@ impl Harness {
 struct Ws {
     _dir: tempfile::TempDir,
     path: String,
+}
+
+/// Threads of this process, from the kernel's task info.
+#[cfg(target_os = "macos")]
+fn thread_count() -> usize {
+    let mut info = std::mem::MaybeUninit::<libc::proc_taskinfo>::zeroed();
+    let size = std::mem::size_of::<libc::proc_taskinfo>() as libc::c_int;
+    // SAFETY: `info` is a writable `proc_taskinfo` of `size` bytes.
+    let read = unsafe {
+        libc::proc_pidinfo(
+            std::process::id() as libc::c_int,
+            libc::PROC_PIDTASKINFO,
+            0,
+            info.as_mut_ptr().cast(),
+            size,
+        )
+    };
+    assert_eq!(read, size, "proc_pidinfo failed");
+    // SAFETY: the kernel filled all `size` bytes.
+    unsafe { info.assume_init() }.pti_threadnum as usize
+}
+
+/// One test binary builds hundreds of apps; one that kept its engine runtime and file
+/// watcher would add about a dozen threads each until the process hits the OS thread cap
+/// and hangs. Other tests run alongside, so the bound leaves room for theirs.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_released_app_gives_back_its_runtime_and_watcher_threads() {
+    const APPS: usize = 40;
+    let before = thread_count();
+    for _ in 0..APPS {
+        let h = harness();
+        let _ws = h.create("Shop");
+    }
+    let after = thread_count();
+    assert!(
+        after < before + APPS * 4,
+        "{before} threads before {APPS} apps, {after} after"
+    );
 }
 
 #[cfg(any(windows, target_os = "android"))]

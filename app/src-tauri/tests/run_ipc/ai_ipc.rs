@@ -135,7 +135,7 @@ fn window(app: &App<MockRuntime>, label: &str) -> Window {
 
 /// The app with a workspace in `main` and Ollama on against P.
 struct Fx {
-    app: App<MockRuntime>,
+    app: sendrook_app::ReleaseOnDrop<MockRuntime>,
     main: Window,
     p: FakeProvider,
     _ws: WsDir,

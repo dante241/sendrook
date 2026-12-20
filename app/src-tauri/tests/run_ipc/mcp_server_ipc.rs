@@ -54,7 +54,7 @@ impl Notifier for Notes {
 
 /// The app with machine store `store`, its notifier `notes` and a runtime for tool calls.
 struct App {
-    app: tauri::App<MockRuntime>,
+    app: sendrook_app::ReleaseOnDrop<MockRuntime>,
     store: Arc<MemoryStore>,
     notes: Arc<Notes>,
     rt: Runtime,
@@ -82,6 +82,7 @@ fn build(port: Option<u16>, wait: Duration, settings: Option<Value>) -> App {
     let context = tauri::test::mock_context(tauri::test::noop_assets());
     let app = sendrook_app::build_app(tauri::test::mock_builder(), options)
         .build(context)
+        .map(sendrook_app::ReleaseOnDrop)
         .unwrap();
     let notes = Arc::new(Notes::default());
     app.state::<AppState>().monitors.set_notifier(notes.clone());
@@ -100,7 +101,7 @@ fn build(port: Option<u16>, wait: Duration, settings: Option<Value>) -> App {
 
 impl App {
     fn window(&self, label: &str) -> Window {
-        tauri::WebviewWindowBuilder::new(&self.app, label, Default::default())
+        tauri::WebviewWindowBuilder::new(&*self.app, label, Default::default())
             .build()
             .unwrap()
     }

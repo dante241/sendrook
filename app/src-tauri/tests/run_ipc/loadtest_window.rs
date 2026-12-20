@@ -218,9 +218,10 @@ fn ac07_c_window_has_main_does_not_count_a_loadtest_window() {
     let context = tauri::test::mock_context(tauri::test::noop_assets());
     let app = sendrook_app::build_app(tauri::test::mock_builder(), options)
         .build(context)
+        .map(sendrook_app::ReleaseOnDrop)
         .unwrap();
     assert!(app.get_webview_window("main").is_none());
-    let settings = tauri::WebviewWindowBuilder::new(&app, "settings", Default::default())
+    let settings = tauri::WebviewWindowBuilder::new(&*app, "settings", Default::default())
         .build()
         .unwrap();
     let open: LoadTestOpen = serde_json::from_value(open_arg(None, "load")).unwrap();

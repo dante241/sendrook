@@ -26,7 +26,7 @@ fn listen_all(app: &App<MockRuntime>, event: &str) -> Sink {
 }
 
 /// The app on `MockRuntime` without any window.
-fn windowless(data: &Path) -> App<MockRuntime> {
+fn windowless(data: &Path) -> sendrook_app::ReleaseOnDrop<MockRuntime> {
     let options = sendrook_app::AppOptions {
         data_dir: data.to_path_buf(),
         transform_worker: None,
@@ -38,6 +38,7 @@ fn windowless(data: &Path) -> App<MockRuntime> {
     let context = tauri::test::mock_context(tauri::test::noop_assets());
     let app = sendrook_app::build_app(tauri::test::mock_builder(), options)
         .build(context)
+        .map(sendrook_app::ReleaseOnDrop)
         .unwrap();
     assert!(app.webview_windows().is_empty());
     app

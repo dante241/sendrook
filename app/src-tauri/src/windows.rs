@@ -396,6 +396,19 @@ pub(crate) struct Windows {
 }
 
 impl Windows {
+    /// Drops every window binding with the engines, mock servers, runs, load tests and live
+    /// sessions it holds.
+    pub(crate) fn clear(&self) {
+        let bound = std::mem::take(&mut *lock(&self.bound));
+        let tabs = std::mem::take(&mut *lock(&self.tabs));
+        let transfers = std::mem::take(&mut *lock(&self.transfers));
+        let mocks = std::mem::take(&mut *lock(&self.mocks));
+        let runs = std::mem::take(&mut *lock(&self.runs));
+        let loads = std::mem::take(&mut *lock(&self.loads));
+        let sessions = std::mem::take(&mut *lock(&self.sessions));
+        drop((bound, tabs, transfers, mocks, runs, loads, sessions));
+    }
+
     /// The main window focused last.
     fn last_main(&self) -> Option<String> {
         lock(&self.main_focus).last().cloned()
