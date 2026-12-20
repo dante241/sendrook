@@ -19,7 +19,7 @@
 //! engine skeleton no mock ever runs, so no event is sent and there is nothing to stop.
 //! The pins of the other test files (`tests/contract.rs` `M9B_SIGNATURES`,
 //! `tests/bindings.rs`, `spec_ipc.rs` `want`) are edits the task makes to existing
-//! tests and run in its verify (`--test contract`, `--test bindings`, `spec_ipc::`).
+//! tests and run in its verify (`--test it contract::`, `--test it bindings::`, `spec_ipc::`).
 
 use std::collections::BTreeSet;
 

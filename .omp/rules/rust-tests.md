@@ -42,6 +42,6 @@ mod m12c;
 ```bash
 cargo test -p sendrook-engine --test layering test_binaries::        # autotests off, every test file reached, acceptance needs its feature, target ceilings
 git diff -U0 -- '*Cargo.toml' | grep -nE '^\+(\[\[test\]\]|autotests)'   # must be empty unless the plan names the new root
-git diff --name-only --diff-filter=A -- 'crates/*/tests/*.rs' 'app/src-tauri/tests/*.rs' \
+git diff --name-only --diff-filter=A -- 'crates/*/tests/*.rs' 'app/src-tauri/tests/*.rs' | awk -F/ 'NF==4' \
   | while read -r f; do m=$(basename "$f" .rs); grep -rqs "mod $m;" "$(dirname "$f")"/*/main.rs || echo "not included by a root: $f"; done
 ```

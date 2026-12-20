@@ -1,7 +1,7 @@
 //! The MQTT protocol leaves the engine for sendrook-proto-mqtt.
 //!
 //! MQTT behaviour (codes, args, messages, sessions) stays covered by the
-//! existing `runner mqtt_` and `acceptance_m5a m8b::` suites; these checks cover
+//! existing `runner mqtt_` and `acceptance m8b::` suites; these checks cover
 //! the move itself.
 
 use std::collections::BTreeSet;

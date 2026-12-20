@@ -1,4 +1,4 @@
-//! Fixture of the agent suite of the app, a module of the `acceptance_m5a` binary:
+//! Fixture of the agent suite of the app, a module of the `acceptance` binary:
 //! server S (`EchoServer`), machine E writing workspaces W (`Shop`: `Post JSON`,
 //! `Echo`), V (`Other`: `Ping`) and U (`Shop` shape, never trusted by the app) on disk,
 //! fake provider F (Ollama wire, scripted replies), and the app on `MockRuntime` with
