@@ -109,7 +109,7 @@ fn harness() -> Harness {
         )),
     };
     let app = sendrook_app::build_app(mock_builder(), options)
-        .build(tauri::generate_context!())
+        .build(crate::context())
         .unwrap();
     let window = match app.get_webview_window("main") {
         Some(w) => w,

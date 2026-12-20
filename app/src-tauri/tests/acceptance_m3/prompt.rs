@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use serde_json::json;
 
-use crate::{
+use crate::m3::{
     Server, add_env, completed, harness, new_id, on_window, prompt_var, send, templated_workspace,
 };
 

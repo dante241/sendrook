@@ -4,7 +4,7 @@
 //! fake asker K and the fake workspaces F of `support.rs`; server A is reached over raw
 //! HTTP/1.1 on loopback.
 //!
-//! Run: `cargo test -p sendrook-app --features acceptance --test acceptance_m5a m12b::`.
+//! Run: `cargo test -p sendrook-app --features acceptance --test acceptance m12b::`.
 //!
 //! Elsewhere: the header read timeout and client expiry (paused tokio clock: lib
 //! `listen::`, `service::`), the engine halves of the tools (engine suite) and the

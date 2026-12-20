@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-use crate::{
+use crate::m2::{
     Harness, Reply, Window, Ws, closed_url, harness, invoke, new_id, ok, send, send_url, serve,
     start_send, wait_for, wait_terminal, worker_children, worker_lock, workspace,
 };
@@ -468,11 +468,11 @@ fn failed_or_cancelled_sends_keep_the_current_snapshots() {
     let second = c.view(&tab, "/ax");
     let (cur, prev) = (second["snapshot_id"].clone(), first["snapshot_id"].clone());
 
-    crate::set_url(c.w(), &c.ws.request, &format!("{}/x", closed_url()));
+    crate::m2::set_url(c.w(), &c.ws.request, &format!("{}/x", closed_url()));
     let failed = send(c.w(), &tab, &c.ws.request);
     assert!(failed.get("Failed").is_some(), "{failed}");
 
-    crate::set_url(c.w(), &c.ws.request, &c.url("/slow"));
+    crate::m2::set_url(c.w(), &c.ws.request, &c.url("/slow"));
     let ev = start_send(c.w(), &tab, &c.ws.request);
     std::thread::sleep(Duration::from_millis(300));
     ok(c.w(), "request_cancel", json!({ "tabId": tab }));
@@ -700,7 +700,7 @@ mod deadline {
     fn engine(deadline: Duration) -> Engine {
         Engine::with_shared(
             EngineShared::new(SharedOptions {
-                transform_worker: Some(crate::worker_exe()),
+                transform_worker: Some(crate::m2::worker_exe()),
                 transform_deadline: deadline,
                 ..SharedOptions::new(sendrook_test_support::memory_stores())
             })

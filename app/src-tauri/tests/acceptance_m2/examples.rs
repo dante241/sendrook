@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use crate::{
+use crate::m2::{
     Harness, Reply, Window, Ws, create, files, harness, new_id, ok, on_window, send_url, serve,
     wait_for, workspace,
 };
@@ -243,7 +243,7 @@ fn example_yaml_records_the_response_and_a_relative_body_path() {
 
     // Unrelated workspace writes and a reload leave the example byte-identical.
     let before = fs::read(&yaml).unwrap();
-    crate::set_url(c.w(), &c.ws.request, "http://127.0.0.1:9/other");
+    crate::m2::set_url(c.w(), &c.ws.request, "http://127.0.0.1:9/other");
     ok(c.w(), "request_save", json!({ "id": c.ws.request }));
     c.reopen();
     assert_eq!(fs::read(&yaml).unwrap(), before);
@@ -289,7 +289,7 @@ fn first_example_raises_the_format_version_and_plain_edits_do_not() {
         "{}",
         c.manifest()
     );
-    crate::set_url(c.w(), &c.ws.request, "http://127.0.0.1:9/edited");
+    crate::m2::set_url(c.w(), &c.ws.request, "http://127.0.0.1:9/edited");
     ok(c.w(), "request_save", json!({ "id": c.ws.request }));
     assert!(c.manifest().contains("format_version: 1"));
 
@@ -311,7 +311,7 @@ fn colliding_names_get_a_suffix_and_blank_names_are_refused() {
 
     let s = c.snapshot("/users");
     for name in ["", "   "] {
-        let e = crate::err(c.w(), "example_save", c.save_args(&s, name, false));
+        let e = crate::m2::err(c.w(), "example_save", c.save_args(&s, name, false));
         assert_eq!(e["code"], "example.invalid_name");
     }
 }
@@ -330,7 +330,7 @@ fn read_only_workspaces_refuse_examples() {
     let opened = c.reopen();
     assert_eq!(opened["tree"]["read_only"], true);
     let s = c.snapshot("/users");
-    let e = crate::err(c.w(), "example_save", c.save_args(&s, "Success", false));
+    let e = crate::m2::err(c.w(), "example_save", c.save_args(&s, "Success", false));
     assert_eq!(e["code"], "workspace.read_only");
 }
 
@@ -350,7 +350,7 @@ fn a_failed_body_write_leaves_no_example_behind() {
         fs::set_permissions(&dir, fs::Permissions::from_mode(0o755)).unwrap();
         return;
     }
-    let saved = crate::invoke(c.w(), "example_save", c.save_args(&s, "Success", false));
+    let saved = crate::m2::invoke(c.w(), "example_save", c.save_args(&s, "Success", false));
     fs::set_permissions(&dir, fs::Permissions::from_mode(0o755)).unwrap();
     assert!(saved.is_err());
     assert!(!yaml.exists());
@@ -494,7 +494,7 @@ fn deleting_an_example_removes_both_files_and_unknown_ids_are_not_found() {
     let (yaml, body) = c.sidecars(&c.ws.request, "success");
     ok(c.w(), "example_delete", json!({ "id": summary_id(&saved) }));
     assert!(!yaml.exists() && !body.exists());
-    let e = crate::err(c.w(), "example_delete", json!({ "id": new_id() }));
+    let e = crate::m2::err(c.w(), "example_delete", json!({ "id": new_id() }));
     assert_eq!(e["code"], "example.not_found");
 }
 
@@ -530,7 +530,7 @@ fn orphaned_examples_and_missing_bodies_are_reported_not_deleted() {
         "{warnings:?}"
     );
     assert!(orphan.is_file(), "orphan left on disk");
-    let e = crate::err(
+    let e = crate::m2::err(
         c.w(),
         "example_open",
         json!({ "viewId": new_id(), "id": summary_id(&saved) }),
@@ -555,7 +555,7 @@ fn example_bodies_outside_the_workspace_are_refused() {
     )
     .unwrap();
     c.reopen();
-    let e = crate::err(
+    let e = crate::m2::err(
         c.w(),
         "example_open",
         json!({ "viewId": new_id(), "id": summary_id(&saved) }),
@@ -643,7 +643,7 @@ fn opening_an_example_installs_a_view_owned_by_the_opening_window() {
     assert!(page["lines"][0].as_str().unwrap().contains("Ánh"));
 
     let other = c.h.open_request_window(c.w(), &c.ws.request);
-    let e = crate::err(
+    let e = crate::m2::err(
         &other,
         "response_text",
         json!({ "tabId": view_id, "mode": "Raw", "start": 0, "count": 10 }),
@@ -729,7 +729,7 @@ fn descriptions_are_omitted_when_empty_and_written_as_blocks_byte_stably() {
         "item_set_description",
         json!({ "id": folder, "value": md }),
     );
-    crate::set_url(c.w(), &c.ws.request, &format!("{}/users", c.base));
+    crate::m2::set_url(c.w(), &c.ws.request, &format!("{}/users", c.base));
     ok(c.w(), "request_save", json!({ "id": c.ws.request }));
     assert_eq!(files(c.ws.dir.path()), before);
 }
@@ -756,7 +756,7 @@ fn legacy_description_keys_load_typed_and_are_written_once() {
     let draft = ok(c.w(), "request_get", json!({ "id": c.ws.request }));
     assert_eq!(draft["request"]["description"], "Old notes");
 
-    crate::set_url(c.w(), &c.ws.request, "http://127.0.0.1:9/changed");
+    crate::m2::set_url(c.w(), &c.ws.request, "http://127.0.0.1:9/changed");
     ok(c.w(), "request_save", json!({ "id": c.ws.request }));
     let text = fs::read_to_string(&req_path).unwrap();
     assert_eq!(text.matches("description:").count(), 1, "{text}");
@@ -865,7 +865,7 @@ fn the_last_container_description_write_wins_and_unknown_ids_change_nothing() {
     assert!(text.contains("description: B") && !text.contains("description: A"));
 
     let before = files(c.ws.dir.path());
-    let e = crate::err(
+    let e = crate::m2::err(
         c.w(),
         "item_set_description",
         json!({ "id": new_id(), "value": "C" }),

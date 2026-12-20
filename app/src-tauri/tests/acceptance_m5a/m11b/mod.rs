@@ -3,7 +3,7 @@
 //! `themes://changed`/`settings://changed` for plugin themes, thin bodies). Plugin
 //! modules are `sendrook_test_support::plugin_wasm` written to a temp folder.
 //!
-//! Run: `cargo test -p sendrook-app --features acceptance --test acceptance_m5a m11b::`.
+//! Run: `cargo test -p sendrook-app --features acceptance --test acceptance m11b::`.
 //!
 //! | Clause | Tests |
 //! |---|---|

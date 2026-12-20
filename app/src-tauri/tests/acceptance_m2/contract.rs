@@ -7,7 +7,7 @@ use std::fs;
 
 use serde_json::Value;
 
-use crate::{crate_dir, repo_root};
+use crate::m2::{crate_dir, repo_root};
 
 /// Commands of the previous phases (M1B capability set).
 const PRIOR_COMMANDS: &[&str] = &[

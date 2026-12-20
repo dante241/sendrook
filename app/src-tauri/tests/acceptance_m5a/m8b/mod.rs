@@ -5,7 +5,7 @@
 //! Fixture: `support.rs` (`mqtt-soap-api` over the engine's MQTT broker and SOAP server,
 //! open in `main`).
 //!
-//! Run: `cargo test -p sendrook-app --features acceptance --test acceptance_m5a m8b::`.
+//! Run: `cargo test -p sendrook-app --features acceptance --test acceptance m8b::`.
 //!
 //! | Clause | Tests |
 //! |---|---|

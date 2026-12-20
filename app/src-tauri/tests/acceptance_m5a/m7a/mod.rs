@@ -3,7 +3,7 @@
 //! their `session://<tab>` events. Fixture: `support.rs` (own GraphQL + WebSocket servers,
 //! `proto-api` open and trusted in `main`).
 //!
-//! Run: `cargo test -p sendrook-app --features acceptance --test acceptance_m5a m7a::`.
+//! Run: `cargo test -p sendrook-app --features acceptance --test acceptance m7a::`.
 //!
 //! | Clause | Tests |
 //! |---|---|

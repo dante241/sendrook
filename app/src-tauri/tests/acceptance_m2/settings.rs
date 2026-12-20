@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use crate::{harness, harness_at, on_window, wait_for, workspace};
+use crate::m2::{harness, harness_at, on_window, wait_for, workspace};
 
 fn read_json(path: &std::path::Path) -> Value {
     serde_json::from_slice(&fs::read(path).unwrap()).unwrap()

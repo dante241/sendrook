@@ -5,24 +5,16 @@
 //! commands work black-box through `sendrook_app::build_app` on `MockRuntime` (real engine)
 //! with the shared `drop/` fixture.
 //!
-//! Run: `cargo test -p sendrook-app --features acceptance --test acceptance_m4c`.
+//! Run: `cargo test -p sendrook-app --features acceptance --test acceptance m4c::`.
 
 #[path = "../../../../crates/import/tests/acceptance_m4c/drop.rs"]
 mod drop;
-mod support;
-
-/// The app's real context (capabilities included). `generate_context!` emits a
-/// `#[no_mangle]` symbol, so it expands once per test binary, here; every module calls
-/// `crate::context()`.
-pub fn context() -> tauri::Context<tauri::test::MockRuntime> {
-    tauri::generate_context!()
-}
 
 use std::fs;
 
 use serde_json::json;
 
-use support::*;
+use crate::m4c_support::*;
 
 const COMMANDS: [&str; 3] = [
     "import_preview_paths",

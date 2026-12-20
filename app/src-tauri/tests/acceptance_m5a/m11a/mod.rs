@@ -5,7 +5,7 @@
 //! window (one window, binding, `extensions://select`, Window menu entry).
 //! Fixture: `support.rs` (workspaces W and W2 created through IPC).
 //!
-//! Run: `cargo test -p sendrook-app --features acceptance --test acceptance_m5a m11a::`.
+//! Run: `cargo test -p sendrook-app --features acceptance --test acceptance m11a::`.
 //!
 //! | Clause | Tests |
 //! |---|---|

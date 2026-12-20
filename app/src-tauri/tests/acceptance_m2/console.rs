@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use crate::{
+use crate::m2::{
     Events, Harness, Reply, Window, Ws, closed_url, create, harness, harness_at, invoke, new_id,
     ok, on_window, send, serve, set_headers, set_url, start_send, wait_for, wait_terminal,
     workspace,

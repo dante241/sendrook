@@ -7,9 +7,7 @@
 
 #![allow(dead_code)]
 
-#[path = "../acceptance_m4c/support.rs"]
-mod m4c;
-pub use m4c::*;
+pub use crate::m4c_support::*;
 
 use std::fs;
 use std::io::{Read, Write};

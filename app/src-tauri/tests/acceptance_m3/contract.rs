@@ -6,7 +6,7 @@ use std::fs;
 
 use serde_json::Value;
 
-use crate::crate_dir;
+use crate::m3::crate_dir;
 
 /// Commands this phase adds (D21).
 const NEW_COMMANDS: &[&str] = &[

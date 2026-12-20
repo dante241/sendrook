@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use crate::{
+use crate::m3b::{
     Server, WAIT, Window, code, err, harness, invoke, ok, on_window, revision, send, set_globals,
     var, workspace,
 };
@@ -92,7 +92,7 @@ fn ac10_d_item_config_set_with_auth_round_trips_and_is_sent() {
     let got = h.ok("item_config_get", json!({ "id": ws.collection }));
     assert_eq!(got["auth"], basic("u", "p"), "{got}");
 
-    let yaml: String = crate::files(&ws.root())
+    let yaml: String = crate::m3b::files(&ws.root())
         .into_iter()
         .filter(|(rel, _)| rel.ends_with("_collection.yaml"))
         .map(|(_, b)| String::from_utf8(b).unwrap())

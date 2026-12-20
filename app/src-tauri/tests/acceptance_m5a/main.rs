@@ -5,7 +5,7 @@
 //! `sendrook_app::build_app` on `MockRuntime` (real engine) over the `team-api` parts in
 //! `support.rs`.
 //!
-//! Run: `cargo test -p sendrook-app --features acceptance --test acceptance_m5a`.
+//! Run: `cargo test -p sendrook-app --features acceptance --test acceptance`.
 //!
 //! | Clause | Tests |
 //! |---|---|
@@ -17,6 +17,26 @@
 //! | AC-16.f | `ac16_f_bindings_carry_script_and_trust_types` |
 //! | AC-16.g | `ac16_g_no_fs_or_shell_permission` |
 #![allow(clippy::disallowed_methods)]
+
+#[path = "../acceptance_m1/main.rs"]
+mod m1;
+#[path = "../acceptance_m1b/main.rs"]
+mod m1b;
+#[path = "../acceptance_m2/main.rs"]
+mod m2;
+#[path = "../acceptance_m3/main.rs"]
+mod m3;
+#[path = "../acceptance_m3b/main.rs"]
+mod m3b;
+#[path = "../acceptance_m4/main.rs"]
+mod m4;
+#[path = "../acceptance_m4b/main.rs"]
+mod m4b;
+#[path = "../acceptance_m4c/main.rs"]
+mod m4c;
+/// The interop app harness, shared by `m4c` and `support`.
+#[path = "../acceptance_m4c/support.rs"]
+mod m4c_support;
 
 mod m10;
 mod m11a;

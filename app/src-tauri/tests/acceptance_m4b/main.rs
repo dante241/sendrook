@@ -58,10 +58,6 @@ struct Harness {
     data: tempfile::TempDir,
 }
 
-fn context() -> tauri::Context<MockRuntime> {
-    tauri::generate_context!()
-}
-
 /// The app over a fresh default data folder; `settings` (if any) is written to its
 /// `settings.json` first.
 fn harness(settings: Option<Value>) -> Harness {
@@ -80,7 +76,7 @@ fn harness(settings: Option<Value>) -> Harness {
             )),
         },
     )
-    .build(context())
+    .build(crate::context())
     .unwrap();
     let main = match app.get_webview_window("main") {
         Some(w) => w,
@@ -564,7 +560,7 @@ fn ac13_h_data_dir_set_only_records_pending() {
 
 /// An app whose only window is Settings: no main window was ever created.
 fn settings_only(data: &Path) -> (App<MockRuntime>, Window) {
-    let mut context = context();
+    let mut context = crate::context();
     context.config_mut().app.windows.clear();
     let app = sendrook_app::build_app(
         mock_builder(),

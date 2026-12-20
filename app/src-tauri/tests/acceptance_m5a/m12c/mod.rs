@@ -3,7 +3,7 @@
 //! permission ask routed to the asking window, the activity log, the IPC surface of
 //! the conversation commands and the lifetime of a conversation with its window.
 //!
-//! Run: `cargo test -p sendrook-app --features acceptance --test acceptance_m5a m12c::`.
+//! Run: `cargo test -p sendrook-app --features acceptance --test acceptance m12c::`.
 
 mod allow;
 mod ipc;

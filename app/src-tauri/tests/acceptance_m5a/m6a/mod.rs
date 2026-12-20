@@ -3,7 +3,7 @@
 //! language of the written page, and the regenerated bindings. Fixture (`support.rs`): a
 //! small `load-api` opened and trusted, with a finished run in its runner.
 //!
-//! Run: `cargo test -p sendrook-app --features acceptance --test acceptance_m5a m6a::`.
+//! Run: `cargo test -p sendrook-app --features acceptance --test acceptance m6a::`.
 //!
 //! | Clause | Tests |
 //! |---|---|

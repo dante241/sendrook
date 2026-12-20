@@ -8,7 +8,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use tauri::Manager;
 
-use crate::{
+use crate::m2::{
     Harness, Reply, Window, crate_dir, err, harness, invoke, new_id, ok, on_window, send, serve,
     set_url, start_send, wait_terminal, workspace,
 };
@@ -139,7 +139,7 @@ fn commands_from_webviews_outside_the_allowlist_are_rejected() {
 
 struct Two {
     h: Harness,
-    ws: crate::Ws,
+    ws: crate::m2::Ws,
     w2: Window,
     base: String,
 }
@@ -300,7 +300,7 @@ fn detach_hands_the_tab_over_only_when_the_target_is_ready() {
         "workspace_local_set",
         json!({ "state": local_state(&tab, &t.ws.request) }),
     );
-    let view = crate::completed(&send(&t.h.main, &tab, &t.ws.request));
+    let view = crate::m2::completed(&send(&t.h.main, &tab, &t.ws.request));
     let detached = on_window(&t.h.main, "window://detached");
 
     let receipt = ok(&t.h.main, "window_detach", json!({ "tabId": tab }));
@@ -403,7 +403,7 @@ fn transfers_are_bound_to_their_target_and_expire() {
 
 // ---------------------------------------------------------------- local state
 
-fn local_yaml(ws: &crate::Ws) -> String {
+fn local_yaml(ws: &crate::m2::Ws) -> String {
     fs::read_to_string(ws.file(".sendrook/local.yaml")).unwrap()
 }
 

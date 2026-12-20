@@ -4,7 +4,7 @@
 //! alerts, the Request menu entry and the regenerated bindings. Fixture: the
 //! self-contained server of `server.rs` and the `ops-api` builder of `support.rs`.
 //!
-//! Run: `cargo test -p sendrook-app --features acceptance --test acceptance_m5a m6b::`.
+//! Run: `cargo test -p sendrook-app --features acceptance --test acceptance m6b::`.
 //!
 //! | Clause | Tests |
 //! |---|---|

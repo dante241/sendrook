@@ -7,7 +7,7 @@
 //! Fixture: `support.rs` (a new workspace `Pets` with `specs/pets.yaml` = `PETS_V1`,
 //! open in `main`).
 //!
-//! Run: `cargo test -p sendrook-app --features acceptance --test acceptance_m5a m9a::`.
+//! Run: `cargo test -p sendrook-app --features acceptance --test acceptance m9a::`.
 //!
 //! | Clause | Tests |
 //! |---|---|

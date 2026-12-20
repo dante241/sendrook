@@ -3,7 +3,7 @@
 
 use serde_json::json;
 
-use crate::{code, files, harness, set_globals, var, workspace};
+use crate::m3b::{code, files, harness, set_globals, var, workspace};
 
 #[test]
 fn ac02_c_secret_set_on_non_secret_row_is_not_secret() {

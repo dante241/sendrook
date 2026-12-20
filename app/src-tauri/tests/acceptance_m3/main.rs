@@ -53,7 +53,7 @@ pub(crate) fn harness() -> Harness {
             )),
         },
     )
-    .build(tauri::generate_context!())
+    .build(crate::context())
     .unwrap();
     let main = match app.get_webview_window("main") {
         Some(w) => w,

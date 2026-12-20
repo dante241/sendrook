@@ -76,46 +76,6 @@ name = "run_ipc"
 path = "tests/run_ipc/main.rs"
 
 [[test]]
-name = "acceptance_m1"
-path = "tests/acceptance_m1/main.rs"
-required-features = ["acceptance"]
-
-[[test]]
-name = "acceptance_m1b"
-path = "tests/acceptance_m1b/main.rs"
-required-features = ["acceptance"]
-
-[[test]]
-name = "acceptance_m2"
-path = "tests/acceptance_m2/main.rs"
-required-features = ["acceptance"]
-
-[[test]]
-name = "acceptance_m3"
-path = "tests/acceptance_m3/main.rs"
-required-features = ["acceptance"]
-
-[[test]]
-name = "acceptance_m3b"
-path = "tests/acceptance_m3b/main.rs"
-required-features = ["acceptance"]
-
-[[test]]
-name = "acceptance_m4"
-path = "tests/acceptance_m4/main.rs"
-required-features = ["acceptance"]
-
-[[test]]
-name = "acceptance_m4b"
-path = "tests/acceptance_m4b/main.rs"
-required-features = ["acceptance"]
-
-[[test]]
-name = "acceptance_m4c"
-path = "tests/acceptance_m4c/main.rs"
-required-features = ["acceptance"]
-
-[[test]]
-name = "acceptance_m5a"
+name = "acceptance"
 path = "tests/acceptance_m5a/main.rs"
 required-features = ["acceptance"]

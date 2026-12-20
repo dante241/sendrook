@@ -6,7 +6,7 @@ use std::fs;
 
 use serde_json::Value;
 
-use crate::crate_dir;
+use crate::m3b::crate_dir;
 
 /// Commands this phase adds (AC-22.c).
 const NEW_COMMANDS: &[&str] = &[

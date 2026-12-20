@@ -4,7 +4,7 @@
 //! `session_emit`, the capability and the window that owns a tab. Fixture: `support.rs`
 //! (`dialects-api` over the engine's Socket.IO and graphql-ws fixtures, open in `main`).
 //!
-//! Run: `cargo test -p sendrook-app --features acceptance --test acceptance_m5a m8a::`.
+//! Run: `cargo test -p sendrook-app --features acceptance --test acceptance m8a::`.
 //!
 //! | Clause | Tests |
 //! |---|---|

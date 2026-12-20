@@ -5,7 +5,7 @@
 //! `MockRuntime` (real engine): import preview → commit emits `workspace://changed`,
 //! snippet export on a folder is `export.not_a_request`.
 //!
-//! Run: `cargo test -p sendrook-app --features acceptance --test acceptance_m4`.
+//! Run: `cargo test -p sendrook-app --features acceptance --test acceptance m4::`.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -201,7 +201,7 @@ fn harness() -> Harness {
             )),
         },
     )
-    .build(tauri::generate_context!())
+    .build(crate::context())
     .unwrap();
     let main = match app.get_webview_window("main") {
         Some(w) => w,

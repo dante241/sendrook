@@ -4,7 +4,7 @@
 //! the trust question of local commands and the login-shell `PATH`. Fixture: `support.rs`
 //! (`rpc-api` over the gRPC and MCP crate fixtures, open in `main`).
 //!
-//! Run: `cargo test -p sendrook-app --features acceptance --test acceptance_m5a m7b::`.
+//! Run: `cargo test -p sendrook-app --features acceptance --test acceptance m7b::`.
 //!
 //! | Clause | Tests |
 //! |---|---|

@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use crate::{Events, add_env, harness, on_window, revision, var, workspace};
+use crate::m3::{Events, add_env, harness, on_window, revision, var, workspace};
 
 const WAIT: Duration = Duration::from_secs(10);
 
@@ -72,8 +72,8 @@ fn ac03_e_env_select_from_second_window_reaches_the_first() {
     let also_a = h.open_request_window(&h.main, &a.request);
     std::thread::sleep(Duration::from_millis(300));
     let main_ev = on_window(&h.main, "workspace://changed");
-    crate::ok(&also_a, "env_select", json!({ "id": dev }));
+    crate::m3::ok(&also_a, "env_select", json!({ "id": dev }));
     expect(&main_ev, "main", |v| v["active_env"] == dev);
-    crate::ok(&also_a, "env_select", json!({ "id": null }));
+    crate::m3::ok(&also_a, "env_select", json!({ "id": null }));
     expect(&main_ev, "main", |v| v["active_env"].is_null());
 }

@@ -8,7 +8,7 @@
 //! Fixture: `support.rs` (a new workspace `Users` with `specs/users.yaml` = `MOCK_USERS`,
 //! open in `main`, and its API Design window; saved mocks on port 0 or a held port).
 //!
-//! Run: `cargo test -p sendrook-app --features acceptance --test acceptance_m5a m9b::`.
+//! Run: `cargo test -p sendrook-app --features acceptance --test acceptance m9b::`.
 //!
 //! | Clause | Tests |
 //! |---|---|

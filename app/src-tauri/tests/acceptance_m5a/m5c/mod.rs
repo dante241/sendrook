@@ -4,7 +4,7 @@
 //! Fixture (`support.rs`): a recording local server and `shop-api` in a temp folder,
 //! opened through IPC and trusted; a copy elsewhere is not.
 //!
-//! Run: `cargo test -p sendrook-app --features acceptance --test acceptance_m5a m5c::`.
+//! Run: `cargo test -p sendrook-app --features acceptance --test acceptance m5c::`.
 //!
 //! | Clause | Tests |
 //! |---|---|

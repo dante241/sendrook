@@ -6,7 +6,7 @@
 //! Fixture: `support.rs` (workspaces created through IPC, made Git repositories with the
 //! git command line under an isolated config).
 //!
-//! Run: `cargo test -p sendrook-app --features acceptance --test acceptance_m5a m10::`.
+//! Run: `cargo test -p sendrook-app --features acceptance --test acceptance m10::`.
 //!
 //! | Clause | Tests |
 //! |---|---|

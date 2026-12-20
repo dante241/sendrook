@@ -6,7 +6,7 @@ use std::fs;
 
 use serde_json::{Value, json};
 
-use crate::{
+use crate::m3::{
     Server, add_env, completed, create, env_named, files, files_named_containing, harness,
     revision, send, set_globals, templated_workspace, var, workspace,
 };
@@ -217,7 +217,7 @@ fn ac03_c_stale_revision_is_rejected_without_touching_files() {
     assert_eq!(revision(&h.main), r, "revision unchanged");
 }
 
-fn local_yaml(ws: &crate::Ws) -> String {
+fn local_yaml(ws: &crate::m3::Ws) -> String {
     fs::read_to_string(ws.file(".sendrook/local.yaml")).unwrap_or_default()
 }
 

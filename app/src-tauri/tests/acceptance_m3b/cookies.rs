@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use crate::{
+use crate::m3b::{
     Events, Harness, Server, WAIT, Window, Ws, code, err, files, harness, ok, on_window, send,
     set_url, workspace,
 };
@@ -110,7 +110,7 @@ fn ac15_b_persistent_cookies_saved_in_data_dir_not_in_workspace() {
         .path()
         .join("cookies")
         .join(format!("{}.json", ws.id()));
-    let text = crate::wait_for(WAIT, || fs::read_to_string(&path).ok())
+    let text = crate::m3b::wait_for(WAIT, || fs::read_to_string(&path).ok())
         .unwrap_or_else(|| panic!("{} not written", path.display()));
     assert!(text.contains("keepval"), "{text}");
     assert!(!text.contains("sessval"), "session cookie on disk: {text}");
