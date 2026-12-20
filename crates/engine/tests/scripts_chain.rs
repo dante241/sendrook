@@ -10,7 +10,7 @@
 //! | AC-13.d | `cached_dependency_is_neither_sent_nor_run_again` |
 //! | AC-27.c | `denied_import_sends_without_its_scripts` |
 
-mod scripts_support;
+use crate::scripts_support;
 
 use std::fs;
 

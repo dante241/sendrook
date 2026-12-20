@@ -7,7 +7,7 @@
 #![allow(dead_code)]
 
 #[path = "../acceptance_m3/common.rs"]
-mod m3;
+pub mod m3;
 pub use m3::*;
 
 use std::fs;

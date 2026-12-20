@@ -117,6 +117,7 @@ fn count_requests(nodes: &[TreeNode]) -> usize {
 
 #[test]
 fn opening_5000_requests_is_within_the_load_budget() {
+    let _serial = crate::serial_guard();
     let Some(budget) = budget() else { return };
     let dir = tempfile::tempdir().unwrap();
     save_large_workspace(dir.path());

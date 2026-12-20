@@ -4,8 +4,7 @@
 //! Every "restart" is a new `EngineShared` over the same settings file; everything
 //! talks to 127.0.0.1 only.
 
-#[path = "acceptance_m4b/common.rs"]
-mod common;
+use crate::m4b_common as common;
 
 use std::io;
 use std::path::{Path, PathBuf};

@@ -7,8 +7,7 @@
 //! Clauses: AC-09.a, AC-09.b, AC-09.c, AC-09.d, AC-09.e, AC-09.f, AC-09.g, AC-09.h,
 //! AC-09.i, AC-09.j, AC-09.k, AC-09.l, AC-09.m, AC-13.e.
 
-#[path = "acceptance_m3b/common.rs"]
-mod common;
+use crate::team::m3b as common;
 
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};

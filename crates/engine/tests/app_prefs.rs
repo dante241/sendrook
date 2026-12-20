@@ -2,8 +2,7 @@
 //! snippets with templates kept, prompt answers remembered until the app quits,
 //! decompressing turned off, and what happens to unsaved edits when the file changes.
 
-#[path = "acceptance_m3/common.rs"]
-mod common;
+use crate::team::m3b::m3 as common;
 
 use std::fs;
 use std::io::Write;

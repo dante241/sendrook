@@ -2,8 +2,7 @@
 //! details, dropped with the folder when it goes to the bin (unless another workspace
 //! shares its id) and cleared on request.
 
-#[path = "acceptance_m4b/common.rs"]
-mod common;
+use crate::m4b_common as common;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

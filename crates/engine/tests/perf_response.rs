@@ -80,6 +80,7 @@ fn budget() -> Option<Duration> {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn fifty_mb_json_pages_within_budget() {
+    let _serial = crate::serial_guard();
     pages_within_budget(
         Engine::new(sendrook_engine::SharedOptions::new(
             sendrook_test_support::memory_stores(),
@@ -93,6 +94,7 @@ async fn fifty_mb_json_pages_within_budget() {
 /// Same budget while the send is also recorded into history (first 1 MiB kept).
 #[tokio::test(flavor = "multi_thread")]
 async fn fifty_mb_json_pages_within_budget_with_history() {
+    let _serial = crate::serial_guard();
     let data = tempfile::tempdir().unwrap();
     let shared = EngineShared::new(SharedOptions {
         data_dir: Some(data.path().to_path_buf()),

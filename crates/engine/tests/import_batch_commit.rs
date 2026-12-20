@@ -16,7 +16,7 @@
 //! | AC-20.b | demo_warns_everything_skipped_or_changed |
 //! | AC-20.c | demo_batch_warnings_all_located |
 
-mod import_batch_support;
+use crate::import_batch_support;
 
 use std::collections::BTreeSet;
 use std::fs;

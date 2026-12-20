@@ -7,7 +7,7 @@
 //! | AC-18.e | `warn_and_error_logs_put_their_entry_under_the_error_level` |
 //! | AC-18.f | `the_query_matches_script_log_text` |
 
-mod scripts_support;
+use crate::scripts_support;
 
 use scripts_support::*;
 use sendrook_model::{ConsoleFilter, ConsoleLevel, ConsoleSummary, Id};

@@ -5,7 +5,7 @@
 //! AC-14.d `ac_14_d_*`; AC-14.e `ac_14_e_*`; AC-14.f `ac_14_f_*`; AC-14.g `ac_14_g_*`;
 //! AC-14.h `ac_14_h_*`; AC-15.f `ac_15_f_*`; AC-23.f `ac_23_f_*`.
 
-mod trust_support;
+use crate::trust_support;
 
 use std::fs;
 use std::time::Duration;

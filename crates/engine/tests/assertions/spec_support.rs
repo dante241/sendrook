@@ -6,7 +6,7 @@
 
 use sendrook_model::{AssertOp, AssertTarget, Assertion, Id, TestResult};
 
-use crate::support::*;
+use crate::assertions::support::*;
 
 /// Placeholder of the server base URL inside file texts.
 pub const BASE: &str = "@BASE@";

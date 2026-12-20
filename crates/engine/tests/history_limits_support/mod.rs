@@ -4,8 +4,7 @@
 //!
 //! Everything talks to 127.0.0.1 only; data dirs and workspaces are temp dirs.
 
-#[path = "../acceptance_m3b/common.rs"]
-mod common;
+use crate::team::m3b as common;
 
 use std::fs;
 use std::path::Path;

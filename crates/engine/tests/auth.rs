@@ -5,8 +5,7 @@
 //! Clauses: AC-07.a, AC-07.b, AC-07.c, AC-07.d, AC-07.e, AC-07.f, AC-07.g,
 //! AC-07.h, AC-08.a, AC-08.f, AC-13.a, AC-13.c, AC-13.d, AC-13.f.
 
-#[path = "acceptance_m3/common.rs"]
-mod common;
+use crate::team::m3b::m3 as common;
 
 use std::collections::BTreeMap;
 use std::sync::Arc;

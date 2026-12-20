@@ -10,7 +10,7 @@
 //! - AC-12.e: unreachable URL → `callback(err, null)` with `err.code = "http.connect_refused"`
 //! - AC-12.f: cancelling the parent send during `pm.sendRequest` stops both → `Cancelled`
 
-mod scripts_vars_support;
+use crate::scripts_vars_support;
 
 use std::time::{Duration, Instant};
 

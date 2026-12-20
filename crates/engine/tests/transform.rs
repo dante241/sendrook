@@ -10,7 +10,7 @@
 use std::io::{Read, Seek, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, MutexGuard};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -335,8 +335,7 @@ fn count(rows: &[DiffRow], kind: DiffKind) -> usize {
 /// previous holder's worker has exited (a finished or failed jq returns before its
 /// child is reaped, so a leftover would be counted as the next test's worker).
 fn worker_lock() -> MutexGuard<'static, ()> {
-    static LOCK: Mutex<()> = Mutex::new(());
-    let guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let guard = crate::serial_guard();
     #[cfg(unix)]
     assert!(
         wait_for(Duration::from_secs(10), || worker_children() == 0),
@@ -390,6 +389,7 @@ fn wait_for(limit: Duration, mut f: impl FnMut() -> bool) -> bool {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn ac06_a_json_path_produces_one_json_array() {
+    let _serial = crate::serial_guard();
     let c = ctx().await;
     let s = c.snapshot("/items").await;
     let doc = c.doc(s, FilterLanguage::JsonPath, "$.items[*].id").await;
@@ -401,6 +401,7 @@ async fn ac06_a_json_path_produces_one_json_array() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn ac06_b_json_path_without_match_is_empty_array() {
+    let _serial = crate::serial_guard();
     let c = ctx().await;
     let s = c.snapshot("/items").await;
     let doc = c.doc(s, FilterLanguage::JsonPath, "$.nope").await;
@@ -410,6 +411,7 @@ async fn ac06_b_json_path_without_match_is_empty_array() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn ac06_c_json_path_keeps_every_digit_of_64_bit_integers() {
+    let _serial = crate::serial_guard();
     let c = ctx().await;
     for (path, digits) in [
         ("/big-int", "12345678901234567890"),
@@ -424,6 +426,7 @@ async fn ac06_c_json_path_keeps_every_digit_of_64_bit_integers() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn ac06_d_malformed_json_path_is_invalid_filter() {
+    let _serial = crate::serial_guard();
     let c = ctx().await;
     let s = c.snapshot("/items").await;
     let e = err(c.filter(s, FilterLanguage::JsonPath, "$.items[").await);
@@ -436,6 +439,7 @@ async fn ac06_d_malformed_json_path_is_invalid_filter() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn ac06_e_non_json_and_binary_bodies_report_why() {
+    let _serial = crate::serial_guard();
     let c = ctx().await;
     let s = c.snapshot("/abc").await;
     let e = err(c.filter(s, FilterLanguage::JsonPath, "$").await);
@@ -453,6 +457,7 @@ async fn ac06_e_non_json_and_binary_bodies_report_why() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn ac06_f_filter_pages_are_bounded_and_closed_document_is_missing() {
+    let _serial = crate::serial_guard();
     let c = ctx().await;
     let s = c.snapshot("/many").await;
     let doc = c.doc(s, FilterLanguage::JsonPath, "$.items[*]").await;
@@ -743,6 +748,7 @@ async fn contract_worker_dying_abnormally_is_engine_internal() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn ac08_c_line_diff_numbers_both_sides() {
+    let _serial = crate::serial_guard();
     let c = ctx().await;
     let rows = c.diff_rows("/abc-lines", "/abc-upper").await;
     let got: Vec<_> = rows
@@ -765,6 +771,7 @@ async fn ac08_c_line_diff_numbers_both_sides() {
 /// ending in a newline.
 #[tokio::test(flavor = "multi_thread")]
 async fn ac08_c_long_line_changed_by_one_byte_is_one_delete_and_one_insert() {
+    let _serial = crate::serial_guard();
     let c = ctx().await;
     let (old, new) = (minified(false), minified(true));
     assert!(old.find('\n').unwrap() > 4096, "the JSON line is long");
@@ -797,6 +804,7 @@ async fn ac08_c_long_line_changed_by_one_byte_is_one_delete_and_one_insert() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn ac08_d_identical_bodies_are_all_equal() {
+    let _serial = crate::serial_guard();
     let c = ctx().await;
     let rows = c.diff_rows("/abc-lines", "/abc-lines").await;
     assert_eq!(rows.len(), 3);
@@ -805,6 +813,7 @@ async fn ac08_d_identical_bodies_are_all_equal() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn ac08_e_crlf_is_not_normalised_and_missing_final_newline_shows() {
+    let _serial = crate::serial_guard();
     let c = ctx().await;
     let rows = c.diff_rows("/crlf", "/lf").await;
     assert!(
@@ -819,6 +828,7 @@ async fn ac08_e_crlf_is_not_normalised_and_missing_final_newline_shows() {
 /// AC-08.h: the baseline can be a saved example; its body is the old side.
 #[tokio::test(flavor = "multi_thread")]
 async fn ac08_h_example_baseline_diffs_the_example_body_against_the_snapshot() {
+    let _serial = crate::serial_guard();
     let c = ctx().await;
     // Given an example saved from a response `a⏎b⏎c⏎`
     let old = c.snapshot("/abc-lines").await;
@@ -874,6 +884,7 @@ async fn ac08_h_example_baseline_diffs_the_example_body_against_the_snapshot() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn ac08_f_unknown_snapshot_is_missing() {
+    let _serial = crate::serial_guard();
     let c = ctx().await;
     let s = c.snapshot("/items").await;
     let ghost = Id::new();
@@ -893,6 +904,7 @@ async fn ac08_f_unknown_snapshot_is_missing() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn ac08_g_diff_past_deadline_times_out_without_a_page() {
+    let _serial = crate::serial_guard();
     let c = ctx_with(Duration::from_millis(1), worker_exe()).await;
     let (cur, prev) = c.pair("/distinct-a", "/distinct-b").await;
     let e = err(c.diff(cur, prev).await);
@@ -906,6 +918,7 @@ async fn ac08_g_diff_past_deadline_times_out_without_a_page() {
 /// the deadline must never come back as a page.
 #[tokio::test(flavor = "multi_thread")]
 async fn ac08_g_deadline_reached_during_the_diff_is_a_timeout_not_an_approximate_diff() {
+    let _serial = crate::serial_guard();
     let c = ctx_with(Duration::from_millis(300), worker_exe()).await;
     let (cur, prev) = c.pair("/coin-a", "/coin-b").await;
     let e = err(c.diff(cur, prev).await);
@@ -915,6 +928,7 @@ async fn ac08_g_deadline_reached_during_the_diff_is_a_timeout_not_an_approximate
 /// AC-08.c, rows from a pure deletion and a pure insertion (not a replacement).
 #[tokio::test(flavor = "multi_thread")]
 async fn ac08_c_pure_deletion_and_insertion_number_their_own_side() {
+    let _serial = crate::serial_guard();
     let c = ctx().await;
     let shape = |rows: Vec<DiffRow>| -> Vec<_> {
         rows.into_iter()
@@ -943,6 +957,7 @@ async fn ac08_c_pure_deletion_and_insertion_number_their_own_side() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn ac08_i_closing_the_response_releases_derived_documents() {
+    let _serial = crate::serial_guard();
     let c = ctx().await;
     let tab = Id::new().to_string();
     c.send_in(&tab, "/abc-lines").await;
@@ -968,6 +983,7 @@ async fn ac08_i_closing_the_response_releases_derived_documents() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn ac08_j_binary_bodies_cannot_be_diffed() {
+    let _serial = crate::serial_guard();
     let c = ctx().await;
     let (cur, prev) = c.pair("/items", "/png").await;
     assert_eq!(
@@ -982,6 +998,7 @@ async fn ac08_j_binary_bodies_cannot_be_diffed() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn ac08_k_diff_pages_hold_at_most_1000_rows_and_count_all() {
+    let _serial = crate::serial_guard();
     let c = ctx().await;
     let (cur, prev) = c.pair("/rows", "/rows-changed").await;
     let view = c.diff(cur, prev).await.unwrap();
@@ -1003,6 +1020,7 @@ async fn ac08_k_diff_pages_hold_at_most_1000_rows_and_count_all() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn ac11_d_pages_of_long_lines_stay_bounded() {
+    let _serial = crate::serial_guard();
     let c = ctx().await;
     let s = c.snapshot("/long-string").await;
     let doc = c.doc(s, FilterLanguage::JsonPath, "$.s").await;

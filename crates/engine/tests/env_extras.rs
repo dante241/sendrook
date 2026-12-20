@@ -1,8 +1,7 @@
 //! Environment extras of the Environments screen: duplicate, usage count, local
 //! (this machine) values in `local.yaml`, read-only other sources and the env file text.
 
-#[path = "acceptance_m3/common.rs"]
-mod common;
+use crate::team::m3b::m3 as common;
 
 use std::fs;
 use std::sync::Arc;

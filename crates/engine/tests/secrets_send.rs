@@ -8,8 +8,7 @@
 //! Clauses: AC-01.e, AC-02.g, AC-02.h, AC-03.a, AC-03.b, AC-03.d, AC-04.a, AC-04.b,
 //! AC-04.d, AC-04.e, AC-04.f, AC-04.g, AC-07.i.
 
-#[path = "acceptance_m3b/common.rs"]
-mod common;
+use crate::team::m3b as common;
 
 use std::fs;
 use std::sync::Arc;

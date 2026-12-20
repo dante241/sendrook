@@ -6,8 +6,7 @@
 //! is asserted in `app/src-tauri/tests/ipc.rs`; here only the engine side: each write
 //! publishes an event carrying the workspace root, `active_env` and `vars_revision`.
 
-#[path = "acceptance_m3/common.rs"]
-mod common;
+use crate::team::m3b::m3 as common;
 
 use std::fs;
 use std::path::Path;

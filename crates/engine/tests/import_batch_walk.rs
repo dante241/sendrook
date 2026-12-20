@@ -13,7 +13,7 @@
 //! | AC-07.r | batch_over_limit_refused_before_reading_pending_kept |
 #![allow(clippy::disallowed_methods)]
 
-mod import_batch_support;
+use crate::import_batch_support;
 
 use std::collections::BTreeMap;
 use std::fs;

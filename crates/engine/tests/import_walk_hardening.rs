@@ -22,7 +22,7 @@
 
 #[path = "import_batch_support/hardening.rs"]
 mod hardening;
-mod import_batch_support;
+use crate::import_batch_support;
 
 use std::fs;
 use std::path::Path;

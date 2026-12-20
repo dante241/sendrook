@@ -7,8 +7,7 @@
 //! Clauses: AC-08.b (engine half), AC-08.e, AC-11.a, AC-11.b, AC-11.c, AC-11.d,
 //! AC-11.e, AC-11.f, AC-11.g, AC-11.h.
 
-#[path = "acceptance_m3b/common.rs"]
-mod common;
+use crate::team::m3b as common;
 
 use std::sync::Arc;
 

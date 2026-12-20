@@ -15,7 +15,7 @@
 //!
 //! AC-09.g: observable form per spec scope (starved limits + control); AC-11.f: pre masking on EngineError + console, post via ResponseView.
 
-mod scripts_support;
+use crate::scripts_support;
 
 use std::fs;
 

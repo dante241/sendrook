@@ -5,8 +5,7 @@
 //! the real OS keychain is never touched (AC-02.i is manual). Sending with secrets
 //! and redaction are T11 (`secrets_send`).
 
-#[path = "acceptance_m3/common.rs"]
-mod common;
+use crate::team::m3b::m3 as common;
 
 use std::fs;
 use std::path::{Path, PathBuf};

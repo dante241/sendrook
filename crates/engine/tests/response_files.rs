@@ -6,25 +6,13 @@
 use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
 use std::thread;
 
 use sendrook_engine::{CancellationToken, Engine, EngineShared, SharedOptions};
 use sendrook_model::{NewItem, ParentRef, RequestEdit, RequestSettings, WorkspaceTemplate};
 
-/// The temp dir of this process, private to it.
-fn temp_dir() -> &'static Path {
-    static DIR: OnceLock<tempfile::TempDir> = OnceLock::new();
-    DIR.get_or_init(|| {
-        let dir = tempfile::tempdir().unwrap();
-        tempfile::env::override_temp_dir(dir.path()).unwrap();
-        dir
-    })
-    .path()
-}
-
 fn spill_files() -> Vec<PathBuf> {
-    std::fs::read_dir(temp_dir())
+    std::fs::read_dir(crate::private_temp_dir())
         .unwrap()
         .filter_map(Result::ok)
         .filter(|e| e.file_name().to_string_lossy().starts_with("sendrook-"))
@@ -96,7 +84,8 @@ async fn engine_with_request(
 
 #[tokio::test(flavor = "multi_thread")]
 async fn quitting_deletes_the_spilled_bodies_every_engine_still_keeps() {
-    temp_dir();
+    let _serial = crate::serial_guard();
+    crate::private_temp_dir();
     let base = serve();
     let shared =
         EngineShared::new(SharedOptions::new(sendrook_test_support::memory_stores())).unwrap();

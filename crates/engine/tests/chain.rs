@@ -4,8 +4,7 @@
 //!
 //! Clauses: AC-12.a–g, AC-13.a–k; D15 (cache), D16 (strict).
 
-#[path = "acceptance_m3/common.rs"]
-mod common;
+use crate::team::m3b::m3 as common;
 
 use std::time::{Duration, Instant};
 

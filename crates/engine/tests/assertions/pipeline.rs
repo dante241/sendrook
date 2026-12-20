@@ -8,7 +8,7 @@ use sendrook_model::{
     TestResult, TestSource, UntrustedScripts,
 };
 
-use crate::support::*;
+use crate::assertions::support::*;
 
 fn assertion_names(tests: &[TestResult]) -> Vec<&str> {
     tests

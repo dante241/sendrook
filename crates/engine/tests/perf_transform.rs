@@ -194,6 +194,7 @@ fn release() -> bool {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn ac11_a_json_path_finds_the_last_item_of_a_spilled_50mb_body() {
+    let _serial = crate::serial_guard();
     let c = ctx().await;
     let (s, _) = c.send_in("a", "/big").await;
     let t = Instant::now();
@@ -210,6 +211,7 @@ async fn ac11_a_json_path_finds_the_last_item_of_a_spilled_50mb_body() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn ac11_b_jq_counts_200k_items_within_the_default_deadline() {
+    let _serial = crate::serial_guard();
     let c = ctx().await;
     let (s, _) = c.send_in("b", "/big").await;
     let t = Instant::now();
@@ -223,6 +225,7 @@ async fn ac11_b_jq_counts_200k_items_within_the_default_deadline() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn ac11_c_diff_of_two_50mb_bodies_is_exact_or_times_out() {
+    let _serial = crate::serial_guard();
     let c = ctx().await;
     c.send_in("c", "/big").await;
     let (cur, prev) = c.send_in("c", "/big-changed").await;
@@ -250,6 +253,7 @@ async fn ac11_c_diff_of_two_50mb_bodies_is_exact_or_times_out() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn ac11_d_no_page_returns_a_whole_50mb_body() {
+    let _serial = crate::serial_guard();
     let c = ctx().await;
     let (s, _) = c.send_in("d", "/big").await;
     let doc = c.filter(s, FilterLanguage::JsonPath, "$.items").await;

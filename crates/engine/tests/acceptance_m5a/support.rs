@@ -9,7 +9,7 @@
 #![allow(dead_code)]
 
 #[path = "../acceptance_m3b/common.rs"]
-mod m3b;
+pub mod m3b;
 pub use m3b::*;
 
 use std::collections::BTreeMap;

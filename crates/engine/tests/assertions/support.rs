@@ -5,8 +5,7 @@
 
 #![allow(dead_code, unused_imports)]
 
-#[path = "../acceptance_m5a/support.rs"]
-mod team;
+use crate::team;
 pub use team::*;
 
 use std::collections::BTreeMap;

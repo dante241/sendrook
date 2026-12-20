@@ -2,8 +2,7 @@
 //! revision check as the rest of the item config.
 //! Clause map: AC-20.e `ac_20_e_*`.
 
-#[path = "trust_support/mod.rs"]
-mod trust_support;
+use crate::trust_support;
 
 use std::fs;
 

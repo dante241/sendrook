@@ -6,6 +6,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+autotests = false
 
 [dependencies]
 sendrook-model = { workspace = true, features = ["gen"] }
@@ -84,6 +85,22 @@ wat.workspace = true
 acceptance = []
 
 [[test]]
+name = "it"
+path = "tests/it/main.rs"
+
+[[test]]
+name = "runner"
+path = "tests/runner/main.rs"
+
+[[test]]
+name = "layering"
+path = "tests/layering.rs"
+
+[[test]]
+name = "serial"
+path = "tests/serial/main.rs"
+
+[[test]]
 name = "acceptance_m1"
 path = "tests/acceptance_m1/main.rs"
 required-features = ["acceptance"]
@@ -94,6 +111,31 @@ path = "tests/acceptance_m3b/main.rs"
 required-features = ["acceptance"]
 
 [[test]]
+name = "acceptance_m3"
+path = "tests/acceptance_m3/main.rs"
+required-features = ["acceptance"]
+
+[[test]]
+name = "acceptance_m4"
+path = "tests/acceptance_m4/main.rs"
+required-features = ["acceptance"]
+
+[[test]]
+name = "acceptance_m4b"
+path = "tests/acceptance_m4b/main.rs"
+required-features = ["acceptance"]
+
+[[test]]
+name = "acceptance_m4c"
+path = "tests/acceptance_m4c/main.rs"
+required-features = ["acceptance"]
+
+[[test]]
 name = "acceptance_m4r"
 path = "tests/acceptance_m4r/main.rs"
+required-features = ["acceptance"]
+
+[[test]]
+name = "acceptance_m5a"
+path = "tests/acceptance_m5a/main.rs"
 required-features = ["acceptance"]

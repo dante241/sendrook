@@ -7,8 +7,7 @@
 //! Clauses: AC-08.c (Digest, AWS SigV4 through the engine), AC-11.b, AC-11.e (wire
 //! auth secrets never in any language, store never read).
 
-#[path = "acceptance_m3b/common.rs"]
-mod common;
+use crate::team::m3b as common;
 
 use std::sync::Arc;
 

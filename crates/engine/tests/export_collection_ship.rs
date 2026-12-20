@@ -2,8 +2,7 @@
 //! `export.credential_masked` only names headers that are in the output, and a
 //! missing example body warns.
 
-#[path = "acceptance_m3/common.rs"]
-mod common;
+use crate::team::m3b::m3 as common;
 
 use common::{Fx, collection, folder, kv, request, save_workspace, workspace, write_file};
 use sendrook_model::{

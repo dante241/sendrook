@@ -3,7 +3,7 @@
 use sendrook_model::AssertOp::{Contains, Eq, Gt, Lt, Matches, Ne};
 use sendrook_model::TestSource;
 
-use crate::support::*;
+use crate::assertions::support::*;
 #[tokio::test]
 async fn ac02_c_duplicated_header_matches_the_first_value() {
     let rows = vec![header("x-trace", Eq, "abc"), header("X-Trace", Eq, "xyz")];

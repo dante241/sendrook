@@ -3,8 +3,7 @@
 
 #![allow(dead_code, unused_imports)]
 
-#[path = "../scripts_support/mod.rs"]
-mod scripts;
+use crate::scripts_support as scripts;
 pub use scripts::*;
 
 use std::fs;

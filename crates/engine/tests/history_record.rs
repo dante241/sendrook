@@ -10,8 +10,8 @@ mod common;
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use common::*;
@@ -30,17 +30,6 @@ const TOKEN: &str = "s3cr3t-abc123";
 const PASSWORD: &str = "hunter2-pass";
 const JWT: &str = "eyJhbGciOi.payload.sig";
 const MIB: usize = 1_048_576;
-
-/// Spill files of this test binary go to a temp dir private to it.
-fn private_temp_dir() -> &'static Path {
-    static DIR: OnceLock<TempDir> = OnceLock::new();
-    DIR.get_or_init(|| {
-        let dir = tempfile::tempdir().unwrap();
-        tempfile::env::override_temp_dir(dir.path()).unwrap();
-        dir
-    })
-    .path()
-}
 
 // ---------------------------------------------------------------- fixture
 
@@ -320,6 +309,7 @@ fn write_failed(warnings: &[Diagnostic]) -> usize {
 
 #[tokio::test]
 async fn completed_send_from_tab_is_recorded_once() {
+    let _serial = crate::serial_guard();
     let srv = auth_server();
     let ws = auth_ws(vec![login(&srv.base)], vec![]);
     let rec = open_rec(ws.clone()).await;
@@ -351,6 +341,7 @@ async fn completed_send_from_tab_is_recorded_once() {
 
 #[tokio::test]
 async fn two_sends_get_distinct_entry_ids() {
+    let _serial = crate::serial_guard();
     let srv = auth_server();
     let ws = auth_ws(vec![me(&srv.base)], vec![]);
     let rec = open_rec(ws.clone()).await;
@@ -370,6 +361,7 @@ async fn two_sends_get_distinct_entry_ids() {
 
 #[tokio::test]
 async fn transport_failure_is_recorded_as_failed() {
+    let _serial = crate::serial_guard();
     let ws = auth_ws(
         vec![request("Down", "GET", &format!("{}/x", dead_base()))],
         vec![],
@@ -388,6 +380,7 @@ async fn transport_failure_is_recorded_as_failed() {
 
 #[tokio::test]
 async fn send_without_tab_is_not_recorded() {
+    let _serial = crate::serial_guard();
     let srv = auth_server();
     let ws = auth_ws(vec![me(&srv.base)], vec![]);
     let rec = open_rec(ws.clone()).await;
@@ -400,6 +393,7 @@ async fn send_without_tab_is_not_recorded() {
 
 #[tokio::test]
 async fn cancelled_send_is_not_recorded() {
+    let _serial = crate::serial_guard();
     let srv = serve(|_| Reply::ok().delayed(Duration::from_secs(3)));
     let ws = auth_ws(
         vec![request("Slow", "GET", &format!("{}/slow", srv.base))],
@@ -426,6 +420,7 @@ async fn cancelled_send_is_not_recorded() {
 
 #[tokio::test]
 async fn chained_dependency_is_not_recorded() {
+    let _serial = crate::serial_guard();
     let srv = auth_server();
     let chained = with_headers(
         request("Me", "GET", &format!("{}/me", srv.base)),
@@ -448,6 +443,7 @@ async fn chained_dependency_is_not_recorded() {
 
 #[tokio::test]
 async fn errors_before_the_wire_are_not_recorded() {
+    let _serial = crate::serial_guard();
     let srv = auth_server();
     let mut binary = request("Upload", "POST", &format!("{}/up", srv.base));
     binary.body = Body::Binary {
@@ -469,6 +465,7 @@ async fn errors_before_the_wire_are_not_recorded() {
 
 #[tokio::test]
 async fn strict_send_with_a_missing_variable_is_not_recorded() {
+    let _serial = crate::serial_guard();
     let srv = auth_server();
     let ws = auth_ws(
         vec![request(
@@ -498,6 +495,7 @@ async fn strict_send_with_a_missing_variable_is_not_recorded() {
 
 #[tokio::test]
 async fn oauth2_token_request_is_not_recorded() {
+    let _serial = crate::serial_guard();
     let provider = serve(|h| match h.path() {
         "/token" => Reply::json(
             200,
@@ -544,6 +542,7 @@ async fn oauth2_token_request_is_not_recorded() {
 /// The CLI builds its engine without a data folder: sends work and no database exists.
 #[tokio::test]
 async fn engine_without_data_dir_records_nothing() {
+    let _serial = crate::serial_guard();
     let srv = auth_server();
     let ws = auth_ws(vec![me(&srv.base)], vec![]);
     let st = store();
@@ -581,6 +580,7 @@ async fn engine_without_data_dir_records_nothing() {
 
 #[tokio::test]
 async fn recording_emits_history_changed() {
+    let _serial = crate::serial_guard();
     let srv = auth_server();
     let ws = auth_ws(vec![me(&srv.base)], vec![]);
     let rec = open_rec(ws.clone()).await;
@@ -598,6 +598,7 @@ async fn recording_emits_history_changed() {
 
 #[tokio::test]
 async fn failed_insert_keeps_the_response_and_warns_once_on_the_console_entry() {
+    let _serial = crate::serial_guard();
     let srv = auth_server();
     let ws = auth_ws(vec![me(&srv.base)], vec![]);
     let st = store();
@@ -675,6 +676,7 @@ async fn failed_insert_keeps_the_response_and_warns_once_on_the_console_entry() 
 
 #[tokio::test]
 async fn unopenable_database_disables_history_without_failing_sends() {
+    let _serial = crate::serial_guard();
     let srv = auth_server();
     let ws = auth_ws(vec![me(&srv.base)], vec![]);
     let data = tempfile::tempdir().unwrap();
@@ -720,6 +722,7 @@ async fn unopenable_database_disables_history_without_failing_sends() {
 
 #[tokio::test]
 async fn leak() {
+    let _serial = crate::serial_guard();
     let srv = auth_server();
     let ws = auth_ws(
         vec![login(&srv.base), me(&srv.base), refresh(&srv.base)],
@@ -763,6 +766,7 @@ async fn leak() {
 
 #[tokio::test]
 async fn masked_entries_keep_templates_and_hide_values() {
+    let _serial = crate::serial_guard();
     let srv = auth_server();
     let ws = auth_ws(
         vec![login(&srv.base), me(&srv.base), refresh(&srv.base)],
@@ -833,6 +837,7 @@ async fn masked_entries_keep_templates_and_hide_values() {
 
 #[tokio::test]
 async fn typed_credentials_in_the_template_are_masked() {
+    let _serial = crate::serial_guard();
     let srv = auth_server();
     let mut typed = with_headers(
         request("Typed", "GET", &format!("{}/typed", srv.base)),
@@ -893,6 +898,7 @@ fn assert_not_stored(rec: &Rec, needles: &[&str]) {
 
 #[tokio::test]
 async fn a_password_typed_into_the_url_is_masked_in_the_template() {
+    let _serial = crate::serial_guard();
     let srv = auth_server();
     let typed = srv.base.replacen("http://", "http://ann:p4ss-url-77@", 1);
     let templated = srv.base.replacen("http://", "http://ann:{{password}}@", 1);
@@ -1016,6 +1022,7 @@ fn typed_auth(base: &str, token_url: &str) -> Vec<Request> {
 
 #[tokio::test]
 async fn typed_jwt_oauth1_aws_and_oauth2_password_fields_are_masked() {
+    let _serial = crate::serial_guard();
     let provider = serve(|h| match h.path() {
         "/token" => Reply::json(
             200,
@@ -1116,6 +1123,7 @@ async fn typed_jwt_oauth1_aws_and_oauth2_password_fields_are_masked() {
 
 #[tokio::test]
 async fn request_without_secrets_is_stored_verbatim() {
+    let _serial = crate::serial_guard();
     let srv = serve(|_| Reply::json(200, r#"{"name":"plain","n":1}"#));
     let ws = auth_ws(
         vec![request("Plain", "GET", &format!("{}/plain", srv.base))],
@@ -1149,6 +1157,7 @@ async fn body_rec(len: usize) -> (Rec, Id, Server) {
 
 #[tokio::test]
 async fn response_body_over_the_limit_is_cut() {
+    let _serial = crate::serial_guard();
     let (rec, id, _srv) = body_rec(MIB + 1).await;
     rec.send("t", id).await.unwrap().unwrap();
     rec.idle().await;
@@ -1163,6 +1172,7 @@ async fn response_body_over_the_limit_is_cut() {
 
 #[tokio::test]
 async fn response_body_at_the_limit_is_whole() {
+    let _serial = crate::serial_guard();
     let (rec, id, _srv) = body_rec(MIB).await;
     rec.send("t", id).await.unwrap().unwrap();
     rec.idle().await;
@@ -1175,6 +1185,7 @@ async fn response_body_at_the_limit_is_whole() {
 
 #[tokio::test]
 async fn empty_response_body() {
+    let _serial = crate::serial_guard();
     let (rec, id, _srv) = body_rec(0).await;
     rec.send("t", id).await.unwrap().unwrap();
     rec.idle().await;
@@ -1186,6 +1197,7 @@ async fn empty_response_body() {
 
 #[tokio::test]
 async fn configured_body_limit_applies() {
+    let _serial = crate::serial_guard();
     let (rec, id, _srv) = body_rec(5_000).await;
     let snap = rec.engine().user_settings_snapshot();
     let mut settings = snap.settings;
@@ -1205,6 +1217,7 @@ async fn configured_body_limit_applies() {
 
 #[tokio::test]
 async fn raw_request_body_over_the_limit_is_cut() {
+    let _serial = crate::serial_guard();
     let srv = auth_server();
     let mut raw = request("RawBig", "POST", &format!("{}/raw", srv.base));
     raw.body = Body::raw(RawLang::Text, "r".repeat(5_000));
@@ -1242,6 +1255,7 @@ async fn raw_request_body_over_the_limit_is_cut() {
 
 #[tokio::test]
 async fn form_values_over_the_limit_are_cut_and_their_tail_is_not_searchable() {
+    let _serial = crate::serial_guard();
     let srv = auth_server();
     let mut form = request("FormBig", "POST", &format!("{}/form", srv.base));
     let big = format!("zqxformhead {}zqxformtail", "f ".repeat(1_024));
@@ -1290,7 +1304,8 @@ async fn form_values_over_the_limit_are_cut_and_their_tail_is_not_searchable() {
 
 #[tokio::test]
 async fn spilled_body_stays_readable_in_the_tab() {
-    let tmp = private_temp_dir();
+    let _serial = crate::serial_guard();
+    let tmp = crate::private_temp_dir();
     let line = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcde\n";
     let lines = 12 * MIB / line.len();
     let text = line.repeat(lines);
@@ -1345,6 +1360,7 @@ async fn spilled_body_stays_readable_in_the_tab() {
 
 #[tokio::test]
 async fn request_bodies_are_summarised_by_kind() {
+    let _serial = crate::serial_guard();
     let srv = auth_server();
     let base = &srv.base;
     let mut raw = request("Raw", "POST", &format!("{base}/raw"));

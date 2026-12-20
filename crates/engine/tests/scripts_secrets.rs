@@ -2,7 +2,7 @@
 //! entry, the response view, script logs and errors, and the history database. The
 //! in-memory wire copy of the send (`ResponseView.sent`) keeps the real values.
 
-mod history_scripts_support;
+use crate::history_scripts_support;
 
 use history_scripts_support::*;
 

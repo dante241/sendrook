@@ -1,7 +1,6 @@
 //! Ship-time gap tests for M4 clauses the phase suites assert only loosely.
 
-#[path = "acceptance_m3/common.rs"]
-mod common;
+use crate::team::m3b::m3 as common;
 
 use common::{Fx, collection, request, workspace};
 use sendrook_import::curl;

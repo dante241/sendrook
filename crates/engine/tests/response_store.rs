@@ -184,10 +184,6 @@ fn noise(seed: &str, len: usize) -> Vec<u8> {
     out
 }
 
-/// Serializes the tests of this file: spill files are observed as files appearing
-/// and disappearing anywhere under the scanned roots.
-static SERIAL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
-
 /// Regular files at any depth under the system temp dir and `extra` whose size is in
 /// `sizes`; symlinks are not followed, unreadable directories are skipped.
 fn files_sized(sizes: &RangeInclusive<u64>, extra: &Path) -> BTreeSet<PathBuf> {
@@ -227,7 +223,7 @@ fn gzip(bytes: &[u8]) -> Vec<u8> {
 
 #[tokio::test]
 async fn ac_09_d_set_cookie_parsed_into_view_cookies() {
-    let _serial = SERIAL.lock().await;
+    let _serial = crate::serial_guard();
     let cookie = parse_set_cookie("sid=1; Path=/; HttpOnly").unwrap();
     assert_eq!(cookie.name, "sid");
     assert_eq!(cookie.value, "1");
@@ -254,7 +250,7 @@ async fn ac_09_d_set_cookie_parsed_into_view_cookies() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn ac_10_a_fifty_mb_body_and_bounded_payloads() {
-    let _serial = SERIAL.lock().await;
+    let _serial = crate::serial_guard();
     const LEN: usize = 52_428_800;
     let prefix = br#"{"data":""#;
     let suffix = br#""}"#;
@@ -313,7 +309,7 @@ async fn ac_10_a_fifty_mb_body_and_bounded_payloads() {
 
 #[tokio::test]
 async fn ac_10_d_search_returns_at_most_ten_thousand_hits() {
-    let _serial = SERIAL.lock().await;
+    let _serial = crate::serial_guard();
     let lines: Vec<String> = (0..20_000).map(|i| format!(r#"{{"id": {i}}}"#)).collect();
     let body = lines.join("\n");
     let base = serve(vec![(
@@ -354,7 +350,7 @@ async fn ac_10_d_search_returns_at_most_ten_thousand_hits() {
 
 #[tokio::test]
 async fn ac_10_f_resend_and_close_delete_spilled_files() {
-    let _serial = SERIAL.lock().await;
+    let _serial = crate::serial_guard();
     let bodies: Vec<_> = (0..3)
         .map(|_| noise(&Id::new().to_string(), 64 * 1024))
         .collect();
@@ -409,7 +405,7 @@ async fn ac_10_f_resend_and_close_delete_spilled_files() {
 
 #[tokio::test]
 async fn ac_10_g_bad_regex() {
-    let _serial = SERIAL.lock().await;
+    let _serial = crate::serial_guard();
     let base = serve(vec![(Duration::ZERO, http_ok("text/plain", "", b"abc"))]);
     let dir = tempfile::tempdir().unwrap();
     let (engine, id) = open_one(dir.path(), &format!("{base}/r"), RequestSettings::default()).await;
@@ -431,6 +427,7 @@ async fn ac_10_g_bad_regex() {
 
 #[tokio::test]
 async fn ac_10_g_tab_without_response() {
+    let _serial = crate::serial_guard();
     let dir = tempfile::tempdir().unwrap();
     let (engine, _) = open_one(
         dir.path(),
@@ -464,7 +461,7 @@ async fn ac_10_g_tab_without_response() {
 
 #[tokio::test]
 async fn cancelled_send_returns_none() {
-    let _serial = SERIAL.lock().await;
+    let _serial = crate::serial_guard();
     let base = serve(vec![(
         Duration::from_secs(3),
         http_ok("text/plain", "", b"late"),
@@ -494,7 +491,7 @@ async fn cancelled_send_returns_none() {
 
 #[tokio::test]
 async fn text_pages_are_capped_at_a_thousand_lines() {
-    let _serial = SERIAL.lock().await;
+    let _serial = crate::serial_guard();
     let lines: Vec<String> = (0..3000).map(|i| format!("line {i}")).collect();
     let body = lines.join("\n");
     let base = serve(vec![(
@@ -528,7 +525,7 @@ async fn text_pages_are_capped_at_a_thousand_lines() {
 
 #[tokio::test]
 async fn a_long_line_of_invalid_utf8_still_pages_within_budget() {
-    let _serial = SERIAL.lock().await;
+    let _serial = crate::serial_guard();
     // Only continuation bytes: no character boundary to cut the line at.
     let body = vec![0x80u8; 3 * 1024 * 1024];
     let base = serve(vec![(
@@ -557,7 +554,7 @@ async fn a_long_line_of_invalid_utf8_still_pages_within_budget() {
 
 #[tokio::test]
 async fn bytes_are_clamped_to_one_mib() {
-    let _serial = SERIAL.lock().await;
+    let _serial = crate::serial_guard();
     let body = noise("bytes", 3 * 1024 * 1024);
     let base = serve(vec![(
         Duration::ZERO,
@@ -583,7 +580,7 @@ async fn bytes_are_clamped_to_one_mib() {
 
 #[tokio::test]
 async fn save_writes_the_whole_body() {
-    let _serial = SERIAL.lock().await;
+    let _serial = crate::serial_guard();
     let body = noise("save", 64 * 1024);
     let base = serve(vec![(Duration::ZERO, http_ok("text/plain", "", &body))]);
     let dir = tempfile::tempdir().unwrap();

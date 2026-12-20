@@ -5,8 +5,7 @@
 //! extra CAs = `ca_cert_path` + `network.ca_cert_paths`, host client-cert rules with the
 //! tree > host rule > defaults priority. Everything is local (AR-101).
 
-#[path = "acceptance_m3b/common.rs"]
-mod common;
+use crate::team::m3b as common;
 
 use std::path::Path;
 use std::sync::Arc;

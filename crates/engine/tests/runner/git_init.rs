@@ -207,7 +207,7 @@ async fn init_ignores_inherited_variables_naming_another_repository() {
     if std::env::var_os(CHILD_MARK).is_none() {
         // The variables would redirect every other test's `git`, so they are only
         // set in a re-run of this one test.
-        let status = std::process::Command::new(std::env::current_exe().unwrap())
+        let child = std::process::Command::new(std::env::current_exe().unwrap())
             .args([
                 "git_init::init_ignores_inherited_variables_naming_another_repository",
                 "--exact",
@@ -216,9 +216,20 @@ async fn init_ignores_inherited_variables_naming_another_repository() {
             ])
             .envs(vars.map(|k| (k, "/nonexistent/elsewhere")))
             .env(CHILD_MARK, "1")
-            .status()
+            .output()
             .unwrap();
-        assert!(status.success(), "child test failed: {status}");
+        let stdout = String::from_utf8_lossy(&child.stdout);
+        let stderr = String::from_utf8_lossy(&child.stderr);
+        assert!(
+            child.status.success(),
+            "child test failed: {}\n{stdout}\n{stderr}",
+            child.status
+        );
+        // A filter that matches nothing passes with 0 tests.
+        assert!(
+            stdout.contains("running 1 test"),
+            "the child did not run exactly this test:\n{stdout}"
+        );
         return;
     }
     let (_tmp, engine, w) = workspace(None).await;

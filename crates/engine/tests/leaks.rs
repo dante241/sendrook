@@ -3,8 +3,7 @@
 //!
 //! Every engine runs on an injected `MemoryStore`; servers are local (127.0.0.1:0).
 
-#[path = "acceptance_m3/common.rs"]
-mod common;
+use crate::team::m3b::m3 as common;
 
 use std::fs;
 use std::path::{Path, PathBuf};

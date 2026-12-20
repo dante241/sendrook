@@ -1,7 +1,7 @@
 //! `Schema <path>` rows: a JSON/YAML JSON Schema file of the workspace against the body.
 
-use crate::spec_support::*;
-use crate::support::*;
+use crate::assertions::spec_support::*;
+use crate::assertions::support::*;
 
 #[tokio::test]
 async fn ac06_a_valid_body_passes_and_op_expected_are_ignored() {

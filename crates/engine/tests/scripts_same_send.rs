@@ -11,7 +11,7 @@
 //! - AC-29.d: a pre-request that fails after `set` → nothing sent, no write applied
 //!   (environment / `local.yaml` unchanged)
 
-mod scripts_vars_support;
+use crate::scripts_vars_support;
 
 use scripts_vars_support::*;
 

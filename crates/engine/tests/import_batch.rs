@@ -16,7 +16,7 @@
 //! | AC-07.n | new_batch_replaces_the_pending_one |
 //! | AC-07.s | har_example_sensitive_header_masked_at_preview |
 
-mod import_batch_support;
+use crate::import_batch_support;
 
 use std::collections::BTreeSet;
 use std::fs;

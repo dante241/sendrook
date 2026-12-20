@@ -4,8 +4,7 @@
 
 #![allow(dead_code)]
 
-#[path = "../acceptance_m3b/common.rs"]
-mod m3b;
+use crate::team::m3b;
 pub use m3b::*;
 
 #[path = "../../../import/tests/acceptance_m4c/drop.rs"]

@@ -1,8 +1,7 @@
 //! T14: collections and folders exported through the engine (`export_items`,
 //! `export_items_to`) — AC-12.d, g, h, i.
 
-#[path = "acceptance_m3/common.rs"]
-mod common;
+use crate::team::m3b::m3 as common;
 
 use std::collections::BTreeMap;
 use std::fs;

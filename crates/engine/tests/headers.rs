@@ -3,8 +3,7 @@
 //!
 //! Clauses: AC-10.a, AC-10.b, AC-10.c, AC-10.d, AC-10.f, AC-10.h.
 
-#[path = "acceptance_m3/common.rs"]
-mod common;
+use crate::team::m3b::m3 as common;
 
 use sendrook_engine::headers::merge_headers;
 use sendrook_model::{

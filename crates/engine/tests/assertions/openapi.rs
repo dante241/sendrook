@@ -3,8 +3,8 @@
 
 use sendrook_model::TestResult;
 
-use crate::spec_support::*;
-use crate::support::*;
+use crate::assertions::spec_support::*;
+use crate::assertions::support::*;
 
 /// One send of `GET <path>` with `OpenApi specs/orders.yaml` over `spec` as that file.
 async fn orders(spec: &str, path: &str) -> TestResult {

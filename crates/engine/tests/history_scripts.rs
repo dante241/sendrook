@@ -12,7 +12,7 @@
 //! - AC-17.e: a test name and error holding a secret value are stored as `***`; the
 //!   database files hold no secret value
 
-mod history_scripts_support;
+use crate::history_scripts_support;
 
 use history_scripts_support::*;
 

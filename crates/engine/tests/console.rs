@@ -953,8 +953,8 @@ async fn ac20_e_get_after_clear_is_console_missing() {
 
 // ---------------------------------------------------------------- AC-18.k
 
-/// AC-18.k (release only: `cargo test --release -p sendrook-engine --test console --
-/// --ignored perf`): recording a send adds ≤ 0.5 ms median to `execute` on localhost.
+/// AC-18.k (release only: `cargo test --release -p sendrook-engine --test it --
+/// --ignored console::ac18_k_perf`): recording a send adds ≤ 0.5 ms median to `execute` on localhost.
 /// The console cannot be switched off, so this bounds it from above: everything
 /// `execute` spends outside the HTTP exchange (`timing.total`: DNS → last body byte),
 /// console begin + finish included, must have a median ≤ 0.5 ms.

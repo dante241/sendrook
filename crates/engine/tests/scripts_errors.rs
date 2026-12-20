@@ -14,7 +14,7 @@
 //! | AC-15.c, AC-15.d | `denied_or_skip_sends_without_any_script` |
 //! | AC-15.e | `request_without_scripts_never_asks` |
 
-mod scripts_support;
+use crate::scripts_support;
 
 use scripts_support::*;
 use std::collections::BTreeMap;

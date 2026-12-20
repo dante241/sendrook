@@ -11,7 +11,7 @@
 //! - AC-18.a, AC-18.b: 600 log lines → the result and the console entry keep 500, warning
 //!   `script.logs_truncated`
 
-mod scripts_vars_support;
+use crate::scripts_vars_support;
 
 use scripts_vars_support::*;
 use sendrook_model::{Item, SendContext};

@@ -16,7 +16,7 @@
 //!   pre and post both writing → +2 and two events
 //! - AC-27.b: imported `Old API` trusted then sent → `tests = [is 200 ✓]`, `env_values.seen = 1`
 
-mod scripts_vars_support;
+use crate::scripts_vars_support;
 
 use std::fs;
 

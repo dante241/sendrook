@@ -215,6 +215,7 @@ fn existing(paths: &BTreeSet<PathBuf>) -> Vec<&PathBuf> {
 
 #[tokio::test]
 async fn ac_08_a_second_success_points_previous_at_first() {
+    let _serial = crate::serial_guard();
     let base = serve(vec![
         (Duration::ZERO, http_ok(b"one")),
         (Duration::ZERO, http_ok(b"two")),
@@ -247,6 +248,7 @@ async fn ac_08_a_second_success_points_previous_at_first() {
 
 #[tokio::test]
 async fn ac_08_a_previous_is_kept_per_tab() {
+    let _serial = crate::serial_guard();
     let base = serve(vec![
         (Duration::ZERO, http_ok(b"a1")),
         (Duration::ZERO, http_ok(b"b1")),
@@ -273,6 +275,7 @@ async fn ac_08_a_previous_is_kept_per_tab() {
 
 #[tokio::test]
 async fn ac_08_b_failed_send_keeps_current_and_previous() {
+    let _serial = crate::serial_guard();
     let base = serve(vec![
         (Duration::ZERO, http_ok(b"one")),
         (Duration::ZERO, http_ok(b"two")),
@@ -314,6 +317,7 @@ async fn ac_08_b_failed_send_keeps_current_and_previous() {
 
 #[tokio::test]
 async fn ac_08_b_cancelled_send_keeps_current_and_previous() {
+    let _serial = crate::serial_guard();
     let base = serve(vec![
         (Duration::ZERO, http_ok(b"one")),
         (Duration::ZERO, http_ok(b"two")),
@@ -360,6 +364,7 @@ async fn ac_08_b_cancelled_send_keeps_current_and_previous() {
 
 #[tokio::test]
 async fn ac_08_i_close_releases_current_and_previous_and_their_spilled_files() {
+    let _serial = crate::serial_guard();
     let first = noise(&Id::new().to_string(), 64 * 1024 + 17);
     let second = noise(&Id::new().to_string(), 64 * 1024 + 29);
     let base = serve(vec![
