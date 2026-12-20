@@ -179,3 +179,9 @@ Plan: `phases/M12C-assistant-agent/M12C-01-PLAN.md` (19 tasks, 43 AC). Each item
 6. **"Model doesn't support tools" is detected from a 400 message containing "tool".** [Probe with a dummy tool in Test connection.]
 7. **The Allow box opens in the panel's own window** via a new `CallCx.origin` field in `sendrook-mcp`. [Keep M12B routing to the window that shows the workspace.]
 
+
+## M12C-assistant-agent (ship) — 2026-12-20 — closed with conditions
+- **AC-42 [manual]:** chạy app thật, cấu hình provider có khoá thật (Anthropic/gateway) hoặc Ollama local, trust workspace có request login, bật Agent, hỏi "find the login request and try it" → kỳ vọng: liệt kê collection, đọc request (không lộ secret), Alert Allow ở chính cửa sổ đó, Allow → gửi, tóm tắt status.
+- **AC-43 [manual]:** chip Agent không phá vibrancy header; thông báo hệ thống khi app không focus ghi "Sendrook Assistant".
+- Quyết định tự động lúc go/ship cần biết: D60–D65 trong `M12C-CONTEXT.md` (nút icon "New conversation"; tải lại cửa sổ kết thúc hội thoại như đóng; lịch sử Anthropic bỏ lượt rỗng).
+- Test lật xanh/đỏ có sẵn (không thuộc M12C): `history_record failed_insert_keeps_the_response_and_warns_once_on_the_console_entry` (5/6 khi chạy riêng), `m12b::server ac07_f/ac07_g` (AddrInUse dưới tải).

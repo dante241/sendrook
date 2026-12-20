@@ -2,139 +2,139 @@ M12C acceptance + quality gate, run with:
   python3 ~/.omp/skills/feature/scripts/gate_run.py agents/planning/sendrook/phases/M12C-assistant-agent/M12C-GATE.steps
 One check per step; every step runs whatever the others did (no fail-fast). M12C_BASE = HEAD when the plan was written
 (6a46ba8735d7281d5155f6f87011fbf887824b05; update it in every step below if the branch is rebased before T1).
-Disk/RAM: 16 GB machine, every cargo step caps CARGO_BUILD_JOBS=6; msrv builds into target/msrv (kept between runs).
+Disk/RAM: 16 GB machine, every cargo step caps CARGO_BUILD_JOBS=4; msrv builds into target/msrv (kept between runs).
 The known timing flake m7b::mcp_eras::ac13_j is skipped in the parallel M7B step and run alone in its own step.
 
 === accept-engine-codes
 set -o pipefail
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
 cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m12c::codes:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
 
 === accept-engine-wire
 set -o pipefail
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
 cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m12c::wire:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
 
 === accept-engine-rounds
 set -o pipefail
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
 cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m12c::rounds:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
 
 === accept-engine-limits
 set -o pipefail
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
 cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m12c::limits:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
 
 === accept-engine-cancel
 set -o pipefail
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
 cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m12c::cancel:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
 
 === accept-engine-binding
 set -o pipefail
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
 cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m12c::binding:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
 
 === accept-app-m12c-ipc
 set -o pipefail
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
 cargo test -p sendrook-app --features acceptance --test acceptance_m5a --no-fail-fast m12c::ipc:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
 
 === accept-app-allow
 set -o pipefail
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
 cargo test -p sendrook-app --features acceptance --test acceptance_m5a --no-fail-fast m12c::allow:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
 
 === accept-app-lifetime
 set -o pipefail
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
 cargo test -p sendrook-app --features acceptance --test acceptance_m5a --no-fail-fast m12c::lifetime:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
 
 === accept-model-ai
 set -o pipefail
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
 cargo test -p sendrook-model --features specta,gen --lib --no-fail-fast ai:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
 
 === accept-model-mcp-server
 set -o pipefail
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
 cargo test -p sendrook-model --features specta,gen --lib --no-fail-fast mcp_server:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
 
 === accept-i18n-codes
 set -o pipefail
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
 cargo test -p sendrook-engine --test i18n_codes --no-fail-fast m12c:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
 
 === accept-ai-lib
 set -o pipefail
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
 cargo test -p sendrook-ai --lib --no-fail-fast agent:: -- --skip wire:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
 
 === accept-ai-wire-lib
 set -o pipefail
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
 cargo test -p sendrook-ai --lib --no-fail-fast wire::agent:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
 
 === accept-ai-prompt
 set -o pipefail
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
 cargo test -p sendrook-ai --lib --no-fail-fast prompt:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
 
 === accept-test-support
 set -o pipefail
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
 cargo test -p sendrook-test-support --lib --no-fail-fast ai:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
 
 === accept-test-support-scripted
 set -o pipefail
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
 cargo test -p sendrook-test-support --lib --no-fail-fast scripted_ 2>&1 | tee /dev/stderr | rg '^running [1-9]'
 
 === regress-permission-counts-run-ipc
 set -o pipefail
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
 cargo test -p sendrook-app --test run_ipc --no-fail-fast capabilit 2>&1 | tee /dev/stderr | rg '^running [1-9]'
 
 === regress-permission-counts-acceptance
 set -o pipefail
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
 cargo test -p sendrook-app --features acceptance --test acceptance_m5a --no-fail-fast capabilit 2>&1 | tee /dev/stderr | rg '^running [1-9]'
 
 === accept-engine-runner
 set -o pipefail
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
 cargo test -p sendrook-engine --test runner --no-fail-fast ai_agent:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
 
 === accept-mcp-server-lib
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
 cargo test -p sendrook-mcp-server --lib --no-fail-fast
 
 === accept-app-ipc-origin
 set -o pipefail
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
 cargo test -p sendrook-app --test run_ipc --no-fail-fast mcp_server_ipc::origin:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
 
 === accept-app-ipc-agent
 set -o pipefail
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
 cargo test -p sendrook-app --test run_ipc --no-fail-fast ai_ipc::agent:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
 
 === accept-contract
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
 cargo test -p sendrook-app --test contract --no-fail-fast
 
 === accept-layering
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
 cargo test -p sendrook-engine --test layering --no-fail-fast
 
 === accept-layering-m12c
 set -o pipefail
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
 cargo test -p sendrook-engine --test layering --no-fail-fast m12c:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
 
 === accept-layering-m1
 set -o pipefail
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
 cargo test -p sendrook-engine --features acceptance --test acceptance_m1 --no-fail-fast layering:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
 
 === ai-on-mcp
@@ -150,65 +150,65 @@ rg -qF '`mcp-server` và `ai` (M12C) được phụ thuộc thêm `mcp` ở L3' 
 pnpm -C app/ui test:acceptance tests/acceptance/m12c
 
 === regress-m12a-ai
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
 cargo test -p sendrook-ai --no-fail-fast
 
 === regress-m12a-engine
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
 cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m12a::
 
 === regress-m12a-app
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
 cargo test -p sendrook-app --features acceptance --test acceptance_m5a --no-fail-fast m12a::
 
 === regress-m12a-runner
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
 cargo test -p sendrook-engine --test runner --no-fail-fast ai_
 
 === regress-m12a-app-ipc
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
 cargo test -p sendrook-app --test run_ipc --no-fail-fast ai_ipc::
 
 === regress-m12a-ui
 pnpm -C app/ui test:acceptance tests/acceptance/m12a
 
 === regress-m12b-engine
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
 cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m12b::
 
 === regress-m12b-app
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
 cargo test -p sendrook-app --features acceptance --test acceptance_m5a --no-fail-fast m12b::
 
 === regress-m12b-cli
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
 cargo test -p sendrook-cli --features acceptance --test acceptance_m5a --no-fail-fast m12b::
 
 === regress-m12b-app-ipc
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
 cargo test -p sendrook-app --test run_ipc --no-fail-fast mcp_server_ipc::
 
 === regress-m12b-ui
 pnpm -C app/ui test:acceptance tests/acceptance/m12b
 
 === regress-m7b-engine
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
 cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m7b:: -- --skip ac13_j
 
 === regress-m7b-ac13j-alone
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
 cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m7b::mcp_eras::ac13_j -- --test-threads=1
 
 === regress-m7b-app
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
 cargo test -p sendrook-app --features acceptance --test acceptance_m5a --no-fail-fast m7b::
 
 === regress-m7b-cli
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
 cargo test -p sendrook-cli --features acceptance --test acceptance_m5a --no-fail-fast m7b::
 
 === regress-mcp-client
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
 cargo test -p sendrook-mcp --features fixture --no-fail-fast
 
 === regress-m4r-fixture
@@ -231,11 +231,11 @@ test "$n" -eq 9 && rg -q '"ai_continue"' app/src-tauri/build.rs && rg -q '"ai_co
 cargo fmt --all --check
 
 === clippy
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
 cargo clippy --workspace --all-targets --all-features -- -D warnings
 
 === test-workspace
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
 # Wipe sendrook build units only when one was built inside a deleted engine worktree.
 if rg -qa --no-messages 'ckit/engine/wt/' target/debug/build/sendrook-*/*/out target/build-dir/debug/build/sendrook-*/*/out >/dev/null; then
   rm -rf target/debug/build/sendrook-* target/build-dir/debug/build/sendrook-*
@@ -254,13 +254,13 @@ test -z "$added"
 cargo deny check licenses bans
 
 === msrv
-export CARGO_TARGET_DIR="$PWD/target/msrv" CARGO_BUILD_JOBS=6
+export CARGO_TARGET_DIR="$PWD/target/msrv" CARGO_BUILD_JOBS=4
 unset CARGO_BUILD_BUILD_DIR
 cargo +1.98 check --workspace --lib --bins
 
 === test-release
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
-cargo test --release --workspace --all-features --no-fail-fast --exclude sendrook-i18n
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
+cargo test --release --workspace --all-features --no-fail-fast --exclude sendrook-i18n -- --test-threads=4
 
 === ui-check
 pnpm -C app/ui check
@@ -275,13 +275,13 @@ pnpm -C app/ui test:acceptance
 pnpm -C app/ui build
 
 === bindings-unchanged
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
 UPDATE_BINDINGS=1 cargo test -p sendrook-app --test bindings
 git diff --exit-code HEAD -- app/ui/src/lib/bindings.ts
 
 === test-i18n
 unset CARGO_BUILD_BUILD_DIR
-export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_JOBS=6
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_JOBS=4
 touch crates/i18n/build.rs
 cargo test -p sendrook-i18n --no-fail-fast
 
