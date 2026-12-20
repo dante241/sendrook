@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
+import { cleanup, createEvent, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { FluentBundle, FluentResource } from '@fluent/bundle';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRawSnippet } from 'svelte';
@@ -688,6 +688,89 @@ describe('drag and drop', () => {
         index: 1,
       }),
     );
+  });
+
+  /** A drag transfer the handlers can write to and read back. */
+  function transfer() {
+    const store = new Map<string, string>();
+    return {
+      setData: (type: string, value: string) => void store.set(type, value),
+      getData: (type: string) => store.get(type) ?? '',
+      clearData: () => store.clear(),
+      get types() {
+        return [...store.keys()];
+      },
+      effectAllowed: 'all',
+      dropEffect: 'move',
+    };
+  }
+
+  /** Drags `from` over `to` at fraction `f` of its 28 px height (jsdom has no layout), then drops when `release`. */
+  async function dragTo(from: string, to: string, f: number, release = true) {
+    const dataTransfer = transfer();
+    const target = row(to);
+    target.getBoundingClientRect = () => ({ top: 0, bottom: 28, left: 0, right: 200, height: 28, width: 200, x: 0, y: 0, toJSON: () => ({}) });
+    await fireEvent.dragStart(row(from), { dataTransfer });
+    for (const kind of ['dragOver', 'drop'] as const) {
+      if (kind === 'drop' && !release) break;
+      const ev = createEvent[kind](target, { dataTransfer });
+      Object.defineProperty(ev, 'clientY', { value: f * 28 });
+      await fireEvent(target, ev);
+    }
+    return target;
+  }
+
+  it('the lower half of a request row drops after it', async () => {
+    await mount();
+    await fireEvent.click(row(LIST));
+    const target = await dragTo(LIST, LOGIN, 0.8, false);
+    expect(target.classList.contains('drop-after')).toBe(true);
+    await fireEvent.dragEnd(row(LIST));
+    expect(calls('item_move')).toHaveLength(0);
+    await dragTo(LIST, LOGIN, 0.8);
+    await waitFor(() => expect(calls('item_move')).toContainEqual({ ids: [LIST], parent: { Folder: ACCOUNT }, index: 1 }));
+  });
+
+  it('a folder row takes before at its top edge, the middle as into its end, and its bottom edge as first inside when open', async () => {
+    await mount();
+    await fireEvent.click(row(LIST));
+    await dragTo(LIST, ACCOUNT, 0.1);
+    await waitFor(() => expect(calls('item_move')).toContainEqual({ ids: [LIST], parent: { Collection: AUTH }, index: 0 }));
+    await dragTo(LIST, ACCOUNT, 0.5);
+    await waitFor(() => expect(calls('item_move')).toContainEqual({ ids: [LIST], parent: { Folder: ACCOUNT }, index: 3 }));
+    await dragTo(LIST, ACCOUNT, 0.9);
+    await waitFor(() => expect(calls('item_move')).toContainEqual({ ids: [LIST], parent: { Folder: ACCOUNT }, index: 0 }));
+  });
+
+  it('a folder never drops into its own child, and a collection only beside another collection', async () => {
+    await mount();
+    // A drag from an unselected row drags that row alone.
+    const child = await dragTo(ACCOUNT, LOGIN, 0.2);
+    expect(child.classList.contains('drop-before')).toBe(false);
+    await dragTo(USERS, LOGIN, 0.2);
+    await dragTo(USERS, AUTH, 0.2);
+    await waitFor(() => expect(calls('item_move')).toContainEqual({ ids: [USERS], parent: 'Workspace', index: 0 }));
+    expect(calls('item_move')).toHaveLength(1);
+  });
+});
+
+describe('collapse keeps the folder in place', () => {
+  it('collapsing a folder near the end of the list leaves room below so the scroll position does not move', async () => {
+    await mount();
+    const viewport = document.querySelector<HTMLElement>('.side-tree .viewport')!;
+    const track = () => parseFloat(document.querySelector<HTMLElement>('.side-tree .track')!.style.blockSize);
+    const full = track();
+    viewport.scrollTop = full;
+    await fireEvent.scroll(viewport);
+    await fireEvent.click(row(ACCOUNT));
+    await waitFor(() => expect(visibleIds()).not.toContain(LOGIN));
+    // jsdom assumes an 800 px viewport: the track has to reach scrollTop + 800 or a browser would clamp.
+    await waitFor(() => expect(track()).toBeGreaterThanOrEqual(full + 800));
+    expect(viewport.scrollTop).toBe(full);
+    // Scrolling back to the top keeps only the room the viewport still shows.
+    viewport.scrollTop = 0;
+    await fireEvent.scroll(viewport);
+    await waitFor(() => expect(track()).toBeLessThanOrEqual(800));
   });
 });
 

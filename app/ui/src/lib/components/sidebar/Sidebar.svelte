@@ -79,7 +79,8 @@
   let renaming = $state<string | null>(null);
   let draft = $state('');
   let dragging = $state<string[]>([]);
-  let dropOn = $state<string | null>(null);
+  /** Where the dragged rows would land: before or after row `id` among its siblings, or into it (at its end). */
+  let drop = $state<{ id: string; at: 'before' | 'after' | 'into' } | null>(null);
   /** The row a drag started on, drawn as the drag image; hidden once the browser has taken it. */
   let ghost = $state<{ id: string; shown: boolean } | null>(null);
   /** Collection or folder whose variables and headers are being configured. */
@@ -103,7 +104,7 @@
 
   /** Row that last had keyboard focus; the tree's single tab stop (roving tabindex). */
   let focusId = $state<string | null>(null);
-  let list = $state<{ scrollToIndex: (index: number) => void }>();
+  let list = $state<{ scrollToIndex: (index: number) => void; pin: (index: number) => void }>();
   let ghostEl = $state<HTMLElement>();
 
   const section = $derived<Section>($view === 'environments' || $view === 'history' ? $view : 'collections');
@@ -279,9 +280,16 @@
     if (collapse) for (const [id, r] of byId) if (r.node.kind !== 'Request') collapsed.add(id);
   }
 
-  function toggle(id: string) {
-    if (collapsed.has(id)) collapsed.delete(id);
+  /** Opens or closes a folder/collection; its row stays where it is on screen, even at the end of the list. */
+  function setOpen(id: string, open: boolean) {
+    const at = rows.findIndex((r) => r.node.id === id);
+    if (at >= 0) list?.pin(at);
+    if (open) collapsed.delete(id);
     else collapsed.add(id);
+  }
+
+  function toggle(id: string) {
+    setOpen(id, collapsed.has(id));
   }
 
   function onRowClick(e: MouseEvent, row: Row) {
@@ -362,12 +370,12 @@
         return true;
       case 'ArrowRight':
         if (n.kind === 'Request') return true;
-        if (!isOpen(n)) collapsed.delete(n.id);
+        if (!isOpen(n)) setOpen(n.id, true);
         else if (rows[at + 1]?.depth === row.depth + 1) void focusRow(at + 1);
         return true;
       case 'ArrowLeft': {
         if (isOpen(n) && query === '') {
-          collapsed.add(n.id);
+          setOpen(n.id, false);
           return true;
         }
         const up = parentId(row);
@@ -697,23 +705,48 @@
     });
   }
 
-  function onDragOver(e: DragEvent, row: Row) {
-    if (dragging.length === 0 || dragging.includes(row.node.id)) return;
-    e.preventDefault();
-    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-    dropOn = row.node.id;
+  /** Whether row `id` is `ancestor` or lies inside it. */
+  function within(id: string, ancestor: string): boolean {
+    for (let r = byId.get(id); r; r = byId.get(parentId(r) ?? '')) if (r.node.id === ancestor) return true;
+    return false;
   }
 
-  /** Into a folder/collection (at its end), else before the row; collections only reorder among themselves.
-   *  `item_move` counts `index` after the moved items are taken out, so dragged siblings above it don't count. */
+  /** Where a drop at height `y` of `row` lands. A request row splits in halves (before/after); a folder or
+   *  collection row keeps a quarter at each edge for before/after and takes the middle as "into". Collections
+   *  only reorder among themselves, other rows never sit beside a collection, and nothing drops inside itself. */
+  function dropAt(e: DragEvent, row: Row): 'before' | 'after' | 'into' | null {
+    const n = row.node;
+    if (dragging.some((id) => within(n.id, id))) return null;
+    const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const f = box.height > 0 ? (e.clientY - box.top) / box.height : 0;
+    const lists = dragging.some((id) => byId.get(id)?.node.kind === 'Collection');
+    if (lists) return n.kind === 'Collection' ? (f < 0.5 ? 'before' : 'after') : null;
+    if (n.kind === 'Collection') return 'into';
+    if (n.kind === 'Request') return f < 0.5 ? 'before' : 'after';
+    return f < 0.25 ? 'before' : f > 0.75 ? 'after' : 'into';
+  }
+
+  function onDragOver(e: DragEvent, row: Row) {
+    if (dragging.length === 0 || dragging.includes(row.node.id)) return;
+    const at = dropAt(e, row);
+    if (!at) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+    drop = { id: row.node.id, at };
+  }
+
+  /** `item_move` counts `index` after the moved items are taken out, so dragged siblings above it don't count.
+   *  "After" an open folder means first inside it, where the line is drawn (above its first child). */
   function onDrop(e: DragEvent, row: Row) {
     e.preventDefault();
+    const at = dragging.includes(row.node.id) ? null : dropAt(e, row);
     const ids = dragging;
     onDragEnd();
-    if (ids.length === 0 || ids.includes(row.node.id)) return;
-    const into = row.node.kind !== 'Request' && !ids.some((id) => byId.get(id)?.node.kind === 'Collection');
+    if (ids.length === 0 || !at) return;
+    const first = at === 'after' && isOpen(row.node) && row.node.children.length > 0;
+    const into = at === 'into' || first;
     const parent = into ? childRef(row.node) : row.parent;
-    const index = into ? row.node.children.length : row.index;
+    const index = first ? 0 : into ? row.node.children.length : at === 'after' ? row.index + 1 : row.index;
     const key = JSON.stringify(parent);
     const above = ids.filter((id) => {
       const r = byId.get(id);
@@ -724,7 +757,7 @@
 
   function onDragEnd() {
     dragging = [];
-    dropOn = null;
+    drop = null;
     ghost = null;
   }
 
@@ -831,8 +864,9 @@
     class:jt={multi && (block === 'middle' || block === 'last')}
     class:jb={multi && (block === 'middle' || block === 'first')}
     class:dragging={dragging.includes(n.id)}
-    class:drop-into={dropOn === n.id && n.kind !== 'Request'}
-    class:drop-before={dropOn === n.id && n.kind === 'Request'}
+    class:drop-into={drop?.id === n.id && drop.at === 'into'}
+    class:drop-before={drop?.id === n.id && drop.at === 'before'}
+    class:drop-after={drop?.id === n.id && drop.at === 'after'}
     role="treeitem"
     tabindex={i === stop ? 0 : -1}
     onfocus={() => (focusId = n.id)}
@@ -855,7 +889,7 @@
     oncontextmenu={(e) => openMenu(e, row)}
     ondragstart={(e) => onDragStart(e, row)}
     ondragover={(e) => onDragOver(e, row)}
-    ondragleave={() => dropOn === n.id && (dropOn = null)}
+    ondragleave={() => drop?.id === n.id && (drop = null)}
     ondrop={(e) => onDrop(e, row)}
     ondragend={onDragEnd}
   >
@@ -930,6 +964,10 @@
   .row.drop-into {
     box-shadow: inset 0 0 0 var(--s05) var(--accent);
   }
+  /* The line at the bottom edge, painted without moving the row (as the key-value tables draw it). */
+  .row.drop-after {
+    background-image: linear-gradient(to top, var(--accent) var(--s05), transparent var(--s05));
+  }
   .chevron {
     display: inline-flex;
     justify-content: center;
@@ -949,6 +987,11 @@
     min-inline-size: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  /* Folders and collections read as the tree's structure: their names are heavier than the requests'. */
+  .row[data-kind='Folder'] .name,
+  .row[data-kind='Collection'] .name {
+    font-weight: var(--fw-semibold);
   }
   /* A folder's request count follows its name, apart from the Git letter at the row's end. */
   .dim.count {

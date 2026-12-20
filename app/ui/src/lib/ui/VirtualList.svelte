@@ -1,5 +1,5 @@
 <script lang="ts" generics="T">
-  import { untrack, type Snippet } from 'svelte';
+  import { tick, untrack, type Snippet } from 'svelte';
 
   // Rows of a fixed height, or of a height per item (e.g. group headers shorter than rows); only the
   // visible window (plus a margin) is in the DOM, and so is row `keep` (the keyboard focus), so
@@ -30,6 +30,11 @@
   let viewport: HTMLElement;
   let scrollTop = $state(0);
   let height = $state(0);
+  /** Empty space under the last row, so a row pinned by `pin` keeps its place when the rows below it go
+   *  away at the end of the track; it shrinks as the user scrolls up and is gone once nothing shows it. */
+  let slack = $state(0);
+  /** Row `index` and its distance from the viewport's top, held until the next change of `items`. */
+  let pinned: { index: number; at: number } | null = null;
 
   /** `offsets[i]` = top of row `i`; `offsets[items.length]` = height of the track. */
   const offsets = $derived.by(() => {
@@ -72,10 +77,44 @@
   /** Whether a viewport of height `view` at the current scroll position reaches the end of the track. */
   const atEnd = (view: number) => viewport.scrollTop + view >= offsets[items.length] - 1;
 
+  /** Keeps only the slack the viewport still shows below the last row. */
+  function trim() {
+    const below = viewport.scrollTop + (height || UNMEASURED) - offsets[items.length];
+    slack = Math.min(slack, Math.max(0, below));
+  }
+
   function scrolled() {
     scrollTop = viewport.scrollTop;
+    if (slack > 0) trim();
     onscroll?.(atEnd(height || UNMEASURED));
   }
+
+  /** Holds row `index` where it is on screen across the next change of `items` (a folder above the rows
+   *  that change collapses or expands), instead of letting the end of the track pull the rows down. */
+  export function pin(index: number) {
+    pinned = { index, at: offsets[index] - viewport.scrollTop };
+  }
+
+  $effect.pre(() => {
+    const track = offsets;
+    untrack(() => {
+      if (!viewport) return;
+      const held = pinned;
+      pinned = null;
+      if (!held || held.index >= items.length) {
+        if (slack > 0) trim();
+        return;
+      }
+      const want = Math.max(0, track[held.index] - held.at);
+      const view = height || UNMEASURED;
+      // Set before the DOM update, so the shorter track never clamps the scroll position on the way.
+      slack = Math.max(0, want + view - track[items.length]);
+      void tick().then(() => {
+        viewport.scrollTop = want;
+        scrollTop = viewport.scrollTop;
+      });
+    });
+  });
 
   // Re-measure: a list that was at its end stays there, then the owner hears where it is.
   let measured = UNMEASURED;
@@ -106,7 +145,7 @@
   bind:clientHeight={height}
   onscroll={scrolled}
 >
-  <div class="track" style:block-size="{offsets[items.length]}px">
+  <div class="track" style:block-size="{offsets[items.length] + slack}px">
     {#each shown as index (index)}
       <div class="slot" style:inset-block-start="{offsets[index]}px" style:block-size="{offsets[index + 1] - offsets[index]}px">
         {@render row(items[index], index)}
