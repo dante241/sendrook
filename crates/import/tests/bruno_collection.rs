@@ -1,6 +1,6 @@
 //! Bruno collection folders (`bruno::parse_collection`).
 
-mod bruno_support;
+use crate::bruno_support;
 
 use bruno_support as s;
 use sendrook_import::{Imported, bruno};

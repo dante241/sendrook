@@ -1,6 +1,6 @@
 //! gRPC requests in Insomnia imports, black-box through `sendrook_import::parse`.
 //!
-//! Run: `cargo test -p sendrook-import --features acceptance --test acceptance_m5a m7b::`.
+//! Run: `cargo test -p sendrook-import --features acceptance --test acceptance m7b::`.
 //!
 //! | Clause | Tests |
 //! |---|---|

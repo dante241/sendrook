@@ -5,12 +5,7 @@
 //! `drop/` tree (`drop.rs`) plus small inline documents; the golden files of real exports
 //! are checked by the per-importer tests, not here.
 //!
-//! Run: `cargo test -p sendrook-import --features acceptance --test acceptance_m4c`.
-
-#[path = "../common/mod.rs"]
-mod common;
-#[path = "../acceptance_m4/helpers.rs"]
-mod helpers;
+//! Run: `cargo test -p sendrook-import --features acceptance --test acceptance m4c::`.
 
 mod bruno;
 mod bruno_collection;

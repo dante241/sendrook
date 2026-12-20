@@ -3,8 +3,8 @@
 
 use sendrook_import::{ImportFormat, detect};
 
-use crate::drop::{COLLECTION_BRU, LOGIN_BRU};
 use crate::helpers::{err_of, fixture, shared_fixture};
+use crate::m4c::drop::{COLLECTION_BRU, LOGIN_BRU};
 
 fn detected(bytes: &[u8], name: &str) -> ImportFormat {
     detect(bytes, name).unwrap_or_else(|e| panic!("{name}: {e:?}"))

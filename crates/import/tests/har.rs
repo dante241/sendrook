@@ -16,7 +16,6 @@
 //!   source_names_tool_version_and_license → AC-06.b
 //! - one_changed_golden_byte_fails_naming_the_file → AC-06.e
 
-mod common;
 mod har_support;
 
 use sendrook_import::{ImportFormat, har, parse, parse_file};

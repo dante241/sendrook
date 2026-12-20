@@ -1,6 +1,6 @@
 //! Code snippets, UC66 part B: Java HttpClient, C# HttpClient, Swift URLSession (AC-10).
 
-mod common;
+use crate::common;
 
 use std::path::{Path, PathBuf};
 

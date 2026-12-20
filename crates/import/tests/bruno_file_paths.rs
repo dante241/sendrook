@@ -9,7 +9,7 @@
 //! - multipart `@file(a|b)` checks every path, warns only for the escaping one
 //! - a relative path inside the collection → no warning (body:file and multipart)
 
-mod bruno_support;
+use crate::bruno_support;
 
 use bruno_support as s;
 use sendrook_import::Imported;

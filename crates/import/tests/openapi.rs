@@ -1,6 +1,6 @@
 //! OpenAPI 3.0/3.1 documents (`openapi`).
 
-mod common;
+use crate::common;
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};

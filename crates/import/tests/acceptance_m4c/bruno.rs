@@ -3,9 +3,9 @@
 use sendrook_import::{ImportFormat, parse};
 use sendrook_model::{Auth, AuthPlacement, Body, OAuth2Grant, RawLang};
 
-use crate::drop::{LOGIN_BRU, USERS_LIST_BRU};
 use crate::helpers::{arg, err_of, kv_row, kvs, with_code};
-use crate::support::*;
+use crate::m4c::drop::{LOGIN_BRU, USERS_LIST_BRU};
+use crate::m4c::support::*;
 
 #[test]
 fn ac01_a_login_bru_is_one_collection_with_one_post_request() {

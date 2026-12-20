@@ -1,7 +1,7 @@
 //! GraphQL and WebSocket requests in imports (AC-16) and the Postman GraphQL round trip
 //! (AC-17.a, pure side), black-box through `sendrook_import::{parse, export}`.
 //!
-//! Run: `cargo test -p sendrook-import --features acceptance --test acceptance_m5a m7a::`.
+//! Run: `cargo test -p sendrook-import --features acceptance --test acceptance m7a::`.
 //!
 //! | Clause | Tests |
 //! |---|---|

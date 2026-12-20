@@ -1,6 +1,6 @@
 //! Requests → curl command lines (`export::curl`).
 
-mod common;
+use crate::common;
 
 use std::path::Path;
 

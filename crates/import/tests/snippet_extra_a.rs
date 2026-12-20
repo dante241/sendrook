@@ -1,6 +1,6 @@
 //! Code snippets, UC66 part A: HTTPie, wget, PHP ext-curl, Kotlin OkHttp (AC-10).
 
-mod common;
+use crate::common;
 
 use std::path::{Path, PathBuf};
 

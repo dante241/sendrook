@@ -1,7 +1,7 @@
 //! SOAP-looking requests in Postman / Insomnia imports, black-box through
 //! `sendrook_import::parse`.
 //!
-//! Run: `cargo test -p sendrook-import --features acceptance --test acceptance_m5a m8b::`.
+//! Run: `cargo test -p sendrook-import --features acceptance --test acceptance m8b::`.
 //!
 //! | Clause | Tests |
 //! |---|---|

@@ -1,6 +1,6 @@
 //! Postman v2.0/v2.1 collections, environments and globals (`postman`).
 
-mod common;
+use crate::common;
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};

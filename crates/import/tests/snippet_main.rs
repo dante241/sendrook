@@ -3,7 +3,7 @@
 //! String literals are checked with per-language decoding oracles (`scan`), so the tests
 //! assert what a literal *means*, not how a writer chose to spell it.
 
-mod common;
+use crate::common;
 
 use std::path::{Path, PathBuf};
 

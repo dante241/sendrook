@@ -4,7 +4,7 @@
 //! OpenAPI exports dropping scripts with a warning. Fixture: the shared
 //! `old.postman_collection.json` (`support.rs`).
 //!
-//! Run: `cargo test -p sendrook-import --features acceptance --test acceptance_m5a`.
+//! Run: `cargo test -p sendrook-import --features acceptance --test acceptance`.
 //!
 //! | Clause | Tests |
 //! |---|---|
@@ -15,6 +15,15 @@
 //! | AC-03.f | `postman::ac03_f_request_without_scripts_has_no_event` |
 //! | AC-03.g | `postman::ac03_g_bruno_scripts_still_kept_in_extra` |
 //! | AC-03.h | `postman::ac03_h_har_and_openapi_drop_scripts_with_one_warning` |
+
+#[path = "../common/mod.rs"]
+mod common;
+#[path = "../acceptance_m4/helpers.rs"]
+mod helpers;
+#[path = "../acceptance_m4/main.rs"]
+mod m4;
+#[path = "../acceptance_m4c/main.rs"]
+mod m4c;
 
 mod m5c;
 mod m7a;

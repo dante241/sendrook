@@ -1,6 +1,6 @@
 //! Swagger 2.0 documents (`swagger: "2.x"`), converted to OpenAPI 3.
 
-mod common;
+use crate::common;
 mod swagger2_support;
 
 use std::collections::BTreeSet;

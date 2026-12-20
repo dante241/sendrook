@@ -1,6 +1,6 @@
 //! Collections → Postman v2.1 collection JSON (`export::postman`).
 
-mod common;
+use crate::common;
 
 use std::path::Path;
 

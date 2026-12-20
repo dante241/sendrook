@@ -3,7 +3,7 @@
 //! Fixtures (`support.rs`): Bruno text with an `assert` block and a `Shop` collection whose
 //! requests carry rows, built in memory.
 //!
-//! Run: `cargo test -p sendrook-import --features acceptance --test acceptance_m5a m5c::`.
+//! Run: `cargo test -p sendrook-import --features acceptance --test acceptance m5c::`.
 //!
 //! | Clause | Tests |
 //! |---|---|

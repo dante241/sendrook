@@ -5,18 +5,14 @@
 //! `export::curl::render`, `export::snippet::render` and `export::postman::export`.
 //! Fixtures are hand-built in `fixtures/` in the real export formats (D8); the shared
 //! helpers of T1 (`tests/common/`: `renumber`, `assert_golden`, `cases`) are reused.
-//! Run: `cargo test -p sendrook-import --features acceptance --test acceptance_m4`.
+//! Run: `cargo test -p sendrook-import --features acceptance --test acceptance m4::`.
 //!
 //! Clause → test map: `crates/engine/tests/acceptance_m4/CLAUSES.md`.
 #![allow(clippy::disallowed_methods)]
 
-#[path = "../common/mod.rs"]
-mod common;
-
 mod curl;
 mod curl_export;
 mod detect;
-mod helpers;
 mod insomnia;
 mod openapi;
 mod postman;

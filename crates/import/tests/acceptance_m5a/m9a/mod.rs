@@ -2,16 +2,16 @@
 //! `sendrook_import::openapi`, black-box on `PETS_V1` (copied verbatim below: this crate
 //! cannot reach `sendrook_spec::fixture`).
 //!
-//! Run: `cargo test -p sendrook-import --features acceptance --test acceptance_m5a m9a::`.
+//! Run: `cargo test -p sendrook-import --features acceptance --test acceptance m9a::`.
 //!
 //! | Clause | Tests |
 //! |---|---|
 //! | AC-09.f | `resolver::ac09_f_*` (AC-09.a–e: `sendrook-engine` `m9a::refs`) |
 //! | AC-10.a–h | `resolver::ac10_*` |
 
-#[path = "../../common/mod.rs"]
-mod common;
 mod resolver;
+
+use crate::common;
 
 /// `specs/pets.yaml` of the shared fixtures, lint clean.
 const PETS_V1: &str = r#"openapi: 3.0.3

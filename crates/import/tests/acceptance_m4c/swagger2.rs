@@ -5,9 +5,9 @@ use sendrook_import::{ImportFormat, Imported, openapi, parse};
 use sendrook_model::{Auth, AuthPlacement, Body};
 
 use crate::common::renumber;
-use crate::drop::SWAGGER_JSON;
 use crate::helpers::{arg, err_of, with_code};
-use crate::support::*;
+use crate::m4c::drop::SWAGGER_JSON;
+use crate::m4c::support::*;
 
 fn swagger(text: &str) -> Imported {
     parse(ImportFormat::Swagger2, text.as_bytes()).unwrap_or_else(|e| panic!("{e:?}\n{text}"))

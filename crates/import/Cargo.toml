@@ -6,6 +6,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+autotests = false
 
 [dependencies]
 sendrook-model = { workspace = true, features = ["gen"] }
@@ -19,3 +20,12 @@ acceptance = []
 [dev-dependencies]
 proptest.workspace = true
 sendrook-soap = { workspace = true, features = ["fixture"] }
+
+[[test]]
+name = "it"
+path = "tests/it/main.rs"
+
+[[test]]
+name = "acceptance"
+path = "tests/acceptance_m5a/main.rs"
+required-features = ["acceptance"]

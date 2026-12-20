@@ -2,8 +2,8 @@
 
 #[path = "bruno_support/assertions.rs"]
 mod assertions;
-mod bruno_support;
-mod common;
+use crate::bruno_support;
+use crate::common;
 
 use bruno_support as s;
 use sendrook_import::{ImportFormat, Imported, bruno, parse};

@@ -1,6 +1,6 @@
 //! Insomnia v4 JSON / v5 YAML exports → `Imported` (AC-03).
 
-mod common;
+use crate::common;
 
 use std::path::Path;
 
