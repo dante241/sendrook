@@ -32,7 +32,7 @@
 //! | AC-29.a–d | `vars::ac29_*` |
 #![allow(clippy::disallowed_methods)]
 
-// Earlier milestone suites, one module each (`cargo test … --test acceptance m4b::`).
+// Earlier milestone suites, one module each (`cargo test … --features acceptance --test acceptance m4b::`).
 #[path = "../acceptance_m1/main.rs"]
 mod m1;
 #[path = "../acceptance_m3/main.rs"]

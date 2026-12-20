@@ -27,4 +27,4 @@ What stays in the engine: the single-send document (`send_doc.rs`: `SEND_SCHEMA`
 - `write_load_report` with `ReportKind::Junit` is `report.unsupported`, not an empty file.
 
 ## Verify
-`cargo test -p sendrook-engine --test runner load_report` and `cargo test -p sendrook-engine --features acceptance --test acceptance_m5a -- m5b:: m6a::` (engine tests use this crate as a dev-dependency); CLI `cargo test -p sendrook-cli --test run_cli`; layer pin: `cargo test -p sendrook-engine --test layering moved_report`.
+`cargo test -p sendrook-engine --test runner load_report` and `cargo test -p sendrook-engine --features acceptance --test acceptance -- m5b:: m6a::` (engine tests use this crate as a dev-dependency); CLI `cargo test -p sendrook-cli --test run_cli`; layer pin: `cargo test -p sendrook-engine --test layering moved_report`.

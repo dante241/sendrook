@@ -5,15 +5,15 @@ One check per step; every step runs whatever the others did. M9A_BASE = HEAD whe
 
 === accept-engine
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
-cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m9a::
+cargo test -p sendrook-engine --features acceptance --test acceptance --no-fail-fast m9a::
 
 === accept-import
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
-cargo test -p sendrook-import --features acceptance --test acceptance_m5a --no-fail-fast m9a::
+cargo test -p sendrook-import --features acceptance --test acceptance --no-fail-fast m9a::
 
 === accept-app
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
-cargo test -p sendrook-app --features acceptance --test acceptance_m5a --no-fail-fast m9a::
+cargo test -p sendrook-app --features acceptance --test acceptance --no-fail-fast m9a::
 
 === accept-spec-lib
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"

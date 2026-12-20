@@ -9,7 +9,7 @@ it builds into its own target/msrv (a 1.98 build cannot reuse stable artifacts),
 
 === accept-compile
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
-cargo test -p sendrook-engine --features acceptance --test layering --test acceptance_m5a --no-run
+cargo test -p sendrook-engine --features acceptance --test layering --test acceptance --no-run
 
 === accept-layering
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
@@ -17,11 +17,11 @@ cargo test -p sendrook-engine --test layering --no-fail-fast
 
 === accept-engine-m12r
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
-cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m12r::
+cargo test -p sendrook-engine --features acceptance --test acceptance --no-fail-fast m12r::
 
 === accept-m8b
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
-cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m8b::
+cargo test -p sendrook-engine --features acceptance --test acceptance --no-fail-fast m8b::
 
 === accept-process
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
@@ -29,11 +29,11 @@ cargo test -p sendrook-process --no-fail-fast
 
 === accept-pure-no-tokio
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
-cargo test -p sendrook-engine --features acceptance --test acceptance_m1 --no-fail-fast layering::
+cargo test -p sendrook-engine --features acceptance --test acceptance --no-fail-fast m1::layering::
 
 === i18n-codes
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
-cargo test -p sendrook-engine --test i18n_codes --no-fail-fast
+cargo test -p sendrook-engine --test it i18n_codes:: --no-fail-fast
 
 === ac01-doc-at-root
 test -f ARCHITECTURE.md
@@ -127,7 +127,7 @@ pnpm -C app/ui build
 
 === bindings-unchanged
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
-UPDATE_BINDINGS=1 cargo test -p sendrook-app --test bindings
+UPDATE_BINDINGS=1 cargo test -p sendrook-app --test it bindings::
 git diff --exit-code db3f0b800c60d06b33af80b21316fb5de82dd794 -- app/ui/src/lib/bindings.ts
 
 === no-phase-codes-in-comments

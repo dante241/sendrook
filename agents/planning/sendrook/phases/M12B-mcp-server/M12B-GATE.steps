@@ -8,52 +8,52 @@ The known timing flake m7b::mcp_eras::ac13_j is skipped in the parallel M7B step
 === accept-engine-model
 set -o pipefail
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
-cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m12b::model:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+cargo test -p sendrook-engine --features acceptance --test acceptance --no-fail-fast m12b::model:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
 
 === accept-engine-codes
 set -o pipefail
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
-cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m12b::codes:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+cargo test -p sendrook-engine --features acceptance --test acceptance --no-fail-fast m12b::codes:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
 
 === accept-engine-masked
 set -o pipefail
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
-cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m12b::masked:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+cargo test -p sendrook-engine --features acceptance --test acceptance --no-fail-fast m12b::masked:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
 
 === accept-app-protocol
 set -o pipefail
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
-cargo test -p sendrook-app --features acceptance --test acceptance_m5a --no-fail-fast m12b::protocol:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+cargo test -p sendrook-app --features acceptance --test acceptance --no-fail-fast m12b::protocol:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
 
 === accept-app-security
 set -o pipefail
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
-cargo test -p sendrook-app --features acceptance --test acceptance_m5a --no-fail-fast m12b::security:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+cargo test -p sendrook-app --features acceptance --test acceptance --no-fail-fast m12b::security:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
 
 === accept-app-server
 set -o pipefail
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
-cargo test -p sendrook-app --features acceptance --test acceptance_m5a --no-fail-fast m12b::server:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+cargo test -p sendrook-app --features acceptance --test acceptance --no-fail-fast m12b::server:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
 
 === accept-app-tools
 set -o pipefail
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
-cargo test -p sendrook-app --features acceptance --test acceptance_m5a --no-fail-fast m12b::tools:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+cargo test -p sendrook-app --features acceptance --test acceptance --no-fail-fast m12b::tools:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
 
 === accept-app-m12b-ipc
 set -o pipefail
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
-cargo test -p sendrook-app --features acceptance --test acceptance_m5a --no-fail-fast m12b::ipc:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+cargo test -p sendrook-app --features acceptance --test acceptance --no-fail-fast m12b::ipc:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
 
 === accept-cli-bridge
 set -o pipefail
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
-cargo test -p sendrook-cli --features acceptance --test acceptance_m5a --no-fail-fast m12b::bridge:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+cargo test -p sendrook-cli --features acceptance --test acceptance --no-fail-fast m12b::bridge:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
 
 === accept-cli-cli
 set -o pipefail
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
-cargo test -p sendrook-cli --features acceptance --test acceptance_m5a --no-fail-fast m12b::cli:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+cargo test -p sendrook-cli --features acceptance --test acceptance --no-fail-fast m12b::cli:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
 
 === accept-model
 set -o pipefail
@@ -76,7 +76,7 @@ cargo test -p sendrook-engine --test runner --no-fail-fast -- mcp_settings:: mas
 
 === accept-engine-leaks
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
-cargo test -p sendrook-engine --test leaks --no-fail-fast
+cargo test -p sendrook-engine --test it leaks:: --no-fail-fast
 
 === accept-app-ipc
 set -o pipefail
@@ -90,7 +90,7 @@ cargo test -p sendrook-cli --test run_cli --no-fail-fast mcp:: 2>&1 | tee /dev/s
 
 === accept-i18n-codes
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
-cargo test -p sendrook-engine --test i18n_codes --no-fail-fast
+cargo test -p sendrook-engine --test it i18n_codes:: --no-fail-fast
 
 === accept-layering
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
@@ -99,17 +99,17 @@ cargo test -p sendrook-engine --test layering --no-fail-fast
 === accept-layering-m1
 set -o pipefail
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
-cargo test -p sendrook-engine --features acceptance --test acceptance_m1 --no-fail-fast layering:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+cargo test -p sendrook-engine --features acceptance --test acceptance --no-fail-fast m1::layering:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
 
 === accept-dep-pins-model
 set -o pipefail
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
-cargo test -p sendrook-model --test m2_model --no-fail-fast ac30_d 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+cargo test -p sendrook-model --test it --no-fail-fast m2_model::ac30_d 2>&1 | tee /dev/stderr | rg '^running [1-9]'
 
 === accept-dep-pins-app
 set -o pipefail
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
-cargo test -p sendrook-app --features acceptance --test acceptance_m2 --no-fail-fast new_dependencies 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+cargo test -p sendrook-app --features acceptance --test acceptance --no-fail-fast m2::contract::new_dependencies 2>&1 | tee /dev/stderr | rg '^running [1-9]'
 
 === ttsr-scope
 rg -q 'crates/mcp-server/' .omp/rules/architecture-index.md
@@ -125,19 +125,19 @@ out=$(cargo tree -p sendrook-ai -e normal --prefix none) && ! rg -q '^sendrook-m
 
 === regress-m7b-engine
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
-cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m7b:: -- --skip ac13_j
+cargo test -p sendrook-engine --features acceptance --test acceptance --no-fail-fast m7b:: -- --skip ac13_j
 
 === regress-m7b-ac13j-alone
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
-cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m7b::mcp_eras::ac13_j -- --test-threads=1
+cargo test -p sendrook-engine --features acceptance --test acceptance --no-fail-fast m7b::mcp_eras::ac13_j -- --test-threads=1
 
 === regress-m7b-app
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
-cargo test -p sendrook-app --features acceptance --test acceptance_m5a --no-fail-fast m7b::
+cargo test -p sendrook-app --features acceptance --test acceptance --no-fail-fast m7b::
 
 === regress-m7b-cli
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
-cargo test -p sendrook-cli --features acceptance --test acceptance_m5a --no-fail-fast m7b::
+cargo test -p sendrook-cli --features acceptance --test acceptance --no-fail-fast m7b::
 
 === regress-mcp-client
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
@@ -145,15 +145,15 @@ cargo test -p sendrook-mcp --features fixture --no-fail-fast
 
 === regress-m7b-codes
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
-cargo test -p sendrook-engine --test codes_m4c --no-fail-fast m7b::
+cargo test -p sendrook-engine --test it --no-fail-fast codes_m4c::m7b::
 
 === regress-m9b-engine
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
-cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m9b::
+cargo test -p sendrook-engine --features acceptance --test acceptance --no-fail-fast m9b::
 
 === regress-m9b-app
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
-cargo test -p sendrook-app --features acceptance --test acceptance_m5a --no-fail-fast m9b::
+cargo test -p sendrook-app --features acceptance --test acceptance --no-fail-fast m9b::
 
 === mock-src-unchanged
 git diff --quiet 31b03e9d5822b9e388c387f5b80c91dba985dca1 -- crates/mock/src
@@ -164,11 +164,11 @@ cargo test -p sendrook-ai --no-fail-fast
 
 === regress-m12a-engine
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
-cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m12a::
+cargo test -p sendrook-engine --features acceptance --test acceptance --no-fail-fast m12a::
 
 === regress-m12a-app
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
-cargo test -p sendrook-app --features acceptance --test acceptance_m5a --no-fail-fast m12a::
+cargo test -p sendrook-app --features acceptance --test acceptance --no-fail-fast m12a::
 
 === no-mask-leaks-left
 ! rg -q '\bmask_leaks\b' crates app/src-tauri/src
@@ -244,7 +244,7 @@ pnpm -C app/ui build
 
 === bindings-unchanged
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=6
-UPDATE_BINDINGS=1 cargo test -p sendrook-app --test bindings
+UPDATE_BINDINGS=1 cargo test -p sendrook-app --test it bindings::
 git diff --exit-code HEAD -- app/ui/src/lib/bindings.ts
 
 === test-i18n

@@ -5,11 +5,11 @@ One check per step; every step runs whatever the others did. M11A_BASE = HEAD wh
 
 === accept-engine
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
-cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m11a::
+cargo test -p sendrook-engine --features acceptance --test acceptance --no-fail-fast m11a::
 
 === accept-app
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
-cargo test -p sendrook-app --features acceptance --test acceptance_m5a --no-fail-fast m11a::
+cargo test -p sendrook-app --features acceptance --test acceptance --no-fail-fast m11a::
 
 === accept-app-extensions-ipc
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
@@ -41,7 +41,7 @@ cargo test -p sendrook-engine --features fixture --test runner --no-fail-fast te
 
 === accept-i18n-codes
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
-cargo test -p sendrook-engine --test i18n_codes --no-fail-fast
+cargo test -p sendrook-engine --test it i18n_codes:: --no-fail-fast
 
 === accept-layering
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"

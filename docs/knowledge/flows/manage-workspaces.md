@@ -47,4 +47,4 @@ sequenceDiagram
 - Paths in `recent_workspaces` are stored as given; compare through `recent_matching` (as given or by canonical root), never by string alone.
 
 ## Verify
-`cargo test -p sendrook-engine --test workspaces --test app_prefs`, `cargo test -p sendrook-app --test workspaces --test contract --test windows`, `pnpm -C app/ui test src/lib/components/workspace src/lib/components/workspaces`, `pnpm -C app/ui test:acceptance tests/acceptance/m4r/workspace.test.ts tests/acceptance/m4r/workspaces-window.test.ts`. Moving a folder to the real OS Trash and the Finder reveal are checked by hand.
+`cargo test -p sendrook-engine --test it -- workspaces:: app_prefs::`, `cargo test -p sendrook-app --test it -- workspaces:: contract:: windows::`, `pnpm -C app/ui test src/lib/components/workspace src/lib/components/workspaces`, `pnpm -C app/ui test:acceptance tests/acceptance/m4r/workspace.test.ts tests/acceptance/m4r/workspaces-window.test.ts`. Moving a folder to the real OS Trash and the Finder reveal are checked by hand.

@@ -337,7 +337,7 @@ fn ac18_a_committed_bindings_have_every_model_type_and_the_fourteen_commands() {
 
 #[test]
 fn ac18_a_committed_bindings_equal_the_generated_ones_with_the_fourteen_commands() {
-    // AC-18.a: "`cargo test -p sendrook-app --test bindings` xanh (bindings khớp)".
+    // AC-18.a: "`cargo test -p sendrook-app --test it bindings::` xanh (bindings khớp)".
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("bindings.ts");
     sendrook_app::specta_builder::<tauri::Wry>()

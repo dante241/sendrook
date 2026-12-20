@@ -5,11 +5,11 @@ One check per step; every step runs whatever the others did. M12A_BASE = HEAD wh
 
 === accept-engine
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
-cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m12a::
+cargo test -p sendrook-engine --features acceptance --test acceptance --no-fail-fast m12a::
 
 === accept-app
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
-cargo test -p sendrook-app --features acceptance --test acceptance_m5a --no-fail-fast m12a::
+cargo test -p sendrook-app --features acceptance --test acceptance --no-fail-fast m12a::
 
 === accept-app-ai-ipc
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
@@ -33,7 +33,7 @@ cargo test -p sendrook-engine --features fixture --test runner --no-fail-fast ai
 
 === accept-i18n-codes
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
-cargo test -p sendrook-engine --test i18n_codes --no-fail-fast
+cargo test -p sendrook-engine --test it i18n_codes:: --no-fail-fast
 
 === accept-layering
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
@@ -41,11 +41,11 @@ cargo test -p sendrook-engine --test layering --no-fail-fast
 
 === regress-m3b
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
-cargo test -p sendrook-engine --features acceptance --test acceptance_m3b --no-fail-fast && cargo test -p sendrook-app --features acceptance --test acceptance_m3b --no-fail-fast
+cargo test -p sendrook-engine --features acceptance --test acceptance m3b:: --no-fail-fast && cargo test -p sendrook-app --features acceptance --test acceptance m3b:: --no-fail-fast
 
 === regress-m5c
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
-cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m5c::
+cargo test -p sendrook-engine --features acceptance --test acceptance --no-fail-fast m5c::
 
 === regress-m4r-shell
 pnpm -C app/ui test:acceptance tests/acceptance/m4r/shell.test.ts
@@ -55,7 +55,7 @@ pnpm -C app/ui test:acceptance tests/acceptance/m4r/settings.test.ts
 
 === app-menu
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
-cargo test -p sendrook-app --test menu --no-fail-fast
+cargo test -p sendrook-app --test it menu:: --no-fail-fast
 
 === accept-ui
 pnpm -C app/ui test:acceptance tests/acceptance/m12a

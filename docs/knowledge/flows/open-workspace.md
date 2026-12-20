@@ -45,4 +45,4 @@ sequenceDiagram
 - Re-opening a root that another window shows must not replace its `Session`: drafts and undo history belong to every window on that root. Only a root no other window shows is re-read (its drafts and undo go).
 
 ## Verify
-`cargo test -p sendrook-engine --test async_open --test watch --test sessions --test window_local`, `cargo test -p sendrook-workspace --test local_state`, `cargo test -p sendrook-app --test ipc --test windows`, `pnpm -C app/ui test src/lib/stores src/lib/components/workspace`.
+`cargo test -p sendrook-engine --test it -- async_open:: watch:: sessions:: window_local::`, `cargo test -p sendrook-workspace --test it local_state::`, `cargo test -p sendrook-app --test it -- ipc:: windows::`, `pnpm -C app/ui test src/lib/stores src/lib/components/workspace`.

@@ -91,8 +91,8 @@ sequenceDiagram
 - Saved mocks default to port 4010+: tests set `port: 0` on the saved mock through settings before starting, and tests that need a fixed port share a `PORT_LOCK`.
 
 ## Verify
-- Pure: `cargo test -p sendrook-spec --all-features --lib mock::`; resolver `cargo test -p sendrook-import --test openapi`; model `cargo test -p sendrook-model --test m3_model m9b::`.
-- Crate: `cargo test -p sendrook-mock` (unit tests in `lib.rs`, `live.rs`, `serve.rs`); engine-level (the crate is an engine dev-dependency): `cargo test -p sendrook-engine --test runner -- mock_serve:: mock_live:: mock_examples:: mock_reload:: mock_saved::`; codes `--test codes_m4c m9b::`; watcher `--test watch spec::`; shared matcher `--test assertions openapi::`; layering `--test layering moved_mock`.
-- Acceptance: `cargo test -p sendrook-engine --features acceptance --test acceptance_m5a m9b::`, same for `sendrook-cli` and `sendrook-app`.
-- CLI: `cargo test -p sendrook-cli --test run_cli mock::`. App: `cargo test -p sendrook-app --test run_ipc mock_ipc::`, `--test contract`, `--test bindings`.
+- Pure: `cargo test -p sendrook-spec --all-features --lib mock::`; resolver `cargo test -p sendrook-import --test it openapi::`; model `cargo test -p sendrook-model --test it m3_model::m9b::`.
+- Crate: `cargo test -p sendrook-mock` (unit tests in `lib.rs`, `live.rs`, `serve.rs`); engine-level (the crate is an engine dev-dependency): `cargo test -p sendrook-engine --test runner -- mock_serve:: mock_live:: mock_examples:: mock_reload:: mock_saved::`; codes `--test it codes_m4c::m9b::`; watcher `--test it watch::spec::`; shared matcher `--test it assertions::openapi::`; layering `--test layering moved_mock`.
+- Acceptance: `cargo test -p sendrook-engine --features acceptance --test acceptance m9b::`, same for `sendrook-cli` and `sendrook-app`.
+- CLI: `cargo test -p sendrook-cli --test run_cli mock::`. App: `cargo test -p sendrook-app --test run_ipc mock_ipc::`, `--test it contract::`, `--test it bindings::`.
 - UI: `pnpm -C app/ui test src/lib/stores/mock.test.ts src/lib/components/apidesign`, acceptance `pnpm -C app/ui test:acceptance tests/acceptance/m9b`.

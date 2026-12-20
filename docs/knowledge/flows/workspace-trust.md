@@ -50,4 +50,4 @@ sequenceDiagram
 - `TrustAlert` is a kit `Alert` (`holdModal`); answering it must go through the pending promise of `sendWithTrust` so a newer question or a closed window drops the old send.
 
 ## Verify
-`cargo test -p sendrook-engine --test trust` (+ `--features acceptance --test acceptance_m5a ac14 ac15 ac27`), `cargo test -p sendrook-cli --test send_scripts`, `cargo test -p sendrook-app --test trust_ipc`, `pnpm -C app/ui test src/lib/components/settings/trusted.test.ts src/lib/components/runner/run-gate.test.ts src/lib/components/trust src/app-trust.test.ts src/lib/components/workspace src/lib/components/workspaces`, `pnpm -C app/ui test:acceptance tests/acceptance/m5a`.
+`cargo test -p sendrook-engine --test it trust::` (+ `--features acceptance --test acceptance ac14 ac15 ac27`), `cargo test -p sendrook-cli --test it send_scripts::`, `cargo test -p sendrook-app --test it trust_ipc::`, `pnpm -C app/ui test src/lib/components/settings/trusted.test.ts src/lib/components/runner/run-gate.test.ts src/lib/components/trust src/app-trust.test.ts src/lib/components/workspace src/lib/components/workspaces`, `pnpm -C app/ui test:acceptance tests/acceptance/m5a`.

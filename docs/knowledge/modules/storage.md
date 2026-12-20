@@ -68,4 +68,4 @@ One row per recorded run — a monitor's collection run or a load test from the 
 - `DataDirError` → `EngineError` keeps the codes users saw before (`settings.data_dir_*`): add a variant on both sides together.
 
 ## Verify
-`cargo test -p sendrook-storage` (`--test history_store`, run table: `runs::`; unit tests in `secrets.rs`, `cookies.rs`); engine side: `cargo test -p sendrook-engine --test data_dir --test cookies --test secrets`; layering: `cargo test -p sendrook-engine --test layering` (`moved_history_store`, `moved_cookie_files`, `moved_data_dir`, `moved_keychain`).
+`cargo test -p sendrook-storage` (`--test it history_store::`, run table: `runs::`; unit tests in `secrets.rs`, `cookies.rs`); engine side: `cargo test -p sendrook-engine --test it -- data_dir:: cookies:: secrets::`; layering: `cargo test -p sendrook-engine --test layering` (`moved_history_store`, `moved_cookie_files`, `moved_data_dir`, `moved_keychain`).

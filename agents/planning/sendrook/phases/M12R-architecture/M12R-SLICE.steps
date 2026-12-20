@@ -24,7 +24,7 @@ cargo deny check licenses bans
 
 === bindings-unchanged
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
-UPDATE_BINDINGS=1 cargo test -p sendrook-app --test bindings
+UPDATE_BINDINGS=1 cargo test -p sendrook-app --test it bindings::
 git diff --exit-code db3f0b800c60d06b33af80b21316fb5de82dd794 -- app/ui/src/lib/bindings.ts
 
 === ttsr-scopes

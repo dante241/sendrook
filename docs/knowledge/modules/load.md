@@ -33,4 +33,4 @@ Engine facade it uses (public API only): `Engine::load_prepare(target, &RunOptio
 - Load methods are not inherent on `Engine`: callers need `use sendrook_load::LoadEngine;`.
 
 ## Verify
-`cargo test -p sendrook-engine --test runner load_` and `cargo test -p sendrook-engine --features acceptance --test acceptance_m5a m6a::` (engine tests use this crate as a dev-dependency), CLI `cargo test -p sendrook-cli --test run_cli load`, app `cargo test -p sendrook-app --test run_ipc load`; layer pin: `cargo test -p sendrook-engine --test layering moved_load`.
+`cargo test -p sendrook-engine --test runner load_` and `cargo test -p sendrook-engine --features acceptance --test acceptance m6a::` (engine tests use this crate as a dev-dependency), CLI `cargo test -p sendrook-cli --test run_cli load`, app `cargo test -p sendrook-app --test run_ipc load`; layer pin: `cargo test -p sendrook-engine --test layering moved_load`.

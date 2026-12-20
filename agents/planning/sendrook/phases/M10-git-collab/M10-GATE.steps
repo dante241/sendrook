@@ -6,11 +6,11 @@ Every Rust test step needs `git` on PATH; tests isolate git config themselves (G
 
 === accept-engine
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
-cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m10::
+cargo test -p sendrook-engine --features acceptance --test acceptance --no-fail-fast m10::
 
 === accept-app
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
-cargo test -p sendrook-app --features acceptance --test acceptance_m5a --no-fail-fast m10::
+cargo test -p sendrook-app --features acceptance --test acceptance --no-fail-fast m10::
 
 === accept-git-lib
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"

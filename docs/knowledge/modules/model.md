@@ -141,4 +141,4 @@ Types of the local MCP server; behaviour in [mcp-server.md](mcp-server.md). All 
 - `WireAuth` and the secret-carrying auth structs must never reach a log or error text; `WireAuth` has a masking `Debug`, the console masks generated auth values through the send's secret list (engine).
 
 ## Verify
-`cargo test -p sendrook-model` (`--test m3_model` (spec types: `m9a::`) `--test model_serde --test m2_model --test m3b_model --test m4b_model --test scripts_types --test edit_scripts`).
+`cargo test -p sendrook-model` (`--test it m3_model::` (spec types: `m9a::`) `--test it -- model_serde:: m2_model:: m3b_model:: m4b_model:: scripts_types:: edit_scripts::`).

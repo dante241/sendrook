@@ -33,4 +33,4 @@ The engine keeps what other crates share: saved-entry scoping (`settings.rs`, se
 - Monitor methods are not inherent on `Engine` any more: a caller needs `use sendrook_monitor::MonitorEngine;` (and the crate as a dependency) to call `engine.run_monitor(..)`.
 
 ## Verify
-`cargo test -p sendrook-engine --test runner monitor` and `cargo test -p sendrook-engine --features acceptance --test acceptance_m5a m6b::` (engine tests use this crate as a dev-dependency), app `cargo test -p sendrook-app --test run_ipc monitors`; layer pin: `cargo test -p sendrook-engine --test layering moved_monitor`.
+`cargo test -p sendrook-engine --test runner monitor` and `cargo test -p sendrook-engine --features acceptance --test acceptance m6b::` (engine tests use this crate as a dev-dependency), app `cargo test -p sendrook-app --test run_ipc monitors`; layer pin: `cargo test -p sendrook-engine --test layering moved_monitor`.

@@ -48,4 +48,4 @@ sequenceDiagram
 - Large diffs: the insert/delete summary needs one `response_diff_page` per 1000 rows; rows show before the summary is complete.
 
 ## Verify
-`cargo test -p sendrook-engine --test transform --test snapshots --test examples --test docs` (ran green), `cargo test --release -p sendrook-engine --test perf_transform`, `pnpm -C app/ui test src/lib/components/viewer src/lib/components/examples src/lib/components/docs` (ran green), `cargo test -p sendrook-app --features acceptance --test acceptance_m2`.
+`cargo test -p sendrook-engine --test serial --test it -- transform:: snapshots:: examples:: docs::` (ran green), `cargo test --release -p sendrook-engine --test serial perf_transform::`, `pnpm -C app/ui test src/lib/components/viewer src/lib/components/examples src/lib/components/docs` (ran green), `cargo test -p sendrook-app --features acceptance --test acceptance m2::`.

@@ -98,4 +98,4 @@ sequenceDiagram
 - A Git window command missing from `capabilities/git.json` fails silently in that window.
 
 ## Verify
-`cargo test -p sendrook-git`; `cargo test -p sendrook-engine --test runner git_` (status, ops, sync, conflict, init); `cargo test -p sendrook-workspace --lib conflict::`; `cargo test -p sendrook-app --test run_ipc git_ipc::` and `--test contract`; acceptance `cargo test -p sendrook-engine --features acceptance --test acceptance_m5a m10::` (same for `sendrook-app`); UI `pnpm -C app/ui test src/lib/stores/git.test.ts src/lib/components/git`, `pnpm -C app/ui test:acceptance tests/acceptance/m10`.
+`cargo test -p sendrook-git`; `cargo test -p sendrook-engine --test runner git_` (status, ops, sync, conflict, init); `cargo test -p sendrook-workspace --lib conflict::`; `cargo test -p sendrook-app --test run_ipc git_ipc::` and `--test it contract::`; acceptance `cargo test -p sendrook-engine --features acceptance --test acceptance m10::` (same for `sendrook-app`); UI `pnpm -C app/ui test src/lib/stores/git.test.ts src/lib/components/git`, `pnpm -C app/ui test:acceptance tests/acceptance/m10`.

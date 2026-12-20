@@ -67,7 +67,7 @@ sequenceDiagram
 
 ## Verify
 - The crate has no unit tests of its own; engine (the crate is a dev-dependency of the engine tests): `cargo test -p sendrook-engine --test runner -- schedule:: saved:: monitor_run:: run_history:: monitor_codes::`.
-- Store: `cargo test -p sendrook-storage --test history_store runs::`.
-- App: `cargo test -p sendrook-app --test run_ipc monitors::` (`commands`, `scheduler`, `alert`, `fresh`); acceptance `cargo test -p sendrook-app --features acceptance --test acceptance_m5a m6b::`.
+- Store: `cargo test -p sendrook-storage --test it history_store::runs::`.
+- App: `cargo test -p sendrook-app --test run_ipc monitors::` (`commands`, `scheduler`, `alert`, `fresh`); acceptance `cargo test -p sendrook-app --features acceptance --test acceptance m6b::`.
 - UI: `pnpm -C app/ui test src/lib/monitor-alerts src/lib/stores/monitors src/lib/components/monitors` and `pnpm -C app/ui test:acceptance tests/acceptance/m6b`.
 - By hand: an OS notification while the app is in the background, and a monitor firing after the machine wakes.

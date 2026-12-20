@@ -32,4 +32,4 @@ Pure auth schemes: no IO, no async, no tokio. Clocks, nonces and entropy are par
 - `parse_callback` without a `code` returns `AuthError::Unsupported` (no dedicated variant).
 
 ## Verify
-`cargo test -p sendrook-auth` (`--test basic --test digest --test sigv4 --test jwt --test oauth1 --test oauth2`; vectors under `tests/fixtures/{jwt,sigv4}`), `cargo test -p sendrook-auth --features acceptance --test acceptance_m3b`.
+`cargo test -p sendrook-auth` (`--test it -- basic:: digest:: sigv4:: jwt:: oauth1:: oauth2::`; vectors under `tests/fixtures/{jwt,sigv4}`), `cargo test -p sendrook-auth --features acceptance --test acceptance`.

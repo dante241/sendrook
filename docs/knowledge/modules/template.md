@@ -31,4 +31,4 @@
 - Adding IO, time or randomness here breaks `ac08_b_template_is_pure` and the layering test.
 
 ## Verify
-`cargo test -p sendrook-template` (`--test template --test fixture`), `pnpm -C app/ui test src/lib/template-tokens`.
+`cargo test -p sendrook-template` (`--test it -- template:: fixture::`), `pnpm -C app/ui test src/lib/template-tokens`.

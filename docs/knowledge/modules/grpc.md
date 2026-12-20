@@ -23,4 +23,4 @@ gRPC client used by the engine (`crates/engine/src/grpc.rs`, `grpc/run.rs`). Lib
 - `grpc-encoding` other than `identity` is refused (`grpc.compression_unsupported`) before any message is decoded.
 
 ## Verify
-`cargo test -p sendrook-grpc --features fixture`, `cargo test -p sendrook-engine --test runner grpc_`, `cargo test -p sendrook-engine --features acceptance --test acceptance_m5a m7b::grpc_`.
+`cargo test -p sendrook-grpc --features fixture`, `cargo test -p sendrook-engine --test runner grpc_`, `cargo test -p sendrook-engine --features acceptance --test acceptance m7b::grpc_`.

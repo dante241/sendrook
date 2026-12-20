@@ -273,7 +273,7 @@ fn ac30_a_committed_bindings_carry_the_seven_commands_with_camel_case_args() {
 
 #[test]
 fn ac30_a_committed_bindings_equal_the_generated_ones() {
-    // AC-30.a: "`cargo test -p sendrook-app --test bindings` xanh".
+    // AC-30.a: "`cargo test -p sendrook-app --test it bindings::` xanh".
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("bindings.ts");
     sendrook_app::specta_builder::<tauri::Wry>()

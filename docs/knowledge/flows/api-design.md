@@ -71,7 +71,7 @@ sequenceDiagram
 
 ## Verify
 - Store: `cargo test -p sendrook-workspace --lib specs::`.
-- Engine: `cargo test -p sendrook-engine --test runner -- spec_store:: spec_sync::`; watcher `cargo test -p sendrook-engine --test watch spec::`; codes `--test codes_m4c m9a::`.
-- Acceptance: `cargo test -p sendrook-engine --features acceptance --test acceptance_m5a m9a::`, same for `sendrook-import` and `sendrook-app`; IPC `cargo test -p sendrook-app --test run_ipc spec_ipc::`; window `--test windows apidesign::`.
+- Engine: `cargo test -p sendrook-engine --test runner -- spec_store:: spec_sync::`; watcher `cargo test -p sendrook-engine --test it watch::spec::`; codes `--test it codes_m4c::m9a::`.
+- Acceptance: `cargo test -p sendrook-engine --features acceptance --test acceptance m9a::`, same for `sendrook-import` and `sendrook-app`; IPC `cargo test -p sendrook-app --test run_ipc spec_ipc::`; window `--test it windows::apidesign::`.
 - UI: `pnpm -C app/ui test src/lib/components/apidesign src/lib/cm/spec.test.ts` and `pnpm -C app/ui test:acceptance tests/acceptance/m9a`.
 - Mock server: [../modules/mock.md](../modules/mock.md#verify); UI `pnpm -C app/ui test src/lib/stores/mock.test.ts` and `pnpm -C app/ui test:acceptance tests/acceptance/m9b`.

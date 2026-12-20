@@ -36,4 +36,4 @@
 - The handshake row must never hold the CONNECT bytes or the password.
 
 ## Verify
-`cargo test -p sendrook-proto-mqtt` (`codec/tests.rs`, `state/tests.rs`); end to end against the broker fixture: `cargo test -p sendrook-engine --features acceptance --test acceptance_m5a m8b::` and `cargo test -p sendrook-engine --test runner mqtt_`; layer pin: `cargo test -p sendrook-engine --test layering m12r`.
+`cargo test -p sendrook-proto-mqtt` (`codec/tests.rs`, `state/tests.rs`); end to end against the broker fixture: `cargo test -p sendrook-engine --features acceptance --test acceptance m8b::` and `cargo test -p sendrook-engine --test runner mqtt_`; layer pin: `cargo test -p sendrook-engine --test layering m12r`.

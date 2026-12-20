@@ -44,4 +44,4 @@ sequenceDiagram
 - The self-test env hard-codes `http://127.0.0.1:8787`; the `ci.yml` server and the local test's `CI_BASE` must match it.
 
 ## Verify
-`cargo test -p sendrook-cli --test run_cli action::` (`action::summary` is unix only); acceptance `cargo test -p sendrook-cli --features acceptance --test acceptance_m5a m6a::action::`; in GitHub, the `action` job of `ci.yml`.
+`cargo test -p sendrook-cli --test run_cli action::` (`action::summary` is unix only); acceptance `cargo test -p sendrook-cli --features acceptance --test acceptance m6a::action::`; in GitHub, the `action` job of `ci.yml`.

@@ -5,19 +5,19 @@ One check per step; every step runs whatever the others did. M8B_BASE = HEAD whe
 
 === accept-engine
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
-cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m8b::
+cargo test -p sendrook-engine --features acceptance --test acceptance --no-fail-fast m8b::
 
 === accept-cli
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
-cargo test -p sendrook-cli --features acceptance --test acceptance_m5a --no-fail-fast m8b::
+cargo test -p sendrook-cli --features acceptance --test acceptance --no-fail-fast m8b::
 
 === accept-import
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
-cargo test -p sendrook-import --features acceptance --test acceptance_m5a --no-fail-fast m8b::
+cargo test -p sendrook-import --features acceptance --test acceptance --no-fail-fast m8b::
 
 === accept-app
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
-cargo test -p sendrook-app --features acceptance --test acceptance_m5a --no-fail-fast m8b::
+cargo test -p sendrook-app --features acceptance --test acceptance --no-fail-fast m8b::
 
 === accept-ui
 pnpm -C app/ui test:acceptance tests/acceptance/m8b

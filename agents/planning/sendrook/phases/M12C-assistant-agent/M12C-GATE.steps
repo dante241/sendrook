@@ -8,47 +8,47 @@ The known timing flake m7b::mcp_eras::ac13_j is skipped in the parallel M7B step
 === accept-engine-codes
 set -o pipefail
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
-cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m12c::codes:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+cargo test -p sendrook-engine --features acceptance --test acceptance --no-fail-fast m12c::codes:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
 
 === accept-engine-wire
 set -o pipefail
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
-cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m12c::wire:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+cargo test -p sendrook-engine --features acceptance --test acceptance --no-fail-fast m12c::wire:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
 
 === accept-engine-rounds
 set -o pipefail
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
-cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m12c::rounds:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+cargo test -p sendrook-engine --features acceptance --test acceptance --no-fail-fast m12c::rounds:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
 
 === accept-engine-limits
 set -o pipefail
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
-cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m12c::limits:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+cargo test -p sendrook-engine --features acceptance --test acceptance --no-fail-fast m12c::limits:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
 
 === accept-engine-cancel
 set -o pipefail
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
-cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m12c::cancel:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+cargo test -p sendrook-engine --features acceptance --test acceptance --no-fail-fast m12c::cancel:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
 
 === accept-engine-binding
 set -o pipefail
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
-cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m12c::binding:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+cargo test -p sendrook-engine --features acceptance --test acceptance --no-fail-fast m12c::binding:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
 
 === accept-app-m12c-ipc
 set -o pipefail
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
-cargo test -p sendrook-app --features acceptance --test acceptance_m5a --no-fail-fast m12c::ipc:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+cargo test -p sendrook-app --features acceptance --test acceptance --no-fail-fast m12c::ipc:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
 
 === accept-app-allow
 set -o pipefail
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
-cargo test -p sendrook-app --features acceptance --test acceptance_m5a --no-fail-fast m12c::allow:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+cargo test -p sendrook-app --features acceptance --test acceptance --no-fail-fast m12c::allow:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
 
 === accept-app-lifetime
 set -o pipefail
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
-cargo test -p sendrook-app --features acceptance --test acceptance_m5a --no-fail-fast m12c::lifetime:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+cargo test -p sendrook-app --features acceptance --test acceptance --no-fail-fast m12c::lifetime:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
 
 === accept-model-ai
 set -o pipefail
@@ -63,7 +63,7 @@ cargo test -p sendrook-model --features specta,gen --lib --no-fail-fast mcp_serv
 === accept-i18n-codes
 set -o pipefail
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
-cargo test -p sendrook-engine --test i18n_codes --no-fail-fast m12c:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+cargo test -p sendrook-engine --test it --no-fail-fast i18n_codes::m12c:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
 
 === accept-ai-lib
 set -o pipefail
@@ -98,7 +98,7 @@ cargo test -p sendrook-app --test run_ipc --no-fail-fast capabilit 2>&1 | tee /d
 === regress-permission-counts-acceptance
 set -o pipefail
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
-cargo test -p sendrook-app --features acceptance --test acceptance_m5a --no-fail-fast capabilit 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+cargo test -p sendrook-app --features acceptance --test acceptance --no-fail-fast capabilit 2>&1 | tee /dev/stderr | rg '^running [1-9]'
 
 === accept-engine-runner
 set -o pipefail
@@ -121,7 +121,7 @@ cargo test -p sendrook-app --test run_ipc --no-fail-fast ai_ipc::agent:: 2>&1 | 
 
 === accept-contract
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
-cargo test -p sendrook-app --test contract --no-fail-fast
+cargo test -p sendrook-app --test it contract:: --no-fail-fast
 
 === accept-layering
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
@@ -135,7 +135,7 @@ cargo test -p sendrook-engine --test layering --no-fail-fast m12c:: 2>&1 | tee /
 === accept-layering-m1
 set -o pipefail
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
-cargo test -p sendrook-engine --features acceptance --test acceptance_m1 --no-fail-fast layering:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+cargo test -p sendrook-engine --features acceptance --test acceptance --no-fail-fast m1::layering:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
 
 === ai-on-mcp
 out=$(cargo tree -p sendrook-ai -e normal --depth 1 --prefix none) && rg -q '^sendrook-mcp ' <<<"$out"
@@ -155,11 +155,11 @@ cargo test -p sendrook-ai --no-fail-fast
 
 === regress-m12a-engine
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
-cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m12a::
+cargo test -p sendrook-engine --features acceptance --test acceptance --no-fail-fast m12a::
 
 === regress-m12a-app
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
-cargo test -p sendrook-app --features acceptance --test acceptance_m5a --no-fail-fast m12a::
+cargo test -p sendrook-app --features acceptance --test acceptance --no-fail-fast m12a::
 
 === regress-m12a-runner
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
@@ -174,15 +174,15 @@ pnpm -C app/ui test:acceptance tests/acceptance/m12a
 
 === regress-m12b-engine
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
-cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m12b::
+cargo test -p sendrook-engine --features acceptance --test acceptance --no-fail-fast m12b::
 
 === regress-m12b-app
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
-cargo test -p sendrook-app --features acceptance --test acceptance_m5a --no-fail-fast m12b::
+cargo test -p sendrook-app --features acceptance --test acceptance --no-fail-fast m12b::
 
 === regress-m12b-cli
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
-cargo test -p sendrook-cli --features acceptance --test acceptance_m5a --no-fail-fast m12b::
+cargo test -p sendrook-cli --features acceptance --test acceptance --no-fail-fast m12b::
 
 === regress-m12b-app-ipc
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
@@ -193,19 +193,19 @@ pnpm -C app/ui test:acceptance tests/acceptance/m12b
 
 === regress-m7b-engine
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
-cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m7b:: -- --skip ac13_j
+cargo test -p sendrook-engine --features acceptance --test acceptance --no-fail-fast m7b:: -- --skip ac13_j
 
 === regress-m7b-ac13j-alone
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
-cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m7b::mcp_eras::ac13_j -- --test-threads=1
+cargo test -p sendrook-engine --features acceptance --test acceptance --no-fail-fast m7b::mcp_eras::ac13_j -- --test-threads=1
 
 === regress-m7b-app
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
-cargo test -p sendrook-app --features acceptance --test acceptance_m5a --no-fail-fast m7b::
+cargo test -p sendrook-app --features acceptance --test acceptance --no-fail-fast m7b::
 
 === regress-m7b-cli
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
-cargo test -p sendrook-cli --features acceptance --test acceptance_m5a --no-fail-fast m7b::
+cargo test -p sendrook-cli --features acceptance --test acceptance --no-fail-fast m7b::
 
 === regress-mcp-client
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
@@ -276,7 +276,7 @@ pnpm -C app/ui build
 
 === bindings-unchanged
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir" CARGO_BUILD_JOBS=4
-UPDATE_BINDINGS=1 cargo test -p sendrook-app --test bindings
+UPDATE_BINDINGS=1 cargo test -p sendrook-app --test it bindings::
 git diff --exit-code HEAD -- app/ui/src/lib/bindings.ts
 
 === test-i18n

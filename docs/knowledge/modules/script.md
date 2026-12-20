@@ -36,4 +36,4 @@
 - `check` proves syntax only: no `pm` global is installed and nothing runs, so a script that passes can still throw when it runs as a test.
 
 ## Verify
-`cargo test -p sendrook-script` (`--lib check::` for `check`; `--test runtime --test limits --test pm_api --test expect --test host_wait --test post_request_read_only`; `--features acceptance --test acceptance_m5a`, iteration/data clauses: `acceptance_m5a m5b::`; `pm_api` tests `m5b_ac06_g_*`); layering: `cargo test -p sendrook-engine --test layering`.
+`cargo test -p sendrook-script` (`--lib check::` for `check`; `--test it -- runtime:: limits:: pm_api:: expect:: host_wait:: post_request_read_only::`; `--features acceptance --test acceptance`, iteration/data clauses: `--test acceptance m5b::`; `pm_api` tests `m5b_ac06_g_*`); layering: `cargo test -p sendrook-engine --test layering`.

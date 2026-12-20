@@ -34,4 +34,4 @@ MCP client used by the engine (`crates/engine/src/mcp.rs`) and the transport-fre
 - A legacy HTTP server forgets its session (404): the next request re-initialises with the saved `initialize` params before it goes out.
 
 ## Verify
-`cargo test -p sendrook-mcp --features fixture` (server: `server::`), `cargo test -p sendrook-engine --test runner mcp_`, `cargo test -p sendrook-engine --features acceptance --test acceptance_m5a m7b::mcp_`.
+`cargo test -p sendrook-mcp --features fixture` (server: `server::`), `cargo test -p sendrook-engine --test runner mcp_`, `cargo test -p sendrook-engine --features acceptance --test acceptance m7b::mcp_`.

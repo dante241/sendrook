@@ -45,4 +45,4 @@ sequenceDiagram
 - Tests: Rust routing (ownership, expiry, targeted events) runs on `MockRuntime`; UI tests mock `window_detach` / `window_bootstrap` and emit `window://detached` by hand. Hidden boot, focus and closing `main` while others stay need the real app.
 
 ## Verify
-`cargo test -p sendrook-app --test windows`, `pnpm -C app/ui test src/lib/components/tabs/tab-detach.test.ts src/lib/windows.test.ts`, `cargo test -p sendrook-app --features acceptance --test acceptance_m2`.
+`cargo test -p sendrook-app --test it windows::`, `pnpm -C app/ui test src/lib/components/tabs/tab-detach.test.ts src/lib/windows.test.ts`, `cargo test -p sendrook-app --features acceptance --test acceptance m2::`.

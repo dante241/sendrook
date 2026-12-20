@@ -5,15 +5,15 @@ One check per step; every step runs whatever the others did. M11B_BASE = HEAD wh
 
 === accept-engine
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
-cargo test -p sendrook-engine --features acceptance --test acceptance_m5a --no-fail-fast m11b::
+cargo test -p sendrook-engine --features acceptance --test acceptance --no-fail-fast m11b::
 
 === accept-app
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
-cargo test -p sendrook-app --features acceptance --test acceptance_m5a --no-fail-fast m11b::
+cargo test -p sendrook-app --features acceptance --test acceptance --no-fail-fast m11b::
 
 === accept-cli
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
-cargo test -p sendrook-cli --features acceptance --test acceptance_m5a --no-fail-fast m11b::
+cargo test -p sendrook-cli --features acceptance --test acceptance --no-fail-fast m11b::
 
 === accept-app-plugins-ipc
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
@@ -33,11 +33,11 @@ cargo test -p sendrook-plugin --lib --no-fail-fast
 
 === accept-workspace-plugin-auth
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
-cargo test -p sendrook-workspace --test secrets_auth --no-fail-fast plugin_auth::
+cargo test -p sendrook-workspace --test it --no-fail-fast secrets_auth::plugin_auth::
 
 === accept-template-functions
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
-cargo test -p sendrook-template --test template --no-fail-fast functions::
+cargo test -p sendrook-template --test it --no-fail-fast template::functions::
 
 === accept-engine-runner-plugins
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
@@ -45,7 +45,7 @@ cargo test -p sendrook-engine --features fixture --test runner --no-fail-fast pl
 
 === accept-i18n-codes
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
-cargo test -p sendrook-engine --test i18n_codes --no-fail-fast
+cargo test -p sendrook-engine --test it i18n_codes:: --no-fail-fast
 
 === accept-layering
 export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"

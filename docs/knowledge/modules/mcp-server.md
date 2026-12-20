@@ -43,4 +43,4 @@
 - `McpServer::new` starts forwarding activity only once a tokio runtime exists; `apply` retries, so build it anywhere.
 
 ## Verify
-`cargo test -p sendrook-mcp-server`; app `cargo test -p sendrook-app --test run_ipc mcp_server_ipc`, acceptance `cargo test -p sendrook-app --features acceptance --test acceptance_m5a m12b::`; CLI `cargo test -p sendrook-cli --test run_cli mcp::`; layering `cargo test -p sendrook-engine --test layering m12b`.
+`cargo test -p sendrook-mcp-server`; app `cargo test -p sendrook-app --test run_ipc mcp_server_ipc`, acceptance `cargo test -p sendrook-app --features acceptance --test acceptance m12b::`; CLI `cargo test -p sendrook-cli --test run_cli mcp::`; layering `cargo test -p sendrook-engine --test layering m12b`.
