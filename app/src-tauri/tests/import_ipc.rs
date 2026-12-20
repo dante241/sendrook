@@ -23,12 +23,10 @@
 
 #[path = "../../../crates/import/tests/acceptance_m4c/drop.rs"]
 mod drop;
-#[path = "acceptance_m4c/support.rs"]
-mod support;
 
 use serde_json::{Value, json};
 
-use support::*;
+use crate::support::*;
 
 /// Commits `include` of `batch` under the workspace root at the current revision.
 fn commit(w: &Window, batch: &Value, include: Value) -> Result<Value, Value> {

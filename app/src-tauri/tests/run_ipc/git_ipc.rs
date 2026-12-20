@@ -260,7 +260,7 @@ fn ac19_a_committed_bindings_equal_the_generated_ones_with_the_fifteen_commands(
     }
     assert!(
         generated == read("../ui/src/lib/bindings.ts"),
-        "bindings.ts is stale: run UPDATE_BINDINGS=1 cargo test -p sendrook-app --test bindings"
+        "bindings.ts is stale: run UPDATE_BINDINGS=1 cargo test -p sendrook-app --test it bindings::"
     );
 }
 

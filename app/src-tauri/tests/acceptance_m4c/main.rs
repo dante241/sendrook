@@ -11,6 +11,13 @@
 mod drop;
 mod support;
 
+/// The app's real context (capabilities included). `generate_context!` emits a
+/// `#[no_mangle]` symbol, so it expands once per test binary, here; every module calls
+/// `crate::context()`.
+pub fn context() -> tauri::Context<tauri::test::MockRuntime> {
+    tauri::generate_context!()
+}
+
 use std::fs;
 
 use serde_json::json;

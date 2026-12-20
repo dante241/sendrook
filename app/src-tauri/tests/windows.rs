@@ -246,7 +246,7 @@ fn build(builder: tauri::Builder<MockRuntime>, data: &Path) -> App<MockRuntime> 
             )),
         },
     )
-    .build(tauri::generate_context!())
+    .build(crate::context())
     .unwrap()
 }
 

@@ -593,7 +593,7 @@ fn with_fake_shell(body: &str, expect: &str) -> Vec<String> {
     let stdout = String::from_utf8_lossy(&out.stdout);
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(
-        out.status.success() && stdout.contains("1 passed"),
+        out.status.success() && stdout.contains("running 1 test") && stdout.contains("1 passed"),
         "probe failed:\n{stdout}\n{stderr}"
     );
     fs::read_to_string(&args)

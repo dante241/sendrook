@@ -1,5 +1,5 @@
 //! The committed TypeScript bindings must equal what the Rust command surface generates.
-//! Regenerate with `UPDATE_BINDINGS=1 cargo test -p sendrook-app --test bindings`.
+//! Regenerate with `UPDATE_BINDINGS=1 cargo test -p sendrook-app --test it bindings::`.
 
 use std::path::Path;
 
@@ -787,6 +787,6 @@ fn generated_bindings_equal_committed_file() {
     assert_eq!(
         std::fs::read_to_string(&generated).unwrap(),
         std::fs::read_to_string(&committed).unwrap(),
-        "bindings.ts is stale: run UPDATE_BINDINGS=1 cargo test -p sendrook-app --test bindings"
+        "bindings.ts is stale: run UPDATE_BINDINGS=1 cargo test -p sendrook-app --test it bindings::"
     );
 }

@@ -1836,7 +1836,7 @@ fn ac26_e_committed_bindings_equal_the_generated_bindings() {
     assert_eq!(
         committed.replace("\r\n", "\n"),
         generated_bindings().replace("\r\n", "\n"),
-        "bindings.ts is stale: run UPDATE_BINDINGS=1 cargo test -p sendrook-app --test bindings"
+        "bindings.ts is stale: run UPDATE_BINDINGS=1 cargo test -p sendrook-app --test it bindings::"
     );
 }
 

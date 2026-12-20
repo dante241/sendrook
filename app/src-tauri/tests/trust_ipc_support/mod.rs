@@ -4,11 +4,9 @@
 
 #![allow(dead_code)]
 
-#[path = "../acceptance_m4c/support.rs"]
-mod m4c;
 mod team;
 
-pub use m4c::*;
+pub use crate::support::*;
 pub use team::*;
 
 use std::fs;

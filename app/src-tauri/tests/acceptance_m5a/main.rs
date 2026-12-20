@@ -35,6 +35,13 @@ mod m9a;
 mod m9b;
 mod support;
 
+/// The app's real context (capabilities included). `generate_context!` emits a
+/// `#[no_mangle]` symbol, so it expands once per test binary, here; every module calls
+/// `crate::context()`.
+pub fn context() -> tauri::Context<tauri::test::MockRuntime> {
+    tauri::generate_context!()
+}
+
 use std::fs;
 use std::thread;
 use std::time::Duration;

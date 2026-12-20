@@ -250,11 +250,15 @@ fn startup_ms_is_logged_once() {
         return;
     }
     let out = std::process::Command::new(std::env::current_exe().unwrap())
-        .args(["--exact", "startup_ms_is_logged_once", "--nocapture"])
+        .args(["--exact", "ipc::startup_ms_is_logged_once", "--nocapture"])
         .env(LOG_CHILD, "1")
         .output()
         .unwrap();
     assert!(out.status.success(), "{out:?}");
+    assert!(
+        String::from_utf8_lossy(&out.stdout).contains("running 1 test"),
+        "{out:?}"
+    );
     let stderr = String::from_utf8_lossy(&out.stderr);
     let lines: Vec<&str> = stderr
         .lines()

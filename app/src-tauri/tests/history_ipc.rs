@@ -76,18 +76,12 @@ fn start(data: tempfile::TempDir) -> Harness {
             )),
         },
     )
-    .build(context())
+    .build(crate::context())
     .unwrap();
     let main = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
         .build()
         .unwrap();
     Harness { app, main, data }
-}
-
-/// The app's real context (capabilities included); `generate_context!` may expand only
-/// once per test binary.
-fn context() -> tauri::Context<MockRuntime> {
-    tauri::generate_context!()
 }
 
 impl Harness {
@@ -709,7 +703,7 @@ fn window_has_main_and_run_command_without_a_main_window() {
             )),
         },
     )
-    .build(context())
+    .build(crate::context())
     .unwrap();
     let settings = tauri::WebviewWindowBuilder::new(&app, "settings", Default::default())
         .build()

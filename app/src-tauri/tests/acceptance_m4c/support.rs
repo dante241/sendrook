@@ -97,8 +97,8 @@ pub struct Harness {
     _data: tempfile::TempDir,
 }
 
-/// The app on `MockRuntime` with its data in `data`, and its `main` window. The one
-/// `generate_context!` of every test binary that includes this module.
+/// The app on `MockRuntime` with its data in `data`, and its `main` window, built on the
+/// binary root's `crate::context()`.
 pub fn build_mock_app(data: &std::path::Path) -> (App<MockRuntime>, Window) {
     let app = sendrook_app::build_app(
         mock_builder(),
@@ -111,7 +111,7 @@ pub fn build_mock_app(data: &std::path::Path) -> (App<MockRuntime>, Window) {
             )),
         },
     )
-    .build(tauri::generate_context!())
+    .build(crate::context())
     .unwrap();
     let main = match app.get_webview_window("main") {
         Some(w) => w,

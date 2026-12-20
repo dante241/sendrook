@@ -35,7 +35,7 @@ fn harness() -> Harness {
             )),
         },
     )
-    .build(tauri::generate_context!())
+    .build(crate::context())
     .unwrap();
     let main = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
         .build()
