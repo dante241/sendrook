@@ -6,7 +6,7 @@
 //! Every bin is a fake (no OS Trash), every secret store is in memory, every settings
 //! file is temporary.
 //!
-//! Run: `cargo test -p sendrook-engine --features acceptance --test acceptance_m4r`.
+//! Run: `cargo test -p sendrook-engine --features acceptance --test acceptance m4r::`.
 #![allow(clippy::disallowed_methods)]
 
 mod codes;

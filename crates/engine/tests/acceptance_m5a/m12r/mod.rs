@@ -3,7 +3,7 @@
 //! id counters, protocol capabilities and the protocol registry (workspace `arch` of
 //! `support.rs`).
 //!
-//! Run: `cargo test -p sendrook-engine --features acceptance --test acceptance_m5a m12r::`.
+//! Run: `cargo test -p sendrook-engine --features acceptance --test acceptance m12r::`.
 //!
 //! | Tests | Invariant |
 //! |---|---|

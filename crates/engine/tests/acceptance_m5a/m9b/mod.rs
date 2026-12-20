@@ -2,7 +2,7 @@
 //! (`Engine::mock_*`, `sendrook_spec::mock`, raw HTTP to the running mock) on the temp
 //! workspaces and scenario E of `support.rs`.
 //!
-//! Run: `cargo test -p sendrook-engine --features acceptance --test acceptance_m5a m9b::`.
+//! Run: `cargo test -p sendrook-engine --features acceptance --test acceptance m9b::`.
 //!
 //! | Clause | Tests |
 //! |---|---|

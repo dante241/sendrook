@@ -3,7 +3,7 @@
 //! template methods, `sendrook_workspace::templates`, `subscribe_templates`) on machine
 //! M, the theme files F1-F8 and workspace W of `support.rs`.
 //!
-//! Run: `cargo test -p sendrook-engine --features acceptance --test acceptance_m5a m11a::`.
+//! Run: `cargo test -p sendrook-engine --features acceptance --test acceptance m11a::`.
 //!
 //! | Clause | Tests |
 //! |---|---|

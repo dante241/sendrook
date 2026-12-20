@@ -10,7 +10,7 @@ use sendrook_model::{
 };
 use sendrook_storage::MemoryStore;
 
-use crate::common::*;
+use crate::m4::common::*;
 
 const ABC: &str = "abc123";
 

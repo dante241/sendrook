@@ -8,7 +8,7 @@ use sendrook_model::{
     DiffKind, DiffPart, DiffRow, HistoryQuery, Id, Request, ResponseRef, TransformView,
 };
 
-use crate::common::*;
+use crate::m4b::common::*;
 
 /// `/login`: pretty JSON whose `expires_in` is 900 on the first call, 3600 after.
 /// `/same`: one fixed body, `X-Request-Id` = call number (1, 2, …).

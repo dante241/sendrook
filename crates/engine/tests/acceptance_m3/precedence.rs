@@ -7,7 +7,7 @@ use sendrook_model::{
 };
 use sendrook_template::{TemplateValues, resolve};
 
-use crate::common::{
+use crate::m3::common::{
     Fx, codes, collection, environment, folder, request, serve_ok, var, var_off, vars, with_code,
     with_headers, workspace,
 };
@@ -63,7 +63,7 @@ fn ac02_a_ten_layers_highest_wins_then_each_lower_in_turn() {
 /// Global → collection C → folder Outer → folder Inner → request R (`X-V: {{host}}`).
 struct Layers {
     fx: Fx,
-    server: crate::common::Server,
+    server: crate::m3::common::Server,
     req: Id,
     col: Id,
     outer: Id,

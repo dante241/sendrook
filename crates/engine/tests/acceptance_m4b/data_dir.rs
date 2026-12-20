@@ -12,7 +12,7 @@ use sendrook_model::{CookieRow, Id, RequestEdit, SecretScope};
 use sendrook_storage::{DataDirFs, MemoryStore, MoveStep};
 use tempfile::TempDir;
 
-use crate::common::*;
+use crate::m4b::common::*;
 
 /// Fails the move step `step` picks; every other step passes.
 struct FailAt(fn(&MoveStep) -> bool);

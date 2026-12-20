@@ -4,8 +4,7 @@
 
 #![allow(dead_code)]
 
-#[path = "../acceptance_m3b/common.rs"]
-mod m3b;
+use crate::support::m3b;
 pub use m3b::*;
 
 use std::collections::BTreeMap;

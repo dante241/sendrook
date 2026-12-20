@@ -6,7 +6,7 @@ use sendrook_model::{
     RawLang, Request, RequestSettings, ResolvedBody, ResolvedRequest,
 };
 
-use crate::common::{header, pairs, rows};
+use crate::m1::common::{header, pairs, rows};
 
 const SAMPLE: &str =
     r#"curl 'https://h/p?x=1' -X POST -H 'Content-Type: application/json' --data-raw '{"a":1}' -k"#;

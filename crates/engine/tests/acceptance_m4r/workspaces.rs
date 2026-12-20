@@ -13,7 +13,7 @@ use sendrook_storage::{MemoryStore, SecretStore, secret_key};
 use sendrook_workspace::TrashBin;
 use tempfile::TempDir;
 
-use crate::common::*;
+use crate::m4r::common::*;
 
 /// Workspaces saved under one parent dir, the recent list naming them, and a registry
 /// over an engine state with the in-memory store (and optionally a bin).

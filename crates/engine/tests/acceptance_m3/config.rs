@@ -7,7 +7,7 @@ use std::time::Duration;
 use sendrook_model::{Id, Item, LocalState, WorkspaceEvent};
 use tokio::sync::broadcast::Receiver;
 
-use crate::common::{
+use crate::m3::common::{
     Fx, collection, environment, err_code, files, find_file, folder, kv, request, serve_ok, text,
     var, with_headers, workspace, yaml,
 };
@@ -15,7 +15,7 @@ use crate::common::{
 /// Collection "Users" → folder "Auth" → request "R" (`X-Host: {{host}}`), env "Dev" host=dev.
 struct World {
     fx: Fx,
-    server: crate::common::Server,
+    server: crate::m3::common::Server,
     req: Id,
     col: Id,
     fol: Id,
@@ -293,7 +293,7 @@ async fn ac03_f_deleting_active_env_clears_it_and_dangling_active_is_none() {
         ..LocalState::default()
     };
     sendrook_workspace::write_local(w.fx.root(), &state).unwrap();
-    let engine = crate::common::engine();
+    let engine = crate::m3::common::engine();
     engine.open_workspace(w.fx.root()).await.unwrap();
     assert_eq!(engine.environments().await.unwrap().active, None);
 }
@@ -343,7 +343,7 @@ async fn ac03_h_unknown_env_and_read_only_workspace_errors() {
         .collect::<Vec<_>>()
         .join("\n");
     fs::write(&manifest, format!("{t}\n")).unwrap();
-    let engine = crate::common::engine();
+    let engine = crate::m3::common::engine();
     engine.open_workspace(w.fx.root()).await.unwrap();
     let before = files(w.fx.root());
     let snap = engine.environments().await.unwrap();

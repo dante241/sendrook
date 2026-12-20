@@ -4,7 +4,7 @@
 
 use sendrook_engine::{ERROR_CODES, WARNING_CODES};
 
-use crate::common::repo_root;
+use crate::m4c::common::repo_root;
 
 const NEW_ERRORS: [&str; 6] = [
     "import.bru_syntax",

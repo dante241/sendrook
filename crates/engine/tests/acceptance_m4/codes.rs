@@ -3,7 +3,7 @@
 
 use sendrook_engine::{ERROR_CODES, WARNING_CODES};
 
-use crate::common::repo_root;
+use crate::m4::common::repo_root;
 
 const D10_ERRORS: [&str; 16] = [
     "import.curl_not_curl",

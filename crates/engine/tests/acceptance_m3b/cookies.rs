@@ -8,7 +8,7 @@ use sendrook_engine::{EngineEvent, SharedOptions};
 use sendrook_http::CookieJar;
 use sendrook_model::{CookieRow, HeaderOriginKind, Item, Request};
 
-use crate::common::*;
+use crate::m3b::common::*;
 
 fn jar_ws(reqs: Vec<Request>) -> sendrook_model::Workspace {
     workspace(vec![collection(

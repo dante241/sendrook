@@ -7,7 +7,7 @@ use std::fs;
 use sendrook_engine::Engine;
 use sendrook_model::{EnvColor, Environment, ShortcutBinding, UserSettings, from_yaml, to_yaml};
 
-use crate::common::*;
+use crate::m4r::common::*;
 
 #[test]
 fn ac10_a_env_color_reads_lowercase_and_round_trips() {

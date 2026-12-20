@@ -6,7 +6,7 @@ use sendrook_model::{
     TemplateField, TemplateIssue, Workspace,
 };
 
-use crate::common::*;
+use crate::m3b::common::*;
 
 const BEARER: &str = "abcdefgh12345678";
 

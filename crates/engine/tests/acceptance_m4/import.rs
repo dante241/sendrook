@@ -10,7 +10,7 @@ use sendrook_model::{
 };
 use sendrook_storage::SecretStore;
 
-use crate::common::*;
+use crate::m4::common::*;
 
 fn warning_args<'a>(
     warnings: &'a [sendrook_model::Diagnostic],

@@ -10,7 +10,7 @@ use sendrook_model::{
     OAuth2Grant, SendContext,
 };
 
-use crate::common::*;
+use crate::m4b::common::*;
 
 #[tokio::test]
 async fn ac02_a_send_from_tab_records_one_completed_entry() {

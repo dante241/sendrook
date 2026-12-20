@@ -16,7 +16,7 @@ use sendrook_platform::secrets::{AgeFileStore, FallbackStore};
 use sendrook_storage::{SecretError, SecretStore, UnavailableStore, secret_key};
 use tokio::sync::broadcast::Receiver;
 
-use crate::common::*;
+use crate::m3b::common::*;
 
 const S: &str = "s3cr3t";
 

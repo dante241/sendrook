@@ -7,7 +7,7 @@ use std::fs;
 use sendrook_model::Id;
 use sendrook_storage::History;
 
-use crate::common::*;
+use crate::m4b::common::*;
 
 /// `sqlite_master` rows store `type`, `name`, `tbl_name` back to back.
 fn has_table(bytes: &[u8], name: &str) -> bool {

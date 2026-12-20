@@ -3,7 +3,7 @@
 
 use sendrook_model::{Auth, Body, HistoryBody, Id, Request};
 
-use crate::common::*;
+use crate::m4b::common::*;
 
 /// `Literal`: typed `X-Api-Key: abc123secret` and a literal Bearer `tok-literal-999`.
 fn literal() -> Request {

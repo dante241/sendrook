@@ -7,7 +7,7 @@
 #![allow(clippy::disallowed_methods)]
 
 mod chain;
-mod common;
+use crate::support::m3b::m3 as common;
 mod config;
 mod headers;
 mod interpolate;

@@ -8,7 +8,7 @@ use sendrook_model::{ConsoleFilter, ConsoleOutcome};
 use sendrook_storage::HistoryStore;
 use tokio::sync::broadcast::error::TryRecvError;
 
-use crate::common::*;
+use crate::m4b::common::*;
 
 fn write_failed(fx: &Fx, request: sendrook_model::Id) -> usize {
     let entry = fx

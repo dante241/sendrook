@@ -6,7 +6,7 @@
 //! error/warning codes. Fixtures: the shared `drop/` tree and the `cv-api` workspace
 //! (`common.rs`), built in temp directories.
 //!
-//! Run: `cargo test -p sendrook-engine --features acceptance --test acceptance_m4c`.
+//! Run: `cargo test -p sendrook-engine --features acceptance --test acceptance m4c::`.
 #![allow(clippy::disallowed_methods)]
 
 mod batch;

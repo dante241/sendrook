@@ -3,7 +3,7 @@
 
 use sendrook_model::{Diagnostic, Id, Request, ResponseSource};
 
-use crate::common::*;
+use crate::m4b::common::*;
 
 /// `Keyed`: a typed `X-Api-Key` (masked in history), nothing else secret.
 pub fn keyed() -> Request {

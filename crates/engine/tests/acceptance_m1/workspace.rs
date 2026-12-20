@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use sendrook_model::{Extra, Id, Item, LocalState, TabState, Workspace};
 use sendrook_workspace::{fail_after_writes, open, read_local, save, watch, write_local};
 
-use crate::common::{collection, files, request, save_workspace, workspace};
+use crate::m1::common::{collection, files, request, save_workspace, workspace};
 
 #[test]
 fn ac12_i_local_state_roundtrip_keeps_unknown_fields() {

@@ -7,7 +7,7 @@ use std::sync::Arc;
 use sendrook_model::{HistorySettings, Id};
 use sendrook_storage::{History, HistoryStore};
 
-use crate::common::*;
+use crate::m4b::common::*;
 
 #[test]
 fn ac06_a_total_capped_across_workspaces_oldest_first() {

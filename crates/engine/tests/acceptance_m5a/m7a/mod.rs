@@ -4,7 +4,7 @@
 //! proxy and SSE servers of the "Fixture chung" and the `proto-api` workspace, open,
 //! trusted, with the secret `token` = `tok-7f3a`.
 //!
-//! Run: `cargo test -p sendrook-engine --features acceptance --test acceptance_m5a m7a::`.
+//! Run: `cargo test -p sendrook-engine --features acceptance --test acceptance m7a::`.
 //!
 //! | Clause | Tests |
 //! |---|---|

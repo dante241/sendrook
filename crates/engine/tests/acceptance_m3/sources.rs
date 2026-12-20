@@ -11,7 +11,7 @@ use sendrook_model::{
 };
 use sendrook_template::{TemplateValues, resolve};
 
-use crate::common::{
+use crate::m3::common::{
     Fx, collection, environment, err_of, raw_body, repo_root, request, serve_ok, var, var_prompt,
     vars, with_code, with_headers, workspace, write_file,
 };
@@ -157,7 +157,7 @@ async fn ac14_f_dotenv_reread_on_every_send() {
 // ---------------------------------------------------------------- AC-15
 
 /// Request "R" (`X-Otp: {{otp}}`) with env Dev holding prompt `otp` default `000`; selected.
-async fn otp_world() -> (Fx, crate::common::Server, sendrook_model::Id) {
+async fn otp_world() -> (Fx, crate::m3::common::Server, sendrook_model::Id) {
     let server = serve_ok();
     let r = with_headers(request("R", "GET", &server.base), &[("X-Otp", "{{otp}}")]);
     let id = r.id;
@@ -251,10 +251,15 @@ fn assert_clean_diags(diags: &[Diagnostic]) {
 
 /// Values `s3cr3t-1…5` in env, global, `.env`, prompt answer, override; plus
 /// warnings (undefined, unknown dynamic, recursion through a secret value).
-async fn secret_world() -> (Fx, crate::common::Server, sendrook_model::Id, SendContext) {
+async fn secret_world() -> (
+    Fx,
+    crate::m3::common::Server,
+    sendrook_model::Id,
+    SendContext,
+) {
     let server = serve_ok();
     let mut base = request("R", "GET", &format!("{}/x", server.base));
-    base.params = vec![crate::common::kv("k", &penv("SR_M3_T0_SECRET"))];
+    base.params = vec![crate::m3::common::kv("k", &penv("SR_M3_T0_SECRET"))];
     let r = raw_body(
         with_headers(
             base,

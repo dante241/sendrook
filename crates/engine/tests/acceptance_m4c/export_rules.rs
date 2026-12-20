@@ -7,7 +7,7 @@ use std::fs;
 use sendrook_model::{ExportFormat, Item, Scripts};
 use serde_json::Value;
 
-use crate::common::*;
+use crate::m4c::common::*;
 
 const SECRETS: [&str; 4] = ["live-abc123", "hunter2", "s3cr3t", TOKEN_VALUE];
 

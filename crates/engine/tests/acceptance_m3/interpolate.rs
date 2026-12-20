@@ -15,7 +15,7 @@ use sendrook_model::{
 };
 use sendrook_template::{TemplateValues, TokenKind, analyze, resolve, tokenize};
 
-use crate::common::{
+use crate::m3::common::{
     Fx, Reply, collection, counting_source, engine, engine_with, environment, fixed_source, folder,
     kv, raw_body, repo_root, request, sent_values, serve, serve_ok, var, var_prompt, with_code,
     with_headers, workspace, write_file,
@@ -195,7 +195,7 @@ async fn ac05_e_file_paths_interpolated_then_checked_inside_root() {
         .unwrap();
     for id in [ids.0, ids.1] {
         assert_eq!(
-            crate::common::err_code(fx.send(id).await),
+            crate::m3::common::err_code(fx.send(id).await),
             "workspace.path_outside"
         );
     }
@@ -272,7 +272,7 @@ async fn ac05_g_recursion_depth_ten_and_cycles_keep_tokens() {
         .await
         .expect("send hangs on a cycle")
         .unwrap();
-    let (_, _, warnings) = crate::common::completed(r);
+    let (_, _, warnings) = crate::m3::common::completed(r);
     assert!(
         !with_code(&warnings, "template.recursion").is_empty(),
         "{warnings:?}"

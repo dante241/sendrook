@@ -3,7 +3,7 @@
 //! `Engine::{request_masked, trusted_gate, send_json_masked}`) on machine E, server S and
 //! workspaces W and U of `support.rs`.
 //!
-//! Run: `cargo test -p sendrook-engine --features acceptance --test acceptance_m5a m12b::`.
+//! Run: `cargo test -p sendrook-engine --features acceptance --test acceptance m12b::`.
 //!
 //! Elsewhere: the token's `secret_key` and secret refusal (runner `mcp_settings`), the
 //! server and its tools (app suite), the stdio bridge (cli suite), the app commands, the

@@ -9,7 +9,7 @@ use sendrook_engine::CancellationToken;
 use sendrook_model::{HistoryQuery, HistorySummary, Id, SendContext};
 use sendrook_storage::{History, HistoryStore};
 
-use crate::common::*;
+use crate::m4b::common::*;
 
 const KIB: usize = 1024;
 

@@ -2,7 +2,7 @@
 //! (`sendrook_model`, `sendrook_workspace`, `sendrook_spec`, `sendrook_import::openapi`,
 //! `Engine::spec_*`) on the temp workspaces and scenario S of `support.rs`.
 //!
-//! Run: `cargo test -p sendrook-engine --features acceptance --test acceptance_m5a m9a::`.
+//! Run: `cargo test -p sendrook-engine --features acceptance --test acceptance m9a::`.
 //!
 //! | Clause | Tests |
 //! |---|---|

@@ -3,7 +3,7 @@
 
 use sendrook_model::{HeaderOriginKind, Id, InheritedState, Item, SentRequest};
 
-use crate::common::{
+use crate::m3::common::{
     Fx, Reply, collection, environment, folder, kv, kv_off, request, sent_header, sent_values,
     serve, serve_ok, var, workspace,
 };
@@ -12,7 +12,7 @@ use crate::common::{
 /// (headers `req`); plus request "Out" directly in the collection.
 struct Tree {
     fx: Fx,
-    server: crate::common::Server,
+    server: crate::m3::common::Server,
     col: Id,
     fol: Id,
     inside: Id,
@@ -248,7 +248,7 @@ async fn ac10_g_auto_headers_are_auto_and_origins_survive_redirects() {
 #[tokio::test]
 async fn ac10_g_content_length_is_auto() {
     let server = serve_ok();
-    let r = crate::common::raw_body(request("R", "POST", &server.base), "abc");
+    let r = crate::m3::common::raw_body(request("R", "POST", &server.base), "abc");
     let id = r.id;
     let fx = Fx::open(&workspace(vec![collection("C", vec![Item::Request(r)])])).await;
     let (_, sent, _) = fx.ok(id).await;

@@ -8,7 +8,7 @@ use sendrook_model::{
     Body, HistoryBody, Id, MultipartPart, PartValue, Request, ResponseSource, UserSettings,
 };
 
-use crate::common::*;
+use crate::m4b::common::*;
 
 const BIG: usize = 12_000_000;
 

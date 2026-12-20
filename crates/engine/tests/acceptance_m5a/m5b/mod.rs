@@ -4,7 +4,7 @@
 //! `Engine::send_json`, and the new codes. Fixture (`support.rs`): the local server that
 //! records each request with its arrival time and the `shop-api` workspace in temp folders.
 //!
-//! Run: `cargo test -p sendrook-engine --features acceptance --test acceptance_m5a m5b::`.
+//! Run: `cargo test -p sendrook-engine --features acceptance --test acceptance m5b::`.
 //!
 //! | Clause | Tests |
 //! |---|---|

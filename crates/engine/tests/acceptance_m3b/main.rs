@@ -1,8 +1,8 @@
 #![cfg(feature = "acceptance")]
 //! Acceptance suite of phase M3B (auth-net) for the engine: public `Engine` API, local
 //! servers/providers/proxies/TLS, temp workspaces and an injected `MemoryStore` (no OS
-//! keychain, no internet, no browser). Run: `cargo test -p sendrook-engine --features
-//! acceptance --test acceptance_m3b`.
+//! keychain, no internet, no browser). Run:
+//! `cargo test -p sendrook-engine --features acceptance --test acceptance m3b::`.
 //!
 //! Not covered here: AC-05, AC-10, AC-16, AC-19, AC-21.e/f (UI), AC-03.e/f and AC-11
 //! (CLI, except the engine half of AC-11.c), AC-12 (`sendrook-auth` suite), AC-22.c
@@ -123,7 +123,7 @@
 #![allow(clippy::disallowed_methods)]
 
 mod auth;
-mod common;
+use crate::support::m3b as common;
 mod cookies;
 mod layering;
 mod leaks;

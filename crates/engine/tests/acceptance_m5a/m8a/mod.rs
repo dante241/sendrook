@@ -2,7 +2,7 @@
 //! public API (`sendrook_model`, `sendrook_workspace`, `Engine`, `operation_type`) against
 //! `sendrook_test_support` and the `dialects-api` workspace of `support.rs`.
 //!
-//! Run: `cargo test -p sendrook-engine --features acceptance --test acceptance_m5a m8a::`.
+//! Run: `cargo test -p sendrook-engine --features acceptance --test acceptance m8a::`.
 //!
 //! | Clause | Tests |
 //! |---|---|

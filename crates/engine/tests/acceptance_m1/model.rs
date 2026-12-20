@@ -8,7 +8,7 @@ use sendrook_model::{
     url,
 };
 
-use crate::common::{kv, kv_off, pairs, request, rows};
+use crate::m1::common::{kv, kv_off, pairs, request, rows};
 
 #[test]
 fn ac04_a_url_splits_params_and_path_params() {

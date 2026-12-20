@@ -7,7 +7,7 @@
 //! `missing`), `/orders/summary`, `/v1/orders/<id>`, `/login`, `/slow`, `/big`, `/text`,
 //! `/schema.json`; and the `shop-api` workspace with its specs and schemas, in temp folders.
 //!
-//! Run: `cargo test -p sendrook-engine --features acceptance --test acceptance_m5a m5c::`.
+//! Run: `cargo test -p sendrook-engine --features acceptance --test acceptance m5c::`.
 //!
 //! | Clause | Tests |
 //! |---|---|

@@ -6,7 +6,7 @@ use std::fs;
 
 use sendrook_model::{ImportFormat, ImportItemKind, ParentRef};
 
-use crate::common::*;
+use crate::m4c::common::*;
 
 #[tokio::test]
 async fn ac07_a_drop_folder_is_three_sources_in_path_order() {

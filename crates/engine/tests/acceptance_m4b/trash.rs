@@ -11,7 +11,7 @@ use sendrook_storage::MemoryStore;
 use sendrook_workspace::TrashBin;
 use tempfile::TempDir;
 
-use crate::common::*;
+use crate::m4b::common::*;
 
 /// `cv-api` (4 entries) and `billing` (2 entries) in the history of `data`, both on disk
 /// and listed as recent; `twin` (a second copy of `cv-api`, same id) too when asked.

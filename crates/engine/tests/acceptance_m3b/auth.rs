@@ -13,7 +13,7 @@ use sendrook_model::{
     OAuth1Placement, PartValue, Request, SendContext,
 };
 
-use crate::common::*;
+use crate::m3b::common::*;
 
 const SECRETS_DATE: &str = "20231114";
 const AMZ_DATE: &str = "20231114T221320Z";

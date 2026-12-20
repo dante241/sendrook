@@ -5,8 +5,8 @@ use std::fs;
 
 use sendrook_model::Id;
 
-use crate::common::*;
-use crate::open::{keyed, masked_fields};
+use crate::m4b::common::*;
+use crate::m4b::open::{keyed, masked_fields};
 
 #[tokio::test]
 async fn ac10_a_save_entry_as_a_new_request_under_auth() {

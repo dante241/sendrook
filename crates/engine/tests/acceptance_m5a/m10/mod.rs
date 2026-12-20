@@ -3,7 +3,7 @@
 //! `subscribe_git`, `subscribe`) on repositories built with the git command line and on
 //! scenarios G and C of `support.rs` (isolated Git config, identity `Ada`).
 //!
-//! Run: `cargo test -p sendrook-engine --features acceptance --test acceptance_m5a m10::`.
+//! Run: `cargo test -p sendrook-engine --features acceptance --test acceptance m10::`.
 //!
 //! | Clause | Tests |
 //! |---|---|

@@ -5,7 +5,7 @@
 //! (`support.rs`): the load suite's recording server and the `ops-api` workspace of the
 //! "Fixture chung" in temp folders.
 //!
-//! Run: `cargo test -p sendrook-engine --features acceptance --test acceptance_m5a m6b::`.
+//! Run: `cargo test -p sendrook-engine --features acceptance --test acceptance m6b::`.
 //!
 //! | Clause | Tests |
 //! |---|---|

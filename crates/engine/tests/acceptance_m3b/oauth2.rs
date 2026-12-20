@@ -14,7 +14,7 @@ use sendrook_model::{
     OAuth2ClientAuth, OAuth2Flow, OAuth2Grant, RequestEdit, SendContext, SnippetLang, TokenInfo,
 };
 
-use crate::common::*;
+use crate::m3b::common::*;
 
 fn cfg(grant: OAuth2Grant, provider: &str) -> OAuth2Auth {
     OAuth2Auth {

@@ -9,7 +9,9 @@ use sendrook_model::{
     RawLang, RequestSettings, ResolvedBody, ResolvedRequest, Response, ResponseBody, SentRequest,
 };
 
-use crate::common::{OK, h2_server, header, serve, serve_static, tls, tls_server, wire_headers};
+use crate::m1::common::{
+    OK, h2_server, header, serve, serve_static, tls, tls_server, wire_headers,
+};
 
 fn resolved(method: &str, url: &str) -> ResolvedRequest {
     ResolvedRequest {

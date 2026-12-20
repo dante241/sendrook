@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use sendrook_model::ParentRef;
 
-use crate::common::*;
+use crate::m4c::common::*;
 
 #[tokio::test]
 async fn ac08_a_default_keys_create_auth_petstore_and_local_not_checkout() {

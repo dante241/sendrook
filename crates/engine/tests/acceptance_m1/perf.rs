@@ -7,8 +7,8 @@ use std::time::{Duration, Instant};
 use sendrook_engine::CancellationToken;
 use sendrook_model::TextMode;
 
-use crate::common::{collection, engine, request, save_workspace, workspace};
-use crate::engine::{big_workspace, json_server};
+use crate::m1::common::{collection, engine, request, save_workspace, workspace};
+use crate::m1::engine::{big_workspace, json_server};
 use sendrook_model::Item;
 
 fn budget_override() -> Option<u64> {

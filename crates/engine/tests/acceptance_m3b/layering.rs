@@ -9,7 +9,7 @@ use std::process::Command;
 use sendrook_engine::{ERROR_CODES, WARNING_CODES};
 use serde_json::Value;
 
-use crate::common::repo_root;
+use crate::m3b::common::repo_root;
 
 fn cargo() -> Command {
     let mut c = Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()));

@@ -3,7 +3,7 @@
 //! `sendrook_test_support::{mqtt, soap}` and the `mqtt-soap-api` workspace of
 //! `support.rs`.
 //!
-//! Run: `cargo test -p sendrook-engine --features acceptance --test acceptance_m5a m8b::`.
+//! Run: `cargo test -p sendrook-engine --features acceptance --test acceptance m8b::`.
 //!
 //! | Clause | Tests |
 //! |---|---|

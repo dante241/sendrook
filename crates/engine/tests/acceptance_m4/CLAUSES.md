@@ -4,10 +4,10 @@ Suites (all gated by feature `acceptance`):
 
 | Suite | Path | Run |
 |---|---|---|
-| import | `crates/import/tests/acceptance_m4/` | `cargo test -p sendrook-import --features acceptance --test acceptance_m4` |
-| engine | `crates/engine/tests/acceptance_m4/` | `cargo test -p sendrook-engine --features acceptance --test acceptance_m4` |
-| cli | `crates/cli/tests/acceptance_m4/` | `cargo test -p sendrook-cli --features acceptance --test acceptance_m4` |
-| app | `app/src-tauri/tests/acceptance_m4/` | `cargo test -p sendrook-app --features acceptance --test acceptance_m4` |
+| import | `crates/import/tests/acceptance_m4/` | `cargo test -p sendrook-import --features acceptance --test acceptance m4::` |
+| engine | `crates/engine/tests/acceptance_m4/` | `cargo test -p sendrook-engine --features acceptance --test acceptance m4::` |
+| cli | `crates/cli/tests/acceptance_m4/` | `cargo test -p sendrook-cli --features acceptance --test acceptance m4::` |
+| app | `app/src-tauri/tests/acceptance_m4/` | `cargo test -p sendrook-app --features acceptance --test acceptance m4::` |
 | ui | `app/ui/tests/acceptance/m4/` | `pnpm -C app/ui test:acceptance tests/acceptance/m4` |
 
 Hand-built fixtures (D8, no real team data): `crates/import/tests/acceptance_m4/fixtures/`

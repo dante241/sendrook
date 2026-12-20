@@ -3,7 +3,7 @@
 //! the shared fixtures (`sendrook_grpc::fixture`, `sendrook_mcp::fixture`) and the
 //! `rpc-api` workspace of `support.rs`.
 //!
-//! Run: `cargo test -p sendrook-engine --features acceptance --test acceptance_m5a m7b::`.
+//! Run: `cargo test -p sendrook-engine --features acceptance --test acceptance m7b::`.
 //!
 //! | Clause | Tests |
 //! |---|---|

@@ -5,7 +5,7 @@
 //! `reports.rs`): the local server of the "Fixture chung" (every request recorded), the
 //! `load-api` workspace in temp folders and the report literals `shop`, `spike`, `empty`.
 //!
-//! Run: `cargo test -p sendrook-engine --features acceptance --test acceptance_m5a m6a::`.
+//! Run: `cargo test -p sendrook-engine --features acceptance --test acceptance m6a::`.
 //!
 //! | Clause | Tests |
 //! |---|---|

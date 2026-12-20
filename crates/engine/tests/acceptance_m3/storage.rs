@@ -9,14 +9,14 @@ use proptest::prelude::*;
 use sendrook_model::{Item, LocalState, WindowLocalState, Workspace};
 use sendrook_workspace::{FileIndex, fail_after_writes, open, save};
 
-use crate::common::{
+use crate::m3::common::{
     Fx, collection, environment, files, find_file, key_pos, kv, kv_rows, request, save_workspace,
     text, var, var_prompt, var_rows, workspace, workspace_v, write_file, yaml,
 };
 
 /// Collection "Users" (vars + headers) → folder "Auth" (vars + headers) → request "Login".
 fn full_workspace() -> Workspace {
-    let mut auth = crate::common::folder(
+    let mut auth = crate::m3::common::folder(
         "Auth",
         vec![Item::Request(request("Login", "GET", "http://h/login"))],
     );
@@ -209,12 +209,12 @@ fn arb_kv() -> impl Strategy<Value = sendrook_model::KeyValue> {
 }
 
 /// `(variables, headers)` of one container.
-type Container = (Vec<crate::common::Row>, Vec<(String, String, bool)>);
+type Container = (Vec<crate::m3::common::Row>, Vec<(String, String, bool)>);
 /// Globals, containers in tree order, environments by name.
 type M3Parts = (
-    Vec<crate::common::Row>,
+    Vec<crate::m3::common::Row>,
     Vec<Container>,
-    BTreeMap<String, Vec<crate::common::Row>>,
+    BTreeMap<String, Vec<crate::m3::common::Row>>,
 );
 
 /// Projection of the M3 parts of a workspace, environments by name.
@@ -253,7 +253,7 @@ proptest! {
         env_names in proptest::collection::btree_set("[A-Z][a-z]{1,6}", 0..3),
         env_vars in proptest::collection::vec(arb_var(), 0..4),
     ) {
-        let mut f = crate::common::folder("F", vec![Item::Request(request("R", "GET", "http://h/"))]);
+        let mut f = crate::m3::common::folder("F", vec![Item::Request(request("R", "GET", "http://h/"))]);
         f.variables = fol_vars;
         f.headers = fol_headers;
         let mut c = collection("C", vec![Item::Folder(f)]);
@@ -339,7 +339,7 @@ fn reopen_edit_save(dir: &Path, edit: impl FnOnce(&mut Workspace)) {
 }
 
 fn plain(version: u32) -> Workspace {
-    let f = crate::common::folder("F", vec![Item::Request(request("R", "GET", "http://h/"))]);
+    let f = crate::m3::common::folder("F", vec![Item::Request(request("R", "GET", "http://h/"))]);
     workspace_v(version, vec![collection("C", vec![Item::Folder(f)])])
 }
 
@@ -427,7 +427,7 @@ async fn ac01_g_format_4_opens_read_only_and_refuses_var_writes() {
     bump_to_v4(dir.path());
     let before = files(dir.path());
 
-    let engine = crate::common::engine();
+    let engine = crate::m3::common::engine();
     let snap = engine.open_workspace(dir.path()).await.unwrap();
     assert!(
         snap.warnings
@@ -440,11 +440,11 @@ async fn ac01_g_format_4_opens_read_only_and_refuses_var_writes() {
     let mut renamed = env.clone();
     renamed.name = "Other".into();
     let results = [
-        crate::common::err_code(engine.create_environment("New".into(), rev).await),
-        crate::common::err_code(engine.save_environment(renamed, rev).await),
-        crate::common::err_code(engine.delete_environment(env.id, rev).await),
-        crate::common::err_code(engine.set_globals(vec![var("x", "1")], rev).await),
-        crate::common::err_code(
+        crate::m3::common::err_code(engine.create_environment("New".into(), rev).await),
+        crate::m3::common::err_code(engine.save_environment(renamed, rev).await),
+        crate::m3::common::err_code(engine.delete_environment(env.id, rev).await),
+        crate::m3::common::err_code(engine.set_globals(vec![var("x", "1")], rev).await),
+        crate::m3::common::err_code(
             engine
                 .set_item_config(col_id, vec![], vec![], Default::default(), rev)
                 .await,

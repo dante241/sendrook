@@ -3,7 +3,7 @@
 //! plugin methods, sends, exports, templates, imports, themes, `sendrook_workspace`)
 //! on machine M, servers S/S2 and workspace W of `support.rs`.
 //!
-//! Run: `cargo test -p sendrook-engine --features acceptance --test acceptance_m5a m11b::`.
+//! Run: `cargo test -p sendrook-engine --features acceptance --test acceptance m11b::`.
 //!
 //! | Clause | Tests |
 //! |---|---|

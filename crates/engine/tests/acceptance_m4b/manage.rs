@@ -6,7 +6,7 @@ use std::fs;
 use sendrook_engine::WorkspaceRegistry;
 use sendrook_model::{ConsoleFilter, HistoryClearScope, Id};
 
-use crate::common::*;
+use crate::m4b::common::*;
 
 fn uniq() -> sendrook_model::Request {
     request("Uniq", "GET", "{{baseUrl}}/zqxuniqpath")

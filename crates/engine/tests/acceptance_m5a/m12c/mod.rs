@@ -4,7 +4,7 @@
 //! forget_origin}`, `sendrook_ai::{wire, prompt}`) on machines E/E2, tool fake T,
 //! services A/A0 and provider F of `support.rs`.
 //!
-//! Run: `cargo test -p sendrook-engine --features acceptance --test acceptance_m5a m12c::`.
+//! Run: `cargo test -p sendrook-engine --features acceptance --test acceptance m12c::`.
 //!
 //! Modules: `codes` (agent types and error codes), `wire` (provider bodies and replies
 //! end to end), `rounds` (tool rounds, events and masking), `limits` (round, call and

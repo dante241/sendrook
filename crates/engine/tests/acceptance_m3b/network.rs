@@ -16,8 +16,8 @@ use sendrook_model::{
 };
 use sendrook_storage::secret_key;
 
-use crate::common::*;
-use crate::secrets::dump_err;
+use crate::m3b::common::*;
+use crate::m3b::secrets::dump_err;
 
 fn ws_of(reqs: Vec<Request>) -> Workspace {
     workspace(vec![collection(

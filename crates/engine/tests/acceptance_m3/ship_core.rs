@@ -12,7 +12,7 @@ use sendrook_model::{
     SnippetLang,
 };
 
-use crate::common::{
+use crate::m3::common::{
     Fx, collection, counting_source, engine_with, environment, err_code, fixed_source, folder, kv,
     kv_off, raw_body, request, sent_header, sent_values, serve_ok, var, vars, with_code,
     with_headers, workspace, write_file,
@@ -246,7 +246,7 @@ async fn ac08_c_both_paths_honour_the_same_explicit_context() {
     assert_eq!(server.last().body_text(), "prod-7");
 }
 
-async fn tombstone_tree() -> (Fx, crate::common::Server, sendrook_model::Id) {
+async fn tombstone_tree() -> (Fx, crate::m3::common::Server, sendrook_model::Id) {
     let server = serve_ok();
     let mut r = request("R", "GET", &server.base);
     r.headers = vec![kv_off("accept-language", "")];
