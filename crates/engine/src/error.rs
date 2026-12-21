@@ -550,6 +550,14 @@ pub enum EngineError {
     McpServerNotFound { id: String },
     #[error("Invalid arguments: {detail}")]
     McpServerInvalidArguments { detail: String },
+    #[error("Couldn't check for updates: {reason}")]
+    UpdateCheckFailed { reason: String },
+    #[error("No update is ready to install. Check for updates first.")]
+    UpdateNotPending,
+    #[error("Couldn't install the update: {reason}")]
+    UpdateInstallFailed { reason: String },
+    #[error("The update's signature is not valid; it was not installed.")]
+    UpdateSignatureInvalid,
 }
 
 /// The `kind` arg of a refused or skipped GraphQL subscription (not a `RequestKind`).
@@ -920,6 +928,10 @@ pub const ERROR_CODES: &[&str] = &[
     "mcp_server.kind_unsupported",
     "mcp_server.not_found",
     "mcp_server.invalid_arguments",
+    "update.check_failed",
+    "update.not_pending",
+    "update.install_failed",
+    "update.signature_invalid",
 ];
 
 /// Every `Diagnostic` code (warnings) produced by the model, workspace, import and engine.
@@ -1320,6 +1332,10 @@ impl EngineError {
             Self::McpServerKindUnsupported { .. } => "mcp_server.kind_unsupported",
             Self::McpServerNotFound { .. } => "mcp_server.not_found",
             Self::McpServerInvalidArguments { .. } => "mcp_server.invalid_arguments",
+            Self::UpdateCheckFailed { .. } => "update.check_failed",
+            Self::UpdateNotPending => "update.not_pending",
+            Self::UpdateInstallFailed { .. } => "update.install_failed",
+            Self::UpdateSignatureInvalid => "update.signature_invalid",
         }
     }
 
@@ -1453,6 +1469,9 @@ impl EngineError {
             Self::McpServerKindUnsupported { kind } => vec![("kind", kind.clone())],
             Self::McpServerNotFound { id } => vec![("id", id.clone())],
             Self::McpServerInvalidArguments { detail } => vec![("detail", detail.clone())],
+            Self::UpdateCheckFailed { reason } | Self::UpdateInstallFailed { reason } => {
+                vec![("reason", reason.clone())]
+            }
             Self::Runtime(e) => vec![("message", e.to_string())],
             Self::Internal(message) => vec![("message", message.clone())],
             Self::PathOutside { path } => vec![("path", path.display().to_string())],
@@ -1740,6 +1759,8 @@ impl EngineError {
             | Self::McpServerTokenRejected
             | Self::McpServerPermissionUnavailable
             | Self::McpServerBusy
+            | Self::UpdateNotPending
+            | Self::UpdateSignatureInvalid
             | Self::HistoryIo(_) => vec![],
         };
         pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()

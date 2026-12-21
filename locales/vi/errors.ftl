@@ -562,3 +562,7 @@ mcp_server-busy = Có quá nhiều lần gửi đang chờ bạn trả lời. H�
 mcp_server-kind_unsupported = Không thể đọc hoặc gửi request loại { $kind } qua MCP server.
 mcp_server-not_found = Không tìm thấy { $id }.
 mcp_server-invalid_arguments = Tham số không hợp lệ: { $detail }
+update-check_failed = Không kiểm tra được bản cập nhật: { $reason }
+update-not_pending = Chưa có bản cập nhật nào sẵn sàng để cài. Hãy kiểm tra cập nhật trước.
+update-install_failed = Không cài được bản cập nhật: { $reason }
+update-signature_invalid = Chữ ký của bản cập nhật không hợp lệ; bản cập nhật chưa được cài.

@@ -586,3 +586,7 @@ mcp_server-busy = Too many sends are waiting for your answer. Try again later.
 mcp_server-kind_unsupported = Requests of kind { $kind } can't be read or sent through the MCP server.
 mcp_server-not_found = Nothing found for { $id }.
 mcp_server-invalid_arguments = Invalid arguments: { $detail }
+update-check_failed = Couldn't check for updates: { $reason }
+update-not_pending = No update is ready to install. Check for updates first.
+update-install_failed = Couldn't install the update: { $reason }
+update-signature_invalid = The update's signature is not valid; it was not installed.
