@@ -1,0 +1,39 @@
+# T13 — AC-11.g (D16): M11B → M13 JIT contract on the sendrook-plugin test binary
+date: 2026-12-21T08:29:25Z
+git rev-parse HEAD: eac3941b9e0ea3782fb0ade8da5700f3afa83189
+host: macOS 26.6.2 arm64
+
+$ cargo test -p sendrook-plugin --lib --no-run --message-format=json   (exit 0)
+binary: target/build-dir/debug/build/sendrook-plugin/f797effd8b9fc05c/out/sendrook_plugin-f797effd8b9fc05c
+copies: A, B (same bytes)
+$ codesign -f -s - -o runtime --entitlements app/src-tauri/Entitlements.plist A
+$ codesign -f -s - -o runtime B
+A: CodeDirectory v=20500 size=107659 flags=0x10002(adhoc,runtime) hashes=3353+7 location=embedded
+Executable Segment flags=0x1
+B: CodeDirectory v=20500 size=107499 flags=0x10002(adhoc,runtime) hashes=3353+2 location=embedded
+Executable Segment flags=0x1
+A entitlements: com.apple.security.cs.allow-jit	[Value]		[Bool] true	[Key] com.apple.security.cs.allow-unsigned-executable-memory	[Value]		[Bool] true
+B entitlements: (none)
+
+$ (cd crates/plugin && A runtime::)
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 66 filtered out; finished in 0.44s
+A exit 0
+$ (cd crates/plugin && B runtime::)
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 66 filtered out; finished in 0.45s
+B exit 0
+
+RESULT
+signed with entitlements: pass (18/18 runtime:: tests)
+signed without entitlements: PASS — expected fail; control NOT reproducible on this host
+
+Why the control cannot go red here (probe-before-conclude):
+$ csrutil status
+System Integrity Protection status: disabled.
+$ nvram boot-args
+Error getting variable - 'boot-args': (iokit/common) data was not found
+Control probe independent of wasmtime: a 20-line C program (mmap RW → write 'mov x0,#42; ret' → mprotect RX → call; and MAP_JIT + pthread_jit_write_protect_np variant), signed 'codesign -f -s - -o runtime' with NO entitlements:
+$ jitB        → mprotect ok 42  (exit 0)
+$ jitB mapjit → MAP_JIT ok 42  (exit 0)
+With SIP disabled this machine does not enforce the hardened-runtime executable-memory policy: even MAP_JIT without com.apple.security.cs.allow-jit succeeds.
+So the 'without entitlements → fail' half of AC-11.g needs a host with SIP enabled (e.g. a GitHub macos runner or the user's machine with SIP on).
+The 'with entitlements → pass' half and the signed entitlements on Sendrook.app (codesign.txt) are proven.

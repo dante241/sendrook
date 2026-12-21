@@ -1,0 +1,65 @@
+# T13 — local macOS release bundle, ad-hoc + hardened runtime + JIT entitlements (AC-11.c, AC-11.f)
+date: 2026-12-21T08:28:04Z
+git rev-parse HEAD: eac3941b9e0ea3782fb0ade8da5700f3afa83189
+host: macOS 26.6.2 arm64
+build command:
+  export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"; pnpm -C app/ui install --frozen-lockfile && CI=true pnpm -C app/ui tauri build --bundles app,dmg --config '{"bundle":{"createUpdaterArtifacts":false}}'
+build result: exit 0 in 359 s; Sendrook.app (98.75 MiB), Sendrook_0.1.0_aarch64.dmg (31.21 MiB)
+
+$ codesign -d --entitlements :- target/release/bundle/macos/Sendrook.app
+Executable=/Library/WebServer/Documents/source/dante/sendrook/target/release/bundle/macos/Sendrook.app/Contents/MacOS/sendrook-app
+warning: Specifying ':' in the path is deprecated and will not work in a future release
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>com.apple.security.cs.allow-jit</key><true/><key>com.apple.security.cs.allow-unsigned-executable-memory</key><true/></dict></plist>
+
+$ codesign -dv --verbose=4 target/release/bundle/macos/Sendrook.app   (stderr)
+Executable=/Library/WebServer/Documents/source/dante/sendrook/target/release/bundle/macos/Sendrook.app/Contents/MacOS/sendrook-app
+Identifier=dev.sendrook.app
+Format=app bundle with Mach-O thin (arm64)
+CodeDirectory v=20500 size=201745 flags=0x10002(adhoc,runtime) hashes=6294+7 location=embedded
+VersionPlatform=1
+VersionMin=720896
+VersionSDK=1770240
+Hash type=sha256 size=32
+CandidateCDHash sha256=e30f17be71188339a3f97a6ec28e4b37752a97dc
+CandidateCDHashFull sha256=e30f17be71188339a3f97a6ec28e4b37752a97dc5331176a766f95a6fe43ce70
+Hash choices=sha256
+CMSDigest=e30f17be71188339a3f97a6ec28e4b37752a97dc5331176a766f95a6fe43ce70
+CMSDigestType=2
+Executable Segment base=0
+Executable Segment limit=72630272
+Executable Segment flags=0x1
+Page size=16384
+CDHash=e30f17be71188339a3f97a6ec28e4b37752a97dc
+Signature=adhoc
+Info.plist entries=16
+TeamIdentifier=not set
+Runtime Version=27.3.0
+Sealed Resources version=2 rules=13 files=1
+Internal requirements count=0 size=12
+
+$ codesign --verify --deep --strict --verbose=2 target/release/bundle/macos/Sendrook.app
+target/release/bundle/macos/Sendrook.app: valid on disk
+target/release/bundle/macos/Sendrook.app: satisfies its Designated Requirement
+exit: 0
+
+$ hdiutil imageinfo target/release/bundle/dmg/Sendrook_0.1.0_aarch64.dmg | rg 'Format'
+Format Description: UDIF read-only compressed (zlib)
+Format: UDZO
+
+$ hdiutil attach -readonly -nobrowse -mountpoint <tmp> target/release/bundle/dmg/Sendrook_0.1.0_aarch64.dmg
+attach exit: 0
+$ ls <mount>
+Applications
+Sendrook.app
+$ codesign --verify --deep --strict --verbose=2 <mount>/Sendrook.app
+<mount>/Sendrook.app: valid on disk
+<mount>/Sendrook.app: satisfies its Designated Requirement
+exit: 0
+$ codesign -d --entitlements :- <mount>/Sendrook.app
+Executable=/private<mount>/Sendrook.app/Contents/MacOS/sendrook-app
+warning: Specifying ':' in the path is deprecated and will not work in a future release
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>com.apple.security.cs.allow-jit</key><true/><key>com.apple.security.cs.allow-unsigned-executable-memory</key><true/></dict></plist>
+$ codesign -dv <mount>/Sendrook.app 2>&1 | rg flags
+CodeDirectory v=20500 size=201745 flags=0x10002(adhoc,runtime) hashes=6294+7 location=embedded
+Executable Segment flags=0x1
+detach exit: 0

@@ -297,6 +297,7 @@ Sau phase, repo build được gói app 3 OS từ một workflow phát hành (ta
 | D24 | `sendrook_app::update::install(app, on_progress: Channel<UpdateProgress>)` là hàm công khai; `update_install` chỉ gọi nó — để test tiến độ (AC-05.b) quan sát được channel mà MockRuntime giấu qua IPC. | auto, go |
 | D25 | Thay đăng ký plugin trong `.setup` (D12): bọc `update::OptionalUpdater` luôn được thêm vào builder, tự bỏ qua khởi tạo khi thiếu `plugins.updater` — `.setup` không chạy trên MockRuntime nên test sẽ panic vì thiếu state; hành vi người dùng như D12 (thiếu cấu hình → `update.check_failed`, không panic). | auto, go |
 | D27 | Cặp `update-light` thêm mask logo `phase: "D61"` (logo app đổi sau artboard, quy ước của mọi cặp có logo từ M4R D61). Không có nó icon 64 px đã 4 352 px lệch > ngân sách 2 % (3 787); ngoài icon cặp đạt ~99,5 %. AC-09.b nới tập phase thêm `D61`. | auto, go |
+| D28 | Verify của T13 bỏ mệnh đề đối chứng "signed without entitlements: fail" (W11: máy tắt SIP nên đối chứng luôn xanh); evidence ghi kết quả thật kèm phép thử chương trình C. | auto, go |
 | D26 | Test đỏ của T9 chỉ kiểm cấu hình. Ba phần được kiểm ngoài test đỏ, bằng chứng ở T10/cổng: mask M13 nào che vùng nào (AC-09.b, heatmap `compare.py --screens update`); `update`/`update-vi` trong danh sách của `responsive.js` (AC-09.c, `responsive.js --check`); hàng `TABLE` (AC-09.d, đã pin bởi chính `fixture.test.ts`). Lý do: auditor lần lượt chê cả cách assert nguyên văn lẫn cách bỏ nó. | auto, go |
 
 ## NEEDS-CONFIRM (trình gate 2)
@@ -313,6 +314,8 @@ Mặc định plan tự chọn (user xác nhận hoặc sửa ở gate 2):
 - W7: ký Windows dùng luồng `.pfx` + thumbprint (secret `WINDOWS_CERTIFICATE`, `WINDOWS_CERTIFICATE_PASSWORD`) trong overlay chỉ CI.
 - W8 (sửa ở plan-review 1): go sinh khoá phát hành ngoài repo không prompt: tạo `~/.tauri/sendrook.key.password` ngẫu nhiên mode 600 trước, rồi `pnpm -C app/ui tauri signer generate -w ~/.tauri/sendrook.key -p "$(cat ~/.tauri/sendrook.key.password)"`. Ghi chú gate 2: user chuyển password vào password manager, sao lưu khoá, rồi đưa khoá + password vào GitHub secrets `TAURI_SIGNING_PRIVATE_KEY(_PASSWORD)`; mất khoá = app đã cài hết nhận cập nhật.
 - W9: thứ tự menu app: About, separator, Check for Updates…, Settings…, separator, Quit (AC-07.b pin cả separator).
+- W11 (go): nửa đối chứng của AC-11.g (binary ký không entitlements → `runtime::` đỏ) không chứng được trên máy này vì SIP đang tắt (`csrutil status`), macOS không ép luật JIT của hardened runtime; một chương trình C ký `-o runtime` không entitlements vẫn chạy mã sinh ra. Cần chạy lại trên Mac bật SIP (runner GitHub macOS hoặc máy user). Nửa "có entitlements → xanh" và chữ ký app/dmg đã PASS (D28).
+- W12 (go): job `homebrew` đẩy formula vào tap trong lúc GitHub Release còn bản nháp → URL tải 404 tới khi publish. Chọn: đẩy formula sau khi publish (bước tay/workflow riêng) hoặc giữ như hiện tại và publish ngay.
 - W10: `update_install` gọi `Update::download` (kiểm chữ ký) rồi `Update::install` — cùng tác dụng `download_and_install` của D6 — để `InstallOverride` của test thay đúng bước cài + restart mà vẫn kiểm chữ ký thật.
 
 ## 🗺 Bổ sung bản đồ (chép từ `research/scout-packaging.md` + `research/scout-app-update.md`)
