@@ -7,7 +7,8 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.98"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/sendrook/sendrook"
+repository = "https://github.com/dante241/sendrook"
+homepage = "https://github.com/dante241/sendrook"
 
 [workspace.dependencies]
 sendrook-model = { path = "crates/model", version = "0.1.0" }
@@ -111,6 +112,8 @@ tauri-build = "2.7"
 tauri-plugin-dialog = "2.8"
 tauri-plugin-notification = "2.8"
 tauri-plugin-opener = "2.7"
+# Default features on purpose: they select rustls (ring); native-tls must never be enabled.
+tauri-plugin-updater = "2.14"
 tauri-specta = { version = "=2.0.0-rc.29", features = ["derive", "typescript"] }
 tempfile = "3"
 thiserror = "2"

@@ -1,0 +1,9 @@
+{
+  "bundle": {
+    "windows": {
+      "certificateThumbprint": "__WINDOWS_CERTIFICATE_THUMBPRINT__",
+      "timestampUrl": "http://timestamp.digicert.com",
+      "digestAlgorithm": "sha256"
+    }
+  }
+}

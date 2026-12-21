@@ -6,6 +6,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage.workspace = true
 autotests = false
 
 [lib]
@@ -38,6 +39,9 @@ tauri-plugin-notification.workspace = true
 tauri-plugin-opener.workspace = true
 tauri-specta.workspace = true
 tokio.workspace = true
+
+[target.'cfg(any(target_os = "macos", windows, target_os = "linux"))'.dependencies]
+tauri-plugin-updater.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 block2.workspace = true

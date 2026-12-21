@@ -25,6 +25,8 @@ mod contract;
 mod cookies_ipc;
 #[path = "../detach_draft.rs"]
 mod detach_draft;
+#[path = "../distribution.rs"]
+mod distribution;
 #[path = "../history_ipc.rs"]
 mod history_ipc;
 #[path = "../import_ipc.rs"]
