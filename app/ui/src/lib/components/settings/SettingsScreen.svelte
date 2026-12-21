@@ -51,7 +51,7 @@
         'settings-client-cert',
       ],
     },
-    { id: 'privacy', icon: 'shield-check', color: 'green', rows: ['settings-allow-outside'] },
+    { id: 'privacy', icon: 'shield-check', color: 'green', rows: ['settings-allow-outside', 'settings-updates-check'] },
     { id: 'shortcuts', icon: 'terminal', color: 'gray', rows: ['shortcuts-editor-title'] },
     {
       id: 'data',
@@ -292,6 +292,11 @@
 
   function change(patch: Partial<Pick<UserSettings, Edited>>) {
     settings.update((s) => ({ ...s, ...patch }));
+  }
+
+  /** Turns the automatic update check on or off, keeping the skipped version. */
+  function setUpdateCheck(check: boolean) {
+    settings.update((s) => ({ ...s, updates: { skipped_version: null, ...s.updates, check } }));
   }
 
   /** Sets (or, with `undefined`, removes) one of the default request settings. */
@@ -603,6 +608,14 @@
                 checked={s.allow_outside_workspace}
                 label={t('settings-allow-outside')}
                 onchange={(e) => change({ allow_outside_workspace: e.currentTarget.checked })}
+              />
+            </FormRow>
+            <FormRow label={t('settings-updates-check')} hint={t('settings-updates-check-hint')}>
+              <Switch
+                testid="settings-update-check"
+                checked={s.updates?.check ?? true}
+                label={t('settings-updates-check')}
+                onchange={(e) => setUpdateCheck(e.currentTarget.checked)}
               />
             </FormRow>
           </Card>
