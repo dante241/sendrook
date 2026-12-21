@@ -1,0 +1,9 @@
+{
+  "id": "update-light",
+  "url": "http://localhost:5191/?fixture=update&theme=light&lang=en",
+  "viewport": {
+    "width": 600,
+    "height": 357
+  },
+  "src_hash": "5e26112e6822a521ab51e57caaf21e564bdcdd4cf40afb70a23242f0bc9c1601"
+}
