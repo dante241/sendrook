@@ -19,6 +19,7 @@ futures-util.workspace = true
 http-body-util.workspace = true
 hyper = { workspace = true, features = ["server", "http1"] }
 hyper-util = { workspace = true, features = ["server", "tokio"] }
+minisign.workspace = true
 rcgen.workspace = true
 rumqttc.workspace = true
 serde_json.workspace = true
@@ -34,3 +35,4 @@ libc.workspace = true
 
 [dev-dependencies]
 rustls = { workspace = true, features = ["ring"] }
+minisign-verify.workspace = true

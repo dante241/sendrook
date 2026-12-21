@@ -22,6 +22,7 @@ pub mod plugins;
 pub mod sio;
 pub mod soap;
 pub mod trace;
+pub mod update;
 
 pub use plugins::plugin_wasm;
 
