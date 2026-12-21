@@ -101,11 +101,13 @@
           {t('update-auto-check')}
         </Check>
       </div>
-      <Button testid="update-skip" disabled={downloading} onclick={() => void skipVersion()}>{t('update-skip')}</Button>
-      <Button testid="update-later" disabled={downloading} onclick={remindLater}>{t('update-later')}</Button>
-      <Button testid="update-install" variant="default" disabled={downloading} onclick={() => void installUpdate()}>
-        {t('update-install')}
-      </Button>
+      <div class="actions">
+        <Button testid="update-skip" disabled={downloading} onclick={() => void skipVersion()}>{t('update-skip')}</Button>
+        <Button testid="update-later" disabled={downloading} onclick={remindLater}>{t('update-later')}</Button>
+        <Button testid="update-install" variant="default" disabled={downloading} onclick={() => void installUpdate()}>
+          {t('update-install')}
+        </Button>
+      </div>
     {/snippet}
   </Sheet>
 {/if}
@@ -137,11 +139,11 @@
 {/if}
 
 <style>
-  /* As the artboard: a 64 px icon beside the title column, 18 px apart. */
+  /* As the artboard: a 64 px icon beside the title column, 18 px apart; the notes start just under the icon. */
   .head {
     display: flex;
     gap: calc(var(--s1) * 4.5);
-    padding: calc(var(--s1) * 5.5) var(--s6) var(--s2);
+    padding: calc(var(--s1) * 5.5) var(--s6) 0;
   }
   .icon :global(.app-icon) {
     inline-size: calc(var(--s1) * 16);
@@ -159,7 +161,7 @@
     margin: 0;
     font-size: var(--fs-toolbar-title);
     font-weight: var(--fw-bold);
-    line-height: var(--lh-tight);
+    line-height: var(--lh-normal);
     color: var(--fg);
     overflow-wrap: anywhere;
   }
@@ -175,13 +177,15 @@
     display: flex;
     flex-direction: column;
     gap: var(--s15);
-    padding-inline-start: calc(var(--s1) * 21.5 - var(--s5) + var(--s6));
+    padding-inline-start: calc(var(--s1) * 26.5 - var(--s5));
     padding-inline-end: calc(var(--s6) - var(--s5));
   }
+  /* As the artboard: 7 px under the icon, the notes 6 px under it. */
   h3 {
-    margin: var(--s15) 0 0;
+    margin: calc(var(--s05) / -2) 0 calc(var(--s05) / -4);
     font-size: var(--fs-note);
     font-weight: var(--fw-bold);
+    line-height: var(--lh-normal);
     color: var(--fg);
   }
   .notes {
@@ -196,8 +200,13 @@
   .notes ul {
     margin: 0;
   }
+  /* Bullets drawn as the artboard's inline "• ". */
   .notes ul {
-    padding-inline-start: var(--s3);
+    padding: 0;
+    list-style: none;
+  }
+  .notes li::before {
+    content: '• ';
   }
   .notes .strong {
     font-weight: var(--fw-bold);
@@ -244,11 +253,21 @@
       animation: none;
     }
   }
-  /* The box sits on its own line, aligned with the title column; the buttons go right under it. */
+  /* The box sits on its own line, aligned with the title column, 12 px under the notes; the buttons go right
+     under it, 24 px from the edge as the artboard. */
   .auto {
+    display: flex;
     flex-basis: 100%;
-    padding-inline-start: calc(var(--s1) * 21.5 - var(--s5));
-    margin-block-end: calc(var(--s3) - var(--s2));
+    padding-inline-start: calc(var(--s1) * 26.5 - var(--s5));
+    margin-block: calc(var(--s3) - var(--s4)) var(--s15);
     font-size: var(--fs-chrome);
+    line-height: var(--lh-normal);
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--s2);
+    margin-inline: auto calc(var(--s6) - var(--s5));
   }
 </style>

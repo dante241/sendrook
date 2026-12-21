@@ -123,7 +123,7 @@ Sau phase, repo build được gói app 3 OS từ một workflow phát hành (ta
 
 **AC-09 — khớp mockup `UpdateAbout`**
 - AC-09.a: `python3 tools/fidelity/compare.py --screens update` exit 0: cặp `update-light` ≥ 98 % pixel lệch ≤ 16/255 và SSIM khối ≥ 0.95, ảnh không cũ (src_hash).
-- AC-09.b: mask của `update-light` chỉ có `phase` ∈ {`native`, `M13`}, mỗi mask có `reason`; đúng 2 mask `M13` (nhãn ô kiểm "Check for updates automatically" thay "Install updates automatically"; câu "The command-line tool updates too" bị bỏ), lý do ghi D7.
+- AC-09.b: mask của `update-light` chỉ có `phase` ∈ {`native`, `M13`, `D61`} (`D61` = mask logo app như mọi cặp khác, D27), mỗi mask có `reason`; đúng 2 mask `M13` (nhãn ô kiểm "Check for updates automatically" thay "Install updates automatically"; câu "The command-line tool updates too" bị bỏ), lý do ghi D7.
 - AC-09.c: `node tools/fidelity/responsive.js --check` exit 0; `REPORT.md` có 6 hàng `update`/`update-vi` × 3 cỡ với 0 lỗi.
 - AC-09.d: biên: fixture `update` có trong `FIXTURE_SCREENS`, bảng `TABLE` (`src/dev/fixture.test.ts`) và `SCREENS` (`tests/acceptance/m4r/fixture.test.ts`), root `update-sheet`, ready ở light.
 
@@ -296,6 +296,7 @@ Sau phase, repo build được gói app 3 OS từ một workflow phát hành (ta
 | D23 | Spec red của từng task chỉ gồm mệnh đề task đó gánh khi AC dùng chung nhiều task (T3: AC-03.a, AC-10, AC-11.a-b, AC-15; T5: AC-07.a,b,h; T6: AC-02, AC-03.b-d, AC-04 trừ e, AC-05; T8: AC-06, AC-07.c-f; T11: AC-12.g phần release.py, AC-12.h, AC-13.a-d, AC-14.a-d); phần focus `main` của AC-07.h là manual (MockRuntime không ghi focus). | auto, go |
 | D24 | `sendrook_app::update::install(app, on_progress: Channel<UpdateProgress>)` là hàm công khai; `update_install` chỉ gọi nó — để test tiến độ (AC-05.b) quan sát được channel mà MockRuntime giấu qua IPC. | auto, go |
 | D25 | Thay đăng ký plugin trong `.setup` (D12): bọc `update::OptionalUpdater` luôn được thêm vào builder, tự bỏ qua khởi tạo khi thiếu `plugins.updater` — `.setup` không chạy trên MockRuntime nên test sẽ panic vì thiếu state; hành vi người dùng như D12 (thiếu cấu hình → `update.check_failed`, không panic). | auto, go |
+| D27 | Cặp `update-light` thêm mask logo `phase: "D61"` (logo app đổi sau artboard, quy ước của mọi cặp có logo từ M4R D61). Không có nó icon 64 px đã 4 352 px lệch > ngân sách 2 % (3 787); ngoài icon cặp đạt ~99,5 %. AC-09.b nới tập phase thêm `D61`. | auto, go |
 | D26 | Test đỏ của T9 chỉ kiểm cấu hình. Ba phần được kiểm ngoài test đỏ, bằng chứng ở T10/cổng: mask M13 nào che vùng nào (AC-09.b, heatmap `compare.py --screens update`); `update`/`update-vi` trong danh sách của `responsive.js` (AC-09.c, `responsive.js --check`); hàng `TABLE` (AC-09.d, đã pin bởi chính `fixture.test.ts`). Lý do: auditor lần lượt chê cả cách assert nguyên văn lẫn cách bỏ nó. | auto, go |
 
 ## NEEDS-CONFIRM (trình gate 2)

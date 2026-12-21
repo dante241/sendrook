@@ -117,7 +117,9 @@ describe('AC-09.a fidelity pair update-light', () => {
 describe('AC-09.b masks of update-light', () => {
   it('ac09_b_mask_phases_are_native_or_m13', () => {
     expect(masks().length, 'update-light has masks').toBeGreaterThan(0);
-    expect(masks().filter((m) => m.phase !== 'native' && m.phase !== 'M13'), 'masks outside native / M13').toEqual([]);
+    // `D61` is the app-logo mask every pair carries since the logo changed after the artboards.
+    const allowed = new Set(['native', 'M13', 'D61']);
+    expect(masks().filter((m) => !allowed.has(String(m.phase))), 'masks outside native / M13 / D61').toEqual([]);
   });
 
   it('ac09_b_every_mask_has_a_reason', () => {

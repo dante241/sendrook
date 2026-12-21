@@ -59618,6 +59618,14 @@
   "note": "reference rendered from source (UpdateAbout.dc.html, its data-props defaults, headless Chrome DSF 1, SF present); original PNG vs this render 98.48 % / SSIM 0.966; window box found by find_frame (the desk, the menu bar and the UC63 monitor notification lie outside it): the 600x357 floating Update window. The fixture places the Update sheet as that window (top of the page, 600 px wide)",
   "masks": [
    {
+    "x": 20,
+    "y": 30,
+    "w": 72,
+    "h": 72,
+    "reason": "D61 app logo changed after the artboard",
+    "phase": "D61"
+   },
+   {
     "x": 10,
     "y": 10,
     "w": 64,
