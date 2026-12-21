@@ -144,6 +144,15 @@ Whole flow and traps: [../flows/monitors.md](../flows/monitors.md).
 - `alert`: `EngineError::MonitorFailed` as `ErrorInfo` + `detail` `has_environment` / `failed_tests` → `monitor://failed` (`MonitorFailed`) to `windows::alert_target`; `Notifier::notify(monitor-notify-title, monitor-notify-body)` only when `!windows::any_focused(app)`.
 - `Notifier` trait (`notify(title, body)`): `OsNotifier<R>` in the app; tests set a recording one.
 
+## Updater (`update.rs`, `commands/update.rs`)
+Whole flow, errors and traps: [../flows/app-update.md](../flows/app-update.md); release side: [../flows/release.md](../flows/release.md).
+- Plugin: `update::OptionalUpdater` wraps `tauri-plugin-updater` and is always added in `build_app_with`; it skips initialization when the config has no `plugins.updater` and never exposes the plugin's JS API (`extend_api` → `false`). `configured(app)` guards every entry point (missing → `update.check_failed`).
+- Commands: `update_check() -> Option<UpdateInfo>` (asks now, whatever `UserSettings.updates` says), `update_pending() -> Option<UpdateInfo>` (no network), `update_install(on_progress: Channel<UpdateProgress>)` (→ public `update::install`: download + signature check with `plugins.updater.pubkey`, install, `app.restart()`).
+- Managed state: `Pending` (the update found by the last check, launch or manual); `InstallOverride` (tests only) receives the verified bytes instead of installing.
+- Launch: `run()` calls `check_on_launch` after the build: once a day (`UpdateSettings::check_due`, mark `update-check.json` in the data folder), skipped version excluded (`offers`), result sent to `main` as `update://available` (`UPDATE_AVAILABLE`).
+- Menu: App › **Check for Updates…** (`update-check`) goes to `main` and focuses it (`menu::on_menu_event`), the only window with the update sheet.
+- Packaging config: `tauri.conf.json` `bundle` (targets `app`, `dmg`, `msi`, `appimage`, `deb`; `createUpdaterArtifacts`; macOS `hardenedRuntime` + `Entitlements.plist`; WiX `upgradeCode`), `plugins.updater` (`pubkey`, GitHub `latest.json` endpoint); `tauri.windows-sign.json` is the Windows signing overlay the release workflow fills in.
+
 ## Want to change X → touch
 | Want | Change |
 |---|---|
@@ -205,7 +214,8 @@ Whole flow and traps: [../flows/monitors.md](../flows/monitors.md).
 - The Extensions window is single and follows the caller: every `window_open_extensions` rebinds it (from Settings, to the engine of `Windows::last_main()`), and the last main window closing rebinds it to the idle engine instead of closing it. Anything keyed on "the engine this window shows" must be read again on every `extensions://select`: the UI store (`followWorkspace` in `stores/extensions.ts`) re-reads the templates whenever `workspace` is set, even to the same name (two open workspaces can share one), and empties them when it is `null`.
 - `templates://changed` has one source, the engine's `TemplatesChanged` (own writes and the watcher, de-duplicated there): a command that also emits it makes every window reload twice.
 - `plugins://changed` reaches every window (main windows need the catalog for plugin auth types and template functions); a plugin command that changes state without `plugins_changed` leaves the auth editor and the Extensions window stale. Plugin themes change with install (when the old **or** the new plugin showed themes), enable / disable / remove, so those must also refresh the native chrome (`apply_shell`) before `themes://changed`. `settings_set` cannot change `UserSettings.plugins` (the engine keeps its own rows), so plugin state goes only through the plugin commands.
-- Release signing: plugins run under wasmtime's Cranelift JIT, so the hardened-runtime build needs the entitlements `com.apple.security.cs.allow-unsigned-executable-memory` and `com.apple.security.cs.allow-jit` (or wasmtime on Pulley); without them the signed app dies on the first plugin call ([plugin.md](plugin.md#traps)).
+- Release signing: plugins run under wasmtime's Cranelift JIT, so the hardened-runtime build carries `app/src-tauri/Entitlements.plist` (`com.apple.security.cs.allow-unsigned-executable-memory` + `com.apple.security.cs.allow-jit`, wired through `bundle.macOS.entitlements`); without them the signed app dies on the first plugin call ([plugin.md](plugin.md#traps)).
+- The updater's public key is baked into every build (`plugins.updater.pubkey`): changing it, or losing the private key, strands installed apps on their version (`RELEASING.md`).
 - Git windows (`git-*`) are bound to the workspace's engine like runners; `forward_git_events` sends `git://changed` only to main and Git windows through `emit_to`; it is started once per engine by `forward_workspace_events` (which `open_git` calls too, so a Git window also gets the `workspace://changed` of a pull). A status sent before the forwarder subscribed is lost, which is why the UI reads `git_status` itself on load and focus. A Git command missing from `capabilities/git.json` fails silently in the Git window; the main window only has `git_available`, `git_status`, `git_init` and `window_open_git` ([git.md](git.md)).
 
 ## Verify

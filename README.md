@@ -1,8 +1,21 @@
 # Sendrook
 
-Local-first API client (Postman / Insomnia alternative) written in Rust. Collections are plain YAML files you can commit to git; the same engine powers the desktop app (planned) and the `sendrook` CLI.
+Local-first API client (Postman / Insomnia alternative) written in Rust. Collections are plain YAML files you can commit to git; the same engine powers the desktop app and the `sendrook` CLI.
 
-Status: **M0 foundation** — core crates and CLI. Desktop GUI, variables, auth, scripts and import come in later milestones (see `agents/planning/sendrook/ROADMAP.md`).
+Status: **distribution** — desktop app for macOS, Windows and Linux with in-app updates, and the `sendrook` CLI, both published on GitHub Releases (roadmap: `agents/planning/sendrook/ROADMAP.md`; maintainers: `RELEASING.md`).
+
+## Install
+
+**Desktop app**: download from [GitHub Releases](https://github.com/dante241/sendrook/releases/latest): `.dmg` for macOS (Apple silicon or Intel), `.msi` for Windows, `.AppImage` or `.deb` for Linux. The app checks for a new version once a day (turn it off in Settings › Privacy; check now with Check for Updates… in the app menu) and installs it only when you ask.
+
+**CLI** (`sendrook`), any of:
+
+```sh
+brew install dante241/tap/sendrook                                              # macOS, Linux x86_64
+cargo install --git https://github.com/dante241/sendrook sendrook-cli --locked  # from source, Rust 1.98+
+```
+
+or download `sendrook-<version>-<target>.tar.gz` (`.zip` on Windows) from the same release, check it against its `.sha256`, and put `sendrook` on your `PATH`.
 
 ## Build
 
