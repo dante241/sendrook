@@ -1,0 +1,6 @@
+# Disk precondition (≥ 30 GB free before the release bundle build)
+date: 2026-12-21 13:28:10
+before: 36 GB free (target/build-dir/debug 52G, target/build-dir/release 12G, target/release 297M)
+approved by: user, 2026-12-21 ("dọn release cũ đi")
+command: rm -rf target/build-dir/release target/release
+after: 48 GB free

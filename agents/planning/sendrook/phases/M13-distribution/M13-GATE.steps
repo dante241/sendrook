@@ -1,0 +1,371 @@
+M13 acceptance + quality gate, run with:
+  python3 ~/.omp/skills/feature/scripts/gate_run.py agents/planning/sendrook/phases/M13-distribution/M13-GATE.steps
+One check per step; every step runs whatever the others did (no fail-fast). M13_BASE = HEAD when the plan was written
+(887a14926fdc14d9bbeabe48ca389edd82f6bb13; update it in every step below if the branch is rebased before T1).
+Disk/RAM: 16 GB machine, every cargo step caps CARGO_BUILD_JOBS=4, shares CARGO_TARGET_DIR=$PWD/target and
+CARGO_BUILD_BUILD_DIR=$PWD/target/build-dir, and uses its own TMPDIR from mktemp; steps that run sendrook-i18n tests
+unset CARGO_BUILD_BUILD_DIR (its parity probe breaks with a shared build dir, KNOWLEDGE). Release tests keep
+--test-threads=4 (KNOWLEDGE 2026-12-20).
+Disk precondition: T16 leaves >= 30 GB free (step disk-free); T13 builds the app + dmg with CI=true (no Finder
+AppleScript, so no GUI login session needed by any step); the fidelity capture is headless Chrome done by T10,
+this gate only compares; codesign/dmg steps read the T13 evidence and re-check the bundle when it is on disk.
+Network: no test reaches the internet (AR-101). brew/actionlint/gitleaks must already be installed (T12/T15 install
+them); `brew audit --strict` runs without --new/--online; `brew style`
+needs the network once to fetch its rubocop gems (cached after).
+Manual clauses (NEEDS-CONFIRM at ship, not steps): AC-02.i, AC-05.g, AC-07.g, AC-11.d/e, AC-12.i, AC-14.f,
+AC-15.d. AC-17.d (first push) is done; its evidence is in evidence/secret-audit.md.
+
+=== fmt
+cargo fmt --all --check
+
+=== clippy-all
+export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo clippy --workspace --all-targets --all-features -- -D warnings
+
+=== accept-app
+# AC-01..AC-05, AC-10, AC-11.a-b, AC-15.a-b: black-box suite written by T0.
+set -o pipefail
+export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-app --features acceptance --test acceptance --no-fail-fast m13:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+
+=== accept-ui
+# AC-06, AC-07, AC-08.
+pnpm -C app/ui test:acceptance tests/acceptance/m13
+
+=== accept-release-tools
+# AC-12.b-h, AC-13.a-d, AC-14.a-d.
+python3 -m unittest discover -s tools/release -p test_acceptance.py -v
+
+=== release-tools-unit
+python3 -m unittest discover -s tools/release -p test_release.py -v
+
+=== model-update-settings
+set -o pipefail
+export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-model --test it --no-fail-fast update_settings:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+
+=== engine-i18n-codes
+set -o pipefail
+export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-engine --test it --no-fail-fast i18n_codes::m13:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+
+=== test-support-update
+set -o pipefail
+export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-test-support --lib --no-fail-fast update:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+
+=== app-update-ipc
+set -o pipefail
+export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-app --test run_ipc --no-fail-fast update_ipc:: 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+
+=== app-run-ipc-all
+# every run_ipc test with the updater wired (test apps have no plugins.updater config).
+export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-app --test run_ipc --no-fail-fast
+
+=== app-permission-count-pins
+# the permission count pinned in m8b/m9b (contract.rs and bindings.rs run in app-it).
+export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-app --features acceptance --test acceptance --no-fail-fast m8b:: m9b::
+
+=== app-it
+# contract, bindings, menu and distribution pins, plus every existing app test with the updater plugin registered.
+export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-app --test it --no-fail-fast
+
+=== bindings-unchanged
+export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+UPDATE_BINDINGS=1 cargo test -p sendrook-app --test it bindings::
+git diff --exit-code HEAD -- app/ui/src/lib/bindings.ts
+
+=== test-workspace
+export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test --workspace --all-features --no-fail-fast --exclude sendrook-i18n
+
+=== test-release-all-features
+# Release build: the updater refuses http endpoints unless the test config sets dangerousInsecureTransportProtocol (D9).
+export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test --release --workspace --all-features --no-fail-fast --exclude sendrook-i18n -- --test-threads=4
+
+=== test-i18n
+export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target"
+unset CARGO_BUILD_BUILD_DIR
+cargo test -p sendrook-i18n --no-fail-fast
+cargo test --release -p sendrook-i18n --all-features --no-fail-fast
+
+=== deny
+# AC-10.f
+cargo deny check licenses bans
+
+=== banned-tls
+# AC-10.f: the updater stays on rustls + ring.
+set -o pipefail
+export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+tree=$(cargo tree -p sendrook-app --target all -e normal --prefix none)
+rg -q '^tauri-plugin-updater v2\.' <<<"$tree"
+found=$(rg '^(aws-lc-rs|aws-lc-sys|openssl-sys|native-tls) ' <<<"$tree" | sort -u || true)
+echo "banned TLS crates: ${found:-none}"
+test -z "$found"
+
+=== layering
+export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-engine --test layering --no-fail-fast
+
+=== no-new-test-binaries
+added=$(git diff --name-only --diff-filter=A 887a14926fdc14d9bbeabe48ca389edd82f6bb13 -- ':(glob)crates/*/tests/*.rs' ':(glob)crates/*/tests/*/main.rs' ':(glob)app/src-tauri/tests/*.rs' ':(glob)app/src-tauri/tests/*/main.rs' | rg -v '^app/src-tauri/tests/distribution\.rs$|^crates/model/tests/update_settings\.rs$' || true)
+echo "new test roots outside the planned #[path] files: ${added:-none}"
+test -z "$added"
+other=$(git diff -U0 887a14926fdc14d9bbeabe48ca389edd82f6bb13 -- 'crates/*/Cargo.toml' app/src-tauri/Cargo.toml | rg '^\+\s*\[\[test\]\]' || true)
+test -z "$other"
+
+=== ipc-commands-thin
+# AR-61: command bodies stay at most 20 lines.
+long=$(awk 'FNR == 1 { inside = 0 } /^pub (async )?fn / { inside = 1; start = FNR; name = $0 } inside && /^}/ { if (FNR - start + 1 > 20) print FILENAME ": " name " (" FNR - start + 1 " lines)"; inside = 0 }' app/src-tauri/src/commands/update.rs)
+echo "commands over 20 lines: ${long:-none}"
+test -z "$long"
+
+=== no-updater-js-permission
+# AC-04.f: the updater runs from Rust commands only.
+! rg -n '"updater:' app/src-tauri/capabilities
+
+=== no-phase-codes-in-comments
+added=$(git diff -U0 887a14926fdc14d9bbeabe48ca389edd82f6bb13 -- crates app/src-tauri/src app/src-tauri/tests app/src-tauri/build.rs app/ui/src app/ui/tests tools/release .github | rg '^\+' | rg -v '^\+\+\+ ' | rg '(//|#|/\*|<!--|^\+\s*\*).*\b(M13|AC-[0-9]{2}|D([1-9]|1[01])|W([1-9]|10)|T([0-9]|1[0-5])|TZ)\b' || true)
+echo "${added:-no task/phase/AC/decision codes in added comments}"
+test -z "$added"
+
+=== ftl-no-em-dash
+added=$(git diff -U0 887a14926fdc14d9bbeabe48ca389edd82f6bb13 -- locales | rg '^\+[^+].*—' || true)
+echo "${added:-no em dash in added Fluent lines}"
+test -z "$added"
+
+=== ui-check
+pnpm -C app/ui check
+
+=== ui-test
+pnpm -C app/ui test
+
+=== ui-acceptance
+pnpm -C app/ui test:acceptance
+
+=== ui-build
+pnpm -C app/ui build
+
+=== fidelity
+# AC-09.a: >= 98 % of pixels within 16/255 and block SSIM >= 0.95, capture not older than the sources.
+python3 tools/fidelity/compare.py --evidence agents/planning/sendrook/phases/M13-distribution/evidence/fidelity --screens update
+
+=== responsive
+# AC-09.c
+node tools/fidelity/responsive.js --check --evidence agents/planning/sendrook/phases/M13-distribution/evidence/responsive
+
+=== responsive-update-rows
+n=$(rg -c '^\| update(-vi)? \| [0-9]+×[0-9]+ \| 0 \|' agents/planning/sendrook/phases/M13-distribution/evidence/responsive/REPORT.md)
+echo "rows with 0 findings: $n (want 6: 2 screens x 3 sizes)"
+test "$n" -eq 6
+
+=== update-pair-masks
+# AC-09.b: only native masks plus the two masks the copy changes force.
+python3 - <<'EOF'
+import json, sys
+pairs = {p["id"]: p for p in json.load(open("tools/fidelity/screens.json"))}
+p = pairs["update-light"]
+assert p["screen"] == "update" and p["theme"] == "light" and p["lang"] == "en", p
+assert p["artboard"] == "tools/fidelity/refs/UpdateAbout.png", p["artboard"]
+masks = p.get("masks", [])
+phases = sorted({m.get("phase") for m in masks})
+mine = [m for m in masks if m.get("phase") == "M13"]
+print("phases:", phases, "M13 masks:", len(mine))
+ok = set(phases) <= {"native", "M13"} and len(mine) == 2 and all(m.get("reason") for m in masks)
+ok &= all("D7" in m["reason"] for m in mine)
+sys.exit(0 if ok else 1)
+EOF
+
+=== actionlint
+# AC-12.a
+actionlint .github/workflows/release.yml .github/workflows/ci.yml
+
+=== check-tag-current
+# AC-12.g on the live manifests (the unit tests use fixture manifests): Cargo.toml and app/ui/package.json agree.
+V=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')
+python3 tools/release/release.py check-tag "v$V"
+
+=== formula-brew
+# AC-14.e: rendered formula in a scratch tap (not dante241/tap, so a real tap on this machine is never touched).
+# --new implies --online; that check runs after a real release (AC-14.f, manual).
+set -e
+export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_ANALYTICS=1 HOMEBREW_NO_INSTALL_CLEANUP=1
+V=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')
+S=$(mktemp -d /tmp/sendrook-formula.XXXX)
+for t in aarch64-apple-darwin x86_64-apple-darwin x86_64-unknown-linux-gnu; do
+  f="sendrook-$V-$t.tar.gz"
+  printf 'fixture %s\n' "$t" > "$S/$f"
+  (cd "$S" && shasum -a 256 "$f" > "$f.sha256")
+done
+brew untap sendrookgate/scratch >/dev/null 2>&1 || true
+brew tap-new --no-git sendrookgate/scratch
+trap 'brew untap sendrookgate/scratch >/dev/null 2>&1' EXIT
+python3 tools/release/release.py formula --version "$V" --sha-dir "$S" --out "$(brew --repository sendrookgate/scratch)/Formula/sendrook.rb"
+brew style sendrookgate/scratch/sendrook
+brew audit --strict --formula sendrookgate/scratch/sendrook
+
+=== cli-package
+# AC-13.a/b/e on the host target with the real release binary.
+set -e
+export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo build --release --locked -p sendrook-cli
+V=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')
+T=$(rustc -vV | sed -n 's/^host: //p')
+O=$(mktemp -d /tmp/sendrook-pkg.XXXX)
+A=$(python3 tools/release/release.py package --target "$T" --version "$V" --bin target/release/sendrook --out "$O")
+test "$A" = "$O/sendrook-$V-$T.tar.gz"
+names=$(tar -tzf "$A" | sed 's#^\./##' | sed '/^$/d' | sort | tr '\n' ' ')
+echo "archive: $names"
+test "$names" = "LICENSE-APACHE LICENSE-MIT sendrook "
+(cd "$O" && shasum -a 256 -c "sendrook-$V-$T.tar.gz.sha256")
+target/release/sendrook --version | rg -x "sendrook $V"
+
+=== cargo-install
+# AC-15.c: the install path users run (`--git` needs the pushed repo, AC-15.d manual).
+set -e
+export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+V=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')
+R=$(mktemp -d /tmp/sendrook-install.XXXX)
+cargo install --locked --path crates/cli --root "$R"
+"$R/bin/sendrook" --version | rg -x "sendrook $V"
+
+=== workspace-metadata
+# AC-15.a
+set -o pipefail
+cargo metadata --no-deps --format-version 1 | python3 -c '
+import json, sys
+bad = [p["name"] for p in json.load(sys.stdin)["packages"] if p.get("repository") != "https://github.com/dante241/sendrook" or not p.get("homepage")]
+print("packages without the repository or homepage:", bad or "none")
+sys.exit(1 if bad else 0)'
+
+=== old-repo-url
+# AC-15.b
+! git grep -n 'github.com/sendrook/sendrook' -- . ':!agents/'
+
+=== entitlements-plist
+# AC-11.a
+set -e
+plutil -lint app/src-tauri/Entitlements.plist
+python3 - <<'EOF'
+import plistlib, sys
+d = plistlib.load(open("app/src-tauri/Entitlements.plist", "rb"))
+want = {"com.apple.security.cs.allow-jit": True, "com.apple.security.cs.allow-unsigned-executable-memory": True}
+print(d)
+sys.exit(0 if d == want else 1)
+EOF
+
+=== codesign
+# AC-11.c: the T13 evidence always; the bundle itself when it is still on disk.
+set -e
+E=agents/planning/sendrook/phases/M13-distribution/evidence/codesign.txt
+rg -q 'flags=0x10002\(adhoc,runtime\)' "$E"
+rg -q 'com.apple.security.cs.allow-unsigned-executable-memory' "$E"
+rg -q 'com.apple.security.cs.allow-jit' "$E"
+A=target/release/bundle/macos/Sendrook.app
+if [ -d "$A" ]; then
+  codesign --verify --deep --strict --verbose=2 "$A"
+  ent=$(codesign -d --entitlements :- "$A" 2>/dev/null)
+  rg -q 'com.apple.security.cs.allow-unsigned-executable-memory' <<<"$ent"
+  rg -q 'com.apple.security.cs.allow-jit' <<<"$ent"
+  codesign -dv --verbose=4 "$A" 2>&1 | rg 'flags=0x10002\(adhoc,runtime\)'
+else
+  echo "no local bundle on disk: checked the T13 evidence only"
+fi
+
+=== dmg
+# AC-11.f: the dmg T13 built with CI=true is a valid image and the app inside is signed.
+set -e
+rg -q 'Format:' agents/planning/sendrook/phases/M13-distribution/evidence/codesign.txt
+D=$(ls target/release/bundle/dmg/Sendrook_*.dmg 2>/dev/null | head -n 1 || true)
+if [ -n "$D" ]; then
+  hdiutil imageinfo "$D" | rg 'Format:'
+  M=$(mktemp -d /tmp/sendrook-dmg.XXXX)
+  hdiutil attach -readonly -nobrowse -mountpoint "$M" "$D" >/dev/null
+  trap 'hdiutil detach "$M" >/dev/null 2>&1' EXIT
+  codesign --verify --deep --strict --verbose=2 "$M/Sendrook.app"
+else
+  echo "no local dmg on disk: checked the T13 evidence only"
+fi
+
+=== plugin-jit-signed
+# AC-11.g: the M11B -> M13 contract. A plugin test binary signed with hardened runtime runs JIT only with the entitlements.
+set -e
+export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+B=$(cargo test -p sendrook-plugin --lib --no-run --message-format=json 2>/dev/null | python3 -c '
+import json, sys
+for line in sys.stdin:
+    m = json.loads(line)
+    if m.get("reason") == "compiler-artifact" and m.get("executable") and m["target"]["kind"] == ["lib"] and m["profile"]["test"]:
+        print(m["executable"])')
+test -x "$B"
+W=$(mktemp -d /tmp/sendrook-jit.XXXX)
+cp "$B" "$W/with"
+cp "$B" "$W/without"
+codesign -f -s - -o runtime --entitlements app/src-tauri/Entitlements.plist "$W/with"
+codesign -f -s - -o runtime "$W/without"
+"$W/with" runtime::
+if "$W/without" runtime:: >"$W/without.log" 2>&1; then echo "control: runtime tests passed without the JIT entitlements"; exit 1; fi
+echo "control: without entitlements the runtime tests fail, as expected"
+
+=== disk-free
+# T16 precondition recorded.
+rg -n 'GB' agents/planning/sendrook/phases/M13-distribution/evidence/disk.txt
+
+=== releasing-secrets
+# AC-16.a/b
+set -e
+missing=$(rg -o 'secrets\.([A-Z_]+)' -r '$1' .github/workflows/release.yml | sort -u | rg -v '^GITHUB_TOKEN$' | while read -r s; do rg -q -F "$s" RELEASING.md || echo "$s"; done)
+echo "secrets missing from RELEASING.md: ${missing:-none}"
+test -z "$missing"
+rg -n 'TAURI_SIGNING_PRIVATE_KEY' RELEASING.md
+rg -n -i 'v[0-9X]+\.[0-9Y]+\.[0-9Z]+' RELEASING.md
+rg -n 'cargo update -w' RELEASING.md
+rg -n 'package.json' RELEASING.md
+
+=== readme-install
+# AC-16.e
+set -e
+rg -n 'brew install dante241/tap/sendrook' README.md
+rg -n -F 'cargo install --git https://github.com/dante241/sendrook sendrook-cli --locked' README.md
+rg -n 'releases' README.md
+rg -n 'Entitlements.plist' docs/knowledge/modules/plugin.md
+
+=== knowledge-index
+# AC-16.c
+set -e
+test -s docs/knowledge/flows/release.md
+test -s docs/knowledge/flows/app-update.md
+rg -q 'flows/release\.md' docs/knowledge/INDEX.md
+rg -q 'flows/app-update\.md' docs/knowledge/INDEX.md
+rg -q -i 'updater' docs/knowledge/modules/app.md
+
+=== changelog
+# AC-16.d: the Unreleased section names the three user-visible parts.
+python3 - <<'EOF'
+import re, sys
+text = open("CHANGELOG.md").read()
+m = re.search(r"^## \[?Unreleased\]?.*?$(.*?)(?=^## )", text, re.M | re.S | re.I)
+body = (m.group(1) if m else "").lower()
+need = {"update": "updat" in body, "packages": any(w in body for w in ("dmg", "msi", "appimage")), "cli": "homebrew" in body}
+print(need)
+sys.exit(0 if all(need.values()) else 1)
+EOF
+
+=== secret-audit
+# AC-17.a-d (the first push happened; AC-17.d checks its evidence).
+set -e
+gitleaks git --redact --no-banner .
+bad=$(git ls-files | rg -i '(\.key$|(^|/)\.env($|\.)|(^|/)\.mcp\.json$|^\.omp/mcp\.json$)' | rg -v '\.env\.example$' || true)
+echo "tracked secret-shaped paths: ${bad:-none}"
+test -z "$bad"
+rg -q -i 'gitleaks' agents/planning/sendrook/phases/M13-distribution/evidence/secret-audit.md
+rg -q -i 'first push' agents/planning/sendrook/phases/M13-distribution/evidence/secret-audit.md
+k=""
+if [ -s "$HOME/.tauri/sendrook.key" ]; then k=$(tail -n 1 "$HOME/.tauri/sendrook.key"); fi
+if [ -n "$k" ] && git grep -q -F "$k"; then echo "the release private key is in a tracked file"; exit 1; fi
+echo "release private key in tracked files: none"
