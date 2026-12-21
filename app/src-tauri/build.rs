@@ -253,6 +253,9 @@ const COMMANDS: &[&str] = &[
     "mcp_server_answer",
     "mcp_server_token",
     "mcp_server_token_reset",
+    "update_check",
+    "update_install",
+    "update_pending",
 ];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {

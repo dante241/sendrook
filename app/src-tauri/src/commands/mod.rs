@@ -31,6 +31,7 @@ pub(crate) mod spec;
 pub(crate) mod templates;
 pub(crate) mod themes;
 pub(crate) mod trust;
+pub(crate) mod update;
 pub(crate) mod window;
 pub(crate) mod workspace;
 pub(crate) mod workspaces;

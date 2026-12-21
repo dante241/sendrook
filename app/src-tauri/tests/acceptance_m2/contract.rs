@@ -216,6 +216,9 @@ const LATER_COMMANDS: &[&str] = &[
     "mcp_server_answer",
     "mcp_server_token",
     "mcp_server_token_reset",
+    "update_check",
+    "update_install",
+    "update_pending",
 ];
 
 /// Non-command permissions of the previous phase.
@@ -443,7 +446,9 @@ const NEW_RUST_DEPS: &[&str] = &[
 /// scheduled monitors and their notifications; then `tokio-tungstenite` and `futures-util`
 /// for WebSocket sessions, M7A D54; then `rumqttc`, `quick-xml` and `sendrook-soap` for
 /// MQTT sessions and SOAP requests; then `wasmtime`, `wasmparser`, `wat`,
-/// `sendrook-plugin` and `tracing` (engine tests, AC-19.c) for WASM plugins).
+/// `sendrook-plugin` and `tracing` (engine tests, AC-19.c) for WASM plugins; then
+/// `tauri-plugin-updater`, with `minisign` and `minisign-verify` for test-signed
+/// releases, for the in-app updater).
 const LATER_RUST_DEPS: &[&str] = &[
     "dotenvy",
     "fastrand",
@@ -504,6 +509,9 @@ const LATER_RUST_DEPS: &[&str] = &[
     "sendrook-ai",
     "sendrook-proto-mqtt",
     "sendrook-mcp-server",
+    "tauri-plugin-updater",
+    "minisign",
+    "minisign-verify",
 ];
 
 /// `(key, line)` of every entry of the root `[workspace.dependencies]` table.

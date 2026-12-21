@@ -6,6 +6,7 @@ mod mcp_asks;
 pub mod menu;
 pub mod monitors;
 mod startup;
+pub mod update;
 pub mod windows;
 
 use std::path::{Path, PathBuf};
@@ -185,7 +186,8 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
     use commands::{
         ai, app, auth, collection, console, cookie, env, example, git, grpc, history, import, item,
         load, mcp, mcp_server, menu, mock, monitor, plugins, request, response, run, secret,
-        session, settings, soap, spec, templates, themes, trust, window, workspace, workspaces,
+        session, settings, soap, spec, templates, themes, trust, update, window, workspace,
+        workspaces,
     };
     tauri_specta::Builder::new()
         .commands(tauri_specta::collect_commands![
@@ -441,6 +443,9 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
             mcp_server::mcp_server_answer::<tauri::Wry>,
             mcp_server::mcp_server_token,
             mcp_server::mcp_server_token_reset,
+            update::update_check::<tauri::Wry>,
+            update::update_install::<tauri::Wry>,
+            update::update_pending::<tauri::Wry>,
         ])
         .typ::<ErrorInfo>()
         .typ::<appearance::Appearance>()
@@ -481,6 +486,8 @@ pub fn specta_builder<R: Runtime>() -> tauri_specta::Builder<R> {
         // Payloads of `mcp-server://ask` and `mcp-server://ask-closed`.
         .typ::<McpAsk>()
         .typ::<McpAskClosed>()
+        // Payload of `update://available`.
+        .typ::<crate::update::UpdateInfo>()
         .dangerously_cast_bigints_to_number()
 }
 
@@ -525,11 +532,13 @@ fn build_app_with<R: Runtime>(
     builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
+        .plugin(update::OptionalUpdater::new())
         .plugin(events)
         .plugin(guard)
         .manage(state)
         .manage(appearance::SystemAppearance::default())
         .manage(menu::MenuBindings::default())
+        .manage(update::Pending::default())
         .invoke_handler(specta_builder::<R>().invoke_handler())
         .on_menu_event(|app, event| menu::on_menu_event(app, event.id().as_ref()))
         .on_window_event(windows::on_window_event)
@@ -660,7 +669,7 @@ fn forward<R: Runtime, T: serde::Serialize + Clone + Send + 'static>(
 
 /// Starts the desktop app with its single main window (declared in `tauri.conf.json`);
 /// deleted workspace files go to the OS Trash; the login shell's `PATH` is asked in the
-/// background from the start.
+/// background from the start; the daily update check runs once the app is built.
 pub fn run() -> anyhow::Result<()> {
     startup::mark_started();
     let shell = ShellPath::new();
@@ -675,13 +684,14 @@ pub fn run() -> anyhow::Result<()> {
         mcp: McpAppOptions::new(sendrook_platform::secrets::keychain()),
     };
     let trash: Arc<dyn TrashBin> = Arc::new(OsTrash::new());
-    build_app_with(tauri::Builder::default(), options, Some(trash), shell)
-        .build(context)?
-        .run(|app, event| {
-            if let tauri::RunEvent::Exit = event {
-                on_exit(app);
-            }
-        });
+    let app =
+        build_app_with(tauri::Builder::default(), options, Some(trash), shell).build(context)?;
+    update::check_on_launch(app.handle());
+    app.run(|app, event| {
+        if let tauri::RunEvent::Exit = event {
+            on_exit(app);
+        }
+    });
     Ok(())
 }
 

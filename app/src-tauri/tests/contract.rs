@@ -588,6 +588,95 @@ fn ac29_b_agent_commands_have_the_contract_ts_signature_and_are_wired() {
     assert_eq!(default_ai, 9, "assistant permissions in default.json");
 }
 
+/// The updater commands (› IPC); the main windows may call all three, the settings
+/// window none.
+const M13_COMMANDS: &[&str] = &["update_check", "update_install", "update_pending"];
+
+/// Same shape as `M2_SIGNATURES`, for the updater commands (› IPC).
+#[rustfmt::skip]
+const M13_SIGNATURES: &[(&str, &str, &str)] = &[
+    ("update_check", "UpdateInfo | null", "undefined"),
+    ("update_install", "null", "{ onProgress }"),
+    ("update_pending", "UpdateInfo | null", "undefined"),
+];
+
+#[test]
+fn ac04_f_update_commands_are_registered_built_and_granted_to_main_only() {
+    let ts = generated_bindings();
+    let build = build_rs_commands();
+    let default = capability("default", &["main", "workspace-*"]);
+    let settings = capability("settings", &["settings"]);
+    for cmd in M13_COMMANDS {
+        assert!(
+            invoke_shape(&ts, cmd).is_some(),
+            "{cmd} not in specta_builder"
+        );
+        assert!(
+            build.iter().any(|c| c == cmd),
+            "build.rs COMMANDS lacks {cmd}"
+        );
+        let id = format!("allow-{}", cmd.replace('_', "-"));
+        assert!(default.contains(&id), "default.json lacks {id}");
+        assert!(!settings.contains(&id), "settings.json grants {id}");
+    }
+    for entry in std::fs::read_dir(crate_dir().join("capabilities")).unwrap() {
+        let path = entry.unwrap().path();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(
+            !text.contains("updater:"),
+            "{} grants an updater plugin permission",
+            path.display()
+        );
+    }
+}
+
+#[test]
+fn ac04_f_update_commands_have_the_contract_ts_signature_and_are_wired() {
+    assert_ts_signatures(M13_SIGNATURES);
+    assert_wired_into_invoke_handler(M13_SIGNATURES);
+    let ts = generated_bindings();
+    let info = if ts.contains("export type UpdateInfo_Serialize = ") {
+        "UpdateInfo_Serialize"
+    } else {
+        "UpdateInfo"
+    };
+    assert_ts_fields(&ts, info, &["version", "current_version", "notes", "date"]);
+    let progress = if ts.contains("export type UpdateProgress_Serialize = ") {
+        "UpdateProgress_Serialize"
+    } else {
+        "UpdateProgress"
+    };
+    assert_ts_fields(&ts, progress, &["downloaded", "total"]);
+}
+
+#[test]
+fn ac04_f_every_update_command_body_is_at_most_twenty_lines() {
+    let src = std::fs::read_to_string(crate_dir().join("src/commands/update.rs")).unwrap();
+    let mut rest = src.as_str();
+    let mut seen = Vec::new();
+    while let Some(at) = rest.find("fn update_") {
+        let (name, body, tail) = parse_command(&rest[at..]).expect("parse update command");
+        assert!(body <= MAX_BODY_LINES, "{name} body has {body} lines");
+        seen.push(name);
+        rest = tail;
+    }
+    for cmd in M13_COMMANDS {
+        assert!(
+            seen.iter().any(|n| n == cmd),
+            "commands/update.rs lacks {cmd}: {seen:?}"
+        );
+    }
+}
+
+#[test]
+fn ac02_i_the_app_checks_for_updates_when_it_starts() {
+    let src = std::fs::read_to_string(crate_dir().join("src/lib.rs")).unwrap();
+    assert!(
+        fn_body(&src, "run").contains("check_on_launch"),
+        "run() never calls update::check_on_launch"
+    );
+}
+
 /// The `export type {name} = …` block of `ts`, up to the blank line ending it.
 fn ts_type<'a>(ts: &'a str, name: &str) -> &'a str {
     let head = format!("export type {name} = ");
@@ -767,10 +856,11 @@ fn ac22_d_default_capability_does_not_match_apidesign_windows() {
         assert!(!window_matches(pattern, label), "default.json: {pattern}");
     }
     // 197 plus the two assistant agent permissions `allow-ai-continue` and
-    // `allow-ai-conversation-end`.
+    // `allow-ai-conversation-end`, plus the three updater permissions
+    // `allow-update-check`, `allow-update-install` and `allow-update-pending`.
     assert_eq!(
         cap["permissions"].as_array().unwrap().len(),
-        199,
+        202,
         "default.json permission count"
     );
 }
@@ -1504,6 +1594,7 @@ fn all_commands() -> BTreeSet<&'static str> {
         .chain(M12A_COMMANDS)
         .chain(M12B_COMMANDS)
         .chain(M12C_COMMANDS)
+        .chain(M13_COMMANDS)
         .copied()
         .collect()
 }

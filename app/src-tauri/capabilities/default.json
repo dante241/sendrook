@@ -205,6 +205,9 @@
     "allow-mcp-server-activity",
     "allow-mcp-server-answer",
     "allow-mcp-server-token",
-    "allow-mcp-server-token-reset"
+    "allow-mcp-server-token-reset",
+    "allow-update-check",
+    "allow-update-install",
+    "allow-update-pending"
   ]
 }

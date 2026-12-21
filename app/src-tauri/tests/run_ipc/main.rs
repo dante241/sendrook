@@ -7,7 +7,8 @@
 //! Load commands → `load`; the LoadTest window (AC-07) → `loadtest_window`; monitor
 //! and run history commands → `monitors`. Request kind over IPC (AC-03.h, AC-18.h) →
 //! `session_ipc`; `graphql_schema` and live sessions (AC-06.h, AC-18.a–f) →
-//! `session_live`.
+//! `session_live`. The in-app updater (launch check, `update_check`, `update_install`,
+//! `update_pending`) → `update_ipc`.
 #![allow(clippy::disallowed_methods)]
 
 /// The app's real context (capabilities included). `generate_context!` emits a
@@ -39,3 +40,4 @@ mod rpc_live;
 mod session_ipc;
 mod session_live;
 mod spec_ipc;
+mod update_ipc;

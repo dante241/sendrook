@@ -276,11 +276,11 @@ fn ac22_d_default_capability_adds_only_window_open_api_design_and_skips_apidesig
             allow(cmd)
         );
     }
-    // 199 since the Extensions window, the templates, the plugin list, the assistant
-    // (with `ai_continue`, `ai_conversation_end`) and `mcp_server_status`,
+    // 202 since the Extensions window, the templates, the plugin list, the assistant
+    // (with `ai_continue`, `ai_conversation_end`), `mcp_server_status`,
     // `mcp_server_activity`, `mcp_server_answer`, `mcp_server_token`,
-    // `mcp_server_token_reset`.
-    assert_eq!(perms.len(), 199, "default.json permission count");
+    // `mcp_server_token_reset` and `update_check`, `update_install`, `update_pending`.
+    assert_eq!(perms.len(), 202, "default.json permission count");
     let cap: Value = serde_json::from_str(&read("capabilities/default.json")).unwrap();
     let label = "apidesign-01ARZ3NDEKTSV4RRFFQ69G5FAV";
     for pattern in cap["windows"].as_array().unwrap() {

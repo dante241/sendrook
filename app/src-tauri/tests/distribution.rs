@@ -6,6 +6,7 @@
 //! `ac22b_banned_crates_absent_from_workspace` run in the task's verify commands, and the
 //! unchanged window keys of `tauri.conf.json`/`tauri.macos.conf.json` are pinned by
 //! `contract.rs`.
+#![allow(clippy::disallowed_methods)]
 
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};

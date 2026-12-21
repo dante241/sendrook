@@ -418,11 +418,11 @@ fn ac18_b_git_and_runner_windows_get_none_of_the_fourteen_commands() {
 fn ac18_b_default_and_settings_capabilities_gain_exactly_the_listed_permissions() {
     let (_, default) = capability("default.json");
     assert_eq!(new_permissions(&default), set(&MAIN_PERMISSIONS));
-    // + the 9 `allow-ai-*` (with `allow-ai-continue`, `allow-ai-conversation-end`) and
-    // the 5 `allow-mcp-server-*` added later.
+    // + the 9 `allow-ai-*` (with `allow-ai-continue`, `allow-ai-conversation-end`), the 5
+    // `allow-mcp-server-*` and the 3 `allow-update-*` added later.
     assert_eq!(
         default.len(),
-        178 + MAIN_PERMISSIONS.len() + 9 + 5,
+        178 + MAIN_PERMISSIONS.len() + 9 + 5 + 3,
         "default.json"
     );
     let (cap, settings) = capability("settings.json");
