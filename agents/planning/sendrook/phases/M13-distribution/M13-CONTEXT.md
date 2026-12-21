@@ -112,7 +112,7 @@ Sau phase, repo build được gói app 3 OS từ một workflow phát hành (ta
 - AC-07.e: kết quả `UpdateInfo` → `update-sheet` hiện (như AC-06.a).
 - AC-07.f: biên: `update_check` lỗi `update.check_failed` → `update-error` hiện thông điệp key `update-check_failed`.
 - AC-07.g: mục menu native hiện đúng chỗ, đúng nhãn trên macOS [manual — menu bar native, script không quan sát được].
-- AC-07.h: biên: click menu `update-check` khi cửa sổ đang focus là `workspace-*` → Rust gửi `menu://command {command: "update-check"}` tới cửa sổ `main` (không tới cửa sổ focus) và focus `main`; trong cửa sổ không phải `main` lệnh `update-check` không có handler → hiện trong bảng lệnh nhưng disabled.
+- AC-07.h: biên: click menu `update-check` khi cửa sổ đang focus là `workspace-*` → Rust gửi `menu://command {command: "update-check"}` tới cửa sổ `main` (không tới cửa sổ focus) và focus `main` [phần focus: manual — MockRuntime không ghi nhận focus]; trong cửa sổ không phải `main` lệnh `update-check` không có handler → hiện trong bảng lệnh nhưng disabled.
 
 **AC-08 — công tắc Settings**
 - AC-08.a: mục Privacy có `settings-update-check` (Switch) checked khi `updates.check = true` (mặc định).
@@ -134,7 +134,7 @@ Sau phase, repo build được gói app 3 OS từ một workflow phát hành (ta
 - AC-10.d: `bundle.windows.wix.upgradeCode` khớp UUID; base config không có `signCommand`, `certificateThumbprint`; `app/src-tauri/tauri.windows-sign.json` chỉ có khoá dưới `bundle.windows`.
 - AC-10.e: `publisher`, `homepage` (= URL repo), `category`, `shortDescription`, `copyright` có trong `bundle`.
 - AC-10.f: `cargo deny check licenses bans` exit 0; cây phụ thuộc `sendrook-app` (`--target all`) không có `aws-lc-rs`, `openssl-sys`, `native-tls`; test `layering` (`ac22b_banned_crates_absent_from_workspace`) xanh.
-- AC-10.g: biên: không file theo dõi nào chứa khoá riêng minisign (`untrusted comment: rsign encrypted secret key` hoặc nội dung giải base64 của nó).
+- AC-10.g: biên: không file theo dõi nào chứa khoá riêng minisign (dòng đầu dạng "untrusted comment:" theo sau là cụm "rsign encrypted secret key", hoặc nội dung giải base64 của nó).
 
 **AC-11 — entitlements + bản ký ad-hoc**
 - AC-11.a: `plutil -lint app/src-tauri/Entitlements.plist` OK; plist có đúng 2 khoá `com.apple.security.cs.allow-jit` = true, `com.apple.security.cs.allow-unsigned-executable-memory` = true; không `com.apple.security.app-sandbox`.
@@ -293,6 +293,9 @@ Sau phase, repo build được gói app 3 OS từ một workflow phát hành (ta
 | D20 | Đĩa còn ~11 GB (build-dir 64 GB): task T16 đo `df`, chỉ giải phóng (vd `cargo clean --profile release` của build-dir) khi user duyệt, tới ≥ 30 GB trống; không duyệt → NEEDS-CONFIRM, T13/TZ chờ. | auto, plan-review 1 |
 | D21 | Audit secret: fixture đã biết bỏ qua bằng fingerprint trong `.gitleaksignore` (mỗi cái có lý do); secret thật trong lịch sử = BLOCK + hỏi user, không allowlist. Push đầu đã xảy ra (user duyệt) → ghi bằng chứng. | auto, plan-review 1 |
 | D22 | Gate formula: `brew style` + `brew audit --strict --formula` (không `--new`, vì nó kéo `--online`); `--new --online` sang mệnh đề manual sau phát hành thật. | auto, plan-review 1 |
+| D23 | Spec red của từng task chỉ gồm mệnh đề task đó gánh khi AC dùng chung nhiều task (T3: AC-03.a, AC-10, AC-11.a-b, AC-15; T5: AC-07.a,b,h; T6: AC-02, AC-03.b-d, AC-04 trừ e, AC-05; T8: AC-06, AC-07.c-f; T11: AC-12.g phần release.py, AC-12.h, AC-13.a-d, AC-14.a-d); phần focus `main` của AC-07.h là manual (MockRuntime không ghi focus). | auto, go |
+| D24 | `sendrook_app::update::install(app, on_progress: Channel<UpdateProgress>)` là hàm công khai; `update_install` chỉ gọi nó — để test tiến độ (AC-05.b) quan sát được channel mà MockRuntime giấu qua IPC. | auto, go |
+| D25 | Thay đăng ký plugin trong `.setup` (D12): bọc `update::OptionalUpdater` luôn được thêm vào builder, tự bỏ qua khởi tạo khi thiếu `plugins.updater` — `.setup` không chạy trên MockRuntime nên test sẽ panic vì thiếu state; hành vi người dùng như D12 (thiếu cấu hình → `update.check_failed`, không panic). | auto, go |
 
 ## NEEDS-CONFIRM (trình gate 2)
 

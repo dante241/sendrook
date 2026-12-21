@@ -87,6 +87,7 @@ Last activity: 2026-12-21 — đóng M12T: sửa rò thread/fd của app test, t
 - NEEDS-CONFIRM M4 AC-07 (07.j) import collection + env Postman thật của team · AC-09 (09.f) chạy snippet Python với server thật · AC-14 (14.g) phần nhìn dialog Import/Snippet light/dark — user, bản release (user chấp nhận đóng có điều kiện 2026-12-09)
 
 ## Log
+- 2026-12-21 M13 go: T16 ✓ (đĩa 48 GB), T1 ✓, T11 ✓, T2 ✓, T0 ✓, T5 ✓, T3 ✓, T12 ✓, T4 ✓ (9/18). Spec red thu hẹp theo task gánh (D23 auto: AC dùng chung chia mệnh đề cho từng task; AC-12.g phần workflow → T12; focus `main` của AC-07.h → manual). bindings.ts tái sinh ở T5 (T1 bỏ sót). Khoá ký: `~/.tauri/sendrook.key` (+ .password, 600). Mở: tap đẩy formula trong lúc release còn draft → URL 404 tới khi publish (W mới, hỏi user ở ship).
 - 2026-12-21 M13 gate 2: user duyệt plan (17 AC, 18 task, D1–D22 + W1–W10); `update_pending` tách riêng (pin quyền 202); dọn release cũ (36 → 48 GB trống, T16); website = phase sau M13 (M14, chưa plan). engine_plan nạp 18 task.
 - 2026-12-21 M12T đóng: rò thread (8f2825cc) + fd/history (2a8e372f) của app test khi gộp binary, test hạn diff hạn 0 (ce3fa3a1); D18 + ngoại lệ AC-02/AC-08 (user duyệt); cổng Terminal.app 42/42; VERIFICATION 8/8 DONE
 - 2026-12-20 M12T ship: review security/correctness/convention (cross-model: không có model khác) + tester mutation 6/6 FAIL ✓; converge T13 ✓ (29accf5b); phase_gate CONDITIONAL 5/0/3
