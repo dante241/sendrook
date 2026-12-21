@@ -45,8 +45,37 @@ use tokio_tungstenite::WebSocketStream;
 use tokio_tungstenite::tungstenite::handshake::server::{ErrorResponse, Request, Response};
 use tokio_tungstenite::tungstenite::protocol::CloseFrame;
 
+/// Raises this process's soft open-file limit to `min(hard, 10240)`, the way cargo-nextest
+/// does on macOS. A GUI login session starts processes at 256, and a test binary that
+/// builds a couple of hundred apps holds more: each keeps its engine runtime's kqueues
+/// while tauri keeps the app's state until the process exits. Idempotent; never lowers it.
+pub fn raise_open_file_limit() {
+    #[cfg(unix)]
+    {
+        const WANT: libc::rlim_t = 10240;
+        let mut lim = libc::rlimit {
+            rlim_cur: 0,
+            rlim_max: 0,
+        };
+        // SAFETY: `lim` is a valid, writable `rlimit`.
+        if unsafe { libc::getrlimit(libc::RLIMIT_NOFILE, &mut lim) } != 0 {
+            return;
+        }
+        let want = WANT.min(lim.rlim_max);
+        if lim.rlim_cur >= want {
+            return;
+        }
+        lim.rlim_cur = want;
+        // SAFETY: `lim` is a valid `rlimit` whose soft value is within its hard value.
+        unsafe { libc::setrlimit(libc::RLIMIT_NOFILE, &lim) };
+    }
+}
+
 /// Secret stores for tests: one fresh in-memory store shared by every workspace root.
+/// Every app or engine a test builds takes these, so this is also where the process's
+/// open-file limit is lifted ([`raise_open_file_limit`]).
 pub fn memory_stores() -> Arc<dyn SecretStores> {
+    raise_open_file_limit();
     Arc::new(OneStore(Arc::new(MemoryStore::default())))
 }
 

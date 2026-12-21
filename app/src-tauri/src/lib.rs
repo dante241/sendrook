@@ -687,11 +687,14 @@ pub fn run() -> anyhow::Result<()> {
 
 /// Frees what an app holds that its process would otherwise keep until it exits (tauri
 /// drops managed state only then): [`on_exit`], then the engine runtime, the proxy
-/// watcher and every window's engine with its file watcher. For a process that builds
-/// many apps (tests); the app is unusable afterwards.
+/// watcher, the history database and every window's engine with its file watcher. For
+/// a process that builds many apps (tests); the app is unusable afterwards. An app whose
+/// state failed to build holds nothing to free.
 pub fn release<R: Runtime>(app: &AppHandle<R>) {
+    let Some(state) = app.try_state::<AppState>() else {
+        return;
+    };
     on_exit(app);
-    let state = app.state::<AppState>();
     state.idle.shared().shut_down();
     state.windows.clear();
 }

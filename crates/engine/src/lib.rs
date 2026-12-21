@@ -316,13 +316,19 @@ impl EngineShared {
         }))
     }
 
-    /// Stops the runtime (its tasks are dropped, so are the engines and servers they held)
-    /// and the OS proxy watcher, for a process that goes on after its app is done with this
+    /// Stops the runtime (its tasks are dropped, so are the engines and servers they held),
+    /// the OS proxy watcher and the history database, for a process that goes on after its app is done with this
     /// state: the desktop app never drops its managed state before the process exits. Every
     /// engine over this state is unusable afterwards.
     pub fn shut_down(&self) {
         self.runtime.shut_down();
         self.network.clear();
+        let history = self
+            .history
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+        drop(history);
     }
 
     /// Ids that sort in the order they were made, shared by every engine over this state.

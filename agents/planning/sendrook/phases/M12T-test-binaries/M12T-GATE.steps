@@ -49,7 +49,9 @@ E=agents/planning/sendrook/phases/M12T-test-binaries/evidence
 python3 $C snapshot --out "$TMPDIR/list-after-default.tsv"
 # The 7 guard tests in layering test_binaries:: are the only tests this phase adds; they have no before row.
 test "$(awk -F'\t' '$1=="sendrook-engine" && $3=="layering" && $4 ~ /^test_binaries::/' "$TMPDIR/list-after-default.tsv" | wc -l | tr -d ' ')" = 7
-awk -F'\t' '!($1=="sendrook-engine" && $3=="layering" && $4 ~ /^test_binaries::/)' "$TMPDIR/list-after-default.tsv" > "$TMPDIR/list-after-default-old.tsv"
+# Plus the app's thread guard (D18).
+test "$(awk -F'\t' '$1=="sendrook-app" && $3=="it" && $4=="workspaces::a_released_app_gives_back_its_runtime_and_watcher_threads"' "$TMPDIR/list-after-default.tsv" | wc -l | tr -d ' ')" = 1
+awk -F'\t' '!($1=="sendrook-engine" && $3=="layering" && $4 ~ /^test_binaries::/) && !($1=="sendrook-app" && $3=="it" && $4=="workspaces::a_released_app_gives_back_its_runtime_and_watcher_threads")' "$TMPDIR/list-after-default.tsv" > "$TMPDIR/list-after-default-old.tsv"
 python3 $C compare $E/list-before-default.tsv "$TMPDIR/list-after-default-old.tsv"
 
 === list-all
@@ -59,7 +61,8 @@ C=agents/planning/sendrook/phases/M12T-test-binaries/check/m12t.py
 E=agents/planning/sendrook/phases/M12T-test-binaries/evidence
 python3 $C snapshot --all-features --out "$TMPDIR/list-after-all.tsv"
 test "$(awk -F'\t' '$1=="sendrook-engine" && $3=="layering" && $4 ~ /^test_binaries::/' "$TMPDIR/list-after-all.tsv" | wc -l | tr -d ' ')" = 7
-awk -F'\t' '!($1=="sendrook-engine" && $3=="layering" && $4 ~ /^test_binaries::/)' "$TMPDIR/list-after-all.tsv" > "$TMPDIR/list-after-all-old.tsv"
+test "$(awk -F'\t' '$1=="sendrook-app" && $3=="it" && $4=="workspaces::a_released_app_gives_back_its_runtime_and_watcher_threads"' "$TMPDIR/list-after-all.tsv" | wc -l | tr -d ' ')" = 1
+awk -F'\t' '!($1=="sendrook-engine" && $3=="layering" && $4 ~ /^test_binaries::/) && !($1=="sendrook-app" && $3=="it" && $4=="workspaces::a_released_app_gives_back_its_runtime_and_watcher_threads")' "$TMPDIR/list-after-all.tsv" > "$TMPDIR/list-after-all-old.tsv"
 python3 $C compare $E/list-before-all.tsv "$TMPDIR/list-after-all-old.tsv"
 
 === compare-edge
@@ -294,11 +297,21 @@ test -s $E/MEASURE.md
 rg -q -F 'cargo test -p sendrook-engine --features acceptance --no-run -j 6' $E/MEASURE.md
 
 === product-unchanged
-git diff --stat fd00da1fb15d8619a2646f31d06cf9fb49098c75 -- 'crates/*/src/*' app/src-tauri/src app/src-tauri/build.rs app/ui Cargo.lock Cargo.toml
-git diff --quiet fd00da1fb15d8619a2646f31d06cf9fb49098c75 -- 'crates/*/src/*' app/src-tauri/src app/src-tauri/build.rs app/ui Cargo.lock Cargo.toml
+B=fd00da1fb15d8619a2646f31d06cf9fb49098c75
+git diff --stat $B -- 'crates/*/src/*' app/src-tauri/src app/src-tauri/build.rs app/ui Cargo.lock Cargo.toml
+# D18 exceptions only: the resource-release files, and app/ui changed by the three drag commits alone.
+other=$(git diff --name-only $B -- 'crates/*/src/*' app/src-tauri/src app/src-tauri/build.rs app/ui Cargo.lock Cargo.toml | rg -v '^(app/ui/|app/src-tauri/src/(lib|windows)\.rs$|crates/engine/src/(lib|network)\.rs$|crates/test-support/src/lib\.rs$|Cargo\.lock$)' || true)
+echo "outside D18: ${other:-none}"
+test -z "$other"
+ui=$(git log --format=%H $B..HEAD -- app/ui | rg -v '^(c0298fd862478b75fab3f3eb473ff49c0d7dff6b|2a5a74cc90e9d1051932ca53cbc89eb00307930e|0df81669a96693de6c4aba362576dcb319d9dea3)$' || true)
+echo "app/ui commits outside the drag fixes: ${ui:-none}"
+test -z "$ui"
+lock=$(git diff -U0 $B -- Cargo.lock | rg '^[+-]' | rg -v '^(\+\+\+|---) ' | rg -v '^\+ "libc",$' || true)
+echo "Cargo.lock beyond libc entries: ${lock:-none}"
+test -z "$lock"
 
 === manifest-diff
-other=$(git diff -U0 fd00da1fb15d8619a2646f31d06cf9fb49098c75 -- 'crates/*/Cargo.toml' app/src-tauri/Cargo.toml | rg '^[+-]' | rg -v '^(\+\+\+|---) ' | rg -v '^[+-]\s*($|#|autotests = false\s*$|\[\[test\]\]\s*$|name = "[a-z0-9_]+"\s*$|path = "tests/[A-Za-z0-9_/.]+"\s*$|required-features = \["acceptance"\]\s*$)' || true)
+other=$(git diff -U0 fd00da1fb15d8619a2646f31d06cf9fb49098c75 -- 'crates/*/Cargo.toml' app/src-tauri/Cargo.toml | rg '^[+-]' | rg -v '^(\+\+\+|---) ' | rg -v '^[+-]\s*($|#|autotests = false\s*$|\[\[test\]\]\s*$|name = "[a-z0-9_]+"\s*$|path = "tests/[A-Za-z0-9_/.]+"\s*$|required-features = \["acceptance"\]\s*$)' | rg -v '^\+(\[target\.'"'"'cfg\((target_os = "macos"|unix)\)'"'"'\.(dev-)?dependencies\]|libc\.workspace = true)\s*$' || true)
 echo "${other:-manifest diff limited to autotests and [[test]] blocks}"
 test -z "$other"
 
