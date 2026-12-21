@@ -33,6 +33,7 @@ mod settings;
 mod spec;
 mod templates;
 mod tree;
+mod update;
 mod user;
 mod vars;
 mod view;
@@ -158,6 +159,7 @@ pub use tree::{
     TabState, TreeNode, UndoId, WorkspaceEvent, WorkspaceSnapshot, WorkspaceTemplate,
     WorkspaceTree,
 };
+pub use update::{UPDATE_CHECK_INTERVAL_MS, UpdateSettings};
 pub use user::{
     FileChangePolicy, HttpSettings, LayoutPrefs, MenuBinding, Orientation, ShortcutBinding, Theme,
     UserSettings,

@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     AiSettings, Extra, HistorySettings, InstalledPlugin, McpServerSettings, Monitor,
     NetworkSettings, PendingDataDir, RequestSettings, SavedLoadTest, SavedMock, TrustedWorkspace,
-    is_false,
+    UpdateSettings, is_false,
 };
 
 /// Per-machine preferences (never stored in a workspace).
@@ -74,6 +74,9 @@ pub struct UserSettings {
     /// Sendrook as a local MCP server; off by default.
     #[serde(default, skip_serializing_if = "McpServerSettings::is_default")]
     pub mcp_server: McpServerSettings,
+    /// Automatic update checks; on by default.
+    #[serde(default, skip_serializing_if = "UpdateSettings::is_default")]
+    pub updates: UpdateSettings,
     #[serde(flatten)]
     pub extra: Extra,
 }
@@ -109,6 +112,7 @@ impl Default for UserSettings {
             plugins: Vec::new(),
             ai: AiSettings::default(),
             mcp_server: McpServerSettings::default(),
+            updates: UpdateSettings::default(),
             extra: Extra::new(),
         }
     }

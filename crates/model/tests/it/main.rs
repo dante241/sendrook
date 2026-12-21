@@ -19,3 +19,5 @@ mod m4r_model;
 mod model_serde;
 #[path = "../scripts_types.rs"]
 mod scripts_types;
+#[path = "../update_settings.rs"]
+mod update_settings;
