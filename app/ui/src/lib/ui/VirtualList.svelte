@@ -110,6 +110,8 @@
       // Set before the DOM update, so the shorter track never clamps the scroll position on the way.
       slack = Math.max(0, want + view - track[items.length]);
       void tick().then(() => {
+        // The list may have been unmounted while the DOM updated.
+        if (!viewport) return;
         viewport.scrollTop = want;
         scrollTop = viewport.scrollTop;
       });

@@ -126,6 +126,7 @@ const TABLE: [string, string][] = [
   ['settings-assistant', 'settings-assistant'],
   ['mcp-activity', 'mcp-activity-sheet'],
   ['mcp-ask', 'mcp-ask-alert'],
+  ['update', 'update-sheet'],
 ];
 const TABLE_ROOT = new Map(TABLE);
 /** Screens of the table whose module exists. */

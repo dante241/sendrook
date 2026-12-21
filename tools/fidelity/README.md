@@ -197,6 +197,15 @@ field's border (`--field-border` 3:1 vs the artboard's .20, D49). The responsive
 `assistant-agent` (Agent on, the demo done: three passed tool steps and the reply), `assistant-agent-review`
 (the demo's second round waiting for Continue) and `settings-assistant` (+ `-vi`) have no pair.
 
+The `update-light` pair (ref `UpdateAbout`, `render-refs.sh UpdateAbout`) scores the `update` fixture screen against
+the artboard's floating Update window (600×357, found by `find_frame`; the desk, the menu bar and the UC63 monitor
+notification lie outside it). The fixture shows the Update sheet with the artboard's data (Sendrook [NEW VERSION]
+over [VERSION], the Import and export / Fixes notes, the automatic check on) and places it as that window: at the
+top of the page, 600 px wide (the app sheet is the kit `md` width). Masks: the native chrome, and two `phase "M13"`
+masks for the D7 copy changes: the dropped "The command-line tool updates too" sentence (its box over the end of
+the first body line and the wrapped second line) and the box label "Check for updates automatically" instead of
+"Install updates automatically". The responsive gate renders `update` in English and Vietnamese.
+
 Sanity, original export vs ref over the whole artboard (text rendering differs, layout does not):
 
 | artboard | pixel · SSIM |
@@ -248,3 +257,4 @@ Sanity, original export vs ref over the whole artboard (text rendering differs, 
 | Git | 98.30 % · 0.966 |
 | GitDark | 98.30 % · 0.966 |
 | Extensions | 98.08 % · 0.958 |
+| UpdateAbout | 98.48 % · 0.966 |

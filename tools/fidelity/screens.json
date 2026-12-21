@@ -59608,5 +59608,103 @@
     "phase": "M12C"
    }
   ]
+ },
+ {
+  "id": "update-light",
+  "screen": "update",
+  "theme": "light",
+  "lang": "en",
+  "artboard": "tools/fidelity/refs/UpdateAbout.png",
+  "note": "reference rendered from source (UpdateAbout.dc.html, its data-props defaults, headless Chrome DSF 1, SF present); original PNG vs this render 98.48 % / SSIM 0.966; window box found by find_frame (the desk, the menu bar and the UC63 monitor notification lie outside it): the 600x357 floating Update window. The fixture places the Update sheet as that window (top of the page, 600 px wide)",
+  "masks": [
+   {
+    "x": 10,
+    "y": 10,
+    "w": 64,
+    "h": 24,
+    "reason": "traffic lights (native window buttons)",
+    "phase": "native"
+   },
+   {
+    "x": 0,
+    "y": 0,
+    "w": 18,
+    "h": 18,
+    "reason": "rounded window corner",
+    "phase": "native"
+   },
+   {
+    "x": 582,
+    "y": 0,
+    "w": 18,
+    "h": 18,
+    "reason": "rounded window corner",
+    "phase": "native"
+   },
+   {
+    "x": 0,
+    "y": 339,
+    "w": 18,
+    "h": 18,
+    "reason": "rounded window corner",
+    "phase": "native"
+   },
+   {
+    "x": 582,
+    "y": 339,
+    "w": 18,
+    "h": 18,
+    "reason": "rounded window corner",
+    "phase": "native"
+   },
+   {
+    "x": 0,
+    "y": 0,
+    "w": 600,
+    "h": 1,
+    "reason": "window border",
+    "phase": "native"
+   },
+   {
+    "x": 0,
+    "y": 0,
+    "w": 1,
+    "h": 357,
+    "reason": "window border",
+    "phase": "native"
+   },
+   {
+    "x": 599,
+    "y": 0,
+    "w": 1,
+    "h": 357,
+    "reason": "window border",
+    "phase": "native"
+   },
+   {
+    "x": 0,
+    "y": 356,
+    "w": 600,
+    "h": 1,
+    "reason": "window border",
+    "phase": "native"
+   },
+   {
+    "x": 104,
+    "y": 58,
+    "w": 456,
+    "h": 34,
+    "reason": "D7: the sentence \"The command-line tool updates too\" is dropped (the CLI ships on its own through GitHub Releases, Homebrew and cargo install); the box of that sentence, the end of the first body line and its wrapped second line",
+    "phase": "M13"
+   },
+   {
+    "x": 106,
+    "y": 279,
+    "w": 200,
+    "h": 24,
+    "reason": "D7: the box reads \"Check for updates automatically\" (the D3 automatic check; updates download only on Install) instead of the artboard's \"Install updates automatically\"",
+    "phase": "M13"
+   }
+  ]
  }
 ]

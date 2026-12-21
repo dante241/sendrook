@@ -11,6 +11,7 @@ import { setDropBackend } from '../lib/import/drop';
 import { setMenuBackend } from '../lib/native-menu';
 import { resetGit } from '../lib/stores/git';
 import { resetMcpServerStore } from '../lib/stores/mcp-server';
+import { phase as updatePhase, update } from '../lib/stores/update';
 import { workspace } from '../lib/stores/workspace';
 import { mockCommands } from '../test/ipc-mock';
 import {
@@ -98,6 +99,7 @@ export const FIXTURE_SCREENS = [
   'settings-assistant',
   'mcp-activity',
   'mcp-ask',
+  'update',
 ] as const;
 
 export type FixtureScreen = (typeof FIXTURE_SCREENS)[number];
@@ -192,6 +194,8 @@ export async function installFixture(screen: string, theme: FixtureTheme): Promi
   workspace.reset();
   resetGit();
   resetMcpServerStore();
+  update.set(null);
+  updatePhase.set('idle');
   mockIpc({});
   mockWindows('main');
   setMenuBackend(async () => {});

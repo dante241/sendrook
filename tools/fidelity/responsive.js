@@ -118,6 +118,8 @@ export const SCREENS = [
   { id: 'mcp-activity-vi', screen: 'mcp-activity', theme: 'light', lang: 'vi' },
   { id: 'mcp-ask', screen: 'mcp-ask', theme: 'light', lang: 'en' },
   { id: 'mcp-ask-vi', screen: 'mcp-ask', theme: 'light', lang: 'vi' },
+  { id: 'update', screen: 'update', theme: 'light', lang: 'en' },
+  { id: 'update-vi', screen: 'update', theme: 'light', lang: 'vi' },
 ];
 export const SIZES = [
   [1024, 700],
