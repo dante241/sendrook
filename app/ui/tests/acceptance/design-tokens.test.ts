@@ -60,6 +60,7 @@ const COMPONENT_DIRS = [
   'tabs',
   'template',
   'trust',
+  'update',
   'viewer',
   'workspace',
   'workspaces',

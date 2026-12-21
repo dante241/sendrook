@@ -37,6 +37,7 @@
   import PromptVariablesDialog from './lib/components/prompt/PromptVariablesDialog.svelte';
   import ItemConfigDialog from './lib/components/config/ItemConfigDialog.svelte';
   import TrustAlert from './lib/components/trust/TrustAlert.svelte';
+  import UpdateSheet from './lib/components/update/UpdateSheet.svelte';
   import CheatSheet from './lib/components/shortcuts/CheatSheet.svelte';
   import Sidebar from './lib/components/sidebar/Sidebar.svelte';
   import TabBar from './lib/components/tabs/TabBar.svelte';
@@ -46,7 +47,7 @@
   import Welcome from './lib/components/workspace/Welcome.svelte';
   import { openFolder } from './lib/components/workspace/switching';
   import type { Appearance, ErrorInfo, Pane, ParentRef, Platform, RequestDraft_Serialize, RequestKind, Theme, ThemeCatalog } from './lib/bindings';
-  import { defineCommands, executeCommand, type Availability, type CommandId } from './lib/commands';
+  import { defineCommands, executeCommand, registerCommands, type Availability, type CommandId } from './lib/commands';
   import { lang, t, tCode } from './lib/i18n';
   import { errorInfo, ipc, listenWindow } from './lib/ipc';
   import { startMenuBridge } from './lib/menu-bridge';
@@ -55,6 +56,7 @@
   import { bindingLabel, bindShortcuts, effectiveBindings, isMac, type Overrides } from './lib/shortcuts';
   import { assistantOpen, resetAssistant, toggleAssistant } from './lib/stores/assistant';
   import { mcpActivityOpen, mcpAsk, startMcpServerStore } from './lib/stores/mcp-server';
+  import { checkNow, startUpdateListener } from './lib/stores/update';
   import { console as consolePanel } from './lib/stores/console';
   import { draftKinds } from './lib/stores/draft-kinds';
   import { env } from './lib/stores/env';
@@ -860,6 +862,7 @@
   }
 
   let destroyed = false;
+  const isMain = getCurrentWindow().label === 'main';
 
   onMount(() => {
     notify.clear();
@@ -879,6 +882,9 @@
     void startMonitorAlerts().then((stop) => (destroyed ? stop() : (stopAlerts = stop)));
     // The MCP server card, its activity and its questions follow the server from boot on.
     startMcpServerStore();
+    // Updates belong to the main window only (D14): the menu sends Check for Updates… there.
+    const stopUpdates = isMain ? startUpdateListener() : undefined;
+    const unregisterUpdates = isMain ? registerCommands({ 'update-check': { run: checkNow } }) : undefined;
     // The Runner's Open Request: show the request as choosing it in the sidebar does.
     let stopReveal: (() => void) | undefined;
     void listenWindow<{ request_id: string }>('request://open', ({ request_id }) => {
@@ -923,6 +929,8 @@
       stopPlugins?.();
       stopFocus?.();
       stopDrop?.();
+      stopUpdates?.();
+      unregisterUpdates?.();
       root.removeAttribute('data-window-inactive');
       unbind();
       stopDraftSaver();
@@ -1250,6 +1258,7 @@
   {#key $mcpAsk.id}<McpAskAlert ask={$mcpAsk} />{/key}
 {/if}
 {#if $mcpActivityOpen}<McpActivitySheet onclose={() => mcpActivityOpen.set(false)} />{/if}
+{#if isMain}<UpdateSheet />{/if}
 {#if reviewing}<ItemConfigDialog id={reviewing} section="scripts" onclose={() => (reviewing = null)} />{/if}
 {#if cheatsheet}<CheatSheet overrides={$settings?.shortcuts ?? {}} onclose={() => (cheatsheet = false)} />{/if}
 {#if cookiesOpen}<CookiesDialog onclose={() => (cookiesOpen = false)} />{/if}

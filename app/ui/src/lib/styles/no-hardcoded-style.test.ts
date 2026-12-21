@@ -77,6 +77,8 @@ const RUNTIME_GEOMETRY: Record<string, string[]> = {
   'lib/components/template/TemplateSuggest.svelte': ['left', 'top'],
   // The variable card opens under the token it describes.
   'lib/components/template/VariableCard.svelte': ['left', 'top'],
+  // The download progress of the update.
+  'lib/components/update/UpdateSheet.svelte': ['inline-size'],
   'lib/components/viewer/BodyView.svelte': ['padding-inline-start'],
   'lib/components/viewer/VirtualLines.svelte': ['padding-block-start', 'padding-block-end', 'min-inline-size'],
 };
