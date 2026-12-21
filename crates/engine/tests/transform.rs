@@ -905,13 +905,15 @@ async fn ac08_f_unknown_snapshot_is_missing() {
 #[tokio::test(flavor = "multi_thread")]
 async fn ac08_g_diff_past_deadline_times_out_without_a_page() {
     let _serial = crate::serial_guard();
-    let c = ctx_with(Duration::from_millis(1), worker_exe()).await;
+    // A zero deadline is past before the bodies are read: a millisecond is not, once the
+    // process is warm and nothing else runs (a 1 ms deadline let release diffs finish).
+    let c = ctx_with(Duration::ZERO, worker_exe()).await;
     let (cur, prev) = c.pair("/distinct-a", "/distinct-b").await;
     let e = err(c.diff(cur, prev).await);
     assert_eq!(e.code(), "transform.timeout");
 }
 
-/// AC-08.g, deadline reached inside the line diff (the 1 ms case above already trips
+/// AC-08.g, deadline reached inside the line diff (the zero deadline above already trips
 /// before the diff starts): two 400 000-line `a`/`b` bodies are read well within
 /// 300 ms, but their full diff takes seconds (≈ 0.12 s release / 0.37 s debug for
 /// 40 000 lines, growing ~quadratically); the approximate result the diff returns at
