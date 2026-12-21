@@ -18,3 +18,12 @@ agents/planning/**/evidence-*.png
 /app/src-tauri/gen
 AGENTS.md
 __pycache__/
+
+# Secrets (M13 T15): updater signing key + password, machine-local MCP/tool configs with tokens
+*.key
+*.key.password
+.tauri/
+.omp/mcp.json
+.mcp.json
+.cursor/mcp.json
+.claude/settings.local.json
