@@ -62,7 +62,8 @@ export type CommandId =
   | 'template-save'
   | 'snippet-save-body'
   | 'snippet-insert'
-  | 'toggle-assistant';
+  | 'toggle-assistant'
+  | 'update-check';
 
 export const COMMAND_IDS: readonly CommandId[] = [
   'send',
@@ -129,6 +130,7 @@ export const COMMAND_IDS: readonly CommandId[] = [
   'snippet-save-body',
   'snippet-insert',
   'toggle-assistant',
+  'update-check',
 ];
 
 export type Availability = { enabled: boolean; reasonKey?: string };

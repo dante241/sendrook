@@ -6372,6 +6372,21 @@ export type UntrustedScripts =
 /**  Fail with `workspace.trust_required` so the caller can ask. */
 "ask" | "skip" | "run";
 
+/**  `UserSettings.updates`: automatic checks on by default, nothing skipped. */
+export type UpdateSettings = UpdateSettings_Serialize | UpdateSettings_Deserialize;
+
+/**  `UserSettings.updates`: automatic checks on by default, nothing skipped. */
+export type UpdateSettings_Deserialize = {
+	check?: boolean,
+	skipped_version?: string | null,
+};
+
+/**  `UserSettings.updates`: automatic checks on by default, nothing skipped. */
+export type UpdateSettings_Serialize = {
+	check: boolean,
+	skipped_version: string | null,
+};
+
 /**  Per-machine preferences (never stored in a workspace). */
 export type UserSettings = UserSettings_Serialize | UserSettings_Deserialize;
 
@@ -6432,6 +6447,8 @@ export type UserSettings_Deserialize = {
 	ai?: AiSettings_Deserialize,
 	/**  Sendrook as a local MCP server; off by default. */
 	mcp_server?: McpServerSettings_Deserialize,
+	/**  Automatic update checks; on by default. */
+	updates?: UpdateSettings_Deserialize,
 } & { [key in string]: Value };
 
 /**  Per-machine preferences (never stored in a workspace). */
@@ -6491,6 +6508,8 @@ export type UserSettings_Serialize = {
 	ai?: AiSettings_Serialize,
 	/**  Sendrook as a local MCP server; off by default. */
 	mcp_server?: McpServerSettings_Serialize,
+	/**  Automatic update checks; on by default. */
+	updates?: UpdateSettings_Serialize,
 } & { [key in string]: Value };
 
 export type Value = null | boolean | number | string | Value[] | { [key in string]: Value };

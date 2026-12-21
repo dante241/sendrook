@@ -297,12 +297,31 @@ describe('commands in the palette', () => {
       'extensions-open', 'template-save', 'snippet-save-body', 'snippet-insert',
       // M12A AC-22.b
       'toggle-assistant',
+      // M13 AC-07.a
+      'update-check',
     ];
     expect([...COMMAND_IDS].sort()).toEqual([...planned].sort());
     for (const c of commandList()) {
       expect(c.labelKey).toBe(`palette-cmd-${c.id}`);
       expect(hasKey('en', c.labelKey), `en ${c.labelKey}`).toBe(true);
       expect(hasKey('vi', c.labelKey), `vi ${c.labelKey}`).toBe(true);
+    }
+  });
+
+  // M13 AC-07.a: "Check for Updates…" is rendered in the palette with its label, in en and in vi.
+  it('the update check command is shown in the palette with its label in en and vi', async () => {
+    for (const language of ['en', 'vi'] as const) {
+      await bootWorkspace({ settings: userSettings({ language }) });
+      await openPalette();
+      const label = tr(language, 'palette-cmd-update-check');
+      expect(label.trim()).not.toBe('');
+      expect(label).not.toBe('palette-cmd-update-check');
+      await query(`>${label}`);
+      const shown = await waitOption('update-check');
+      expect(shown.dataset.kind).toBe('command');
+      expect(shown.textContent).toContain(label);
+      press('Escape', {}, paletteInput());
+      await gone('palette');
     }
   });
 

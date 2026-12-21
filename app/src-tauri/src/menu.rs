@@ -1,6 +1,7 @@
 //! Application menu bar, labelled from `locales/<lang>/menu.ftl`. The app's own items
 //! carry the UI command id: a click is sent to the focused window as `menu://command`,
-//! which runs it like a shortcut would. Their accelerators are the effective shortcuts
+//! which runs it like a shortcut would; `update-check` always goes to the `main` window,
+//! which alone hosts the update sheet. Their accelerators are the effective shortcuts
 //! the UI sends through `menu_set_bindings`. No predefined "Close Window" item, so
 //! Cmd/Ctrl+W reaches the webview.
 
@@ -106,6 +107,7 @@ const BAR: &[Bar] = &[
         id: None,
         items: &[
             Native(NativeItem::About, "menu-app-about"),
+            Command(UPDATE_CHECK, "menu-app-check-updates"),
             Separator,
             Command("open-settings", "menu-app-settings"),
             Separator,
@@ -297,9 +299,13 @@ fn install<R: Runtime>(app: &AppHandle<R>, labels: MenuLabels) -> tauri::Result<
     Ok(())
 }
 
-/// Sends a click on app item `id` to the focused window as `menu://command`; OS items
-/// and clicks with no focused window send nothing.
-pub(crate) fn on_menu_event<R: Runtime>(app: &AppHandle<R>, id: &str) {
+/// Item that checks for updates; handled only by the `main` window.
+const UPDATE_CHECK: &str = "update-check";
+
+/// Sends a click on app item `id` as `menu://command`: `update-check` to the `main`
+/// window, which is focused; any other item to the focused window. OS items and clicks
+/// with no target window send nothing.
+pub fn on_menu_event<R: Runtime>(app: &AppHandle<R>, id: &str) {
     let is_command = BAR
         .iter()
         .flat_map(|bar| bar.items)
@@ -307,11 +313,18 @@ pub(crate) fn on_menu_event<R: Runtime>(app: &AppHandle<R>, id: &str) {
     if !is_command {
         return;
     }
-    let focused = app
-        .webview_windows()
-        .into_values()
-        .find(|w| w.is_focused().unwrap_or(false));
-    if let Some(window) = focused {
+    let target = if id == UPDATE_CHECK {
+        let main = app.get_webview_window(crate::windows::MAIN);
+        if let Some(w) = &main {
+            let _ = w.set_focus();
+        }
+        main
+    } else {
+        app.webview_windows()
+            .into_values()
+            .find(|w| w.is_focused().unwrap_or(false))
+    };
+    if let Some(window) = target {
         let payload = MenuCommand {
             command: id.to_owned(),
         };

@@ -79,6 +79,7 @@
       'theme-system',
       'cheatsheet',
       'open-settings',
+      'update-check',
       'edit-shortcuts',
     ],
   } as const satisfies Record<Group, readonly (CommandId | 'tabs')[]>;
@@ -106,6 +107,7 @@
     'toggle-console',
     'cheatsheet',
     'open-settings',
+    'update-check',
   ]);
 
   interface Row {

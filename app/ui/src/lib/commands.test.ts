@@ -103,6 +103,7 @@ const EXPECTED_IDS = [
   'snippet-save-body',
   'snippet-insert',
   'toggle-assistant',
+  'update-check',
 ];
 
 /** Every IPC command invoked since the last `trackIpc()`. */
@@ -322,6 +323,42 @@ describe('ac17_a run-collection command', () => {
 
   it('ac17_a_nothing_selected_targets_the_first_collection', async () => {
     expect(await targetFrom(null)).toEqual({ kind: 'item', id: ID.users });
+  });
+});
+
+// AC-07.a / AC-07.h: `update-check` "Check for Updates…" is a catalog command labelled in en and vi; a
+// window that registers no handler for it (any window but `main`) lists it in the palette disabled, and
+// running it there does nothing and calls no IPC.
+describe('ac07 update-check command', () => {
+  it('ac07_a_update_check_is_in_the_catalog_with_en_vi_labels', () => {
+    expect(COMMAND_IDS).toContain('update-check');
+    const command = commandList().find((c) => c.id === 'update-check');
+    expect(command?.labelKey).toBe('palette-cmd-update-check');
+    for (const lang of ['en', 'vi']) {
+      expect(hasKey(lang, 'palette-cmd-update-check'), `${lang} palette-cmd-update-check`).toBe(true);
+      expect(hasKey(lang, 'shortcuts-cmd-update-check'), `${lang} shortcuts-cmd-update-check`).toBe(true);
+    }
+    expect(t('palette-cmd-update-check').trim()).not.toBe('');
+    expect(t('palette-cmd-update-check')).not.toBe('palette-cmd-update-check');
+  });
+
+  it('ac07_h_without_a_handler_it_is_listed_disabled_and_runs_nothing', async () => {
+    const command = commandList().find((c) => c.id === 'update-check');
+    expect(command).toBeDefined();
+    expect(command?.available().enabled).toBe(false);
+    expect(availability('update-check').enabled).toBe(false);
+    await executeCommand('update-check');
+    expect(ipc).toEqual([]);
+  });
+
+  it('ac07_h_a_registered_handler_enables_and_runs_it', async () => {
+    const run = vi.fn();
+    const off = registerCommands({ 'update-check': { run } });
+    expect(availability('update-check').enabled).toBe(true);
+    await executeCommand('update-check');
+    expect(run).toHaveBeenCalledTimes(1);
+    off();
+    expect(availability('update-check').enabled).toBe(false);
   });
 });
 
@@ -712,5 +749,6 @@ const _typed: CommandId[] = [
   'snippet-save-body',
   'snippet-insert',
   'toggle-assistant',
+  'update-check',
 ];
 void _typed;

@@ -33,3 +33,4 @@ shortcuts-cmd-toggle-orientation = Stack or split panes
 shortcuts-cmd-toggle-console = Console
 shortcuts-cmd-cheatsheet = Keyboard shortcuts
 shortcuts-cmd-open-settings = Settings
+shortcuts-cmd-update-check = Check for updates

@@ -33,3 +33,4 @@ shortcuts-cmd-toggle-orientation = Xếp chồng hoặc chia đôi
 shortcuts-cmd-toggle-console = Console
 shortcuts-cmd-cheatsheet = Bảng phím tắt
 shortcuts-cmd-open-settings = Cài đặt
+shortcuts-cmd-update-check = Kiểm tra cập nhật

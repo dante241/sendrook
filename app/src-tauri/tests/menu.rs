@@ -7,24 +7,30 @@
 //! | AC-12.d | ac12_d_language_change_relabels_and_keeps_accelerators, ac12_d_every_menu_key_has_en_and_vi |
 //! | AC-08.e | ac08_e_request_menu_has_load_test |
 //! | AC-17.d | ac17_d_request_menu_has_run_folder_with_shift_mod_r |
+//! | AC-07.b | ac07_b_app_menu_raw_items_in_order, ac07_b_check_for_updates_key_has_en_and_vi |
+//! | AC-07.h | ac07_h_update_check_click_goes_to_main_not_a_workspace_window, ac07_h_other_clicks_are_not_routed_to_main |
 //!
 //! AC-12.b (click → `menu://command` to the focused window) needs a native menu and a
 //! focused window, which the mock runtime has neither of; the UI half is in
-//! `app/ui/src/lib/menu-bridge.test.ts`.
+//! `app/ui/src/lib/menu-bridge.test.ts`. The mock runtime reports no window as focused and
+//! records no focus change, so AC-07.h pins only where `update-check` is sent; focusing
+//! `main` after the click is checked by hand [manual].
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
+use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use sendrook_app::AppOptions;
-use sendrook_app::menu::{MenuEntry, MenuLabels, MenuOverride};
+use sendrook_app::menu::{MenuEntry, MenuLabels, MenuOverride, NativeItem};
 use sendrook_engine::i18n::Translator;
 use serde_json::{Value, json};
-use tauri::WebviewWindow;
 use tauri::test::{
     INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder, mock_context, noop_assets,
 };
 use tauri::webview::InvokeRequest;
+use tauri::{Listener, Manager, WebviewWindow};
 
 /// Ids of the menu items the app implements (the UI `CommandId`s of the contract).
 const COMMAND_IDS: &[&str] = &[
@@ -59,6 +65,7 @@ const COMMAND_IDS: &[&str] = &[
     "undo",
     "run-collection",
     "load-test",
+    "update-check",
 ];
 
 struct TestApp {
@@ -316,6 +323,116 @@ fn ac22_b_view_menu_has_assistant() {
     assert!(!vi_label.contains('—'), "{vi_label:?}");
 }
 
+/// The app menu, raw (separators kept): About, Check for Updates…, —, Settings…, —, Quit.
+#[test]
+fn ac07_b_app_menu_raw_items_in_order() {
+    let app = TestApp::new("en");
+    let m = app.menu();
+    let items = &m.menus[0].items;
+    let shapes: Vec<String> = items.iter().map(shape).collect();
+    assert_eq!(
+        shapes,
+        [
+            "native",
+            "update-check",
+            "-",
+            "open-settings",
+            "-",
+            "native"
+        ]
+    );
+    assert!(
+        matches!(
+            items[0],
+            MenuEntry::Native {
+                item: NativeItem::About,
+                ..
+            }
+        ),
+        "{:?}",
+        items[0]
+    );
+    assert!(
+        matches!(
+            items[5],
+            MenuEntry::Native {
+                item: NativeItem::Quit,
+                ..
+            }
+        ),
+        "{:?}",
+        items[5]
+    );
+    assert_eq!(label(&items[1]), Some("Check for Updates…"));
+    assert_eq!(
+        label(&items[1]),
+        Some(ftl_value("en", "menu-app-check-updates").as_str())
+    );
+    assert_eq!(
+        label(&items[3]),
+        Some(ftl_value("en", "menu-app-settings").as_str())
+    );
+    app.set_language("vi");
+    let vi = app.menu();
+    assert_eq!(label(&vi.menus[0].items[1]), Some("Kiểm tra cập nhật…"));
+}
+
+#[test]
+fn ac07_b_check_for_updates_key_has_en_and_vi() {
+    assert_eq!(
+        ftl_value("en", "menu-app-check-updates"),
+        "Check for Updates…"
+    );
+    assert_eq!(
+        ftl_value("vi", "menu-app-check-updates"),
+        "Kiểm tra cập nhật…"
+    );
+}
+
+/// `menu://command` payloads delivered to the listeners of window `w`.
+fn command_events(w: &WebviewWindow<MockRuntime>) -> mpsc::Receiver<Value> {
+    let (tx, rx) = mpsc::channel();
+    w.listen(sendrook_app::menu::MENU_COMMAND_EVENT, move |e| {
+        let _ = tx.send(serde_json::from_str(e.payload()).unwrap_or(Value::Null));
+    });
+    rx
+}
+
+/// A click on `update-check` while a `workspace-*` window is open goes to `main` only.
+#[test]
+fn ac07_h_update_check_click_goes_to_main_not_a_workspace_window() {
+    let app = TestApp::new("en");
+    let handle = app.webview.app_handle().clone();
+    let workspace = tauri::WebviewWindowBuilder::new(&handle, "workspace-1", Default::default())
+        .build()
+        .unwrap();
+    let to_main = command_events(&app.webview);
+    let to_workspace = command_events(&workspace);
+    sendrook_app::menu::on_menu_event(&handle, "update-check");
+    let got = to_main
+        .recv_timeout(Duration::from_secs(5))
+        .expect("main receives menu://command");
+    assert_eq!(got, json!({ "command": "update-check" }));
+    std::thread::sleep(Duration::from_millis(100));
+    assert!(to_main.try_recv().is_err(), "main received it once");
+    assert!(
+        to_workspace.try_recv().is_err(),
+        "the workspace window receives nothing"
+    );
+}
+
+/// Other app items keep going to the focused window only: with none focused, `main` gets nothing.
+#[test]
+fn ac07_h_other_clicks_are_not_routed_to_main() {
+    let app = TestApp::new("en");
+    let handle = app.webview.app_handle().clone();
+    let to_main = command_events(&app.webview);
+    sendrook_app::menu::on_menu_event(&handle, "open-settings");
+    sendrook_app::menu::on_menu_event(&handle, "save");
+    std::thread::sleep(Duration::from_millis(100));
+    assert!(to_main.try_recv().is_err(), "main receives nothing");
+}
+
 #[test]
 fn ac12_a_menu_bar_has_the_seven_menus_in_order() {
     let app = TestApp::new("en");
@@ -353,7 +470,7 @@ fn ac12_a_each_menu_has_its_items_in_order() {
         })
         .collect();
     let want: Vec<Vec<&str>> = vec![
-        vec!["native", "open-settings", "native"],
+        vec!["native", "update-check", "open-settings", "native"],
         vec![
             "new-request",
             "new-workspace",
