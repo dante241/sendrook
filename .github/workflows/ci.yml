@@ -28,6 +28,10 @@ jobs:
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
+      # Layering and dependency tests run `cargo deny check` themselves.
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny
       - uses: pnpm/action-setup@v4
         with:
           package_json_file: app/ui/package.json
