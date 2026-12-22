@@ -82,7 +82,9 @@ fn add(root: &Path, result: DebounceEventResult, batch: &mut BTreeSet<PathBuf>) 
 }
 
 fn files_under(root: &Path, dir: &Path, batch: &mut BTreeSet<PathBuf>) {
-    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
     for entry in entries.flatten() {
         let path = entry.path();
         if ignored(root, &path) {
