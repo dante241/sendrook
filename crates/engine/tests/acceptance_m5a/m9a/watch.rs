@@ -55,6 +55,9 @@ async fn ac05_b_outside_spec_write_raises_no_workspace_event() {
 async fn ac05_c_five_writes_in_100_ms_raise_one_event_with_the_last_revision() {
     let fx = watched().await;
     let mut rx = fx.engine.subscribe_specs();
+    // A loaded macOS runner can deliver the setup write late; flushed during the
+    // burst, it would read the file half-written. Let it pass first.
+    let _ = collect(&mut rx, Duration::from_millis(800)).await;
     let mut last = String::new();
     let started = std::time::Instant::now();
     for i in 0..5 {

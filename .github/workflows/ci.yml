@@ -56,6 +56,9 @@ jobs:
       - run: cargo test --workspace --no-fail-fast
       # Acceptance suites (engine, cli, app) and perf budgets, which need `--release`.
       - run: cargo test --release --workspace --all-features --no-fail-fast
+        # Shared runners are too noisy for the desktop budgets; the local gate keeps them.
+        env:
+          SENDROOK_PERF_BUDGET_MS: "5000"
 
   msrv:
     runs-on: ubuntu-latest
