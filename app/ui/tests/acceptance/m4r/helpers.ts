@@ -221,7 +221,11 @@ const fs = (globalThis as unknown as { process: { getBuiltinModule(id: string): 
 // The acceptance config runs from `app/ui`; `import.meta.url` of a helper module is not a file URL
 // under jsdom, so the repo root comes from the working directory.
 const cwd = (globalThis as unknown as { process: { cwd(): string } }).process.cwd();
-const REPO = new URL(`file://${cwd.replace(/\/app\/ui\/?$/, '')}/`);
+const { pathToFileURL } = (
+  globalThis as unknown as { process: { getBuiltinModule(id: string): unknown } }
+).process.getBuiltinModule('node:url') as { pathToFileURL(path: string): URL };
+// pathToFileURL turns a Windows path (`D:\a\...`) into `file:///D:/a/...`.
+const REPO = new URL(`${pathToFileURL(cwd.replace(/[\\/]app[\\/]ui[\\/]?$/, '')).href}/`);
 
 /** Text of `<repo>/<path>`, or null when absent. Read from disk (Vitest blanks CSS imports). */
 export function repoFile(path: string): string | null {
