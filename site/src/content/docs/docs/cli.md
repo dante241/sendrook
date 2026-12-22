@@ -199,7 +199,7 @@ In Claude Desktop, add a server whose command is `sendrook` with the argument `m
 |---|---|
 | `0` | Done. For `run`, every test passed. For `mock`, stopped with Ctrl-C. |
 | `1` | The command failed: an error in `send`, `init`, `import` or `export`, a failed test in `run`, a failed threshold in `load`. |
-| `2` | Wrong usage (unknown flag, missing argument), or `run`, `load`, `mock` or `mcp` could not start: no workspace, unknown environment, port in use, report not written. |
+| `2` | Wrong usage (unknown flag, missing argument); `run`, `load`, `mock` or `mcp` could not start (no workspace, unknown environment, port in use); a report was not written; or a request in `run` ended with an error instead of a response, such as a connection error or a timeout. |
 | `130` | Cancelled with Ctrl-C during `send`, `run` or `load`. A cancel wins over failed tests or thresholds. |
 
 ## Environment variables

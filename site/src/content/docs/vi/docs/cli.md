@@ -199,7 +199,7 @@ Trong Claude Desktop, thêm một server có lệnh là `sendrook` với tham s�
 |---|---|
 | `0` | Xong. Với `run`, mọi test đều đạt. Với `mock`, đã dừng bằng Ctrl-C. |
 | `1` | Lệnh thất bại: lỗi trong `send`, `init`, `import` hoặc `export`, test hỏng trong `run`, ngưỡng hỏng trong `load`. |
-| `2` | Dùng sai (cờ lạ, thiếu tham số), hoặc `run`, `load`, `mock`, `mcp` không khởi động được: không có workspace, không tìm thấy environment, cổng đã bị chiếm, không ghi được báo cáo. |
+| `2` | Dùng sai (cờ lạ, thiếu tham số); `run`, `load`, `mock`, `mcp` không khởi động được (không có workspace, không tìm thấy environment, cổng đã bị chiếm); không ghi được báo cáo; hoặc một request trong `run` kết thúc bằng lỗi thay vì response, ví dụ lỗi kết nối hay timeout. |
 | `130` | Đã huỷ bằng Ctrl-C trong lúc `send`, `run` hoặc `load`. Huỷ được ưu tiên hơn test hỏng hay ngưỡng hỏng. |
 
 ## Biến môi trường

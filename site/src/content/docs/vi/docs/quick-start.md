@@ -27,7 +27,7 @@ sendrook --version
 sendrook init my-api --name "My API"
 ```
 
-Lệnh này tạo thư mục `my-api` gồm file khai báo `sendrook.yaml` và một `.gitignore` để trạng thái cục bộ và bí mật trong `.env` không lọt vào Git. Bạn cũng có thể mở thư mục này bằng ứng dụng: request tạo trong ứng dụng được lưu thành file theo đúng cấu trúc đó.
+Lệnh này tạo thư mục `my-api` gồm file khai báo `sendrook.yaml` và một `.gitignore` để trạng thái cục bộ và secret trong `.env` không lọt vào Git. Bạn cũng có thể mở thư mục này bằng ứng dụng: request tạo trong ứng dụng được lưu thành file theo đúng cấu trúc đó.
 
 ## 3. Thêm và gửi request
 

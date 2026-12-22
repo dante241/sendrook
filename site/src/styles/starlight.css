@@ -14,7 +14,7 @@
   --sl-color-gray-2: var(--fg);
   --sl-color-gray-3: var(--fg-2);
   --sl-color-gray-4: var(--fg-2);
-  --sl-color-gray-5: light-dark(#d2d2d7, #48484c);
+  --sl-color-gray-5: var(--sep-solid);
   --sl-color-gray-6: var(--bg-2);
   --sl-color-gray-7: var(--bg-2);
   --sl-color-black: var(--bg);

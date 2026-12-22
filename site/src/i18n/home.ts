@@ -61,7 +61,7 @@ export const home: Record<Lang, HomeStrings> = {
     ],
     privacyTitle: 'Private by default',
     privacyBody:
-      'No account, no sign-in, no telemetry. Collections, environments and history stay on your disk. The app goes online only to send your requests and to check for updates, which you can turn off.',
+      'No account, no sign-in, no telemetry. Collections, environments and history stay on your disk. The app goes online when you send a request, pull or push with git, or ask the assistant, which calls the provider you chose with your own key. It also checks for updates, which you can turn off.',
     alt: {
       main: 'Sendrook main window: the collection sidebar, a POST request with a JSON body, and its 200 OK response.',
       apidesign: 'OpenAPI editor with a list of problems next to the spec and the traffic of a running mock server.',
@@ -72,7 +72,7 @@ export const home: Record<Lang, HomeStrings> = {
   vi: {
     title: 'Sendrook: ứng dụng gọi API local-first',
     description:
-      'Sendrook là ứng dụng gọi API mã nguồn mở, local-first, cho macOS, Windows và Linux. Request là file YAML trong repo git của bạn; app và CLI dùng chung một engine.',
+      'Sendrook là ứng dụng gọi API mã nguồn mở, local-first, cho macOS, Windows và Linux. Request là file YAML trong repo git của bạn; ứng dụng và CLI dùng chung một engine.',
     heroTitle: 'Request API là file của chính bạn.',
     heroLead: 'Ứng dụng gọi API local-first cho macOS, Windows và Linux. Mỗi request là một file YAML nằm cạnh mã nguồn.',
     ctaDownload: 'Tải về',
@@ -81,10 +81,10 @@ export const home: Record<Lang, HomeStrings> = {
     features: [
       { title: 'Không chỉ REST', body: 'GraphQL, gRPC, WebSocket, SSE, MQTT, Socket.IO, SOAP và MCP nằm chung một thanh bên.' },
       { title: 'Collection dạng YAML', body: 'Mỗi request là một file .req.yaml. Đọc được trong diff, review được trong pull request.' },
-      { title: 'Có sẵn git', body: 'Commit, pull và push ngay trong app. Xung đột merge được xử lý theo từng trường.' },
+      { title: 'Có sẵn git', body: 'Commit, pull và push ngay trong ứng dụng. Xung đột merge được xử lý theo từng trường.' },
       { title: 'Cùng engine trong CLI', body: 'Chạy collection trong CI bằng sendrook run và lưu báo cáo JUnit hoặc JSON.' },
       { title: 'Spec và mock', body: 'Soạn OpenAPI, thấy lỗi ngay khi gõ, rồi chạy mock server từ chính spec đó.' },
-      { title: 'Môi trường', body: 'Chuyển giữa Development và Staging. Biến chưa khai báo được báo trước khi gửi.' },
+      { title: 'Environment', body: 'Chuyển giữa Development và Staging. Biến chưa khai báo được báo trước khi gửi.' },
     ],
     showcase: [
       {
@@ -105,7 +105,7 @@ export const home: Record<Lang, HomeStrings> = {
     ],
     privacyTitle: 'Riêng tư ngay từ đầu',
     privacyBody:
-      'Không cần tài khoản, không đăng nhập, không telemetry. Collection, môi trường và lịch sử nằm trên ổ đĩa của bạn. App chỉ ra mạng để gửi request của bạn và kiểm tra bản mới, việc kiểm tra này tắt được.',
+      'Không cần tài khoản, không đăng nhập, không telemetry. Collection, environment và lịch sử nằm trên ổ đĩa của bạn. Ứng dụng ra mạng khi bạn gửi request, pull hoặc push với git, hoặc nhờ trợ lý, khi đó trợ lý gọi nhà cung cấp bạn chọn bằng key của chính bạn. Ứng dụng cũng kiểm tra bản mới, việc kiểm tra này tắt được.',
     alt: {
       main: 'Cửa sổ chính của Sendrook: thanh bên collection, một request POST có body JSON và response 200 OK.',
       apidesign: 'Trình soạn OpenAPI với danh sách lỗi cạnh spec và lưu lượng của một mock server đang chạy.',

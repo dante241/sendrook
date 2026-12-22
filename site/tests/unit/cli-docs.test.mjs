@@ -1,6 +1,7 @@
 // CLI reference coverage: the subcommand and flag checker in scripts/cli-commands.mjs,
 // run on small fixtures and on the built /docs/cli/ pages (en and vi).
-// Covers AC-08.a to AC-08.f; the built pages come from SITE_DIST (or site/dist).
+// Also checks headings, exit codes, environment variables and reporters on the built pages,
+// which come from SITE_DIST (or site/dist).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

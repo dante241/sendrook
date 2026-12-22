@@ -66,7 +66,7 @@ Các cài đặt như `timeout_ms`, `follow_redirects`, `verify_tls` hay `proxy`
 
 ## Bí mật
 
-Biến đánh dấu bí mật giữ giá trị trong keychain của hệ điều hành; file YAML chỉ ghi `value: ''`. Máy không có keychain thì giá trị được lưu trong file mã hoá `.sendrook/secrets.age`. Giá trị bí mật lỡ gõ thẳng vào YAML sẽ bị bỏ qua kèm cảnh báo.
+Biến đánh dấu secret giữ giá trị trong keychain của hệ điều hành; file YAML chỉ ghi `value: ''`. Máy không có keychain thì giá trị được lưu trong file mã hoá `.sendrook/secrets.age`. Giá trị secret lỡ gõ thẳng vào YAML sẽ bị bỏ qua kèm cảnh báo.
 
 ## Cách ghi file
 

@@ -1,7 +1,7 @@
 // Quick start and collection format pages, en and vi: source frontmatter, the built
 // pages' step order, real subcommands in code, and the collection format facts read
 // at run time from the Rust model and the selftest collection.
-// Covers AC-06.a, AC-06.b, AC-06.c (on these four pages) and AC-07.a to AC-07.d.
+// Also checks the download link in each language and the duplicate-name suffix rule.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';

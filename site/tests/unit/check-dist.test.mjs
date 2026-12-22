@@ -200,7 +200,7 @@ test('ac10_only_restricts_to_the_named_kinds', () => {
   assert.ok(linksOnly.length > 0 && linksOnly.every((f) => f.kind === 'links'), show(linksOnly));
 });
 
-// ---------- links (AC-10) ----------
+// ---------- internal links ----------
 
 test('ac10_missing_page_is_reported_as_links', () => {
   const dist = makeDist({
@@ -264,7 +264,7 @@ test('ac10_existing_targets_ids_query_mailto_and_external_links_are_not_reported
   assert.deepEqual(findings, [], show(findings));
 });
 
-// ---------- external (AC-09) ----------
+// ---------- third-party requests ----------
 
 test('ac09_external_script_src_is_reported', () => {
   const dist = makeDist({ 'download/index.html': render('/download/', { head: '<script src="https://x.test/a.js"></script>' }) });
@@ -324,7 +324,7 @@ test('ac09_plain_external_links_and_site_alternates_are_not_reported', () => {
   assert.deepEqual(findings, [], show(findings));
 });
 
-// ---------- parity (AC-02.a/e) ----------
+// ---------- en/vi page pairs ----------
 
 test('ac02_missing_vi_pair_is_reported_as_parity', () => {
   const dist = makeDist({ 'vi/download/index.html': null });
@@ -408,7 +408,7 @@ test('ac02_starlight_fallback_notice_is_reported_as_parity', () => {
   assert.ok(has(enFindings, 'parity', 'download/index.html'), show(enFindings));
 });
 
-// ---------- locale-links (AC-02.f) ----------
+// ---------- links that stay in their language ----------
 
 test('ac02_vi_page_link_to_en_page_without_hreflang_is_reported_as_locale_links', () => {
   const dist = makeDist({
@@ -442,7 +442,7 @@ test('ac02_switcher_assets_and_external_links_are_not_reported_as_locale_links',
   assert.deepEqual(findings, [], show(findings));
 });
 
-// ---------- weight (AC-13.a/d) ----------
+// ---------- home page weight ----------
 
 function homeWithScript(path, bytes, tag = 'script') {
   const ref =
@@ -481,7 +481,7 @@ test('ac13_images_and_non_home_pages_do_not_count_toward_weight', () => {
   assert.deepEqual(findings, [], show(findings));
 });
 
-// ---------- fonts (AC-13.c) ----------
+// ---------- font files ----------
 
 test('ac13_font_files_in_dist_are_reported_as_fonts', () => {
   const dist = makeDist({ '_astro/inter.woff2': 'f', 'fonts/a.woff': 'f', 'fonts/b.ttf': 'f', 'fonts/c.otf': 'f' });
@@ -496,7 +496,7 @@ test('ac13_non_font_files_are_not_reported_as_fonts', () => {
   assert.deepEqual(findings, [], show(findings));
 });
 
-// ---------- emdash (AC-12.a/b) ----------
+// ---------- em dashes ----------
 
 test('ac12_em_dash_in_main_text_is_reported_as_emdash', () => {
   const dist = makeDist({
@@ -525,7 +525,7 @@ test('ac12_em_dash_in_src_file_is_reported_with_src_relative_path', () => {
   assert.deepEqual(noSrc, [], show(noSrc));
 });
 
-// ---------- logical-css (AC-12.c/d) ----------
+// ---------- physical CSS properties ----------
 
 test('ac12_physical_property_in_src_css_is_reported_as_logical_css', () => {
   const cases = [

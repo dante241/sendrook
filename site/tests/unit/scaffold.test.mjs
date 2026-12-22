@@ -1,4 +1,6 @@
-// Covers AC-01.a/b/c/d/f/g (c/d via the verify install + check gates) and AC-02.b/c/d on the /docs/ <-> /vi/docs/ pair.
+// Site scaffold: a private pnpm package with a pinned toolchain, no shared workspace at the repo root,
+// the site origin without a base path, ignored build outputs (install and type check run as their own
+// gate steps), and, on the /docs/ <-> /vi/docs/ pair, the html lang, hreflang alternates and language switch.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';

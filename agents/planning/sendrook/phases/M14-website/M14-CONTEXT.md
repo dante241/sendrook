@@ -223,7 +223,7 @@
 
 | File / thư mục | Task |
 |----------------|------|
-| `site/package.json`, `site/pnpm-lock.yaml`, `site/astro.config.mjs`, `site/tsconfig.json`, `site/src/content.config.ts`, `site/src/layouts/Base.astro`, `site/src/i18n/ui.ts`, `site/src/styles/*`, `site/src/assets/logo.svg`, `site/public/favicon.svg`, `site/src/content/docs/docs/index.md`, `site/src/content/docs/vi/docs/index.md`, `.gitignore`, `site/tests/unit/scaffold.test.mjs` | T1 |
+| `site/package.json`, `site/pnpm-lock.yaml`, `site/astro.config.mjs`, `site/tsconfig.json`, `site/src/content.config.ts`, `site/src/layouts/Base.astro`, `site/src/i18n/ui.ts`, `site/src/routeData.ts` (Starlight route middleware: trang 404 không có alternates, link site-title kết thúc bằng `/`), `site/src/styles/*`, `site/src/assets/logo.svg`, `site/public/favicon.svg`, `site/src/content/docs/docs/index.md`, `site/src/content/docs/vi/docs/index.md`, `.gitignore`, `site/tests/unit/scaffold.test.mjs` | T1 |
 | `site/src/assets/screens/`, `site/tests/unit/screens.test.mjs` | T2 |
 | `site/src/components/Home.astro`, `site/src/i18n/home.ts`, `site/src/pages/index.astro`, `site/src/pages/vi/index.astro`, `site/tests/unit/home.test.mjs` | T3 |
 | `site/src/components/Download.astro`, `site/src/i18n/download.ts`, `site/src/pages/download.astro`, `site/src/pages/vi/download.astro`, `site/tests/unit/download.test.mjs` | T4 |

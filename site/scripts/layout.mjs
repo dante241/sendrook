@@ -526,7 +526,7 @@ function writeReport(out, { combos, findings }, dist) {
   const lines = [
     '# Layout report',
     '',
-    `Dist: \`${dist}\``,
+    `Dist: \`${relative(process.cwd(), dist).split(sep).join('/') || '.'}\``,
     '',
     `Combinations checked: ${combos} (pages x widths ${WIDTHS.join(', ')} x themes ${THEMES.join(', ')})`,
     '',

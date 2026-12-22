@@ -1,5 +1,6 @@
 // Layout checker: headless Chrome over a served dist, every page x 3 widths x 2 themes.
-// Covers AC-09.f, AC-11.a-g (b, c, d through the self-test page).
+// Covers page discovery, overlap, cut text, contrast, theme and report output (overlap, cut text and
+// contrast also through the self-test page), plus third-party requests seen in the browser.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';

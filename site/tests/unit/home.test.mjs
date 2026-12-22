@@ -1,6 +1,7 @@
 // Home page, English at / and Vietnamese at /vi/, checked on the built site.
-// Covers AC-03.a-d and .g on both homes, AC-03.e/.f on / and /vi/ only (the download pages have their own tests),
-// AC-04.d/e (light/dark pictures resolving to dist files) and AC-13.b (first image not lazy, the rest lazy).
+// Headline, features, privacy sentence, calls to action, title and description on both homes; footer and
+// header links on / and /vi/ only (the download pages have their own tests); light/dark pictures resolving
+// to dist files; and image loading (first image not lazy, the rest lazy).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync } from 'node:fs';
@@ -101,7 +102,7 @@ function pictures(path) {
   });
 }
 
-// ---------- AC-03 ----------
+// ---------- page content and links ----------
 
 test('ac03_a_one_h1_and_intro', () => {
   for (const p of HOMES) assert.equal(byTag(page(p).doc, 'h1').length, 1, `${p}: exactly one <h1>`);
@@ -169,7 +170,7 @@ test('ac03_g_title_and_description', () => {
   }
 });
 
-// ---------- AC-04 ----------
+// ---------- pictures ----------
 
 test('ac04_d_home_pictures_with_dark_source', () => {
   for (const p of HOMES) {
@@ -194,7 +195,7 @@ test('ac04_e_home_images_have_alt_width_height', () => {
   }
 });
 
-// ---------- AC-13 ----------
+// ---------- image loading ----------
 
 test('ac13_b_hero_eager_other_images_lazy', () => {
   for (const p of HOMES) {

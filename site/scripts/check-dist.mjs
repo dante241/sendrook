@@ -1,6 +1,7 @@
 // Offline checks on the built site: internal links, third-party requests, en/vi page pairs,
 // locale-consistent links, home page weight, font files, em dashes and physical CSS properties.
 // Usage: node site/scripts/check-dist.mjs [--dist <dir>] [--src <dir>] [--only <kind,...>]
+// The dist defaults to `SITE_DIST`, then `site/dist`.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -347,7 +348,11 @@ export function checkDist({ dist, src, only } = {}) {
 }
 
 function parseArgs(argv) {
-  const opts = { dist: fileURLToPath(new URL('../dist', import.meta.url)), src: undefined, only: undefined };
+  const opts = {
+    dist: resolve(process.env.SITE_DIST ?? fileURLToPath(new URL('../dist', import.meta.url))),
+    src: undefined,
+    only: undefined,
+  };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     const value = argv[i + 1];

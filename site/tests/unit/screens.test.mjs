@@ -1,7 +1,7 @@
 // The website shows real app captures only: every PNG in the screens folder
 // must be a byte-for-byte copy of a fidelity capture of the running app, and
 // none may be a design mockup.
-// Covers AC-04.a, AC-04.b and AC-04.c; the picture/img markup checks on the home page live with the home page tests.
+// The picture/img markup checks on the home page live with the home page tests.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';

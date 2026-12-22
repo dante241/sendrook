@@ -1,7 +1,7 @@
 // The download page in English and Vietnamese: where to get the app and the CLI,
 // what each platform needs, and what to expect from an unsigned build, without
 // ever naming a fixed version.
-// Covers AC-05.a to AC-05.g and AC-03.e/f on /download/ and /vi/download/.
+// The footer and header links of /download/ and /vi/download/ are checked here too.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { byTag, first, GITHUB, page, readRepo, text } from '../acceptance/lib.mjs';
