@@ -62,6 +62,7 @@ impl SystemAppearance {
         *self.current.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    #[cfg(target_os = "macos")]
     fn set(&self, appearance: Option<Appearance>) {
         if appearance.is_none() {
             eprintln!("appearance: system colors have no sRGB form");

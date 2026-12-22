@@ -862,7 +862,8 @@ describe('macOS overlay title bar and drag region', () => {
     await waitFor(() => expect(one('sidebar')).toBeNull());
     await waitFor(() => expect(root().classList.contains('platform-linux')).toBe(true));
     expect(await inset()).not.toContain('var(--w-traffic)');
-  });
+    // Two boots plus two full cascade reads: about 1 s locally, about 6 s on the Windows CI runner.
+  }, 30_000);
 });
 
 describe('app, sidebar and pane surfaces', () => {
