@@ -53,14 +53,17 @@ function chromePath() {
   return 'google-chrome';
 }
 
-/** Every `.html` file under `dist`, relative with `/` separators, sorted. */
-function htmlFiles(dist) {
+/**
+ * Every page of `dist` (an `index.html`, served at its directory URL), relative with `/` separators,
+ * sorted. Other `.html` files such as `404.html` have no URL of their own and are not pages.
+ */
+function pageFiles(dist) {
   const out = [];
   const walk = (dir) => {
     for (const e of readdirSync(dir, { withFileTypes: true })) {
       const p = join(dir, e.name);
       if (e.isDirectory()) walk(p);
-      else if (e.name.endsWith('.html')) out.push(relative(dist, p).split(sep).join('/'));
+      else if (e.name === 'index.html') out.push(relative(dist, p).split(sep).join('/'));
     }
   };
   walk(dist);
@@ -234,14 +237,8 @@ function pageChecks(theme) {
     const t = text.trim().replace(/\s+/g, ' ');
     return `"${t.length > 40 ? `${t.slice(0, 40)}...` : t}"`;
   };
-  const hidden = (el) => {
-    if (css(el).visibility !== 'visible') return true;
-    for (let e = el; e; e = e.parentElement) {
-      const s = css(e);
-      if (s.display === 'none' || s.opacity === '0') return true;
-    }
-    return false;
-  };
+  // Also catches content the browser lays out but does not paint, e.g. the body of a closed <details>.
+  const hidden = (el) => !el.checkVisibility({ visibilityProperty: true, opacityProperty: true });
   const visuallyHidden = (el) => {
     for (let e = el; e; e = e.parentElement) {
       const s = css(e);
@@ -440,7 +437,7 @@ function pageChecks(theme) {
 
 /** Opens every page of `dist` at every width and theme; returns the number of combinations and the findings. */
 async function check(dist) {
-  const files = htmlFiles(dist);
+  const files = pageFiles(dist);
   const { server, origin } = await serve(dist);
   const profile = mkdtempSync(join(tmpdir(), 'layout-chrome-'));
   let proc;

@@ -18,6 +18,7 @@ export default defineConfig({
       logo: { src: './src/assets/logo.svg' },
       favicon: '/favicon.svg',
       customCss: ['./src/styles/tokens.css', './src/styles/starlight.css'],
+      routeMiddleware: './src/routeData.ts',
       sidebar: [{ label: 'Docs', translations: { vi: 'Tài liệu' }, items: [{ autogenerate: { directory: 'docs' } }] }],
     }),
   ],

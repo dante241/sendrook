@@ -151,6 +151,30 @@ test('ac11_b_nested_boxes_and_sub_2px_overlap_not_reported', { timeout: TIMEOUT 
   assert.deepEqual(res.findings.filter((f) => f.kind === 'overlap'), []);
 });
 
+test('ac11_b_text_in_closed_details_not_reported', { timeout: TIMEOUT }, async () => {
+  const dist = makeDist({
+    'index.html': page(
+      '<details class="toc"><summary>On this page</summary><ul><li><a href="#a">Hidden entry over the title</a></li></ul></details>' +
+        '<h1>Visible page title</h1>',
+      { css: '.toc { position: relative; } .toc ul { position: absolute; top: 24px; left: 0; margin: 0; padding: 0; list-style: none; } h1 { margin: 0; }' },
+    ),
+  });
+  const res = await run({ dist, out: mkdtempSync(join(tmpdir(), 'layout-out-')) });
+  assert.deepEqual(res.findings.filter((f) => f.kind === 'overlap'), []);
+});
+
+test('ac11_b_text_in_open_details_overlap_reported', { timeout: TIMEOUT }, async () => {
+  const dist = makeDist({
+    'index.html': page(
+      '<details class="toc" open><summary>On this page</summary><ul><li><a href="#a">Shown entry over the title</a></li></ul></details>' +
+        '<h1>Visible page title</h1>',
+      { css: '.toc { position: relative; } .toc ul { position: absolute; top: 24px; left: 0; margin: 0; padding: 0; list-style: none; } h1 { margin: 0; }' },
+    ),
+  });
+  const res = await run({ dist, out: mkdtempSync(join(tmpdir(), 'layout-out-')) });
+  assert.ok(res.findings.some((f) => f.kind === 'overlap'), JSON.stringify(res.findings));
+});
+
 test('ac11_c_ellipsis_cut_not_reported', { timeout: TIMEOUT }, async () => {
   const res = await negativeRun();
   assert.deepEqual(res.findings.filter((f) => f.kind === 'clip'), []);

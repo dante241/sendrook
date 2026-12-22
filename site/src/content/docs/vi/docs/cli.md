@@ -1,5 +1,5 @@
 ---
-title: CLI
+title: Dòng lệnh (CLI)
 description: Mọi lệnh sendrook cùng các cờ chính, mã thoát và biến môi trường, dùng cho script và CI.
 sidebar:
   order: 2
