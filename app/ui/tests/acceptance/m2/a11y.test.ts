@@ -34,7 +34,7 @@ import {
   violations,
   type Ctx,
 } from '../design-css';
-import { find, hasKey, openPalette } from './helpers';
+import { find, openPalette } from './helpers';
 
 const AXE_OPTIONS: axe.RunOptions = {
   runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa'] },
@@ -151,10 +151,23 @@ describe('axe-core', () => {
 
 // ---------------------------------------------------------------- accessible names
 
-/** Every English message as a matcher (placeables match anything), with whether `vi` has it too. */
-function messageMatchers(): { key: string; re: RegExp; vi: boolean }[] {
-  const out: { key: string; re: RegExp; vi: boolean }[] = [];
-  for (const [path, text] of Object.entries(localeSources())) {
+type Matcher = { key: string; re: RegExp; vi: boolean };
+let matchers: Matcher[] | undefined;
+
+/**
+ * Every English message as a matcher (placeables match anything), with whether `vi` has it too.
+ * Built once per file: the vi keys are collected into a set rather than searched per key.
+ */
+function messageMatchers(): Matcher[] {
+  if (matchers) return matchers;
+  const sources = Object.entries(localeSources());
+  const viKeys = new Set<string>();
+  for (const [path, text] of sources) {
+    if (!path.includes('/locales/vi/')) continue;
+    for (const line of text.split('\n')) if (line.includes('=')) viKeys.add(line.split('=')[0].trim());
+  }
+  const out: Matcher[] = [];
+  for (const [path, text] of sources) {
     if (!path.includes('/locales/en/')) continue;
     for (const line of text.split('\n')) {
       const m = line.match(/^([a-z][a-z0-9-]*)\s*=\s*(.+)$/);
@@ -164,10 +177,10 @@ function messageMatchers(): { key: string; re: RegExp; vi: boolean }[] {
         .split(/\{[^}]*\}/)
         .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
         .join('.*');
-      out.push({ key: m[1], re: new RegExp(`^${pattern}$`), vi: hasKey('vi', m[1]) });
+      out.push({ key: m[1], re: new RegExp(`^${pattern}$`), vi: viKeys.has(m[1]) });
     }
   }
-  return out;
+  return (matchers = out);
 }
 
 function accessibleName(el: HTMLElement): string {
