@@ -1,0 +1,98 @@
+/*
+ * Design tokens of the website, copied from the app (app/ui/src/lib/styles/tokens.css) so the site
+ * and the app share one palette and type. Each colour pairs its light and dark value with light-dark():
+ * the system theme picks the pair through color-scheme, and Starlight's theme picker (data-theme on
+ * <html>) overrides it on the docs pages. System fonts only, no webfont.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* Surfaces. */
+  --bg: light-dark(#ffffff, #1e1e20);
+  --bg-2: light-dark(#f5f5f7, #2a2a2d);
+  --bg-3: light-dark(#efeff2, #333336);
+
+  /* Text: both reach 4.5:1 on --bg, --bg-2 and --bg-3. */
+  --fg: light-dark(#1d1d1f, #f2f2f7);
+  --fg-2: light-dark(#5f5f66, #ababb2);
+  --fg-on-accent: #ffffff;
+
+  /* Separators and fills. */
+  --sep: light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.12));
+  --sep-strong: light-dark(rgba(0, 0, 0, 0.16), rgba(255, 255, 255, 0.18));
+  --fill-1: light-dark(rgba(0, 0, 0, 0.04), rgba(255, 255, 255, 0.05));
+  --fill-2: light-dark(rgba(0, 0, 0, 0.07), rgba(255, 255, 255, 0.08));
+
+  /* One accent. --link keeps 4.5:1 on every surface; --focus is the translucent ring. */
+  --accent: light-dark(#0a64d6, #2472e0);
+  --accent-hover: color-mix(in srgb, var(--accent) 88%, black);
+  --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
+  --link: light-dark(#0a64d6, #7aacff);
+  --focus: light-dark(rgba(10, 100, 214, 0.38), rgba(60, 140, 255, 0.5));
+
+  /* Type. */
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", "Noto Sans", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Code", "JetBrains Mono", Menlo, Consolas, monospace;
+  --fs-small: 0.8125rem;
+  --fs-body: 1rem;
+  --fs-lead: 1.1875rem;
+  --fs-title2: 1.5rem;
+  --fs-title1: clamp(1.875rem, 1.2rem + 2.6vw, 2.75rem);
+  --fs-display: clamp(2.25rem, 1.3rem + 4vw, 3.75rem);
+  --lh-title: 1.15;
+  --lh-body: 1.6;
+
+  /* Spacing. */
+  --s05: 0.125rem;
+  --s1: 0.25rem;
+  --s15: 0.375rem;
+  --s2: 0.5rem;
+  --s3: 0.75rem;
+  --s4: 1rem;
+  --s5: 1.25rem;
+  --s6: 1.5rem;
+  --s8: 2rem;
+  --s12: 3rem;
+  --s16: 4rem;
+  --s24: 6rem;
+
+  /* Radii. */
+  --r-xs: 0.25rem;
+  --r-sm: 0.375rem;
+  --r-md: 0.5rem;
+  --r-lg: 0.625rem;
+  --r-xl: 0.75rem;
+  --r-pill: 999px;
+
+  /* Geometry and motion. */
+  --w-page: 72rem;
+  --w-prose: 42rem;
+  --h-header: 3.5rem;
+  --ring: 3px;
+  --fast: 150ms;
+  --normal: 200ms;
+  --ease: cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --fast: 0ms;
+    --normal: 0ms;
+  }
+}

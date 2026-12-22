@@ -16,6 +16,9 @@ agents/planning/**/evidence-*.png
 /app/ui/node_modules
 /app/ui/dist
 /app/src-tauri/gen
+/site/node_modules
+/site/dist
+/site/.astro
 AGENTS.md
 __pycache__/
 

@@ -1,0 +1,75 @@
+---
+import '../styles/tokens.css';
+import '../styles/site.css';
+import logo from '../assets/logo.svg';
+import { counterpart, langOf, localePath, t, type Lang } from '../i18n/ui';
+
+interface Props {
+  lang: Lang;
+  title: string;
+  description: string;
+}
+
+const { lang, title, description } = Astro.props;
+const origin = 'https://sendrook.dev';
+const github = 'https://github.com/dante241/sendrook';
+
+const raw = Astro.url.pathname;
+const path = raw.endsWith('/') ? raw : `${raw}/`;
+const pair = counterpart(path);
+const other: Lang = lang === 'en' ? 'vi' : 'en';
+const enPath = langOf(path) === 'en' ? path : pair;
+const viPath = langOf(path) === 'vi' ? path : pair;
+---
+
+<!doctype html>
+<html lang={lang} dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={`${origin}${path}`} />
+    <link rel="alternate" hreflang="en" href={`${origin}${enPath}`} />
+    <link rel="alternate" hreflang="vi" href={`${origin}${viPath}`} />
+    <link rel="alternate" hreflang="x-default" href={`${origin}${enPath}`} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={`${origin}${path}`} />
+    <meta property="og:locale" content={lang === 'en' ? 'en_US' : 'vi_VN'} />
+  </head>
+  <body>
+    <a class="skip" href="#main">{t(lang, 'skip')}</a>
+    <header class="site-header">
+      <div class="site-header__inner">
+        <a class="brand" href={localePath(lang, '/')} aria-label={t(lang, 'nav.home')}>
+          <img src={logo.src} width="28" height="28" alt="" />
+          <span>Sendrook</span>
+        </a>
+        <nav class="site-nav" aria-label={t(lang, 'nav.label')}>
+          <a href={localePath(lang, '/download/')}>{t(lang, 'nav.download')}</a>
+          <a href={localePath(lang, '/docs/quick-start/')}>{t(lang, 'nav.docs')}</a>
+          <a href={github}>{t(lang, 'nav.github')}</a>
+          <a class="lang-switch" href={pair} hreflang={other} lang={other} title={t(lang, 'lang.switchLabel')}>
+            {t(lang, 'lang.switch')}
+          </a>
+        </nav>
+      </div>
+    </header>
+    <main id="main">
+      <slot />
+    </main>
+    <footer class="site-footer">
+      <div class="site-footer__inner">
+        <p>{t(lang, 'footer.tagline')}</p>
+        <p>
+          <span>{t(lang, 'footer.license')}</span>
+          <span aria-hidden="true"> · </span>
+          <a href={github}>{t(lang, 'footer.source')}</a>
+        </p>
+      </div>
+    </footer>
+  </body>
+</html>

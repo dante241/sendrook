@@ -1,0 +1,42 @@
+/*
+ * Starlight colours and fonts taken from the site tokens. The tokens already switch with the theme
+ * (light-dark() follows color-scheme, which Starlight's data-theme sets), so one block serves both
+ * themes; listing :root[data-theme='light'] matches the specificity of Starlight's own light block.
+ */
+
+:root,
+:root[data-theme='light'] {
+  --sl-font: var(--font);
+  --sl-font-mono: var(--mono);
+
+  --sl-color-white: var(--fg);
+  --sl-color-gray-1: var(--fg);
+  --sl-color-gray-2: var(--fg);
+  --sl-color-gray-3: var(--fg-2);
+  --sl-color-gray-4: var(--fg-2);
+  --sl-color-gray-5: light-dark(#d2d2d7, #48484c);
+  --sl-color-gray-6: var(--bg-2);
+  --sl-color-gray-7: var(--bg-2);
+  --sl-color-black: var(--bg);
+
+  --sl-color-accent-low: var(--accent-soft);
+  --sl-color-accent: var(--accent);
+  --sl-color-accent-high: var(--link);
+
+  --sl-color-text: var(--fg);
+  --sl-color-text-accent: var(--link);
+  --sl-color-text-invert: var(--bg);
+  --sl-color-bg: var(--bg);
+  --sl-color-bg-nav: var(--bg);
+  --sl-color-bg-sidebar: var(--bg);
+  --sl-color-bg-inline-code: var(--bg-2);
+  --sl-color-bg-accent: var(--link);
+  --sl-color-hairline-light: var(--sep);
+  --sl-color-hairline: var(--sep);
+  --sl-color-hairline-shade: var(--sep-strong);
+}
+
+:focus-visible {
+  outline: var(--ring) solid var(--focus);
+  outline-offset: 2px;
+}
