@@ -33,6 +33,7 @@ use std::fs;
 use std::time::Instant;
 
 use sendrook_model::{PluginCatalog, PluginInfo, PluginLimitsInfo, PluginReplaces, PluginStatus};
+#[cfg(unix)]
 use sendrook_test_support::plugin_wasm;
 use serde_json::{Value, json};
 

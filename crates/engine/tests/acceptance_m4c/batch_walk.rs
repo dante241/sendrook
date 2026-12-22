@@ -3,7 +3,10 @@
 //! files in a scanned folder are classified.
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+#[cfg(unix)]
+use std::path::PathBuf;
+#[cfg(unix)]
 use std::time::Duration;
 
 use sendrook_model::{ImportBatch, ParentRef};

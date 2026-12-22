@@ -9,10 +9,13 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+#[cfg(unix)]
 use std::process::Command;
 use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+#[cfg(unix)]
+use std::time::Instant;
 
 use sendrook_engine::{CancellationToken, Engine, EngineShared, SharedOptions, mpsc};
 use sendrook_grpc::fixture::{Fixture, FixtureOptions, Reflection};
@@ -39,6 +42,7 @@ const SAYHELLO_SKELETON: &str = "{\n  \"name\": \"\",\n  \"times\": 0,\n  \"meta
 struct Rpc {
     h: Harness,
     root: PathBuf,
+    #[cfg(unix)]
     script: PathBuf,
     say_hello: Id,
     chat: Id,
@@ -133,6 +137,7 @@ fn rpc_with(options: FixtureOptions, trust: bool, probe_node: Option<&str>) -> R
     Rpc {
         h,
         root,
+        #[cfg(unix)]
         script,
         say_hello: say_hello.id,
         chat: chat.id,
@@ -195,6 +200,7 @@ impl Rpc {
     }
 
     /// Pids of the running processes started from this fixture's `files-mcp.mjs`.
+    #[cfg(unix)]
     fn servers(&self) -> Vec<String> {
         let out = Command::new("pgrep")
             .arg("-f")
@@ -208,6 +214,7 @@ impl Rpc {
     }
 
     /// Asserts every server of this fixture is gone within 1 s of `start`.
+    #[cfg(unix)]
     fn assert_servers_gone(&self, start: Instant) {
         while !self.servers().is_empty() {
             assert!(
@@ -545,11 +552,13 @@ fn ac12_l_untrusted_local_tools_message_names_two_local_commands() {
 // ---------------------------------------------------------------- login-shell PATH
 
 /// The probe below, run in a child process of this test binary.
+#[cfg(unix)]
 const CHILD: &str = "rpc_live::ac19_i_child_probe_reports_the_stdio_path";
 const CHILD_NODE: &str = "SENDROOK_RPC_LIVE_NODE";
 const CHILD_EXPECT: &str = "SENDROOK_RPC_LIVE_EXPECT";
 
 /// Absolute path of the `node` binary, so the probe server starts whatever `PATH` is.
+#[cfg(unix)]
 fn node_binary() -> String {
     let out = Command::new("node")
         .args(["-p", "process.execPath"])

@@ -4,9 +4,8 @@
 //! commands, and the login-shell `PATH` the app hands to stdio servers.
 
 use std::collections::BTreeMap;
+#[cfg(unix)]
 use std::process::Command;
-use std::thread;
-use std::time::{Duration, Instant};
 
 use sendrook_grpc::fixture::{FixtureOptions, Reflection};
 use serde_json::{Value, json};
@@ -230,6 +229,8 @@ fn ac19_e_capability_adds_exactly_five_permissions_and_the_contract_pins_them() 
 #[cfg(unix)]
 #[test]
 fn ac19_f_closing_the_tab_ends_the_stdio_server_within_a_second() {
+    use std::thread;
+    use std::time::{Duration, Instant};
     let fx = rpc_fx();
     let (tab, _events) = ready_local_tools(&fx);
     assert!(!fx.servers().is_empty(), "no files-mcp process is running");
@@ -310,11 +311,13 @@ fn ac12_l_untrusted_local_tools_asks_for_two_local_commands() {
 // ---------------------------------------------------------------- login-shell PATH
 
 /// Name of the probe below, run in a child process of this test binary.
+#[cfg(unix)]
 const CHILD: &str = "m7b::ipc::ac19_i_child_probe_reports_the_stdio_path";
 const CHILD_NODE: &str = "SENDROOK_M7B_CHILD_NODE";
 const CHILD_EXPECT: &str = "SENDROOK_M7B_CHILD_EXPECT";
 
 /// Absolute path of the `node` binary (not a shim, which would need `PATH`).
+#[cfg(unix)]
 fn node_binary() -> String {
     let out = Command::new("node")
         .args(["-p", "process.execPath"])

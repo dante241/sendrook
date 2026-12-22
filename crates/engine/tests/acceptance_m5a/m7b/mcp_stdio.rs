@@ -5,8 +5,10 @@ use std::sync::Once;
 use std::time::Instant;
 
 use sendrook_engine::{CancellationToken, Engine};
+#[cfg(unix)]
+use sendrook_model::CloseBy;
 use sendrook_model::{
-    CloseBy, McpCall, McpCallKind, McpEra, McpTransport, MessageDir, MessageKind, SendContext,
+    McpCall, McpCallKind, McpEra, McpTransport, MessageDir, MessageKind, SendContext,
     UntrustedScripts,
 };
 use serde_json::Value;
@@ -73,6 +75,7 @@ async fn ac12_b_clean_env_with_interpolated_values() {
 }
 
 /// Folder of the `node` the test process finds on its PATH.
+#[cfg(unix)]
 fn node_dir() -> PathBuf {
     let path = std::env::var_os("PATH").unwrap();
     std::env::split_paths(&path)

@@ -8,14 +8,13 @@ use std::sync::atomic::Ordering;
 
 use sendrook_engine::CancellationToken;
 use sendrook_model::{
-    Body, EnvironmentSelection, Extra, HeaderOriginKind, Item, SendContext, SentRequest,
-    SnippetLang,
+    EnvironmentSelection, HeaderOriginKind, Item, SendContext, SentRequest, SnippetLang,
 };
 
 use crate::m3::common::{
-    Fx, collection, counting_source, engine_with, environment, err_code, fixed_source, folder, kv,
-    kv_off, raw_body, request, sent_header, sent_values, serve_ok, var, vars, with_code,
-    with_headers, workspace, write_file,
+    Fx, collection, counting_source, engine_with, environment, fixed_source, folder, kv, kv_off,
+    raw_body, request, sent_header, sent_values, serve_ok, var, vars, with_code, with_headers,
+    workspace,
 };
 
 fn chain_vars(depth: usize) -> Vec<sendrook_model::Variable> {
@@ -50,6 +49,8 @@ async fn ac05_g_depth_eleven_sends_exactly_the_overflow_token() {
 #[cfg(unix)]
 #[tokio::test]
 async fn ac05_e_interpolated_path_through_symlink_out_of_root_is_path_outside() {
+    use crate::m3::common::{err_code, write_file};
+    use sendrook_model::{Body, Extra};
     let outside = tempfile::tempdir().unwrap();
     write_file(&outside.path().join("secret.txt"), b"SECRET");
     let server = serve_ok();

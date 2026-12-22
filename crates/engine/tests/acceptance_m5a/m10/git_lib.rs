@@ -3,7 +3,9 @@
 //! conflict stages, and the `Cli` environment, error mapping and cancel.
 
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
+#[cfg(unix)]
+use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use sendrook_git::{Cli, GitError, Repo};

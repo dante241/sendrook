@@ -20,6 +20,7 @@ use crate::git_support::{G, git, scenario_g};
 const SOON: Duration = Duration::from_secs(2);
 
 /// How long a cancelled sync may take to return.
+#[cfg(unix)]
 const CANCEL: Duration = Duration::from_secs(1);
 
 /// URL the teammate gives `Create order`.

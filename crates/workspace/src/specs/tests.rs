@@ -372,6 +372,7 @@ fn ac04_d_save_without_revision_recreates_a_spec_deleted_outside() {
     }
 }
 
+#[cfg(unix)]
 fn assert_invalid<T: std::fmt::Debug>(got: Result<T, WorkspaceError>) {
     assert!(
         matches!(got, Err(WorkspaceError::SpecPathInvalid { .. })),

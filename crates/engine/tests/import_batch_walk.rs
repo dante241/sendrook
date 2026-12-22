@@ -17,13 +17,18 @@ use crate::import_batch_support;
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::{Path, PathBuf};
+#[cfg(unix)]
+use std::path::PathBuf;
+#[cfg(unix)]
 use std::time::Duration;
 
 use import_batch_support::*;
-use sendrook_model::{ImportBatch, ParentRef};
+use sendrook_model::ImportBatch;
+#[cfg(unix)]
+use sendrook_model::ParentRef;
 
 const FILE_LIMIT: u64 = 52_428_800;
+#[cfg(unix)]
 const HANG: Duration = Duration::from_secs(20);
 
 /// Code and detail of the failed source `name` (which has no format).
@@ -38,6 +43,7 @@ fn error_of(batch: &ImportBatch, name: &str) -> (String, BTreeMap<String, String
 }
 
 /// Commits the still-pending `old` batch (proves a refused preview kept it).
+#[cfg(unix)]
 async fn old_still_commits(fx: &Fx, old: &ImportBatch) {
     let rev = fx.revision().await;
     fx.engine
@@ -47,6 +53,7 @@ async fn old_still_commits(fx: &Fx, old: &ImportBatch) {
 }
 
 /// `preview(path)` that fails instead of hanging.
+#[cfg(unix)]
 async fn bounded(fx: &Fx, path: PathBuf) -> ImportBatch {
     let paths = [path];
     let walk = tokio::time::timeout(HANG, preview(fx, &paths));
@@ -76,13 +83,14 @@ async fn broken_large_and_missing_files_are_source_errors() {
 
 /// Makes `path` unreadable, so any read of it fails.
 #[cfg(unix)]
-fn lock(path: &Path) {
+fn lock(path: &std::path::Path) {
     use std::os::unix::fs::PermissionsExt;
     fs::set_permissions(path, fs::Permissions::from_mode(0o000)).unwrap();
     assert!(fs::read(path).is_err(), "{} still readable", path.display());
 }
 
 /// The error of previewing `dir`, which must come back promptly.
+#[cfg(unix)]
 async fn refused(fx: &Fx, dir: PathBuf) -> sendrook_engine::EngineError {
     let walk = tokio::time::timeout(HANG, fx.engine.import_preview_paths(vec![dir]));
     err_of(walk.await.expect("preview did not finish"))
@@ -175,7 +183,7 @@ async fn scanned_folder_errors_versus_skipped_files() {
 }
 
 #[cfg(unix)]
-fn mkfifo(path: &Path) {
+fn mkfifo(path: &std::path::Path) {
     let status = std::process::Command::new("mkfifo").arg(path).status();
     assert!(status.unwrap().success(), "mkfifo {}", path.display());
 }

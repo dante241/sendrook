@@ -1,7 +1,11 @@
 use std::io::{Read, Write};
 use std::net::TcpListener;
-use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+#[cfg(unix)]
+use std::path::Path;
+use std::path::PathBuf;
+use std::sync::atomic::AtomicBool;
+#[cfg(unix)]
+use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use sendrook_model::GitSide;
@@ -52,6 +56,7 @@ fn server_401() -> u16 {
 
 /// An HTTP server on `127.0.0.1:0` that accepts connections and never answers:
 /// its port.
+#[cfg(unix)]
 fn server_hang() -> u16 {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
@@ -65,6 +70,7 @@ fn server_hang() -> u16 {
 }
 
 /// Sets `cancel` after `after`.
+#[cfg(unix)]
 fn cancel_after(cancel: &std::sync::Arc<AtomicBool>, after: Duration) {
     let cancel = cancel.clone();
     std::thread::spawn(move || {
@@ -147,6 +153,7 @@ fn ac07_a_every_command_gets_the_fixed_env_without_ssh_askpass_and_null_stdin() 
 }
 
 /// Inherited variables that point `git` at another repository or index.
+#[cfg(unix)]
 const REPOSITORY_VARS: [&str; 7] = [
     "GIT_DIR",
     "GIT_WORK_TREE",
@@ -158,6 +165,7 @@ const REPOSITORY_VARS: [&str; 7] = [
 ];
 
 /// Set in the re-run test process that carries [`REPOSITORY_VARS`].
+#[cfg(unix)]
 const CHILD_MARK: &str = "SENDROOK_CLI_REPOSITORY_VARS_CHILD";
 
 #[cfg(unix)]

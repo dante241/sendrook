@@ -132,6 +132,7 @@ async fn ac12_b_env_holds_only_the_kept_variables_and_the_interpolated_ones() {
 }
 
 /// Folder of the `node` the test process finds on its PATH.
+#[cfg(unix)]
 fn node_dir() -> PathBuf {
     let path = std::env::var_os("PATH").unwrap();
     std::env::split_paths(&path)

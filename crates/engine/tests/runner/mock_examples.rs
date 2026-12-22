@@ -21,11 +21,9 @@ use sendrook_engine::CancellationToken;
 use sendrook_model::{
     ExampleBody, Id, MOCK_EXAMPLE_LIMIT, MockDef, MockHitSource, MockKnobs, MockSource, TextMode,
 };
-use tokio::time::timeout;
 
 use crate::support::mock::{
-    E, Fx, USERS, WAIT, add_request, get, get_h, http, kv, off, save_example, scenario_e, spec,
-    users,
+    E, Fx, USERS, add_request, get, get_h, http, kv, off, save_example, scenario_e, spec, users,
 };
 
 // ---------------------------------------------------------------- workspace
@@ -270,6 +268,7 @@ async fn set_created_body(e: &E, path: &str) {
 }
 
 /// The absolute path of the body file of example `201 Created`.
+#[cfg(unix)]
 fn created_body(e: &E) -> PathBuf {
     let ws = sendrook_workspace::open(&e.fx.root).unwrap().workspace;
     let created = (ws.examples.values())
@@ -341,7 +340,10 @@ async fn example_body_fifo_is_refused_without_hanging() {
         .status()
         .unwrap();
     assert!(status.success(), "mkfifo {}", body.display());
-    if timeout(WAIT, assert_created_unreadable(&e)).await.is_err() {
+    if tokio::time::timeout(crate::support::mock::WAIT, assert_created_unreadable(&e))
+        .await
+        .is_err()
+    {
         // Release a reader blocked on the FIFO so the runtime can shut down.
         drop(std::fs::OpenOptions::new().write(true).open(&body));
         panic!("mock_start blocked reading a FIFO example body");

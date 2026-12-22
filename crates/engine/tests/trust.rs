@@ -204,6 +204,7 @@ async fn ac_15_f_origin_and_census() {
     assert_eq!(e.workspace_trust().await.unwrap().origin, TrustOrigin::Git);
 }
 
+#[cfg(unix)]
 #[tokio::test]
 async fn ac_23_f_trusted_roots_canonical() {
     let tmp = tempfile::tempdir().unwrap();
@@ -249,6 +250,7 @@ async fn ac_14_h_import_whose_untrust_fails_writes_nothing() {
 }
 
 /// Every file under `dir` with its bytes.
+#[cfg(unix)]
 fn tree(dir: &std::path::Path) -> Vec<(std::path::PathBuf, Vec<u8>)> {
     let mut out = vec![];
     let mut stack = vec![dir.to_path_buf()];

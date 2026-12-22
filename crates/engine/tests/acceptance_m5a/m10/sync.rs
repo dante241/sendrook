@@ -2,6 +2,7 @@
 //! teammate clone `T`: counts, reloads, drafts over pulled files, refusals, cancel, and
 //! the edit → commit → push demo.
 
+#[cfg(unix)]
 use std::time::Instant;
 
 use sendrook_model::{ConflictKind, GitFileState, GitMerge, GitSyncKind, Id, RequestEdit};

@@ -198,6 +198,7 @@ async fn init_that_fails_keeps_a_git_folder_that_was_there_before() {
 }
 
 /// Set in the re-run test process that inherits variables naming another repository.
+#[cfg(unix)]
 const CHILD_MARK: &str = "SENDROOK_GIT_INIT_REPOSITORY_VARS_CHILD";
 
 #[cfg(unix)]
