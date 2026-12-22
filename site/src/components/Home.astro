@@ -1,0 +1,244 @@
+---
+import { getImage } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+import Base from '../layouts/Base.astro';
+import { home, type Shot } from '../i18n/home';
+import { localePath, type Lang } from '../i18n/ui';
+import mainLight from '../assets/screens/main-light.png';
+import mainDark from '../assets/screens/main-dark-dark.png';
+import apidesignLight from '../assets/screens/apidesign-light.png';
+import apidesignDark from '../assets/screens/apidesign-dark.png';
+import gitLight from '../assets/screens/git-light.png';
+import gitDark from '../assets/screens/git-dark.png';
+import assistantLight from '../assets/screens/assistant-light.png';
+import assistantDark from '../assets/screens/assistant-dark.png';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const s = home[lang];
+
+const sources: Record<Shot, [ImageMetadata, ImageMetadata]> = {
+  main: [mainLight, mainDark],
+  apidesign: [apidesignLight, apidesignDark],
+  git: [gitLight, gitDark],
+  assistant: [assistantLight, assistantDark],
+};
+
+// Light and dark WebP of each screenshot; the dark one is picked by <source media> from the system theme.
+const shots = Object.fromEntries(
+  await Promise.all(
+    (Object.keys(sources) as Shot[]).map(async (k) => {
+      const [light, dark] = sources[k];
+      const [l, d] = await Promise.all([getImage({ src: light, format: 'webp' }), getImage({ src: dark, format: 'webp' })]);
+      return [k, { light: l.src, dark: d.src, width: light.width, height: light.height }];
+    }),
+  ),
+) as Record<Shot, { light: string; dark: string; width: number; height: number }>;
+
+const [lead, ...pair] = s.showcase;
+---
+
+<Base lang={lang} title={s.title} description={s.description}>
+  <section class="hero wrap" aria-labelledby="hero-title">
+    <div class="hero__text">
+      <h1 id="hero-title">{s.heroTitle}</h1>
+      <p class="lead">{s.heroLead}</p>
+      <p class="hero__cta">
+        <a class="btn btn--primary" href={localePath(lang, '/download/')}>{s.ctaDownload}</a>
+        <a class="btn btn--ghost" href={localePath(lang, '/docs/quick-start/')}>{s.ctaQuickStart}</a>
+      </p>
+    </div>
+    <picture class="shot shot--hero">
+      <source media="(prefers-color-scheme: dark)" srcset={shots.main.dark} />
+      <img
+        src={shots.main.light}
+        width={shots.main.width}
+        height={shots.main.height}
+        alt={s.alt.main}
+        loading="eager"
+        fetchpriority="high"
+        decoding="async"
+      />
+    </picture>
+  </section>
+
+  <section id="features" class="features wrap" aria-labelledby="features-title">
+    <h2 id="features-title">{s.featuresTitle}</h2>
+    <ul class="features__list">
+      {
+        s.features.map((f) => (
+          <li>
+            <h3>{f.title}</h3>
+            <p class="muted">{f.body}</p>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+
+  <section class="spotlight wrap" aria-labelledby={`shot-${lead.shot}`}>
+    <div class="spotlight__text">
+      <h2 id={`shot-${lead.shot}`}>{lead.title}</h2>
+      <p class="muted">{lead.body}</p>
+    </div>
+    <picture class="shot">
+      <source media="(prefers-color-scheme: dark)" srcset={shots[lead.shot].dark} />
+      <img
+        src={shots[lead.shot].light}
+        width={shots[lead.shot].width}
+        height={shots[lead.shot].height}
+        alt={s.alt[lead.shot]}
+        loading="lazy"
+        decoding="async"
+      />
+    </picture>
+  </section>
+
+  <div class="duo wrap">
+    {
+      pair.map((c) => (
+        <section aria-labelledby={`shot-${c.shot}`}>
+          <picture class="shot">
+            <source media="(prefers-color-scheme: dark)" srcset={shots[c.shot].dark} />
+            <img
+              src={shots[c.shot].light}
+              width={shots[c.shot].width}
+              height={shots[c.shot].height}
+              alt={s.alt[c.shot]}
+              loading="lazy"
+              decoding="async"
+            />
+          </picture>
+          <h2 id={`shot-${c.shot}`}>{c.title}</h2>
+          <p class="muted">{c.body}</p>
+        </section>
+      ))
+    }
+  </div>
+
+  <section class="privacy wrap" aria-labelledby="privacy-title">
+    <h2 id="privacy-title">{s.privacyTitle}</h2>
+    <p class="lead">{s.privacyBody}</p>
+  </section>
+</Base>
+
+<style>
+  .hero {
+    display: grid;
+    gap: var(--s12);
+    padding-block-start: var(--s16);
+  }
+
+  .hero__text {
+    display: grid;
+    gap: var(--s5);
+    max-inline-size: var(--w-prose);
+  }
+
+  .hero h1 {
+    font-size: var(--fs-display);
+  }
+
+  .hero__cta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s3);
+    padding-block-start: var(--s2);
+  }
+
+  /* A screenshot sits in a thin frame like a window, so its white or dark edge never blends into the page. */
+  .shot {
+    border: 1px solid var(--sep-strong);
+    border-radius: var(--r-xl);
+    overflow: hidden;
+    background: var(--bg-2);
+  }
+
+  .shot img {
+    inline-size: 100%;
+  }
+
+  .shot--hero {
+    box-shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.28);
+  }
+
+  section h2 {
+    font-size: var(--fs-title1);
+  }
+
+  .features {
+    display: grid;
+    gap: var(--s8);
+    padding-block-start: var(--s24);
+  }
+
+  .features__list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    gap: var(--s8) var(--s6);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .features__list li {
+    display: grid;
+    align-content: start;
+    gap: var(--s2);
+    padding-block-start: var(--s4);
+    border-block-start: 1px solid var(--sep);
+  }
+
+  .features__list h3 {
+    font-size: var(--fs-lead);
+    font-weight: 600;
+  }
+
+  .spotlight {
+    display: grid;
+    gap: var(--s6) var(--s12);
+    align-items: center;
+    padding-block-start: var(--s24);
+  }
+
+  .spotlight__text,
+  .duo section {
+    display: grid;
+    align-content: start;
+    gap: var(--s3);
+  }
+
+  .duo {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+    gap: var(--s12) var(--s8);
+    padding-block-start: var(--s24);
+  }
+
+  .duo .shot {
+    margin-block-end: var(--s3);
+  }
+
+  .duo h2 {
+    font-size: var(--fs-title2);
+  }
+
+  .privacy {
+    display: grid;
+    gap: var(--s4);
+    padding-block-start: var(--s24);
+  }
+
+  .privacy .lead {
+    max-inline-size: var(--w-prose);
+  }
+
+  @media (min-width: 60rem) {
+    .spotlight {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    }
+  }
+</style>
