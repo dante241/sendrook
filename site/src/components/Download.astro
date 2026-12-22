@@ -1,0 +1,259 @@
+---
+import Base from '../layouts/Base.astro';
+import { localePath, type Lang } from '../i18n/ui';
+import { BREW, CARGO, LATEST_RELEASE, download, type Rich } from '../i18n/download';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const s = download[lang];
+const quickStart = localePath(lang, '/docs/quick-start/');
+const commands = [
+  { label: s.brewLabel, code: BREW, note: s.brewNote },
+  { label: s.cargoLabel, code: CARGO, note: s.cargoNote },
+];
+const runs = (rich: Rich) => rich.map((r) => (typeof r === 'string' ? { text: r } : { code: r.code }));
+---
+
+<Base lang={lang} title={s.title} description={s.description}>
+  <div class="wrap dl">
+    <section class="dl-intro" aria-labelledby="dl-title">
+      <h1 id="dl-title">{s.heading}</h1>
+      <p class="lead">{s.lead}</p>
+      <div class="dl-cta">
+        <a class="btn btn--primary" href={LATEST_RELEASE}>{s.cta}</a>
+        <p class="muted">{s.ctaNote}</p>
+      </div>
+    </section>
+
+    <section class="dl-section" aria-labelledby="dl-app">
+      <div class="dl-head">
+        <h2 id="dl-app">{s.appHeading}</h2>
+        <p class="muted">{s.appIntro}</p>
+      </div>
+      <ul class="dl-platforms">
+        {
+          s.platforms.map((p) => (
+            <li>
+              <h3>{p.name}</h3>
+              <p class="dl-files">
+                {p.files.map((f) => (
+                  <code>{f}</code>
+                ))}
+              </p>
+              <p>{p.detail}</p>
+              <p class="muted">{runs(p.requires).map((r) => (r.code ? <code>{r.code}</code> : r.text))}</p>
+            </li>
+          ))
+        }
+      </ul>
+      <p class="muted dl-aside">{s.updates}</p>
+    </section>
+
+    <section class="dl-section" aria-labelledby="dl-cli">
+      <div class="dl-head">
+        <h2 id="dl-cli">{s.cliHeading}</h2>
+        <p class="muted">{runs(s.cliIntro).map((r) => (r.code ? <code>{r.code}</code> : r.text))}</p>
+      </div>
+      <dl class="dl-commands">
+        {
+          commands.map((c) => (
+            <div>
+              <dt>{c.label}</dt>
+              <dd>
+                <pre><code>{c.code}</code></pre>
+                <p class="muted">{c.note}</p>
+              </dd>
+            </div>
+          ))
+        }
+        <div>
+          <dt>{s.archiveLabel}</dt>
+          <dd>
+            <p>
+              {runs(s.archiveBefore).map((r) => (r.code ? <code>{r.code}</code> : r.text))}
+              <a href={LATEST_RELEASE}>{s.archiveLink}</a>
+              {runs(s.archiveAfter).map((r) => (r.code ? <code>{r.code}</code> : r.text))}
+            </p>
+          </dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="dl-section" aria-labelledby="dl-unsigned">
+      <div class="dl-head">
+        <h2 id="dl-unsigned">{s.unsignedHeading}</h2>
+        <p class="muted">{s.unsignedIntro}</p>
+      </div>
+      <ul class="dl-notes">
+        {
+          s.notes.map((n) => (
+            <li>
+              <h3>{n.title}</h3>
+              <p>{runs(n.body).map((r) => (r.code ? <code>{r.code}</code> : r.text))}</p>
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+
+    <p class="dl-next">
+      {s.nextBefore}<a href={quickStart}>{s.nextLink}</a>{s.nextAfter}
+    </p>
+  </div>
+</Base>
+
+<style>
+  .dl {
+    padding-block: var(--s16) 0;
+  }
+
+  .dl-intro {
+    display: grid;
+    gap: var(--s4);
+    max-inline-size: var(--w-prose);
+  }
+
+  .dl-intro h1 {
+    font-size: var(--fs-title1);
+  }
+
+  .dl-cta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s3) var(--s5);
+    margin-block-start: var(--s2);
+  }
+
+  .dl-cta p {
+    flex: 1 1 16rem;
+    font-size: var(--fs-small);
+  }
+
+  .dl-section {
+    display: grid;
+    gap: var(--s6);
+    margin-block-start: var(--s16);
+    padding-block-start: var(--s8);
+    border-block-start: 1px solid var(--sep);
+  }
+
+  .dl-head {
+    display: grid;
+    gap: var(--s2);
+    max-inline-size: var(--w-prose);
+  }
+
+  .dl-head h2 {
+    font-size: var(--fs-title2);
+  }
+
+  h3 {
+    font-size: var(--fs-body);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  .dl-platforms,
+  .dl-notes {
+    display: grid;
+    gap: var(--s8) var(--s6);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .dl-platforms {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  }
+
+  .dl-notes {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  }
+
+  .dl-platforms li,
+  .dl-notes li {
+    display: grid;
+    align-content: start;
+    gap: var(--s2);
+    min-inline-size: 0;
+  }
+
+  .dl-files {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s2);
+  }
+
+  .dl-aside {
+    max-inline-size: var(--w-prose);
+    font-size: var(--fs-small);
+  }
+
+  .dl-commands {
+    display: grid;
+    gap: var(--s6);
+    margin: 0;
+  }
+
+  .dl-commands > div {
+    display: grid;
+    grid-template-columns: minmax(0, 9rem) minmax(0, 1fr);
+    gap: var(--s2) var(--s6);
+  }
+
+  .dl-commands dt {
+    padding-block-start: var(--s2);
+    font-weight: 600;
+  }
+
+  .dl-commands dd {
+    display: grid;
+    gap: var(--s2);
+    min-inline-size: 0;
+    margin: 0;
+  }
+
+  .dl-commands dd > p:only-child {
+    padding-block-start: var(--s2);
+    max-inline-size: var(--w-prose);
+  }
+
+  .dl-commands pre {
+    padding-block: var(--s3);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .dl-commands pre code {
+    font-size: var(--fs-small);
+  }
+
+  code {
+    overflow-wrap: anywhere;
+  }
+
+  .dl-next {
+    margin-block-start: var(--s16);
+    padding-block-start: var(--s8);
+    border-block-start: 1px solid var(--sep);
+  }
+
+  @media (max-width: 40rem) {
+    .dl {
+      padding-block-start: var(--s12);
+    }
+
+    .dl-commands > div {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .dl-commands dt,
+    .dl-commands dd > p:only-child {
+      padding-block-start: 0;
+    }
+  }
+</style>
