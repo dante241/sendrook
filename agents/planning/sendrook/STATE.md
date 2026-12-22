@@ -3,9 +3,9 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: planned
+status: executed
 active_phase: "M14"
-next_action: gate2-approval
+next_action: ship-phase
 next_phases: []
 progress:
   total_phases: 31
@@ -88,6 +88,8 @@ Last activity: 2026-12-21 — đóng M12T: sửa rò thread/fd của app test, t
 - NEEDS-CONFIRM M4 AC-07 (07.j) import collection + env Postman thật của team · AC-09 (09.f) chạy snippet Python với server thật · AC-14 (14.g) phần nhìn dialog Import/Snippet light/dark — user, bản release (user chấp nhận đóng có điều kiện 2026-12-09)
 
 ## Log
+- 2026-12-22 M14 go done: 11/11 tasks (T0-T9, TZ), gate M14 green. Converge in TZ: layout.mjs skips undrawn closed-<details> content and checks index.html pages only; 404 route drops canonical/hreflang to non-existent /404/; site-title link /vi/; vi CLI title. AC-15 (domain/DNS/Pages/push) is [manual] -> NEEDS-CONFIRM at ship, not proven by TZ. Next: /feature ship M14 in a new session.
+- 2026-12-22 M14 gate 2: user duyệt plan (15 AC, 11 task, D1–D17, plan-review 4 lens 16 fix); engine_plan nạp 11 task; go: sóng 1 T1 T2 T7 T8 T9 T0.
 - 2026-12-22 M13 go xong: 19/19 task (T13 app+dmg ad-hoc có JIT entitlements; T15 audit secret 55 fixture, 0 secret thật; TZ cổng 50/50 qua engine_verify). Converge cổng: pin dep updater + reqwest chỉ ở app, formula bỏ dòng version (D29), comment bỏ mã, test retention chờ history_idle (flaky cũ), mask logo D61 (D27, T10a). NEEDS-CONFIRM mới: W11 (đối chứng JIT cần Mac bật SIP), W12 (formula đẩy lên tap khi release còn draft). Dọn ổ: go-build 47 GB → 63 GB trống.
 - 2026-12-21 M13 go: T6 ✓ (D24 install công khai, D25 OptionalUpdater), T14 ✓, T7 ✓, T8 ✓, T9 ✓ (red 5 lần bị chê → rescue + D26 [manual] 3 mệnh đề; sửa type test sau red → BLOCKED → unblock retry → red lại), T10a ✓ (layout sheet khớp mockup + mask logo D61, D27), T10 ✓ (99.51 %/SSIM 0.989; responsive 6/6). VirtualList: guard viewport sau tick (lỗi unhandled từ fix giữ vị trí collapse). 16/19; còn T13 (đang build), T15, TZ.
 - 2026-12-21 M13 go: T16 ✓ (đĩa 48 GB), T1 ✓, T11 ✓, T2 ✓, T0 ✓, T5 ✓, T3 ✓, T12 ✓, T4 ✓ (9/18). Spec red thu hẹp theo task gánh (D23 auto: AC dùng chung chia mệnh đề cho từng task; AC-12.g phần workflow → T12; focus `main` của AC-07.h → manual). bindings.ts tái sinh ở T5 (T1 bỏ sót). Khoá ký: `~/.tauri/sendrook.key` (+ .password, 600). Mở: tap đẩy formula trong lúc release còn draft → URL 404 tới khi publish (W mới, hỏi user ở ship).
