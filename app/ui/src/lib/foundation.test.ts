@@ -21,7 +21,7 @@ type Fs = { readFileSync(path: string, encoding: 'utf8'): string };
 const fs = (globalThis as unknown as { process: { getBuiltinModule(id: string): unknown } }).process.getBuiltinModule(
   'node:fs',
 ) as Fs;
-const here = decodeURIComponent(new URL(import.meta.url).pathname);
+const here = decodeURIComponent(new URL(import.meta.url).pathname).replace(/^\/([A-Za-z]:)/, '$1');
 const baseCss = fs.readFileSync(here.replace(/[^/]+$/, 'styles/base.css'), 'utf8');
 const componentsCss = fs.readFileSync(here.replace(/[^/]+$/, 'styles/components.css'), 'utf8');
 
@@ -855,7 +855,9 @@ describe('macOS overlay title bar and drag region', () => {
     };
     await boot({ info: macInfo(), settings: hidden });
     await waitFor(() => expect(one('sidebar')).toBeNull());
-    await waitFor(async () => expect(await inset()).toContain('var(--w-traffic)'));
+    // Wait on the cheap platform class, then read the cascade once: rebuilding it on every poll is slow.
+    await waitFor(() => expect(root().classList.contains('platform-macos')).toBe(true));
+    expect(await inset()).toContain('var(--w-traffic)');
     await boot({ info: { platform: 'linux', appearance: null }, settings: hidden });
     await waitFor(() => expect(one('sidebar')).toBeNull());
     await waitFor(() => expect(root().classList.contains('platform-linux')).toBe(true));

@@ -9,7 +9,7 @@ const fs = (globalThis as unknown as { process: { getBuiltinModule(id: string): 
   'node:fs',
 ) as Fs;
 // jsdom's import.meta.url is not a file: URL, so resolve via its pathname (as foundation.test.ts does).
-const here = decodeURIComponent(new URL(import.meta.url).pathname);
+const here = decodeURIComponent(new URL(import.meta.url).pathname).replace(/^\/([A-Za-z]:)/, '$1');
 const fixturePath = here.replace(/[^/]+$/, '../../../../crates/template/tests/fixtures/tokens.json');
 
 type FixtureToken = { kind: string; name: string; start: number; end: number };

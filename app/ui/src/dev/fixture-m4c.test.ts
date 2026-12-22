@@ -128,7 +128,8 @@ describe('fidelity and responsive config', () => {
       execFileSync(cmd: string, args: string[], opts: { encoding: 'utf8' }): string;
     };
     const gate = `${repo}/tools/fidelity/responsive.js`;
-    const script = `import(${JSON.stringify(gate)}).then((m) => console.log(JSON.stringify(m.SCREENS)))`;
+    // A bare Windows path is not a valid module specifier, so import through a file: URL.
+    const script = `import('node:url').then((u) => import(u.pathToFileURL(${JSON.stringify(gate)}).href)).then((m) => console.log(JSON.stringify(m.SCREENS)))`;
     const SCREENS = JSON.parse(execFileSync('node', ['--input-type=module', '-e', script], { encoding: 'utf8' })) as {
       screen: string;
     }[];

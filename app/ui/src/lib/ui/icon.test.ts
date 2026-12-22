@@ -9,7 +9,7 @@ type Fs = { readFileSync(path: string, encoding: 'utf8'): string };
 const { readFileSync } = (globalThis as unknown as { process: { getBuiltinModule(id: string): unknown } }).process.getBuiltinModule(
   'node:fs',
 ) as Fs;
-const uiRoot = decodeURIComponent(new URL(import.meta.url).pathname).replace(/src\/lib\/ui\/[^/]+$/, '');
+const uiRoot = decodeURIComponent(new URL(import.meta.url).pathname).replace(/^\/([A-Za-z]:)/, '$1').replace(/src\/lib\/ui\/[^/]+$/, '');
 
 function svgOf(container: HTMLElement): SVGSVGElement {
   const svgs = container.querySelectorAll('svg');

@@ -13,7 +13,7 @@ type Fs = { readFileSync(path: string, encoding: 'utf8'): string };
 const fs = (globalThis as unknown as { process: { getBuiltinModule(id: string): unknown } }).process.getBuiltinModule(
   'node:fs',
 ) as Fs;
-const here = decodeURIComponent(new URL(import.meta.url).pathname);
+const here = decodeURIComponent(new URL(import.meta.url).pathname).replace(/^\/([A-Za-z]:)/, '$1');
 const tokens = fs.readFileSync(here.replace(/cm\/[^/]+$/, 'styles/tokens.css'), 'utf8');
 
 /** Set on `<html>` at runtime from the user's settings, not declared in tokens.css. */
