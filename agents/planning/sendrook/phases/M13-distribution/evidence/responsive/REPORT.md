@@ -1,9 +1,9 @@
 # Responsive gate
 
-`node tools/fidelity/responsive.js`, headless Chrome at device scale factor 1, 2026-12-21.
+`node tools/fidelity/responsive.js`, headless Chrome at device scale factor 1, 2026-12-22.
 Checks (rules in `tools/fidelity/responsive.js`, `pageChecks`): text cut without an ellipsis (`clip`),
 overlapping controls (`overlap`), unintended horizontal scroll (`hscroll`).
-Source hash (`compare.py --hash`, app/ui/src + locales): src_hash `5e26112e6822a521ab51e57caaf21e564bdcdd4cf40afb70a23242f0bc9c1601`
+Source hash (`compare.py --hash`, app/ui/src + locales): src_hash `dd730bb9e58e643c4d7e292fabd6c8eb6ac21d16858699b9f3e363360c8ee023`
 
 **PASS**
 
