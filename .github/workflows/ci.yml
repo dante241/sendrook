@@ -3,7 +3,9 @@ name: ci
 on:
   push:
     branches: [master, main]
+    paths-ignore: ['site/**', '.github/workflows/site.yml']
   pull_request:
+    paths-ignore: ['site/**', '.github/workflows/site.yml']
 
 env:
   CARGO_TERM_COLOR: always
