@@ -3,9 +3,9 @@ gsd_state_version: '1.0'
 feature: sendrook
 ticket: ""
 branch: ""
-status: planning
+status: planned
 active_phase: "M14"
-next_action: plan-phase
+next_action: gate2-approval
 next_phases: []
 progress:
   total_phases: 31

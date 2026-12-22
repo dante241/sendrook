@@ -116,6 +116,7 @@
 | UC | Mô tả | Phase |
 |----|-------|-------|
 | UC25 | Đóng gói macOS (dmg, ký + notarize), Windows (msi), Linux (AppImage/deb); auto-update; binary CLI riêng qua GitHub Releases / Homebrew / cargo install | M13 |
+| UC70 | **Website giới thiệu sản phẩm** (sendrook.dev): trang chủ (Sendrook là gì, tính năng chính, ảnh app thật), trang tải về (GitHub Releases, Homebrew, cargo install, yêu cầu hệ điều hành), tài liệu (bắt đầu nhanh, CLI, định dạng collection); tiếng Anh + tiếng Việt; site tĩnh, không tracking; tách khỏi app (user chốt 2026-12-21) | M14 |
 
 ### Mở rộng (gom từ v2 — user chốt 2026-11-16 "gom v2 lên luôn, làm 1 lần")
 | UC | Mô tả | Phase |

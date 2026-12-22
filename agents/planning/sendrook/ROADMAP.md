@@ -42,7 +42,7 @@ Tầng 0: Workspace/Request model + executor (mọi thứ khác cần). Tầng 1
 - [x] **M12C-assistant-agent** — Chế độ agent trong panel Assistant: hội thoại nhiều lượt có tool-use, dùng lại tool của MCP server M12B (liệt kê collection, đọc request, gửi request) sau cùng cổng trust và cùng hộp Allow/Deny cho mỗi lần gửi thật; payload ra provider của mỗi lượt được xem trước hoặc cho phép (AR-131); lịch sử hội thoại giữ theo phiên panel. *Demo: "tìm request login rồi chạy thử" → agent liệt kê collection, đọc request, xin Allow, gửi, tóm tắt response.* · cần: M12A, M12B · UC: UC57 (phần agent)
 - [x] **M12T-test-binaries** — Gộp test tích hợp (~190 binary, mỗi cái link lại toàn bộ engine) thành vài binary mỗi crate (`tests/<nhóm>/main.rs` + `mod`), không đổi hành vi, không mất test; cập nhật mọi tham chiếu `--test …` (rules, AGENTS.md, CI, gate). Lý do: build engine tests chiếm 57% thời gian unit, đỉnh RAM 4.3 GB ở `-j 6`, làm treo máy dev 16 GB. Brief: `phases/M12T-test-binaries/M12T-BRIEF.md`. *Demo: engine ≤ 6 binary test; cùng lệnh đo thì thời gian + đỉnh RAM giảm; `--list` khớp số test.* · cần: M12C · UC: — (kỹ thuật)
 - [x] **M13-distribution** — Đóng gói 3 OS, ký, auto-update, phát hành CLI. · cần: mọi phase trên (làm CUỐI) · UC: UC25
-- [ ] **M14-website** — Trang giới thiệu sendrook.dev (Astro + GitHub Pages, en + vi), tách khỏi app. · cần: M13 · UC: (chưa map, plan sẽ thêm)
+- [~] **M14-website** — Trang giới thiệu sendrook.dev (Astro + GitHub Pages, en + vi), tách khỏi app. · cần: M13 · UC: UC70
 
 Status: `[ ]` chưa · `[~]` đang làm · `[x]` xong
 

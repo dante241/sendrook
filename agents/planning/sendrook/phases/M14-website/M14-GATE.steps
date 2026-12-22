@@ -1,0 +1,75 @@
+M14 acceptance + quality gate, run with:
+  python3 ~/.omp/skills/feature/scripts/gate_run.py agents/planning/sendrook/phases/M14-website/M14-GATE.steps
+One check per step; every step runs whatever the others did (no fail-fast). M14_BASE = HEAD when the plan was written
+(49fbd6cd9b3aecad3b2494c4b7d0aa02f6d455c9; update it in the `separation` step if the branch is rebased before T1).
+Order matters only for the build: `site-build` writes site/dist (SITE_DIST unset), the steps after it read that dist;
+if the build fails they fail too, which is reported, not hidden.
+Network: only `site-install` may reach the npm registry (cached store after T1); no test reaches the internet (D5, D10).
+Chrome: the layout steps use /Applications/Google Chrome.app (or CHROME_PATH).
+Manual clauses (NEEDS-CONFIRM at ship, not steps): AC-03.h, AC-05.h, AC-15.a, AC-15.b, AC-15.c, AC-15.d.
+
+=== site-install
+# AC-01.c
+pnpm -C site install --frozen-lockfile
+
+=== site-check
+# AC-01.d
+pnpm -C site check
+
+=== site-build
+# AC-01.e (build itself); the page list is asserted by the acceptance suite.
+env -u SITE_DIST pnpm -C site build
+
+=== separation
+# AC-01.h, AC-14.i (release.yml): the site stays out of the app.
+git diff --exit-code 49fbd6cd9b3aecad3b2494c4b7d0aa02f6d455c9 -- app/ui locales Cargo.toml app/src-tauri/tauri.conf.json .github/workflows/release.yml
+
+=== no-root-js-workspace
+# AC-01.b
+[ -z "$(ls pnpm-workspace.yaml package.json 2>/dev/null)" ]
+
+=== accept-site
+# AC-01..AC-13: black-box suite written by T0.
+env -u SITE_DIST node --test "site/tests/acceptance/*.test.mjs"
+
+=== accept-ci
+# AC-14.a-g
+env -u SITE_DIST python3 -m unittest discover -s site/tests/acceptance -p "test_*.py" -v
+
+=== site-unit
+env -u SITE_DIST node --test "site/tests/unit/*.test.mjs"
+
+=== workflows-unit
+env -u SITE_DIST python3 -m unittest discover -s site/tests/unit -p test_workflows.py -v
+
+=== check-dist
+# AC-02, AC-09.a-c, AC-10, AC-12, AC-13 on the real build.
+env -u SITE_DIST node site/scripts/check-dist.mjs --src site/src
+
+=== layout
+# AC-09.f, AC-11.a-f: every page x 375/768/1280 x light/dark.
+env -u SITE_DIST node site/scripts/layout.mjs --out agents/planning/sendrook/phases/M14-website/evidence/layout
+
+=== layout-self-test
+# AC-11.g
+node site/scripts/layout.mjs --self-test
+
+=== actionlint
+# AC-14.h
+actionlint .github/workflows/site.yml .github/workflows/ci.yml
+
+=== ci-action-pin
+# AC-14.f: the `action` job of ci.yml is unchanged by paths-ignore.
+set -o pipefail
+export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-cli --test run_cli --no-fail-fast ac27_e 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+
+=== ci-action-pin-acceptance
+# AC-14.f: second pin, acceptance_m5a/m6a/action.rs (binary `acceptance`, required-features = ["acceptance"]).
+set -o pipefail
+export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
+cargo test -p sendrook-cli --features acceptance --test acceptance --no-fail-fast ac27_e_ci_action_job 2>&1 | tee /dev/stderr | rg '^running [1-9]'
+
+=== release-tools
+# AC-14.i
+python3 -m unittest discover -s tools/release -p test_acceptance.py -v
