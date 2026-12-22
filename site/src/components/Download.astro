@@ -22,10 +22,6 @@ const runs = (rich: Rich) => rich.map((r) => (typeof r === 'string' ? { text: r 
     <section class="dl-intro" aria-labelledby="dl-title">
       <h1 id="dl-title">{s.heading}</h1>
       <p class="lead">{s.lead}</p>
-      <div class="dl-cta">
-        <a class="btn btn--ghost" href={LATEST_RELEASE}>{s.cta}</a>
-        <p class="muted">{s.ctaNote}</p>
-      </div>
     </section>
 
     <section class="dl-section" aria-labelledby="dl-app">
@@ -64,6 +60,10 @@ const runs = (rich: Rich) => rich.map((r) => (typeof r === 'string' ? { text: r 
           }
         })();
       </script>
+      <div class="dl-cta">
+        <a class="btn btn--ghost" href={LATEST_RELEASE}>{s.cta}</a>
+        <p class="muted">{s.ctaNote}</p>
+      </div>
       <p class="muted dl-aside">{s.updates}</p>
     </section>
 
@@ -140,7 +140,8 @@ const runs = (rich: Rich) => rich.map((r) => (typeof r === 'string' ? { text: r 
     flex-wrap: wrap;
     align-items: center;
     gap: var(--s3) var(--s5);
-    margin-block-start: var(--s2);
+    padding-block-start: var(--s6);
+    border-block-start: 1px solid var(--sep);
   }
 
   .dl-cta p {

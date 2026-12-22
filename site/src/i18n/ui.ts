@@ -15,6 +15,13 @@ export const ui: Record<Lang, Record<string, string>> = {
     'footer.license': 'MIT OR Apache-2.0',
     'footer.source': 'Source on GitHub',
     'footer.tagline': 'An open-source API client for your desktop.',
+    'footer.label': 'Site',
+    'footer.product': 'Product',
+    'footer.project': 'Project',
+    'footer.language': 'Language',
+    'footer.quickStart': 'Quick start',
+    'footer.cli': 'CLI reference',
+    'footer.releases': 'Releases',
   },
   vi: {
     'nav.label': 'Điều hướng chính',
@@ -28,6 +35,13 @@ export const ui: Record<Lang, Record<string, string>> = {
     'footer.license': 'MIT OR Apache-2.0',
     'footer.source': 'Mã nguồn trên GitHub',
     'footer.tagline': 'Ứng dụng gọi API mã nguồn mở chạy trên máy tính của bạn.',
+    'footer.label': 'Liên kết trang',
+    'footer.product': 'Sản phẩm',
+    'footer.project': 'Dự án',
+    'footer.language': 'Ngôn ngữ',
+    'footer.quickStart': 'Bắt đầu nhanh',
+    'footer.cli': 'Tài liệu CLI',
+    'footer.releases': 'Các bản phát hành',
   },
 };
 

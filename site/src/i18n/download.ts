@@ -70,7 +70,7 @@ export const download: Record<Lang, DownloadStrings> = {
     heading: 'Download Sendrook',
     lead: 'The desktop app for macOS, Windows and Linux, and the sendrook command line tool. Free and open source.',
     cta: 'All files on GitHub',
-    ctaNote: 'The release page always shows the newest version, with every installer, the CLI archives and their checksums.',
+    ctaNote: 'Need another file? The release page always shows the newest version, with every installer, the CLI archives and their checksums.',
     appHeading: 'Desktop app',
     appIntro: 'Each button downloads the newest installer for that system.',
     platforms: [
@@ -136,7 +136,7 @@ export const download: Record<Lang, DownloadStrings> = {
     heading: 'Tải Sendrook',
     lead: 'Ứng dụng cho macOS, Windows và Linux, cùng công cụ dòng lệnh sendrook. Miễn phí và mã nguồn mở.',
     cta: 'Mọi tệp trên GitHub',
-    ctaNote: 'Trang phát hành luôn trỏ tới phiên bản mới nhất, có đủ bộ cài, tệp nén CLI và checksum.',
+    ctaNote: 'Cần tệp khác? Trang phát hành luôn trỏ tới phiên bản mới nhất, có đủ bộ cài, tệp nén CLI và checksum.',
     appHeading: 'Ứng dụng',
     appIntro: 'Mỗi nút tải thẳng bộ cài mới nhất cho hệ điều hành đó.',
     platforms: [

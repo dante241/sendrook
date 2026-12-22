@@ -40,3 +40,63 @@
   outline: var(--ring) solid var(--focus);
   outline-offset: 2px;
 }
+
+/*
+ * Starlight's own rules sit in cascade layers, so these unlayered rules win without extra
+ * specificity.
+ */
+
+/* Site title: the marketing brand, neutral text beside the app icon. */
+.site-title {
+  gap: var(--s2);
+  color: var(--fg);
+  font-size: 1.0625rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.site-title img {
+  block-size: 1.75rem;
+}
+
+/* Narrow screens: the nav gets its own row in the menu footer, the theme and language pickers share the next. */
+.mobile-preferences .social-icons {
+  flex-basis: 100%;
+}
+
+/* Sidebar: a tinted row on hover, the current page as an accent-filled row like the app. */
+.sidebar-content ul a {
+  border-radius: var(--r-sm);
+  transition: background-color var(--fast) var(--ease);
+}
+
+.sidebar-content ul a:hover {
+  background-color: var(--fill-2);
+}
+
+.sidebar-content ul a[aria-current='page'],
+.sidebar-content ul a[aria-current='page']:hover,
+.sidebar-content ul a[aria-current='page']:focus {
+  color: var(--fg-on-accent);
+  background-color: var(--accent);
+}
+
+/* Prev and next links: a hairline frame, no shadow; hover darkens the line and tints the fill. */
+.pagination-links a {
+  border-color: var(--sep-strong);
+  border-radius: var(--r-lg);
+  box-shadow: none;
+  transition: border-color var(--fast) var(--ease), background-color var(--fast) var(--ease);
+}
+
+.pagination-links a:hover {
+  border-color: var(--sep-solid);
+  background-color: var(--fill-1);
+}
+
+/* The theme and language pickers size to their longest label, so "Tiếng Việt" and the vi theme names are not cut. */
+starlight-theme-select label,
+starlight-lang-select label {
+  /* Starlight sets this width inline on the label, so only an important declaration overrides it. */
+  --sl-select-width: auto !important;
+}

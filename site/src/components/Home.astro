@@ -46,12 +46,12 @@ const [lead, ...pair] = s.showcase;
     <div class="hero__text">
       <h1 id="hero-title">{s.heroTitle}</h1>
       <p class="lead">{s.heroLead}</p>
-      <p class="hero__cta">
+      <p class="cta">
         <a class="btn btn--primary" href={localePath(lang, '/download/')}>{s.ctaDownload}</a>
         <a class="btn btn--ghost" href={localePath(lang, '/docs/quick-start/')}>{s.ctaQuickStart}</a>
       </p>
     </div>
-    <picture class="shot shot--hero">
+    <picture class="shot shot--main">
       <source media="(prefers-color-scheme: dark)" srcset={shots.main.dark} />
       <img
         src={shots.main.light}
@@ -65,7 +65,7 @@ const [lead, ...pair] = s.showcase;
     </picture>
   </section>
 
-  <section id="features" class="features wrap" aria-labelledby="features-title">
+  <section id="features" class="features wrap break" aria-labelledby="features-title">
     <h2 id="features-title">{s.featuresTitle}</h2>
     <ul class="features__list">
       {
@@ -79,12 +79,12 @@ const [lead, ...pair] = s.showcase;
     </ul>
   </section>
 
-  <section class="spotlight wrap" aria-labelledby={`shot-${lead.shot}`}>
+  <section class="spotlight wrap break" aria-labelledby={`shot-${lead.shot}`}>
     <div class="spotlight__text">
       <h2 id={`shot-${lead.shot}`}>{lead.title}</h2>
       <p class="muted">{lead.body}</p>
     </div>
-    <picture class="shot">
+    <picture class={`shot shot--${lead.shot}`}>
       <source media="(prefers-color-scheme: dark)" srcset={shots[lead.shot].dark} />
       <img
         src={shots[lead.shot].light}
@@ -101,7 +101,7 @@ const [lead, ...pair] = s.showcase;
     {
       pair.map((c) => (
         <section aria-labelledby={`shot-${c.shot}`}>
-          <picture class="shot">
+          <picture class={`shot shot--${c.shot}`}>
             <source media="(prefers-color-scheme: dark)" srcset={shots[c.shot].dark} />
             <img
               src={shots[c.shot].light}
@@ -119,17 +119,40 @@ const [lead, ...pair] = s.showcase;
     }
   </div>
 
-  <section class="privacy wrap" aria-labelledby="privacy-title">
-    <h2 id="privacy-title">{s.privacyTitle}</h2>
-    <p class="lead">{s.privacyBody}</p>
+  <section class="privacy" aria-labelledby="privacy-title">
+    <div class="privacy__inner wrap">
+      <div class="privacy__text">
+        <h2 id="privacy-title">{s.privacyTitle}</h2>
+        <p class="lead">{s.privacyLead}</p>
+      </div>
+      <ul class="privacy__points">
+        {s.privacyPoints.map((p) => <li>{p}</li>)}
+      </ul>
+    </div>
+  </section>
+
+  <section class="closing wrap" aria-labelledby="closing-title">
+    <div class="closing__text">
+      <h2 id="closing-title">{s.closingTitle}</h2>
+      <p class="muted">{s.closingLead}</p>
+    </div>
+    <p class="cta">
+      <a class="btn btn--primary" href={localePath(lang, '/download/')}>{s.ctaDownload}</a>
+      <a class="btn btn--ghost" href={localePath(lang, '/docs/quick-start/')}>{s.ctaQuickStart}</a>
+    </p>
   </section>
 </Base>
 
 <style>
+  /* Main breaks between the parts of the page; groups inside a part sit closer. */
+  .break {
+    padding-block-start: var(--s16);
+  }
+
   .hero {
     display: grid;
     gap: var(--s12);
-    padding-block-start: var(--s16);
+    padding-block-start: var(--s12);
   }
 
   .hero__text {
@@ -142,15 +165,29 @@ const [lead, ...pair] = s.showcase;
     font-size: var(--fs-display);
   }
 
-  .hero__cta {
+  .cta {
     display: flex;
     flex-wrap: wrap;
     gap: var(--s3);
+  }
+
+  .hero .cta {
     padding-block-start: var(--s2);
   }
 
-  /* A screenshot sits in a thin frame like a window, so its white or dark edge never blends into the page. */
+  /*
+   * A screenshot sits in a thin frame like a window. The frame shows one region of the 1416 x 854
+   * capture (--x, --y, --w, --h in capture pixels) at the region's aspect and never above 1:1, so
+   * the app's own text stays legible instead of shrinking with the whole window.
+   */
   .shot {
+    --x: 0;
+    --y: 0;
+    --w: 1416;
+    --h: 854;
+    position: relative;
+    aspect-ratio: var(--w) / var(--h);
+    max-inline-size: calc(var(--w) * 1px);
     border: 1px solid var(--sep-strong);
     border-radius: var(--r-xl);
     overflow: hidden;
@@ -158,7 +195,41 @@ const [lead, ...pair] = s.showcase;
   }
 
   .shot img {
-    inline-size: 100%;
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    inline-size: calc(1416 / var(--w) * 100%);
+    max-inline-size: none;
+    transform: translate(calc(var(--x) / 1416 * -100%), calc(var(--y) / 854 * -100%));
+  }
+
+  /* Phones: the request side of the main window, the Problems and mock traffic of the spec editor,
+     the field table of the conflict, the whole assistant panel. */
+  .shot--main {
+    --x: 241;
+    --y: 40;
+    --w: 459;
+    --h: 280;
+  }
+
+  .shot--apidesign {
+    --x: 898;
+    --y: 84;
+    --w: 518;
+    --h: 326;
+  }
+
+  .shot--git {
+    --x: 241;
+    --w: 459;
+    --h: 230;
+  }
+
+  .shot--assistant {
+    --x: 1036;
+    --y: 40;
+    --w: 380;
+    --h: 460;
   }
 
   section h2 {
@@ -168,13 +239,11 @@ const [lead, ...pair] = s.showcase;
   .features {
     display: grid;
     gap: var(--s8);
-    padding-block-start: var(--s24);
   }
 
   .features__list {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
-    gap: var(--s8) var(--s6);
+    gap: var(--s6);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -195,9 +264,7 @@ const [lead, ...pair] = s.showcase;
 
   .spotlight {
     display: grid;
-    gap: var(--s6) var(--s12);
-    align-items: center;
-    padding-block-start: var(--s24);
+    gap: var(--s6);
   }
 
   .spotlight__text,
@@ -207,11 +274,14 @@ const [lead, ...pair] = s.showcase;
     gap: var(--s3);
   }
 
+  .spotlight__text {
+    max-inline-size: var(--w-prose);
+  }
+
   .duo {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
     gap: var(--s12) var(--s8);
-    padding-block-start: var(--s24);
+    padding-block-start: var(--s12);
   }
 
   .duo .shot {
@@ -222,19 +292,137 @@ const [lead, ...pair] = s.showcase;
     font-size: var(--fs-title2);
   }
 
-  .privacy {
-    display: grid;
-    gap: var(--s4);
-    padding-block-start: var(--s24);
-  }
-
-  .privacy .lead {
+  .duo p {
     max-inline-size: var(--w-prose);
   }
 
-  @media (min-width: 60rem) {
-    .spotlight {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  .privacy {
+    margin-block-start: var(--s16);
+    padding-block: var(--s12);
+    border-block: 1px solid var(--sep);
+    background: var(--bg-2);
+  }
+
+  .privacy__inner {
+    display: grid;
+    gap: var(--s6) var(--s12);
+  }
+
+  .privacy__text {
+    display: grid;
+    align-content: start;
+    gap: var(--s3);
+  }
+
+  .privacy .lead {
+    color: var(--fg);
+  }
+
+  .privacy__points {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--fg-2);
+  }
+
+  .privacy__points li {
+    padding-block: var(--s3);
+    border-block-start: 1px solid var(--sep);
+  }
+
+  .closing {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s5) var(--s8);
+    padding-block-start: var(--s12);
+  }
+
+  .closing__text {
+    display: grid;
+    gap: var(--s2);
+  }
+
+  .closing h2 {
+    font-size: var(--fs-title2);
+  }
+
+  @media (min-width: 40rem) {
+    .break {
+      padding-block-start: var(--s24);
+    }
+
+    .hero {
+      padding-block-start: var(--s16);
+    }
+
+    /* Wide enough for the whole window. */
+    .shot--main {
+      --x: 0;
+      --y: 0;
+      --w: 1416;
+      --h: 854;
+    }
+
+    .shot--git {
+      --w: 760;
+      --h: 345;
+    }
+
+    .features__list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--s8) var(--s6);
+    }
+
+    .duo {
+      padding-block-start: var(--s16);
+    }
+
+    .privacy {
+      margin-block-start: var(--s24);
+      padding-block: var(--s16);
+    }
+
+    .closing {
+      padding-block-start: var(--s16);
+    }
+  }
+
+  @media (min-width: 64rem) {
+    .features__list {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    /* The OpenAPI editor beside its Problems and mock traffic. */
+    .shot--apidesign {
+      --x: 241;
+      --y: 0;
+      --w: 1175;
+      --h: 420;
+    }
+
+    /* The assistant's checks and what it sent, as tall as the conflict table beside it. */
+    .shot--assistant {
+      --y: 130;
+      --h: 345;
+    }
+
+    .spotlight__text {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      align-items: end;
+      gap: var(--s3) var(--s12);
+      max-inline-size: none;
+    }
+
+    /* Column widths follow the two regions, so both frames show the app close to 1:1 at the same height. */
+    .duo {
+      grid-template-columns: minmax(0, 760fr) minmax(0, 380fr);
+    }
+
+    .privacy__inner {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     }
   }
 </style>

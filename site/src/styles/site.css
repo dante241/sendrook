@@ -185,6 +185,15 @@ pre {
   color: var(--link);
 }
 
+/* The section the page belongs to: full-strength text with an underline in the accent. */
+.site-nav a[aria-current='page'] {
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.4em;
+}
+
 .site-nav .lang-switch {
   padding-block: var(--s1);
   padding-inline: var(--s3);
@@ -198,7 +207,7 @@ pre {
   border-color: var(--link);
 }
 
-/* Footer. */
+/* Footer: what the site is, its links in columns, then the license line. */
 .site-footer {
   margin-block-start: var(--s16);
   border-block-start: 1px solid var(--sep);
@@ -207,14 +216,80 @@ pre {
 }
 
 .site-footer__inner {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: var(--s2) var(--s6);
+  display: grid;
+  gap: var(--s8);
   max-inline-size: var(--w-page);
   margin-inline: auto;
-  padding-block: var(--s8);
+  padding-block: var(--s12) var(--s8);
   padding-inline: var(--s5);
+}
+
+.site-footer__about {
+  display: grid;
+  align-content: start;
+  gap: var(--s2);
+  max-inline-size: 20rem;
+}
+
+.site-footer__name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  color: var(--fg);
+  font-size: var(--fs-body);
+  font-weight: 650;
+}
+
+.site-footer__nav {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+  gap: var(--s6);
+}
+
+.site-footer__nav h2 {
+  margin-block-end: var(--s2);
+  color: var(--fg);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.site-footer__nav ul {
+  display: grid;
+  gap: var(--s1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.site-footer__nav a {
+  display: inline-block;
+  padding-block: var(--s1);
+  color: var(--fg-2);
+  text-decoration: none;
+  transition: color var(--fast) var(--ease);
+}
+
+.site-footer__nav a:hover {
+  color: var(--link);
+}
+
+.site-footer__nav a[aria-current='page'] {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.site-footer__legal {
+  grid-column: 1 / -1;
+  padding-block-start: var(--s5);
+  border-block-start: 1px solid var(--sep);
+}
+
+@media (min-width: 48rem) {
+  .site-footer__inner {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: var(--s8) var(--s12);
+  }
 }
 
 /* Buttons. */

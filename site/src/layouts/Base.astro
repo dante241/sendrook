@@ -20,6 +20,11 @@ const pair = counterpart(path);
 const other: Lang = lang === 'en' ? 'vi' : 'en';
 const enPath = langOf(path) === 'en' ? path : pair;
 const viPath = langOf(path) === 'vi' ? path : pair;
+
+// The section the page belongs to, so the header can mark it.
+const enRel = langOf(path) === 'vi' ? pair : path;
+const section = enRel === '/' ? 'home' : enRel.startsWith('/download/') ? 'download' : enRel.startsWith('/docs/') ? 'docs' : '';
+const current = (name: string) => (section === name ? 'page' : undefined);
 ---
 
 <!doctype html>
@@ -44,13 +49,13 @@ const viPath = langOf(path) === 'vi' ? path : pair;
     <a class="skip" href="#main">{t(lang, 'skip')}</a>
     <header class="site-header">
       <div class="site-header__inner">
-        <a class="brand" href={localePath(lang, '/')} aria-label={t(lang, 'nav.home')}>
+        <a class="brand" href={localePath(lang, '/')} aria-label={t(lang, 'nav.home')} aria-current={current('home')}>
           <img src={logo.src} width="28" height="28" alt="" />
           <span>Sendrook</span>
         </a>
         <nav class="site-nav" aria-label={t(lang, 'nav.label')}>
-          <a href={localePath(lang, '/download/')}>{t(lang, 'nav.download')}</a>
-          <a href={localePath(lang, '/docs/quick-start/')}>{t(lang, 'nav.docs')}</a>
+          <a href={localePath(lang, '/download/')} aria-current={current('download')}>{t(lang, 'nav.download')}</a>
+          <a href={localePath(lang, '/docs/quick-start/')} aria-current={current('docs')}>{t(lang, 'nav.docs')}</a>
           <a href={github}>{t(lang, 'nav.github')}</a>
           <a class="lang-switch" href={pair} hreflang={other} lang={other} title={t(lang, 'lang.switchLabel')}>
             {t(lang, 'lang.switch')}
@@ -63,8 +68,38 @@ const viPath = langOf(path) === 'vi' ? path : pair;
     </main>
     <footer class="site-footer">
       <div class="site-footer__inner">
-        <p>{t(lang, 'footer.tagline')}</p>
-        <p>
+        <div class="site-footer__about">
+          <p class="site-footer__name">
+            <img src={logo.src} width="20" height="20" alt="" />
+            <span>Sendrook</span>
+          </p>
+          <p>{t(lang, 'footer.tagline')}</p>
+        </div>
+        <nav class="site-footer__nav" aria-label={t(lang, 'footer.label')}>
+          <div>
+            <h2>{t(lang, 'footer.product')}</h2>
+            <ul>
+              <li><a href={localePath(lang, '/download/')}>{t(lang, 'nav.download')}</a></li>
+              <li><a href={localePath(lang, '/docs/quick-start/')}>{t(lang, 'footer.quickStart')}</a></li>
+              <li><a href={localePath(lang, '/docs/cli/')}>{t(lang, 'footer.cli')}</a></li>
+            </ul>
+          </div>
+          <div>
+            <h2>{t(lang, 'footer.project')}</h2>
+            <ul>
+              <li><a href={github}>{t(lang, 'nav.github')}</a></li>
+              <li><a href={`${github}/releases/latest`}>{t(lang, 'footer.releases')}</a></li>
+            </ul>
+          </div>
+          <div>
+            <h2>{t(lang, 'footer.language')}</h2>
+            <ul>
+              <li><a href={enPath} hreflang="en" lang="en" aria-current={lang === 'en' ? 'page' : undefined}>English</a></li>
+              <li><a href={viPath} hreflang="vi" lang="vi" aria-current={lang === 'vi' ? 'page' : undefined}>Tiếng Việt</a></li>
+            </ul>
+          </div>
+        </nav>
+        <p class="site-footer__legal">
           <span>{t(lang, 'footer.license')}</span>
           <span aria-hidden="true"> · </span>
           <a href={github}>{t(lang, 'footer.source')}</a>

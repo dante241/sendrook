@@ -20,7 +20,10 @@ export interface HomeStrings {
   features: { title: string; body: string }[];
   showcase: Showcase[];
   privacyTitle: string;
-  privacyBody: string;
+  privacyLead: string;
+  privacyPoints: string[];
+  closingTitle: string;
+  closingLead: string;
   alt: Record<Shot, string>;
 }
 
@@ -33,7 +36,7 @@ export const home: Record<Lang, HomeStrings> = {
     heroLead: 'Local-first API client for macOS, Windows and Linux. Every request is a plain YAML file next to your code.',
     ctaDownload: 'Download',
     ctaQuickStart: 'Quick start',
-    featuresTitle: 'Every protocol, one window',
+    featuresTitle: 'From the first request to CI',
     features: [
       { title: 'More than REST', body: 'GraphQL, gRPC, WebSocket, SSE, MQTT, Socket.IO, SOAP and MCP sit in the same sidebar.' },
       { title: 'Collections in YAML', body: 'Each request is a .req.yaml file. Read it in a diff, review it in a pull request.' },
@@ -60,8 +63,15 @@ export const home: Record<Lang, HomeStrings> = {
       },
     ],
     privacyTitle: 'Private by default',
-    privacyBody:
-      'No account, no sign-in, no telemetry. Collections, environments and history stay on your disk. The app goes online when you send a request, pull or push with git, or ask the assistant, which calls the provider you chose with your own key. It also checks for updates, which you can turn off.',
+    privacyLead: 'No account, no sign-in, no telemetry.',
+    privacyPoints: [
+      'Collections, environments and history stay on your disk.',
+      'The app goes online only when you send a request, pull or push with git, or ask the assistant.',
+      'The assistant calls the provider you chose, with your own key.',
+      'The app checks for updates, and you can turn that off.',
+    ],
+    closingTitle: 'Put your first request in git',
+    closingLead: 'Free and open source, for macOS, Windows and Linux.',
     alt: {
       main: 'Sendrook main window: the collection sidebar, a POST request with a JSON body, and its 200 OK response.',
       apidesign: 'OpenAPI editor with a list of problems next to the spec and the traffic of a running mock server.',
@@ -77,7 +87,7 @@ export const home: Record<Lang, HomeStrings> = {
     heroLead: 'Ứng dụng gọi API local-first cho macOS, Windows và Linux. Mỗi request là một file YAML nằm cạnh mã nguồn.',
     ctaDownload: 'Tải về',
     ctaQuickStart: 'Bắt đầu nhanh',
-    featuresTitle: 'Mọi giao thức, một cửa sổ',
+    featuresTitle: 'Từ request đầu tiên đến CI',
     features: [
       { title: 'Không chỉ REST', body: 'GraphQL, gRPC, WebSocket, SSE, MQTT, Socket.IO, SOAP và MCP nằm chung một thanh bên.' },
       { title: 'Collection dạng YAML', body: 'Mỗi request là một file .req.yaml. Đọc được trong diff, review được trong pull request.' },
@@ -104,8 +114,15 @@ export const home: Record<Lang, HomeStrings> = {
       },
     ],
     privacyTitle: 'Riêng tư ngay từ đầu',
-    privacyBody:
-      'Không cần tài khoản, không đăng nhập, không telemetry. Collection, environment và lịch sử nằm trên ổ đĩa của bạn. Ứng dụng ra mạng khi bạn gửi request, pull hoặc push với git, hoặc nhờ trợ lý, khi đó trợ lý gọi nhà cung cấp bạn chọn bằng key của chính bạn. Ứng dụng cũng kiểm tra bản mới, việc kiểm tra này tắt được.',
+    privacyLead: 'Không cần tài khoản, không đăng nhập, không telemetry.',
+    privacyPoints: [
+      'Collection, environment và lịch sử nằm trên ổ đĩa của bạn.',
+      'Ứng dụng chỉ ra mạng khi bạn gửi request, pull hoặc push với git, hoặc nhờ trợ lý.',
+      'Trợ lý gọi nhà cung cấp bạn chọn, bằng key của chính bạn.',
+      'Ứng dụng kiểm tra bản mới, và bạn có thể tắt việc này.',
+    ],
+    closingTitle: 'Đưa request đầu tiên vào git',
+    closingLead: 'Miễn phí, mã nguồn mở, cho macOS, Windows và Linux.',
     alt: {
       main: 'Cửa sổ chính của Sendrook: thanh bên collection, một request POST có body JSON và response 200 OK.',
       apidesign: 'Trình soạn OpenAPI với danh sách lỗi cạnh spec và lưu lượng của một mock server đang chạy.',
