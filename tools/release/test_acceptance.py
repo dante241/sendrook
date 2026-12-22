@@ -116,6 +116,8 @@ class Ac12Workflow(unittest.TestCase):
         w = action[0].get("with", {})
         self.assertIs(w.get("uploadUpdaterJson"), True, w)
         self.assertIs(w.get("releaseDraft"), True, w)
+        # The website links releases/latest/download/Sendrook_<arch>.<ext>, so asset names carry no version.
+        self.assertEqual(w.get("releaseAssetNamePattern"), "[name]_[arch][ext]", w)
 
     def test_ac12_c_app_reads_signing_secrets(self):
         text = dump(self.jobs["app"])

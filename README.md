@@ -6,7 +6,7 @@ Status: **distribution** — desktop app for macOS, Windows and Linux with in-ap
 
 ## Install
 
-**Desktop app**: download from [GitHub Releases](https://github.com/dante241/sendrook/releases/latest): `.dmg` for macOS (Apple silicon or Intel), `.msi` for Windows, `.AppImage` or `.deb` for Linux. The app checks for a new version once a day (turn it off in Settings › Privacy; check now with Check for Updates… in the app menu) and installs it only when you ask.
+**Desktop app**: download the newest build directly: macOS [Apple silicon](https://github.com/dante241/sendrook/releases/latest/download/Sendrook_aarch64.dmg) or [Intel](https://github.com/dante241/sendrook/releases/latest/download/Sendrook_x64.dmg) `.dmg`, Windows [`.msi`](https://github.com/dante241/sendrook/releases/latest/download/Sendrook_x64.msi), Linux [`.AppImage`](https://github.com/dante241/sendrook/releases/latest/download/Sendrook_amd64.AppImage) or [`.deb`](https://github.com/dante241/sendrook/releases/latest/download/Sendrook_amd64.deb); every file is on [GitHub Releases](https://github.com/dante241/sendrook/releases/latest). The app checks for a new version once a day (turn it off in Settings › Privacy; check now with Check for Updates… in the app menu) and installs it only when you ask.
 
 **CLI** (`sendrook`), any of:
 

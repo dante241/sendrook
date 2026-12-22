@@ -3,9 +3,15 @@ import type { Lang } from './ui';
 /** Text with inline code: plain strings and `{ code }` runs, rendered in order. */
 export type Rich = readonly (string | { code: string })[];
 
+/** One installer: the button label and its file name on the latest release. */
+export interface Asset {
+  label: string;
+  file: string;
+}
+
 export interface Platform {
   name: string;
-  files: readonly string[];
+  assets: readonly Asset[];
   detail: string;
   requires: Rich;
 }
@@ -45,6 +51,13 @@ export interface DownloadStrings {
 }
 
 export const LATEST_RELEASE = 'https://github.com/dante241/sendrook/releases/latest';
+// Release assets carry no version (releaseAssetNamePattern in release.yml), so these always fetch the newest one.
+export const assetUrl = (file: string) => `${LATEST_RELEASE}/download/${file}`;
+const MAC_ARM = 'Sendrook_aarch64.dmg';
+const MAC_INTEL = 'Sendrook_x64.dmg';
+const WINDOWS = 'Sendrook_x64.msi';
+const APPIMAGE = 'Sendrook_amd64.AppImage';
+const DEB = 'Sendrook_amd64.deb';
 export const BREW = 'brew install dante241/tap/sendrook';
 export const CARGO = 'cargo install --git https://github.com/dante241/sendrook sendrook-cli --locked';
 const ARCHIVE = 'sendrook-<version>-<target>.tar.gz';
@@ -56,17 +69,33 @@ export const download: Record<Lang, DownloadStrings> = {
       'Download the Sendrook desktop app for macOS, Windows and Linux, or install the sendrook CLI with Homebrew or cargo.',
     heading: 'Download Sendrook',
     lead: 'The desktop app for macOS, Windows and Linux, and the sendrook command line tool. Free and open source.',
-    cta: 'Get the latest release',
-    ctaNote: 'Every file is on the GitHub release page, which always shows the newest version.',
+    cta: 'All files on GitHub',
+    ctaNote: 'The release page always shows the newest version, with every installer, the CLI archives and their checksums.',
     appHeading: 'Desktop app',
-    appIntro: 'Pick the file for your system from the release.',
+    appIntro: 'Each button downloads the newest installer for that system.',
     platforms: [
-      { name: 'macOS', files: ['.dmg'], detail: 'One for Apple silicon, one for Intel.', requires: ['macOS 11 or later.'] },
-      { name: 'Windows', files: ['.msi'], detail: 'A standard Windows installer.', requires: ['Windows 10 or later.'] },
+      {
+        name: 'macOS',
+        assets: [
+          { label: 'Apple silicon (.dmg)', file: MAC_ARM },
+          { label: 'Intel (.dmg)', file: MAC_INTEL },
+        ],
+        detail: 'Apple silicon for Macs with an M chip, Intel for older Macs.',
+        requires: ['macOS 11 or later.'],
+      },
+      {
+        name: 'Windows',
+        assets: [{ label: 'Installer (.msi)', file: WINDOWS }],
+        detail: 'A standard Windows installer.',
+        requires: ['Windows 10 or later.'],
+      },
       {
         name: 'Linux',
-        files: ['.AppImage', '.deb'],
-        detail: 'Run the AppImage directly, or install the .deb package.',
+        assets: [
+          { label: 'AppImage', file: APPIMAGE },
+          { label: 'Debian, Ubuntu (.deb)', file: DEB },
+        ],
+        detail: 'The AppImage runs on any distribution; the .deb installs on Debian and Ubuntu.',
         requires: ['Needs ', { code: 'webkit2gtk-4.1' }, '.'],
       },
     ],
@@ -106,17 +135,33 @@ export const download: Record<Lang, DownloadStrings> = {
       'Tải ứng dụng Sendrook cho macOS, Windows và Linux, hoặc cài công cụ dòng lệnh sendrook bằng Homebrew hay cargo.',
     heading: 'Tải Sendrook',
     lead: 'Ứng dụng cho macOS, Windows và Linux, cùng công cụ dòng lệnh sendrook. Miễn phí và mã nguồn mở.',
-    cta: 'Tải bản mới nhất',
-    ctaNote: 'Mọi tệp nằm trên trang phát hành của GitHub, trang này luôn trỏ tới phiên bản mới nhất.',
+    cta: 'Mọi tệp trên GitHub',
+    ctaNote: 'Trang phát hành luôn trỏ tới phiên bản mới nhất, có đủ bộ cài, tệp nén CLI và checksum.',
     appHeading: 'Ứng dụng',
-    appIntro: 'Chọn tệp hợp với hệ điều hành của bạn trong bản phát hành.',
+    appIntro: 'Mỗi nút tải thẳng bộ cài mới nhất cho hệ điều hành đó.',
     platforms: [
-      { name: 'macOS', files: ['.dmg'], detail: 'Một bản cho Apple silicon, một bản cho Intel.', requires: ['macOS 11 trở lên.'] },
-      { name: 'Windows', files: ['.msi'], detail: 'Bộ cài Windows thông thường.', requires: ['Windows 10 trở lên.'] },
+      {
+        name: 'macOS',
+        assets: [
+          { label: 'Apple silicon (.dmg)', file: MAC_ARM },
+          { label: 'Intel (.dmg)', file: MAC_INTEL },
+        ],
+        detail: 'Apple silicon cho máy Mac chip M, Intel cho máy Mac đời cũ hơn.',
+        requires: ['macOS 11 trở lên.'],
+      },
+      {
+        name: 'Windows',
+        assets: [{ label: 'Bộ cài (.msi)', file: WINDOWS }],
+        detail: 'Bộ cài Windows thông thường.',
+        requires: ['Windows 10 trở lên.'],
+      },
       {
         name: 'Linux',
-        files: ['.AppImage', '.deb'],
-        detail: 'Chạy thẳng tệp AppImage, hoặc cài gói .deb.',
+        assets: [
+          { label: 'AppImage', file: APPIMAGE },
+          { label: 'Debian, Ubuntu (.deb)', file: DEB },
+        ],
+        detail: 'AppImage chạy trên mọi bản phân phối; gói .deb cài trên Debian và Ubuntu.',
         requires: ['Cần ', { code: 'webkit2gtk-4.1' }, '.'],
       },
     ],

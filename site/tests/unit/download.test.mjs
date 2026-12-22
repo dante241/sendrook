@@ -21,6 +21,17 @@ test('ac05_a_main_links_to_latest_release', () => {
   }
 });
 
+test('ac05_h_main_links_each_installer_directly', () => {
+  // Stable asset names from releaseAssetNamePattern in release.yml; releases/latest/download/ always serves the newest.
+  const files = ['Sendrook_aarch64.dmg', 'Sendrook_x64.dmg', 'Sendrook_x64.msi', 'Sendrook_amd64.AppImage', 'Sendrook_amd64.deb'];
+  for (const p of PAGES) {
+    const links = hrefs(page(p).main);
+    for (const f of files) {
+      assert.ok(links.includes(`${LATEST}/download/${f}`), `${p}: main links ${LATEST}/download/${f}, got ${JSON.stringify(links)}`);
+    }
+  }
+});
+
 test('ac05_b_main_names_every_desktop_package', () => {
   for (const p of PAGES) {
     const { mainText } = page(p);

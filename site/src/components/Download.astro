@@ -1,7 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import { localePath, type Lang } from '../i18n/ui';
-import { BREW, CARGO, LATEST_RELEASE, download, type Rich } from '../i18n/download';
+import { BREW, CARGO, LATEST_RELEASE, assetUrl, download, type Rich } from '../i18n/download';
 
 interface Props {
   lang: Lang;
@@ -23,7 +23,7 @@ const runs = (rich: Rich) => rich.map((r) => (typeof r === 'string' ? { text: r 
       <h1 id="dl-title">{s.heading}</h1>
       <p class="lead">{s.lead}</p>
       <div class="dl-cta">
-        <a class="btn btn--primary" href={LATEST_RELEASE}>{s.cta}</a>
+        <a class="btn btn--ghost" href={LATEST_RELEASE}>{s.cta}</a>
         <p class="muted">{s.ctaNote}</p>
       </div>
     </section>
@@ -36,11 +36,13 @@ const runs = (rich: Rich) => rich.map((r) => (typeof r === 'string' ? { text: r 
       <ul class="dl-platforms">
         {
           s.platforms.map((p) => (
-            <li>
+            <li data-os={p.name.toLowerCase()}>
               <h3>{p.name}</h3>
               <p class="dl-files">
-                {p.files.map((f) => (
-                  <code>{f}</code>
+                {p.assets.map((a) => (
+                  <a class="btn btn--primary" href={assetUrl(a.file)}>
+                    {a.label}
+                  </a>
                 ))}
               </p>
               <p>{p.detail}</p>
@@ -49,6 +51,19 @@ const runs = (rich: Rich) => rich.map((r) => (typeof r === 'string' ? { text: r 
           ))
         }
       </ul>
+      <script is:inline>
+        // Keeps the visitor's system as the primary buttons and turns the others into ghost buttons.
+        (() => {
+          if (/Android|iPhone|iPad/.test(navigator.userAgent)) return;
+          const p = navigator.userAgentData?.platform || navigator.platform || '';
+          const os = /mac/i.test(p) ? 'macos' : /win/i.test(p) ? 'windows' : /linux/i.test(p) ? 'linux' : '';
+          if (!os) return;
+          for (const li of document.querySelectorAll('.dl-platforms [data-os]')) {
+            if (li.dataset.os === os) continue;
+            for (const a of li.querySelectorAll('.btn--primary')) a.classList.replace('btn--primary', 'btn--ghost');
+          }
+        })();
+      </script>
       <p class="muted dl-aside">{s.updates}</p>
     </section>
 
@@ -186,6 +201,12 @@ const runs = (rich: Rich) => rich.map((r) => (typeof r === 'string' ? { text: r 
     display: flex;
     flex-wrap: wrap;
     gap: var(--s2);
+  }
+
+  /* Long labels (vi) wrap inside narrow columns instead of overflowing them. */
+  .dl-files .btn {
+    white-space: normal;
+    text-align: center;
   }
 
   .dl-aside {

@@ -115,6 +115,8 @@ jobs:
           releaseDraft: true
           prerelease: false
           uploadUpdaterJson: true
+          # Stable names without the version (Sendrook_aarch64.dmg, ...), so releases/latest/download/<file> always resolves.
+          releaseAssetNamePattern: '[name]_[arch][ext]'
           args: ${{ matrix.args }} ${{ env.SIGN_ARGS }}
 
   # Runs after `app`, which creates the draft release the archives are uploaded to.
