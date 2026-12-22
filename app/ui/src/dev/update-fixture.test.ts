@@ -1,15 +1,15 @@
-// Fixture screen `update` and its fidelity / responsive config (M13 AC-09).
-// Out of scope here (T10 capture + `fidelity` / `responsive` gate steps): the pixel / SSIM / src_hash
-// scores of AC-09.a and the six REPORT.md rows of AC-09.c. These tests assert the configuration only.
+// Fixture screen `update` and its fidelity / responsive config.
+// Out of scope here (capture + `fidelity` / `responsive` gate steps): the pixel / SSIM / src_hash
+// scores of the update-light pair and the six REPORT.md rows. These tests assert the configuration only.
 //
-// | Clause  | Test |
-// | AC-09.a | ac09_a_update_light_pair_matches_the_contract |
-// | AC-09.b | ac09_b_mask_phases_are_native_or_m13, ac09_b_every_mask_has_a_reason,
+// | Covered | Test |
+// | update-light fidelity pair | ac09_a_update_light_pair_matches_the_contract |
+// | masks of update-light | ac09_b_mask_phases_are_native_or_m13, ac09_b_every_mask_has_a_reason,
 // |         | ac09_b_exactly_two_m13_masks_recording_d7 |
-// | AC-09.d | ac09_d_update_is_in_fixture_screens, ac09_d_update_screen_root_is_update_sheet,
+// | fixture screen update | ac09_d_update_is_in_fixture_screens, ac09_d_update_screen_root_is_update_sheet,
 // |         | ac09_d_update_is_ready_in_light (en + vi), ac09_d_update_shows_the_mockup_data;
 // |         | TABLE row: src/dev/fixture.test.ts, SCREENS row: tests/acceptance/m4r/fixture.test.ts |
-// Checked outside this file: which M13 mask covers which region (fidelity heatmap) and the
+// Checked outside this file: which updater mask covers which region (fidelity heatmap) and the
 // responsive gate's screen list (`responsive.js --check` report).
 
 import { cleanup, waitFor } from '@testing-library/svelte';

@@ -7,13 +7,13 @@
 //! | AC-12.d | ac12_d_language_change_relabels_and_keeps_accelerators, ac12_d_every_menu_key_has_en_and_vi |
 //! | AC-08.e | ac08_e_request_menu_has_load_test |
 //! | AC-17.d | ac17_d_request_menu_has_run_folder_with_shift_mod_r |
-//! | AC-07.b | ac07_b_app_menu_raw_items_in_order, ac07_b_check_for_updates_key_has_en_and_vi |
-//! | AC-07.h | ac07_h_update_check_click_goes_to_main_not_a_workspace_window, ac07_h_other_clicks_are_not_routed_to_main |
+//! | app menu: Check for Updates | ac07_b_app_menu_raw_items_in_order, ac07_b_check_for_updates_key_has_en_and_vi |
+//! | update-check routed to main | ac07_h_update_check_click_goes_to_main_not_a_workspace_window, ac07_h_other_clicks_are_not_routed_to_main |
 //!
 //! AC-12.b (click → `menu://command` to the focused window) needs a native menu and a
 //! focused window, which the mock runtime has neither of; the UI half is in
 //! `app/ui/src/lib/menu-bridge.test.ts`. The mock runtime reports no window as focused and
-//! records no focus change, so AC-07.h pins only where `update-check` is sent; focusing
+//! records no focus change, so the tests pin only where `update-check` is sent; focusing
 //! `main` after the click is checked by hand [manual].
 
 use std::collections::{BTreeMap, BTreeSet};

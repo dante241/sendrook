@@ -198,7 +198,12 @@ fn ac28_b_tungstenite_normal_only_in_http_and_engine() {
         assert!(direct(pkg).contains("tokio-tungstenite"), "{pkg}");
     }
     let all = cargo_tree(&["--workspace", "-e", "normal"]);
-    for banned in ["aws-lc-rs", "webpki-roots", "reqwest"] {
+    for banned in ["aws-lc-rs", "webpki-roots"] {
         assert!(!all.contains(banned), "{banned} in the normal tree");
+    }
+    // reqwest comes only with the app's updater plugin; the engine and the CLI never pull it.
+    for pkg in ["sendrook-engine", "sendrook-cli"] {
+        let tree = cargo_tree(&["-p", pkg, "-e", "normal"]);
+        assert!(!tree.contains("reqwest"), "reqwest in {pkg}");
     }
 }

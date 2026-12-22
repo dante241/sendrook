@@ -88,7 +88,6 @@ FORMULA = """\
 class Sendrook < Formula
   desc "Local-first API client for HTTP, gRPC, WebSocket and more"
   homepage "https://github.com/{repo}"
-  version "{version}"
   license any_of: ["MIT", "Apache-2.0"]
 
   on_macos do

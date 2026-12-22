@@ -80,6 +80,8 @@ async fn ac06_d_lowering_max_entries_prunes_before_returning() {
     fx.engine
         .set_user_settings_checked(settings, snap.revision)
         .unwrap();
+    // The new limit prunes in the background; `history_idle` returns once that is done.
+    fx.engine.history_idle().await;
     let left: Vec<Id> = list_all(&fx.engine, None)
         .await
         .iter()

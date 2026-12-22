@@ -446,7 +446,7 @@ const NEW_RUST_DEPS: &[&str] = &[
 /// scheduled monitors and their notifications; then `tokio-tungstenite` and `futures-util`
 /// for WebSocket sessions, M7A D54; then `rumqttc`, `quick-xml` and `sendrook-soap` for
 /// MQTT sessions and SOAP requests; then `wasmtime`, `wasmparser`, `wat`,
-/// `sendrook-plugin` and `tracing` (engine tests, AC-19.c) for WASM plugins; then
+/// `sendrook-plugin` and `tracing` (engine tests) for WASM plugins; then
 /// `tauri-plugin-updater`, with `minisign` and `minisign-verify` for test-signed
 /// releases, for the in-app updater).
 const LATER_RUST_DEPS: &[&str] = &[

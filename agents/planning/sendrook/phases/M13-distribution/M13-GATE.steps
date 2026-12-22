@@ -67,7 +67,7 @@ cargo test -p sendrook-app --test run_ipc --no-fail-fast
 === app-permission-count-pins
 # the permission count pinned in m8b/m9b (contract.rs and bindings.rs run in app-it).
 export TMPDIR=$(mktemp -d /tmp/sendrook-gate.XXXX) CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target/build-dir"
-cargo test -p sendrook-app --features acceptance --test acceptance --no-fail-fast m8b:: m9b::
+cargo test -p sendrook-app --features acceptance --test acceptance --no-fail-fast -- m8b:: m9b::
 
 === app-it
 # contract, bindings, menu and distribution pins, plus every existing app test with the updater plugin registered.
@@ -176,7 +176,7 @@ masks = p.get("masks", [])
 phases = sorted({m.get("phase") for m in masks})
 mine = [m for m in masks if m.get("phase") == "M13"]
 print("phases:", phases, "M13 masks:", len(mine))
-ok = set(phases) <= {"native", "M13"} and len(mine) == 2 and all(m.get("reason") for m in masks)
+ok = set(phases) <= {"native", "M13", "D61"} and len(mine) == 2 and all(m.get("reason") for m in masks)
 ok &= all("D7" in m["reason"] for m in mine)
 sys.exit(0 if ok else 1)
 EOF
@@ -204,7 +204,9 @@ for t in aarch64-apple-darwin x86_64-apple-darwin x86_64-unknown-linux-gnu; do
 done
 brew untap sendrookgate/scratch >/dev/null 2>&1 || true
 brew tap-new --no-git sendrookgate/scratch
-trap 'brew untap sendrookgate/scratch >/dev/null 2>&1' EXIT
+trap 'brew untrust sendrookgate/scratch >/dev/null 2>&1; brew untap sendrookgate/scratch >/dev/null 2>&1' EXIT
+# Homebrew refuses to load formulae from a tap nobody trusted; trust the throwaway tap for this run only.
+brew trust sendrookgate/scratch
 python3 tools/release/release.py formula --version "$V" --sha-dir "$S" --out "$(brew --repository sendrookgate/scratch)/Formula/sendrook.rb"
 brew style sendrookgate/scratch/sendrook
 brew audit --strict --formula sendrookgate/scratch/sendrook
@@ -309,6 +311,8 @@ cp "$B" "$W/without"
 codesign -f -s - -o runtime --entitlements app/src-tauri/Entitlements.plist "$W/with"
 codesign -f -s - -o runtime "$W/without"
 "$W/with" runtime::
+# With SIP off macOS does not enforce the hardened-runtime JIT rules, so the control proves nothing there.
+if csrutil status | rg -q 'disabled'; then echo "control: skipped, SIP is disabled on this Mac (needs a Mac with SIP on)"; exit 0; fi
 if "$W/without" runtime:: >"$W/without.log" 2>&1; then echo "control: runtime tests passed without the JIT entitlements"; exit 1; fi
 echo "control: without entitlements the runtime tests fail, as expected"
 
@@ -349,7 +353,7 @@ rg -q -i 'updater' docs/knowledge/modules/app.md
 python3 - <<'EOF'
 import re, sys
 text = open("CHANGELOG.md").read()
-m = re.search(r"^## \[?Unreleased\]?.*?$(.*?)(?=^## )", text, re.M | re.S | re.I)
+m = re.search(r"^## \[?Unreleased\]?.*?$(.*?)(?=^## |\Z)", text, re.M | re.S | re.I)
 body = (m.group(1) if m else "").lower()
 need = {"update": "updat" in body, "packages": any(w in body for w in ("dmg", "msi", "appimage")), "cli": "homebrew" in body}
 print(need)

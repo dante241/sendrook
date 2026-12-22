@@ -83,7 +83,7 @@ def matrix_rows(job):
     return [{key: v} for v in values]
 
 
-# ---------------------------------------------------------------- AC-12 workflow
+# ---------------------------------------------------------------- release workflow
 
 
 class Ac12Workflow(unittest.TestCase):
@@ -206,7 +206,7 @@ class Ac12CheckTag(unittest.TestCase):
         self.assertIn("package.json", r.stderr)
 
 
-# ---------------------------------------------------------------- AC-13 package
+# ---------------------------------------------------------------- release package
 
 
 def sha_line(path):
@@ -276,7 +276,7 @@ class Ac13Package(unittest.TestCase):
         self.assertEqual(list(self.out.iterdir()), [])
 
 
-# ---------------------------------------------------------------- AC-14 formula
+# ---------------------------------------------------------------- Homebrew formula
 
 
 class Ac14Formula(unittest.TestCase):
@@ -315,7 +315,9 @@ class Ac14Formula(unittest.TestCase):
         self.assertIn("class Sendrook < Formula", text)
         self.assertRegex(text, r'\n\s*desc "[^"]+"')
         self.assertIn(f'homepage "{REPO}"', text)
-        self.assertIn(f'version "{VERSION}"', text)
+        # Homebrew reads the version from the release URL; `brew audit --strict` rejects a repeated `version`.
+        self.assertNotIn('version "', text)
+        self.assertIn(f"/releases/download/v{VERSION}/sendrook-{VERSION}-", text)
         self.assertIn('license any_of: ["MIT", "Apache-2.0"]', text)
 
     def test_ac14_b_three_url_sha_pairs(self):

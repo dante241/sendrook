@@ -2,20 +2,20 @@
 // Later / Install with progress and errors, empty notes, Vietnamese, the up-to-date and error notices of
 // Check Now, and the update.ftl keys.
 //
-// | Clause  | Tests |
-// | AC-06.a | event → update-sheet with update-title / update-body / update-notes and the 3 buttons |
-// | AC-06.b | update-auto-check checked = updates.check; unticking → settings_set updates.check = false |
-// | AC-06.c | update-skip → 1 settings_set with updates.skipped_version = 9.9.9, sheet gone |
-// | AC-06.d | update-later → sheet gone, 0 settings_set, 0 update_install |
-// | AC-06.e | update-install → 1 update_install, update-progress role=progressbar, aria-valuenow floor(…), none when total null, 3 buttons disabled |
-// | AC-06.f | update.signature_invalid → update-error with key update-signature_invalid, sheet open, install enabled again |
-// | AC-06.g | notes '' / null → no update-notes |
-// | AC-06.h | lang=vi → title / buttons / body from locales/vi/update.ftl; en + vi update.ftl keys |
-// | AC-06.i | a pending update at start shows the sheet with no event |
-// | AC-07.c | checkNow with updates.check = false calls update_check once |
-// | AC-07.d | null → update-up-to-date "Sendrook 0.1.0 is the latest version." ($version = app_info().version), no sheet |
-// | AC-07.e | an UpdateInfo (even the skipped one) → update-sheet |
-// | AC-07.f | update.check_failed → update-error with key update-check_failed |
+// | Covered behaviour |
+// | event → update-sheet with update-title / update-body / update-notes and the 3 buttons |
+// | update-auto-check checked = updates.check; unticking → settings_set updates.check = false |
+// | update-skip → 1 settings_set with updates.skipped_version = 9.9.9, sheet gone |
+// | update-later → sheet gone, 0 settings_set, 0 update_install |
+// | update-install → 1 update_install, update-progress role=progressbar, aria-valuenow floor(…), none when total null, 3 buttons disabled |
+// | update.signature_invalid → update-error with key update-signature_invalid, sheet open, install enabled again |
+// | notes '' / null → no update-notes |
+// | lang=vi → title / buttons / body from locales/vi/update.ftl; en + vi update.ftl keys |
+// | a pending update at start shows the sheet with no event |
+// | checkNow with updates.check = false calls update_check once |
+// | null → update-up-to-date "Sendrook 0.1.0 is the latest version." ($version = app_info().version), no sheet |
+// | an UpdateInfo (even the skipped one) → update-sheet |
+// | update.check_failed → update-error with key update-check_failed |
 //
 // The sheet is mounted bare (App mounts it in `main` only; that part is the m13 acceptance suite).
 

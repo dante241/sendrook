@@ -1,17 +1,17 @@
 // The update store over the IPC double: the pending update read once at start, `update://available`,
 // Check Now whatever the switch says, Install with progress, Skip / Later and their phases.
 //
-// | Clause  | Tests |
-// | AC-06.a | the available event makes the phase `available` |
-// | AC-06.c | skipVersion writes updates.skipped_version once (other settings kept), phase back to idle |
-// | AC-06.d | remindLater: phase idle, no settings_set, no update_install |
-// | AC-06.e | installUpdate calls update_install once with a progress channel; phase downloading meanwhile |
-// | AC-06.f | a failed install leaves downloading |
-// | AC-06.i | start reads update_pending once; an update there → available, null → idle; stop ends listening |
-// | AC-07.c | checkNow calls update_check once with updates.check = false; phase checking meanwhile |
-// | AC-07.d | checkNow null → up-to-date |
-// | AC-07.e | checkNow UpdateInfo (even the skipped version) → available |
-// | AC-07.f | checkNow error → error |
+// | Covered behaviour |
+// | the available event makes the phase `available` |
+// | skipVersion writes updates.skipped_version once (other settings kept), phase back to idle |
+// | remindLater: phase idle, no settings_set, no update_install |
+// | installUpdate calls update_install once with a progress channel; phase downloading meanwhile |
+// | a failed install leaves downloading |
+// | start reads update_pending once; an update there → available, null → idle; stop ends listening |
+// | checkNow calls update_check once with updates.check = false; phase checking meanwhile |
+// | checkNow null → up-to-date |
+// | checkNow UpdateInfo (even the skipped version) → available |
+// | checkNow error → error |
 //
 // Names follow the contract: startUpdateListener / checkNow / installUpdate / skipVersion / remindLater,
 // `phase` ∈ idle|checking|available|up-to-date|downloading|error, IPC update_pending / update_check /

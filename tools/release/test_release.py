@@ -247,7 +247,9 @@ class Formula(Tmp):
         self.assertIn("class Sendrook < Formula", text)
         self.assertRegex(text, r'(?m)^\s*desc "[^"]+"')
         self.assertIn('homepage "https://github.com/dante241/sendrook"', text)
-        self.assertIn('version "0.1.0"', text)
+        # Homebrew reads the version from the release URL; `brew audit --strict` rejects a repeated `version`.
+        self.assertNotIn('version "', text)
+        self.assertIn("/releases/download/v0.1.0/sendrook-0.1.0-", text)
         self.assertIn('license any_of: ["MIT", "Apache-2.0"]', text)
 
     def test_ac14_b_url_and_sha_pairs(self):

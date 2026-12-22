@@ -326,7 +326,7 @@ describe('ac17_a run-collection command', () => {
   });
 });
 
-// AC-07.a / AC-07.h: `update-check` "Check for Updates…" is a catalog command labelled in en and vi; a
+// `update-check` "Check for Updates…" is a catalog command labelled in en and vi; a
 // window that registers no handler for it (any window but `main`) lists it in the palette disabled, and
 // running it there does nothing and calls no IPC.
 describe('ac07 update-check command', () => {

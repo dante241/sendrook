@@ -291,7 +291,7 @@ fn ac24_c_api_design_capability_adds_exactly_the_eight_mock_permissions() {
 
 #[test]
 fn ac24_c_default_capability_has_no_mock_permission_and_the_capability_files_are_pinned() {
-    // AC-24.c: "`default.json` không đổi"; 202 since the Extensions window, templates,
+    // The mock commands leave `default.json` unchanged; 202 since the Extensions window, templates,
     // the plugin list, the assistant (with `ai_continue`, `ai_conversation_end`),
     // `mcp_server_status`, `mcp_server_activity`, `mcp_server_answer`, `mcp_server_token`,
     // `mcp_server_token_reset` and `update_check`, `update_install`, `update_pending`.

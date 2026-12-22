@@ -297,7 +297,7 @@ describe('commands in the palette', () => {
       'extensions-open', 'template-save', 'snippet-save-body', 'snippet-insert',
       // M12A AC-22.b
       'toggle-assistant',
-      // M13 AC-07.a
+      // in-app updater
       'update-check',
     ];
     expect([...COMMAND_IDS].sort()).toEqual([...planned].sort());
@@ -308,7 +308,7 @@ describe('commands in the palette', () => {
     }
   });
 
-  // M13 AC-07.a: "Check for Updates…" is rendered in the palette with its label, in en and in vi.
+  // "Check for Updates…" is rendered in the palette with its label, in en and in vi.
   it('the update check command is shown in the palette with its label in en and vi', async () => {
     for (const language of ['en', 'vi'] as const) {
       await bootWorkspace({ settings: userSettings({ language }) });

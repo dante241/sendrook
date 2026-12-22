@@ -15,7 +15,7 @@
   type Block = { kind: 'heading' | 'text'; text: string } | { kind: 'list'; items: string[] };
 
   /**
-   * Release notes as safe text (W6): `- ` / `* ` lines become bullets, `# ` lines and whole-line `**bold**`
+   * Release notes as safe text: `- ` / `* ` lines become bullets, `# ` lines and whole-line `**bold**`
    * become bold lines, anything else stays text; markup is never rendered.
    */
   function noteBlocks(notes: string): Block[] {

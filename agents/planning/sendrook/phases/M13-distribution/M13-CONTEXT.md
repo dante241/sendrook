@@ -164,7 +164,7 @@ Sau phase, repo build được gói app 3 OS từ một workflow phát hành (ta
 - AC-13.e: `cargo build --release -p sendrook-cli` → `target/release/sendrook --version` in `sendrook 0.1.0` (AR-110: cùng số với app).
 
 **AC-14 — formula Homebrew**
-- AC-14.a: formula sinh ra có `class Sendrook < Formula`, `desc`, `homepage "https://github.com/dante241/sendrook"`, `version "0.1.0"`, `license any_of: ["MIT", "Apache-2.0"]`.
+- AC-14.a: formula sinh ra có `class Sendrook < Formula`, `desc`, `homepage "https://github.com/dante241/sendrook"`, không có dòng `version` (Homebrew lấy phiên bản từ URL; `brew audit --strict` chê dòng thừa, D29), `license any_of: ["MIT", "Apache-2.0"]`.
 - AC-14.b: 3 cặp url/sha256: macOS arm (`aarch64-apple-darwin`), macOS intel (`x86_64-apple-darwin`), linux intel (`x86_64-unknown-linux-gnu`), url dạng `https://github.com/dante241/sendrook/releases/download/v0.1.0/sendrook-0.1.0-<target>.tar.gz`, sha256 = hash trong file `.sha256` tương ứng.
 - AC-14.c: `def install` cài `bin.install "sendrook"`; `test do` gọi `system bin/"sendrook", "--version"`.
 - AC-14.d: biên: thiếu `.sha256` của `x86_64-apple-darwin` → exit 1, stderr nêu target; hash 63 ký tự → exit 1 nêu file.
@@ -298,6 +298,7 @@ Sau phase, repo build được gói app 3 OS từ một workflow phát hành (ta
 | D25 | Thay đăng ký plugin trong `.setup` (D12): bọc `update::OptionalUpdater` luôn được thêm vào builder, tự bỏ qua khởi tạo khi thiếu `plugins.updater` — `.setup` không chạy trên MockRuntime nên test sẽ panic vì thiếu state; hành vi người dùng như D12 (thiếu cấu hình → `update.check_failed`, không panic). | auto, go |
 | D27 | Cặp `update-light` thêm mask logo `phase: "D61"` (logo app đổi sau artboard, quy ước của mọi cặp có logo từ M4R D61). Không có nó icon 64 px đã 4 352 px lệch > ngân sách 2 % (3 787); ngoài icon cặp đạt ~99,5 %. AC-09.b nới tập phase thêm `D61`. | auto, go |
 | D28 | Verify của T13 bỏ mệnh đề đối chứng "signed without entitlements: fail" (W11: máy tắt SIP nên đối chứng luôn xanh); evidence ghi kết quả thật kèm phép thử chương trình C. | auto, go |
+| D29 | Formula không ghi `version "X"`: Homebrew đọc phiên bản từ URL bản phát hành và `brew audit --strict` (AC-14.e) báo dòng đó thừa, mâu thuẫn với AC-14.a cũ. AC-14.a đổi thành "không có dòng `version`"; URL vẫn mang `vX.Y.Z`. | auto, go |
 | D26 | Test đỏ của T9 chỉ kiểm cấu hình. Ba phần được kiểm ngoài test đỏ, bằng chứng ở T10/cổng: mask M13 nào che vùng nào (AC-09.b, heatmap `compare.py --screens update`); `update`/`update-vi` trong danh sách của `responsive.js` (AC-09.c, `responsive.js --check`); hàng `TABLE` (AC-09.d, đã pin bởi chính `fixture.test.ts`). Lý do: auditor lần lượt chê cả cách assert nguyên văn lẫn cách bỏ nó. | auto, go |
 
 ## NEEDS-CONFIRM (trình gate 2)

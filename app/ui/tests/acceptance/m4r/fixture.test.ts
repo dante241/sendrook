@@ -98,7 +98,7 @@ const SCREENS: [string, string][] = [
   // The MCP server's Activity sheet over the main window; the Allow / Deny Alert of a send asked by a client.
   ['mcp-activity', 'mcp-activity-sheet'],
   ['mcp-ask', 'mcp-ask-alert'],
-  // The Update sheet over the main window in the UpdateAbout artboard state (M13 AC-09).
+  // The Update sheet over the main window in the UpdateAbout artboard state.
   ['update', 'update-sheet'],
 ];
 
