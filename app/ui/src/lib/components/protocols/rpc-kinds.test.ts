@@ -9,7 +9,7 @@
 
 import { cleanup, fireEvent, waitFor } from '@testing-library/svelte';
 import { get } from 'svelte/store';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   bootWorkspace,
   calls,
@@ -142,6 +142,9 @@ function kindPopup(): Promise<HTMLButtonElement> {
   return waitFor(() => kindFace(), { timeout: 3000 });
 }
 
+// A GraphQL request loads its language support in the background; the environment must not be
+// torn down while that import is still in flight.
+afterAll(() => Promise.all([import('graphql'), import('cm6-graphql')]));
 beforeEach(() => setLang('en'));
 afterEach(() => {
   cleanup();

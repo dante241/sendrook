@@ -172,9 +172,12 @@ fn leaky_warnings(file: &Path) -> (Vec<Diagnostic>, Vec<Diagnostic>) {
     (preview, added)
 }
 
-/// Makes every file and directory under `dir` read-only until dropped.
+/// Makes every file and directory under `dir` read-only until dropped (Unix modes: a
+/// read-only directory on Windows still accepts new files).
+#[cfg(unix)]
 struct ReadOnly(PathBuf);
 
+#[cfg(unix)]
 fn set_mode(dir: &Path, dirs: u32, files: u32) {
     use std::os::unix::fs::PermissionsExt;
     for entry in fs::read_dir(dir).unwrap() {
@@ -189,6 +192,7 @@ fn set_mode(dir: &Path, dirs: u32, files: u32) {
     fs::set_permissions(dir, fs::Permissions::from_mode(dirs)).unwrap();
 }
 
+#[cfg(unix)]
 impl ReadOnly {
     fn new(dir: &Path) -> Self {
         set_mode(dir, 0o555, 0o444);
@@ -196,6 +200,7 @@ impl ReadOnly {
     }
 }
 
+#[cfg(unix)]
 impl Drop for ReadOnly {
     fn drop(&mut self) {
         set_mode(&self.0, 0o755, 0o644);
@@ -251,6 +256,7 @@ fn ac_13_a_import_prints_preview_warnings_before_commit_added_ones() {
 
 // ---------- the commit fails: the preview's warnings were still printed ----------
 
+#[cfg(unix)]
 #[test]
 fn ac_13_a_failed_commit_still_prints_preview_warnings() {
     let (_dir, file) = leaky_file();

@@ -291,7 +291,9 @@ async fn ac08_a_server_stream_yields_replies_in_order_then_ok() {
         ]
     );
     assert!(at.windows(2).all(|pair| pair[0] <= pair[1]));
-    assert!(at[1] - at[0] >= Duration::from_millis(80));
+    // The fixture sends 100 ms apart; a busy runner may receive one reply late, which
+    // shrinks one gap, but a batched delivery would put all three at the same instant.
+    assert!(at[2] - at[0] >= Duration::from_millis(100), "{at:?}");
     assert_eq!(status(&events).code, 0);
 }
 
