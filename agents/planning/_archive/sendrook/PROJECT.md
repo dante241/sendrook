@@ -130,6 +130,8 @@ API client local-first, mở trong < 1s, RAM thấp, collection là file text gi
 ### Validated (đã ship, xác nhận giá trị)
 <!-- tick khi phase ship xong, map UC -->
 - [x] UC1–UC5 (M0, 2026-11-16): workspace YAML, gửi HTTP đủ loại body, response + timing, timeout/redirect/proxy/TLS/huỷ, CLI `sendrook send`
+- [x] UC25 (M13, 2026-12-22, có điều kiện AC-11): gói cài macOS/Windows/Linux, tự cập nhật, CLI riêng qua GitHub Releases / Homebrew / cargo install
+- [x] UC70 (M14, 2026-12-22, có điều kiện AC-15 domain/DNS/Pages): website sendrook.dev (Astro + Starlight, en ở `/`, vi ở `/vi/`), trang chủ, tải về, docs bắt đầu nhanh / CLI / định dạng collection, không tracking, deploy GitHub Pages
 
 ### Active (đang làm — chi tiết ở REQUIREMENTS.md)
 - [ ] UC1–UC67 theo REQUIREMENTS.md (v1)

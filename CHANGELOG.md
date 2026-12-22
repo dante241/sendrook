@@ -18,6 +18,7 @@ Mọi thay đổi đáng kể ghi vào đây — format [Keep a Changelog](https
 - Thanh cuộn gọn hơn trong toàn app: viên thuốc mảnh trên nền trong suốt (sáng và tối) thay cho thanh xám to của hệ thống. Ở các danh sách bên trái (cây collection, Lịch sử, Environments, Docs, cửa sổ Git, Load test, Settings, Workspaces) thanh cuộn nằm sát mép, ngay đường giao với vùng nội dung, không đè lên chữ trạng thái `A`/`M`.
 
 ### Added
+- **Website sendrook.dev** (tiếng Anh, tiếng Việt ở `/vi/`): giới thiệu Sendrook kèm ảnh app thật, trang tải về (GitHub Releases, Homebrew, cargo install, yêu cầu hệ điều hành), tài liệu bắt đầu nhanh, định dạng collection và tham chiếu CLI. Không tracking, không tải gì từ bên thứ ba.
 - **Tự cập nhật app**: mỗi ngày một lần khi mở, app hỏi GitHub Releases (`github.com/dante241/sendrook`) xem có bản mới không — không gửi dữ liệu nào khác; có bản mới thì hiện bảng cập nhật với ghi chú phát hành để chọn cài ngay (tải có thanh tiến độ, kiểm chữ ký rồi khởi động lại app), nhắc sau, hoặc bỏ qua phiên bản đó. Bản cập nhật có chữ ký không hợp lệ thì không được cài (`update.signature_invalid`).
 - Công tắc kiểm tra cập nhật tự động ở **Settings › Quyền riêng tư** (bật mặc định, giữ theo máy); tắt thì app không tự hỏi nữa.
 - **Check for Updates…** / "Kiểm tra cập nhật…" ở menu app (macOS: menu Sendrook) và palette: kiểm ngay, bỏ qua công tắc và phiên bản đã bỏ qua; luôn mở ở cửa sổ chính.
