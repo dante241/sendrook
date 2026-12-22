@@ -7,6 +7,7 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use notify_debouncer_full::notify::event::{AccessKind, AccessMode};
 use notify_debouncer_full::notify::{EventKind, RecommendedWatcher, RecursiveMode};
 use notify_debouncer_full::{DebounceEventResult, Debouncer, RecommendedCache, new_debouncer};
 
@@ -66,6 +67,12 @@ fn add(root: &Path, result: DebounceEventResult, batch: &mut BTreeSet<PathBuf>) 
     // Watcher errors carry no path to report; the next change is still seen.
     let Ok(events) = result else { return };
     for event in events {
+        // Linux reports opening and reading a file: the reload reading the workspace would
+        // otherwise raise another reload. Only closing after a write changes anything.
+        if matches!(event.event.kind, EventKind::Access(kind) if kind != AccessKind::Close(AccessMode::Write))
+        {
+            continue;
+        }
         let created = matches!(event.event.kind, EventKind::Create(_));
         for path in event.event.paths {
             if ignored(root, &path) {

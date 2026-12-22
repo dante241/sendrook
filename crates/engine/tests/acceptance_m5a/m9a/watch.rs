@@ -56,19 +56,25 @@ async fn ac05_c_five_writes_in_100_ms_raise_one_event_with_the_last_revision() {
     let fx = watched().await;
     let mut rx = fx.engine.subscribe_specs();
     let mut last = String::new();
+    let started = std::time::Instant::now();
     for i in 0..5 {
         last = format!("{PETS_V1}# write {i}\n");
         fx.put(PETS, last.as_bytes());
         sleep(Duration::from_millis(20)).await;
     }
+    let burst = started.elapsed();
     let got = of(&collect(&mut rx, QUIET).await, PETS);
-    assert_eq!(
-        got,
-        vec![SpecChanged {
-            path: PETS.into(),
-            revision: Some(spec_revision(last.as_bytes())),
-        }]
-    );
+    let last = SpecChanged {
+        path: PETS.into(),
+        revision: Some(spec_revision(last.as_bytes())),
+    };
+    // A starved runner can stretch the 20 ms sleeps past the 200 ms debounce: then the
+    // writes were not one burst, but the last event still carries the last bytes.
+    if burst < Duration::from_millis(150) {
+        assert_eq!(got, vec![last], "burst took {burst:?}");
+    } else {
+        assert_eq!(got.last(), Some(&last), "burst took {burst:?}: {got:?}");
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]

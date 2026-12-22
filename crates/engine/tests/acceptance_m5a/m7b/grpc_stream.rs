@@ -40,7 +40,9 @@ async fn ac08_a_server_stream_three_messages_in_order() {
     );
     assert!(data.windows(2).all(|w| w[0].seq < w[1].seq));
     assert!(data.windows(2).all(|w| w[0].at_unix_us < w[1].at_unix_us));
-    assert!(data[1].at_unix_us - data[0].at_unix_us >= 80_000);
+    // The server sends 100 ms apart; a busy runner may record one message late, which
+    // shrinks one gap, but a batched delivery would put all three at the same instant.
+    assert!(data[2].at_unix_us - data[0].at_unix_us >= 100_000);
     let status_at = events
         .iter()
         .position(|e| matches!(e, SessionEvent::Status(s) if s.code == 0))
