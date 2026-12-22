@@ -23,9 +23,15 @@ jobs:
       - uses: actions/checkout@v4
       - id: tag
         name: Compute and check the release tag
+        env:
+          # The pushed tag on a tag push; empty for a manual run, which builds the workspace version.
+          PUSHED_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
         run: |
           version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')
           tag="v$version"
+          if [ -n "$PUSHED_TAG" ]; then
+            python3 tools/release/release.py check-tag "$PUSHED_TAG"
+          fi
           python3 tools/release/release.py check-tag "$tag"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
@@ -101,7 +107,8 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         with:
           projectPath: app
-          tauriScript: pnpm -C app/ui tauri
+          # tauri-action runs the script from projectPath.
+          tauriScript: pnpm -C ui tauri
           tagName: ${{ needs.meta.outputs.tag }}
           releaseName: Sendrook ${{ needs.meta.outputs.tag }}
           releaseBody: See CHANGELOG.md for the changes in this release.

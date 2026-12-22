@@ -136,7 +136,15 @@ class Ac12Workflow(unittest.TestCase):
         text = dump(meta)
         self.assertIn("release.py check-tag", text)
         self.assertNotIn("GITHUB_REF_NAME", text)
-        self.assertNotIn("github.ref_name", text)
+        # The output tag comes from the workspace version; the pushed tag is only
+        # checked against it, and only on a tag push (a manual run has none).
+        step = next(s for s in meta["steps"] if s.get("id") == "tag")
+        self.assertIn('tag="v$version"', step["run"])
+        self.assertIn('echo "tag=$tag"', step["run"])
+        self.assertNotIn("github.ref_name", step["run"])
+        for value in step.get("env", {}).values():
+            if "github.ref_name" in str(value):
+                self.assertIn("github.ref_type == 'tag'", str(value))
         self.assertIn("meta", needs(self.jobs["app"]))
         for job in ("app", "cli"):
             self.assertIn("needs.meta.outputs.tag", dump(self.jobs[job]), job)

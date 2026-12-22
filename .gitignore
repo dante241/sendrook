@@ -19,7 +19,7 @@ agents/planning/**/evidence-*.png
 AGENTS.md
 __pycache__/
 
-# Secrets (M13 T15): updater signing key + password, machine-local MCP/tool configs with tokens
+# Secrets: updater signing key + password, machine-local MCP/tool configs with tokens
 *.key
 *.key.password
 .tauri/

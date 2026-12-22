@@ -61,6 +61,8 @@ export function startUpdateListener(): () => void {
 
 /** Checks now, even with automatic checks off or the version skipped. */
 export async function checkNow(): Promise<void> {
+  // A running download keeps the sheet as it is; checking again would re-enable Install.
+  if (get(phase) === 'downloading') return;
   phase.set('checking');
   try {
     const info = await ipc.call('update_check');
