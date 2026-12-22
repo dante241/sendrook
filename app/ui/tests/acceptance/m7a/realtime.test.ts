@@ -274,7 +274,8 @@ describe('AC-24 MessageLog', () => {
     expect(logRowEls()[0].dataset.seq).toBe('5');
   });
 
-  it('ac24_c_ten_thousand_rows_keep_at_most_sixty_in_the_dom', { timeout: 60_000 }, async () => {
+  // 10 000 messages, each rendered as it arrives: about 11 s locally, over 60 s on the Windows CI runner.
+  it('ac24_c_ten_thousand_rows_keep_at_most_sixty_in_the_dom', { timeout: 240_000 }, async () => {
     await bootProto();
     const tab = await connect(P.chat);
     const rows: Json[] = [];
