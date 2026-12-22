@@ -7,8 +7,12 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::{Command as StdCommand, Output, Stdio};
-use std::time::{Duration, Instant};
+#[cfg(unix)]
+use std::process::Stdio;
+use std::process::{Command as StdCommand, Output};
+use std::time::Duration;
+#[cfg(unix)]
+use std::time::Instant;
 
 use assert_cmd::Command;
 use sendrook_model::Request;

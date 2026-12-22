@@ -535,6 +535,7 @@ fn get(port: u16, target: &str) -> Reply {
 }
 
 /// Whether connecting to the port is refused within `BUDGET`.
+#[cfg(unix)]
 fn refused(port: u16) -> bool {
     let deadline = Instant::now() + BUDGET;
     loop {

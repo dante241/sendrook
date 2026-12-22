@@ -52,7 +52,9 @@ async fn ac08_a_server_stream_three_data_messages_in_order() {
     assert!(received.windows(2).all(|w| w[0].seq < w[1].seq));
     let at: Vec<u64> = received.iter().map(|m| m.at_unix_us).collect();
     assert!(at.windows(2).all(|w| w[0] <= w[1]), "{at:?}");
-    assert!(at[1] - at[0] >= 80_000, "{at:?}");
+    // The server sends 100 ms apart; a busy runner may record one message late, which
+    // shrinks one gap, but a batched delivery would put all three at the same instant.
+    assert!(at[2] - at[0] >= 100_000, "{at:?}");
 
     let status = events
         .iter()

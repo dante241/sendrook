@@ -52,9 +52,10 @@ jobs:
       # Acceptance tests build a copy of the workspace with `cargo run --offline`.
       - run: cargo fetch --locked
       - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
-      - run: cargo test --workspace
+      # --no-fail-fast: one run reports every failing test binary, not only the first.
+      - run: cargo test --workspace --no-fail-fast
       # Acceptance suites (engine, cli, app) and perf budgets, which need `--release`.
-      - run: cargo test --release --workspace --all-features
+      - run: cargo test --release --workspace --all-features --no-fail-fast
 
   msrv:
     runs-on: ubuntu-latest
