@@ -1424,6 +1424,14 @@ impl Run {
                             let _ = self.step(Link::Stream(io), goodbye, pending).await;
                             let _ = io.shutdown().await;
                             let _ = reply.send(Ok(()));
+                            // Dropping a socket with unread bytes resets it (Linux), and a
+                            // reset can discard the goodbye before the server reads it: read
+                            // until the server closes too, briefly.
+                            let mut sink = [0u8; 1024];
+                            let drain = async {
+                                while matches!(io.read(&mut sink).await, Ok(n) if n > 0) {}
+                            };
+                            let _ = tokio::time::timeout(Duration::from_millis(500), drain).await;
                             return End::Closed(None, None, CloseBy::Client);
                         }
                         SessionCmd::Send(_) => Err(self.refused()),

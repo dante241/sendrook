@@ -191,6 +191,9 @@ impl Engine {
         })
         .await??;
         self.git.request_refresh();
+        // The restored files are the model before this returns, as after a pull.
+        let mut s = self.session().await?;
+        self.refresh(&mut s).await?;
         Ok(())
     }
 }

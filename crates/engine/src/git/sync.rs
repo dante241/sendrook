@@ -69,6 +69,12 @@ impl Engine {
             })
             .await?;
         self.git.request_refresh();
+        if out.is_ok() && kind == GitSyncKind::Pull {
+            // Like a branch switch: the pulled files (conflict markers included) are
+            // the model before this returns, not whenever the watcher sees them.
+            let mut s = self.session().await?;
+            self.refresh(&mut s).await?;
+        }
         out
     }
 }

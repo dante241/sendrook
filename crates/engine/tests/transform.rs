@@ -7,12 +7,12 @@
     reason = "worker_lock serialises tests that count worker processes"
 )]
 
-use std::io::{Read, Seek, Write};
+use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::sync::{Arc, MutexGuard};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use sendrook_engine::{CancellationToken, Engine, EngineError, EngineShared, SharedOptions};
 use sendrook_model::{
@@ -363,7 +363,7 @@ fn worker_children() -> usize {
         .unwrap();
     assert!(status.success(), "ps: {status}");
     let mut out = String::new();
-    file.seek(std::io::SeekFrom::Start(0)).unwrap();
+    std::io::Seek::seek(&mut file, std::io::SeekFrom::Start(0)).unwrap();
     file.read_to_string(&mut out).unwrap();
     let me = std::process::id().to_string();
     out.lines()
@@ -374,9 +374,10 @@ fn worker_children() -> usize {
         .count()
 }
 
+#[cfg(unix)]
 fn wait_for(limit: Duration, mut f: impl FnMut() -> bool) -> bool {
-    let end = Instant::now() + limit;
-    while Instant::now() < end {
+    let end = std::time::Instant::now() + limit;
+    while std::time::Instant::now() < end {
         if f() {
             return true;
         }
@@ -527,6 +528,7 @@ async fn ac07_b_jq_without_outputs_is_an_empty_document() {
     }
 }
 
+#[cfg(unix)]
 const ENDLESS: &str = "reduce range(1e13) as $x (0; .)";
 
 #[cfg(unix)]
@@ -700,7 +702,7 @@ async fn ac07_i_concurrent_endless_job_does_not_hold_another_jobs_output() {
             .map(|_| {
                 let engine = quick.engine.clone();
                 tokio::spawn(async move {
-                    let start = Instant::now();
+                    let start = std::time::Instant::now();
                     let r = engine
                         .response_filter(
                             Id::new(),
