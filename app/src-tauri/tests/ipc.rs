@@ -565,7 +565,7 @@ fn invoke_on(w: &WebviewWindow<MockRuntime>, cmd: &str, args: Value) -> Result<V
         cmd: cmd.into(),
         callback: tauri::ipc::CallbackFn(0),
         error: tauri::ipc::CallbackFn(1),
-        url: "tauri://localhost".parse().unwrap(),
+        url: LOCAL_ORIGIN.parse().unwrap(),
         body: tauri::ipc::InvokeBody::Json(args),
         headers: Default::default(),
         invoke_key: INVOKE_KEY.to_owned(),
@@ -1029,3 +1029,10 @@ fn ac_08_c_request_send_matches_execute_with_selected_env_and_prompt_answer() {
         vec!["/h/prod-host/123?q=prod-host".to_string(); 2]
     );
 }
+
+/// Origin of the app's own pages: Tauri serves them from `http://tauri.localhost` on
+/// Windows, and the capabilities grant commands only to that origin there.
+#[cfg(any(windows, target_os = "android"))]
+const LOCAL_ORIGIN: &str = "http://tauri.localhost";
+#[cfg(not(any(windows, target_os = "android")))]
+const LOCAL_ORIGIN: &str = "tauri://localhost";

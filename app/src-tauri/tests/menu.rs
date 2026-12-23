@@ -116,7 +116,7 @@ impl TestApp {
                 cmd: cmd.into(),
                 callback: tauri::ipc::CallbackFn(0),
                 error: tauri::ipc::CallbackFn(1),
-                url: "tauri://localhost".parse().unwrap(),
+                url: LOCAL_ORIGIN.parse().unwrap(),
                 body: tauri::ipc::InvokeBody::Json(args),
                 headers: Default::default(),
                 invoke_key: INVOKE_KEY.to_string(),
@@ -595,3 +595,10 @@ fn ac12_d_every_menu_key_has_en_and_vi() {
     assert!(en.contains("menu-file"), "{en:?}");
     assert_eq!(en, keys("vi"));
 }
+
+/// Origin of the app's own pages: Tauri serves them from `http://tauri.localhost` on
+/// Windows, and the capabilities grant commands only to that origin there.
+#[cfg(any(windows, target_os = "android"))]
+const LOCAL_ORIGIN: &str = "http://tauri.localhost";
+#[cfg(not(any(windows, target_os = "android")))]
+const LOCAL_ORIGIN: &str = "tauri://localhost";

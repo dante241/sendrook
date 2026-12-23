@@ -2234,7 +2234,7 @@ fn invoke_on(webview: &WebviewWindow<MockRuntime>, cmd: &str, args: Value) -> Re
         cmd: cmd.into(),
         callback: tauri::ipc::CallbackFn(0),
         error: tauri::ipc::CallbackFn(1),
-        url: "tauri://localhost".parse().unwrap(),
+        url: LOCAL_ORIGIN.parse().unwrap(),
         body: tauri::ipc::InvokeBody::Json(args),
         headers: Default::default(),
         invoke_key: INVOKE_KEY.to_owned(),
@@ -2332,3 +2332,10 @@ fn ac08_h_trash_unavailable_is_a_warning_code_with_en_and_vi_messages() {
         assert!(ftl.lines().any(|l| l.starts_with(key)), "{lang}: no {key}");
     }
 }
+
+/// Origin of the app's own pages: Tauri serves them from `http://tauri.localhost` on
+/// Windows, and the capabilities grant commands only to that origin there.
+#[cfg(any(windows, target_os = "android"))]
+const LOCAL_ORIGIN: &str = "http://tauri.localhost";
+#[cfg(not(any(windows, target_os = "android")))]
+const LOCAL_ORIGIN: &str = "tauri://localhost";
