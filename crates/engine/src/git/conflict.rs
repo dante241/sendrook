@@ -17,6 +17,7 @@ use sendrook_workspace::FileIndex;
 use serde_json::{Map, Value};
 
 use super::rel_path;
+use crate::examples::slash;
 use crate::ops::request_mut;
 use crate::{Engine, EngineError};
 
@@ -25,13 +26,13 @@ const REQ_EXT: &str = ".req.yaml";
 const OWN_KEYS: [&str; 3] = ["id", "headers", "settings"];
 
 /// Files on disk under `root` of the examples of request `id`: each YAML file and
-/// its body file, relative to `root`.
+/// its body file, relative to `root` and `/`-separated as Git names them.
 fn example_files(ws: &Workspace, index: &FileIndex, root: &Path, id: Id) -> Vec<String> {
     ws.examples
         .values()
         .filter(|e| e.request_id == id)
         .flat_map(|e| {
-            let yaml = index.path(e.id).map(|p| p.to_string_lossy().into_owned());
+            let yaml = index.path(e.id).map(slash);
             let ExampleBody::File { path: body } = &e.response.body;
             yaml.into_iter().chain([body.clone()])
         })
@@ -146,11 +147,9 @@ impl Engine {
                             && f.file_name()
                                 .is_some_and(|n| n == "_folder.yaml" || n == "_collection.yaml")
                     });
-                    stage.extend(
-                        std::iter::once(moved)
-                            .chain(meta)
-                            .map(|p| p.to_string_lossy().into_owned()),
-                    );
+                    // `/`-separated: a removed path is kept only when Git's status
+                    // lists it, and Git names paths with `/` on every platform.
+                    stage.extend(std::iter::once(moved).chain(meta).map(slash));
                     stage.extend(examples_before);
                     stage.extend(example_files(&s.workspace, &s.index, &root, id));
                     stage.sort();

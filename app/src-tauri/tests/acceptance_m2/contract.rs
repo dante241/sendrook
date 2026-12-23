@@ -461,6 +461,7 @@ const LATER_RUST_DEPS: &[&str] = &[
     "md-5",
     "p12-keystore",
     "proxy-watch",
+    "dunce",
     "ring",
     "sendrook-auth",
     "windows-native-keyring-store",

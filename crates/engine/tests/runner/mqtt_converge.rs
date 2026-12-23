@@ -121,16 +121,32 @@ async fn a_publish_whose_write_fails_returns_an_error() {
         qos: 0,
         retain: false,
     };
-    // Windows takes one send of any size whole while its send buffer has room, so there
-    // the first publish only fills the buffer and it is the next one that blocks.
-    #[cfg(windows)]
-    (live.handle.publish(big.clone()).await).expect("the publish that fills the send buffer");
     let reset = async move {
         tokio::time::sleep(Duration::from_millis(500)).await;
         // Closing with unread bytes resets the connection.
         drop(io);
     };
-    let (published, ()) = tokio::join!(live.handle.publish(big), reset);
+    let (published, ()) = tokio::join!(live.handle.publish(big.clone()), reset);
+    #[cfg(not(windows))]
     let e = published.expect_err("a publish that was never written reported Ok");
+    // Windows takes a send of any size into its own buffers at once, so the publish
+    // racing the reset is written; one after the reset is the write that fails.
+    #[cfg(windows)]
+    let e = match published {
+        Err(e) => e,
+        Ok(()) => {
+            let mut tries = 0;
+            loop {
+                match live.handle.publish(big.clone()).await {
+                    Err(e) => break e,
+                    Ok(()) => {
+                        tries += 1;
+                        assert!(tries < 10, "publishes after the reset keep reporting Ok");
+                        tokio::time::sleep(Duration::from_millis(100)).await;
+                    }
+                }
+            }
+        }
+    };
     assert_eq!(e.code(), "session.not_open");
 }
