@@ -39,7 +39,7 @@ pub struct Fx {
 /// The app with W open in `main`.
 pub fn fx() -> Fx {
     let dir = tempfile::tempdir().unwrap();
-    let base = dir.path().canonicalize().unwrap();
+    let base = dunce::canonicalize(dir.path()).unwrap();
     for sub in ["w", "w2", "in"] {
         fs::create_dir_all(base.join(sub)).unwrap();
     }

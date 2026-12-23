@@ -1,7 +1,102 @@
+use std::collections::VecDeque;
+use std::io;
+use std::pin::Pin;
 use std::sync::Arc;
+use std::task::{Context, Poll};
 
-use super::config;
-use crate::{Alpn, SendOptions, TlsConfigs};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadBuf};
+
+use super::{FirstFlight, config};
+use crate::{Alpn, HttpError, SendOptions, TlsConfigs};
+
+/// Reads hand out `reads` in order (`Ok` = these bytes, `Err` = this failure); every
+/// write fails with `write`.
+struct Scripted {
+    reads: VecDeque<Result<&'static [u8], io::ErrorKind>>,
+    write: io::ErrorKind,
+}
+
+impl AsyncRead for Scripted {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        _: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        Poll::Ready(match self.reads.pop_front() {
+            Some(Ok(bytes)) => {
+                buf.put_slice(bytes);
+                Ok(())
+            }
+            Some(Err(kind)) => Err(kind.into()),
+            None => Ok(()),
+        })
+    }
+}
+
+impl AsyncWrite for Scripted {
+    fn poll_write(self: Pin<&mut Self>, _: &mut Context<'_>, _: &[u8]) -> Poll<io::Result<usize>> {
+        Poll::Ready(Err(self.write.into()))
+    }
+
+    fn poll_flush(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Poll::Ready(Ok(()))
+    }
+
+    fn poll_shutdown(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Poll::Ready(Ok(()))
+    }
+}
+
+fn first_flight(
+    reads: impl IntoIterator<Item = Result<&'static [u8], io::ErrorKind>>,
+    tls13: bool,
+) -> FirstFlight<Scripted> {
+    FirstFlight {
+        inner: Scripted {
+            reads: reads.into_iter().collect(),
+            write: io::ErrorKind::ConnectionAborted,
+        },
+        unanswered: tls13,
+    }
+}
+
+#[tokio::test]
+async fn a_reset_before_the_first_tls13_byte_is_a_tls_error() {
+    let mut buf = [0; 8];
+    let mut read = first_flight([Err(io::ErrorKind::ConnectionReset)], true);
+    let e = read.read(&mut buf).await.unwrap_err();
+    assert_eq!(e.kind(), io::ErrorKind::ConnectionReset);
+    assert_eq!(HttpError::from(e).code(), "http.tls");
+
+    let mut write = first_flight([], true);
+    let e = write
+        .write_all(b"GET / HTTP/1.1\r\n\r\n")
+        .await
+        .unwrap_err();
+    assert_eq!(HttpError::from(e).code(), "http.tls");
+}
+
+#[tokio::test]
+async fn a_reset_once_the_server_answered_or_in_tls12_stays_an_io_error() {
+    let mut buf = [0; 8];
+    let mut answered = first_flight(
+        [Ok(&b"HTTP"[..]), Err(io::ErrorKind::ConnectionReset)],
+        true,
+    );
+    assert_eq!(answered.read(&mut buf).await.unwrap(), 4);
+    let e = answered.read(&mut buf).await.unwrap_err();
+    assert_eq!(HttpError::from(e).code(), "http.io");
+    let e = answered.write_all(b"x").await.unwrap_err();
+    assert_eq!(HttpError::from(e).code(), "http.io");
+
+    let mut tls12 = first_flight([Err(io::ErrorKind::ConnectionReset)], false);
+    let e = tls12.read(&mut buf).await.unwrap_err();
+    assert_eq!(HttpError::from(e).code(), "http.io");
+
+    let mut timed_out = first_flight([Err(io::ErrorKind::TimedOut)], true);
+    let e = timed_out.read(&mut buf).await.unwrap_err();
+    assert_eq!(HttpError::from(e).code(), "http.io");
+}
 
 fn cached(configs: &TlsConfigs) -> usize {
     configs.0.lock().unwrap().len()

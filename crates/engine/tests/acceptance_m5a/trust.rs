@@ -22,7 +22,10 @@ fn bare_engine(data: &Path) -> Engine {
 }
 
 fn canonical(p: &Path) -> String {
-    fs::canonicalize(p).unwrap().to_string_lossy().into_owned()
+    dunce::canonicalize(p)
+        .unwrap()
+        .to_string_lossy()
+        .into_owned()
 }
 
 fn copy_dir(from: &Path, to: &Path) {

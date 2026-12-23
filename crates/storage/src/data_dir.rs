@@ -339,7 +339,7 @@ fn resolved(path: &Path) -> PathBuf {
     let mut base = path;
     let mut rest = Vec::new();
     loop {
-        if let Ok(root) = base.canonicalize() {
+        if let Ok(root) = dunce::canonicalize(base) {
             return root.join(rest.iter().rev().collect::<PathBuf>());
         }
         match (base.parent(), base.file_name()) {
@@ -354,7 +354,7 @@ fn resolved(path: &Path) -> PathBuf {
 
 /// `dir` canonicalized, as is when that fails.
 fn root_of(dir: &Path) -> PathBuf {
-    dir.canonicalize().unwrap_or_else(|_| dir.to_path_buf())
+    dunce::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf())
 }
 
 fn path_str(p: &Path) -> String {

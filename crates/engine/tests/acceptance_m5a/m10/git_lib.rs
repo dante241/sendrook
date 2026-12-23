@@ -163,7 +163,7 @@ fn ac03_e_ignored_files_are_left_out_and_files_are_sorted() {
 #[test]
 fn ac03_f_outside_any_repo_and_unborn_repo() {
     let tmp = tempfile::tempdir().unwrap();
-    let dir = tmp.path().canonicalize().unwrap();
+    let dir = dunce::canonicalize(tmp.path()).unwrap();
     assert!(Repo::discover(&dir).unwrap().is_none());
 
     git(&dir, &["init", "-q"]);

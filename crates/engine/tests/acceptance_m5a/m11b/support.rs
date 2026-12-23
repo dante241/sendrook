@@ -183,7 +183,7 @@ impl M {
 
     pub fn with_limits(limits: PluginLimits) -> M {
         let tmp = tempfile::tempdir().unwrap();
-        let base = tmp.path().canonicalize().unwrap();
+        let base = dunce::canonicalize(tmp.path()).unwrap();
         for dir in ["cfg", "in", "trash", "data"] {
             fs::create_dir_all(base.join(dir)).unwrap();
         }

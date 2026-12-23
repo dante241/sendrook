@@ -12,6 +12,7 @@ homepage.workspace = true
 sendrook-model.workspace = true
 sendrook-http.workspace = true
 bytes.workspace = true
+dunce.workspace = true
 http.workspace = true
 http-body-util.workspace = true
 hyper.workspace = true

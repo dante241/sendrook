@@ -170,7 +170,7 @@ async fn ac12_g_cwd_inside_the_root() {
     live.ready().await;
     let started = probe.started().await;
     let cwd = PathBuf::from(started["cwd"].as_str().unwrap());
-    assert_eq!(cwd.canonicalize().unwrap(), fx.root);
+    assert_eq!(dunce::canonicalize(cwd).unwrap(), fx.root);
 }
 
 #[tokio::test(flavor = "multi_thread")]

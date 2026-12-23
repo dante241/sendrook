@@ -201,7 +201,7 @@ pub(crate) struct Ws {
 
 impl Ws {
     pub fn root(&self) -> PathBuf {
-        self.dir.path().canonicalize().unwrap()
+        dunce::canonicalize(self.dir.path()).unwrap()
     }
 
     /// Workspace id from `sendrook.yaml`.

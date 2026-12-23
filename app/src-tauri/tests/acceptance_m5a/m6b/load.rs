@@ -351,7 +351,7 @@ fn ac10_b_export_json_default_path_and_html_language() {
     // `/var` → `/private/var` on macOS).
     assert_eq!(
         written,
-        fs::canonicalize(fx.ws.root())
+        dunce::canonicalize(fx.ws.root())
             .unwrap()
             .join("sendrook-reports")
             .join(name.as_str().unwrap())

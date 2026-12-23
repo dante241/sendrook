@@ -79,10 +79,7 @@ pub fn tauri_configs() -> Vec<(String, String)> {
 
 /// The repository root.
 pub fn repo_root() -> PathBuf {
-    crate::support::crate_dir()
-        .join("../..")
-        .canonicalize()
-        .unwrap()
+    dunce::canonicalize(crate::support::crate_dir().join("../..")).unwrap()
 }
 
 /// Runs `program args` in the repository root; `(exit code, stdout, stderr)`.

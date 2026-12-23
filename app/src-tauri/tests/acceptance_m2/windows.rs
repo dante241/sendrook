@@ -118,7 +118,7 @@ fn bootstrap_describes_the_calling_window_only() {
     let key = boot["window_key"].as_str().unwrap();
     assert!(key.strip_prefix("w-").is_some_and(is_ulid), "{key}");
     let path = std::path::PathBuf::from(boot["workspace"].as_str().unwrap());
-    assert_eq!(path.canonicalize().unwrap(), ws.root());
+    assert_eq!(dunce::canonicalize(path).unwrap(), ws.root());
     for field in ["tabs", "active_tab", "secondary_tab", "settings"] {
         assert!(boot.get(field).is_some(), "{field} missing: {boot}");
     }
@@ -270,9 +270,7 @@ fn each_window_keeps_its_own_workspace_binding() {
     h.ok("workspace_open", json!({ "path": a.dir.path() }));
     let w2 = h.open_workspace_window(&h.main, b.dir.path());
     let root = |tree: &Value| {
-        std::path::PathBuf::from(tree["root"].as_str().unwrap())
-            .canonicalize()
-            .unwrap()
+        dunce::canonicalize(std::path::PathBuf::from(tree["root"].as_str().unwrap())).unwrap()
     };
     assert_eq!(root(&h.ok("workspace_tree", json!({}))), a.root());
     assert_eq!(root(&ok(&w2, "workspace_tree", json!({}))), b.root());
@@ -284,7 +282,7 @@ fn each_window_keeps_its_own_workspace_binding() {
     );
     assert_eq!(
         root(&h.ok("workspace_tree", json!({}))),
-        c.path().join("C").canonicalize().unwrap()
+        dunce::canonicalize(c.path().join("C")).unwrap()
     );
     assert_eq!(root(&ok(&w2, "workspace_tree", json!({}))), b.root());
 }

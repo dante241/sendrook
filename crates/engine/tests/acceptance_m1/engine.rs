@@ -119,8 +119,8 @@ async fn ac01_a_create_item_writes_file_with_same_id() {
     assert_eq!(draft.request.method, "GET");
     assert_eq!(draft.request.url, "");
     assert_eq!(
-        fx.engine.item_file(id).unwrap().canonicalize().unwrap(),
-        file.canonicalize().unwrap()
+        dunce::canonicalize(fx.engine.item_file(id).unwrap()).unwrap(),
+        dunce::canonicalize(file).unwrap()
     );
 }
 
@@ -609,7 +609,7 @@ async fn ac07_h_relative_path_outside_root() {
         )
         .unwrap();
     let got = engine.workspace_relative_path(&abs).await.unwrap();
-    let canonical = abs.canonicalize().unwrap();
+    let canonical = dunce::canonicalize(&abs).unwrap();
     assert!(
         Path::new(&got) == abs || Path::new(&got) == canonical,
         "absolute path returned, got {got}"

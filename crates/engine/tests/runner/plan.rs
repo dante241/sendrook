@@ -29,8 +29,8 @@ fn names(plan: &RunPlan) -> Vec<&str> {
 /// `path` relative to the workspace root of `s`, `/`-separated.
 fn relative(s: &Shop, path: &Path) -> String {
     let (path, root) = (
-        path.canonicalize().unwrap(),
-        s.dir.path().canonicalize().unwrap(),
+        dunce::canonicalize(path).unwrap(),
+        dunce::canonicalize(s.dir.path()).unwrap(),
     );
     let rel = path.strip_prefix(&root).expect("outside the workspace");
     let parts: Vec<String> = rel

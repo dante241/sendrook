@@ -64,7 +64,7 @@ fn put(root: &Path, rel: &str, bytes: &[u8]) {
 fn w() -> W {
     let dir = tempfile::tempdir().unwrap();
     fs::create_dir_all(dir.path().join("w")).unwrap();
-    let root = dir.path().join("w").canonicalize().unwrap();
+    let root = dunce::canonicalize(dir.path().join("w")).unwrap();
     let mut opened = create(&root, "Shop").unwrap();
     opened.workspace.format_version = CURRENT_FORMAT_VERSION;
     save(&opened.workspace, &root, &mut opened.file_index).unwrap();

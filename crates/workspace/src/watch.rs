@@ -26,7 +26,7 @@ pub struct WatchHandle {
 /// Watches `root` recursively; each message is one batch of changed paths.
 /// Paths under `.sendrook/` and temp files (`.tmp*`) are never reported.
 pub fn watch(root: &Path) -> Result<(WatchHandle, Receiver<Vec<PathBuf>>), WorkspaceError> {
-    let root = root.canonicalize().map_err(|e| io_err(root, e))?;
+    let root = dunce::canonicalize(root).map_err(|e| io_err(root, e))?;
     let notify_err = |e| io_err(&root, io::Error::other(e));
     let (raw_tx, raw_rx) = mpsc::channel();
     let mut debouncer = new_debouncer(DEBOUNCE, None, raw_tx).map_err(notify_err)?;

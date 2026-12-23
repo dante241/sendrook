@@ -388,8 +388,9 @@ async fn ac15_c_revoked_trust_applies_to_the_next_call() {
     let e = &fx.w.engine;
     let snap = e.user_settings_snapshot();
     let mut s = snap.settings;
-    let w = fx.w.root.canonicalize().unwrap();
-    (s.trusted_workspaces).retain(|t| Path::new(&t.root).canonicalize().ok() != Some(w.clone()));
+    let w = dunce::canonicalize(&fx.w.root).unwrap();
+    (s.trusted_workspaces)
+        .retain(|t| dunce::canonicalize(Path::new(&t.root)).ok() != Some(w.clone()));
     must(e.set_user_settings_checked(s, snap.revision));
     let r = fx
         .call("list_collections", json!({"workspace": fx.w.root}))

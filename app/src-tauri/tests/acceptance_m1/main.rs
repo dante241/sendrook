@@ -156,7 +156,7 @@ impl Harness {
 }
 
 fn same_path(got: &str, want: &Path) -> bool {
-    let canonical = want.canonicalize().unwrap_or_else(|_| want.to_path_buf());
+    let canonical = dunce::canonicalize(want).unwrap_or_else(|_| want.to_path_buf());
     Path::new(got) == want || Path::new(got) == canonical
 }
 

@@ -44,7 +44,7 @@ pub(crate) fn checked(root: &Path, path: &mut PathBuf) -> Result<(), EngineError
 /// a dangling link resolves to where it points, a missing tail is appended to its
 /// resolved parent.
 fn real_path(path: &Path, hops: u8) -> io::Result<PathBuf> {
-    let err = match path.canonicalize() {
+    let err = match dunce::canonicalize(path) {
         Err(e) if e.kind() == io::ErrorKind::NotFound && hops < 40 => e,
         done => return done,
     };
@@ -63,5 +63,5 @@ fn real_path(path: &Path, hops: u8) -> io::Result<PathBuf> {
 }
 
 pub(crate) fn canonical_root(root: &Path) -> PathBuf {
-    root.canonicalize().unwrap_or_else(|_| root.to_path_buf())
+    dunce::canonicalize(root).unwrap_or_else(|_| root.to_path_buf())
 }

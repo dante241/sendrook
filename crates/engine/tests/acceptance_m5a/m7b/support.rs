@@ -384,7 +384,7 @@ pub async fn rpc_full(
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path().join("rpc-api");
     fs::create_dir_all(&root).unwrap();
-    let root = root.canonicalize().unwrap();
+    let root = dunce::canonicalize(root).unwrap();
     save_workspace(&root, &model);
     copy_protos(&root);
     let data = tempfile::tempdir().unwrap();
@@ -781,7 +781,7 @@ pub fn probe() -> Probe {
     let dir = tempfile::tempdir().unwrap();
     let folder = dir.path().join("probe dir");
     fs::create_dir_all(&folder).unwrap();
-    let folder = folder.canonicalize().unwrap();
+    let folder = dunce::canonicalize(folder).unwrap();
     let script = folder.join("probe.mjs");
     let fixture = url::Url::from_file_path(sendrook_mcp::fixture::stdio_script()).unwrap();
     fs::write(

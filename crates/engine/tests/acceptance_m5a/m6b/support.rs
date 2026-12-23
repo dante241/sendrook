@@ -135,7 +135,7 @@ pub async fn ops_fx() -> Ops {
     let root = tmp.path().join("ops-api");
     fs::create_dir_all(&root).unwrap();
     // The engine keys workspaces by their canonical root.
-    let root = root.canonicalize().unwrap();
+    let root = dunce::canonicalize(root).unwrap();
     save_workspace(&root, &ws);
     let data = tempfile::tempdir().unwrap();
     let store = store();

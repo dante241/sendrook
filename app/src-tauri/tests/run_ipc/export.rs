@@ -104,8 +104,8 @@ fn ac24_e_html_export_without_path_writes_under_the_workspace_reports_folder() {
     let text = fs::read_to_string(&got).unwrap();
     assert!(text.starts_with("<!doctype html>"), "{text}");
     assert!(!text.contains("s3cret"), "{text}");
-    let dir = fs::canonicalize(got.parent().unwrap()).unwrap();
-    let want = fs::canonicalize(f.ws.root())
+    let dir = dunce::canonicalize(got.parent().unwrap()).unwrap();
+    let want = dunce::canonicalize(f.ws.root())
         .unwrap()
         .join("sendrook-reports");
     assert_eq!(dir, want);
@@ -158,8 +158,8 @@ fn ac25_b_export_without_path_writes_under_the_workspace_reports_folder() {
         let got = Path::new(got.as_str().unwrap()).to_path_buf();
         assert!(got.is_file(), "{got:?}");
         assert_eq!(got.file_name().unwrap().to_string_lossy(), file);
-        let dir = fs::canonicalize(got.parent().unwrap()).unwrap();
-        let want = fs::canonicalize(f.ws.root())
+        let dir = dunce::canonicalize(got.parent().unwrap()).unwrap();
+        let want = dunce::canonicalize(f.ws.root())
             .unwrap()
             .join("sendrook-reports");
         assert_eq!(dir, want);

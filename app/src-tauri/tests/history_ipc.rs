@@ -148,7 +148,7 @@ fn wait_for<T>(timeout: Duration, mut f: impl FnMut() -> Option<T>) -> Option<T>
 }
 
 fn same_path(a: &Path, b: &Path) -> bool {
-    a.canonicalize().unwrap() == b.canonicalize().unwrap()
+    dunce::canonicalize(a).unwrap() == dunce::canonicalize(b).unwrap()
 }
 
 // ---------------------------------------------------------------- workspace

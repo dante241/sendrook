@@ -541,7 +541,7 @@ async fn item_file_follows_a_file_renamed_outside_the_app() {
 
     item_file_until(&engine, id, |f| {
         f.as_ref()
-            .is_ok_and(|p| p.canonicalize().ok() == moved.canonicalize().ok())
+            .is_ok_and(|p| dunce::canonicalize(p).ok() == dunce::canonicalize(&moved).ok())
     })
     .await;
 }

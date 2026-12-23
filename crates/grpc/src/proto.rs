@@ -114,7 +114,7 @@ impl FileResolver for Confined {
             if !path.is_file() {
                 continue;
             }
-            let real = path.canonicalize().map_err(protox::Error::new)?;
+            let real = dunce::canonicalize(&path).map_err(protox::Error::new)?;
             if !real.starts_with(&self.confine) {
                 return Err(self.refuse(path));
             }
@@ -146,17 +146,18 @@ fn invalid(root: &Path, includes: &[PathBuf], first: &Path, err: &protox::Error)
     }
 }
 
-/// Path of a compiled file name as the user wrote it: relative to `root` when inside it.
+/// Path of a compiled file name as the user wrote it: relative to `root` when inside it,
+/// `/`-separated on every platform like any other workspace-relative path.
 fn display_name(root: &Path, includes: &[PathBuf], name: &str) -> String {
     includes
         .iter()
         .map(|dir| dir.join(name))
         .find(|path| path.is_file())
         .map(|path| {
-            path.strip_prefix(root)
-                .unwrap_or(&path)
-                .display()
-                .to_string()
+            path.strip_prefix(root).map_or_else(
+                |_| path.display().to_string(),
+                |rel| rel.to_string_lossy().replace('\\', "/"),
+            )
         })
         .unwrap_or_else(|| name.to_owned())
 }

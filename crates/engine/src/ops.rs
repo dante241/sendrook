@@ -537,14 +537,14 @@ impl Engine {
         let request = sendrook_workspace::read_request_file(path)?;
         let id = request.id;
         // Just read, so it exists; canonical form makes the workspace lookup exact.
-        let path = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+        let path = dunce::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
         let dir = path.parent().unwrap_or(Path::new("/")).to_path_buf();
         if let Some(root) = dir.ancestors().find(|d| d.join(MANIFEST).is_file()) {
             let opened = sendrook_workspace::open(root)?;
             let loads_this_file = opened
                 .file_index
                 .path(id)
-                .is_some_and(|rel| root.join(rel).canonicalize().is_ok_and(|p| p == path));
+                .is_some_and(|rel| dunce::canonicalize(root.join(rel)).is_ok_and(|p| p == path));
             if loads_this_file && find(&opened.workspace, id).is_some() {
                 self.set_session(
                     &mut *self.session_slot_sync()?,

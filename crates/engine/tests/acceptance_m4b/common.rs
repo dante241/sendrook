@@ -769,7 +769,10 @@ impl HistoryStore for FlakyStore {
 
 // ---------------------------------------------------------------- files
 
-/// Every file under `dir` (relative, `/`-separated) with its bytes; `.sendrook/` excluded.
+/// Every file under `dir` (relative, `/`-separated) with its bytes; `.sendrook/` excluded,
+/// and SQLite's `-shm` index too: it holds no data (it is rebuilt from the WAL) and on
+/// Windows it is locked against reading while a connection maps it, so whether it could
+/// be read says nothing about what changed.
 pub fn files(dir: &Path) -> BTreeMap<String, Vec<u8>> {
     fn walk(root: &Path, dir: &Path, out: &mut BTreeMap<String, Vec<u8>>) {
         let Ok(rd) = fs::read_dir(dir) else { return };
@@ -780,7 +783,7 @@ pub fn files(dir: &Path) -> BTreeMap<String, Vec<u8>> {
                 .unwrap()
                 .to_string_lossy()
                 .replace('\\', "/");
-            if rel.starts_with(".sendrook") {
+            if rel.starts_with(".sendrook") || rel.ends_with("-shm") {
                 continue;
             }
             if path.is_dir() {

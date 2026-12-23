@@ -103,7 +103,7 @@ fn template_path(root: &Path, p: &Path) -> Option<String> {
 /// Revision of the regular file at `p` (in the canonical `root`) now; `None` when
 /// it cannot be read or is a symlink leaving the root.
 fn file_revision(root: &Path, p: &Path) -> Option<String> {
-    let real = p.canonicalize().ok()?;
+    let real = dunce::canonicalize(p).ok()?;
     if !real.starts_with(root) {
         return None;
     }
@@ -252,7 +252,7 @@ fn spec_changed(root: &Path, specs: &Path, p: &Path) -> Option<SpecChanged> {
         path: path.clone(),
         revision: None,
     };
-    let Ok(real) = p.canonicalize() else {
+    let Ok(real) = dunce::canonicalize(p) else {
         return Some(gone());
     };
     if !real.starts_with(root) {

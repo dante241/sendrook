@@ -289,7 +289,7 @@ fn ac07_a_run_passes_args_and_runs_in_dir() {
         .run(&work, "fetch", &["fetch", "--prune", "a b"], &no_cancel())
         .unwrap();
     let got = lines(&out);
-    let work = work.canonicalize().unwrap();
+    let work = dunce::canonicalize(work).unwrap();
     assert_eq!(
         got,
         vec![

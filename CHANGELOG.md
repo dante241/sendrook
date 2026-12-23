@@ -173,6 +173,9 @@ Mọi thay đổi đáng kể ghi vào đây — format [Keep a Changelog](https
 
 ### Fixed
 - Windows: CLI `sendrook` không còn chết vì tràn stack khi gửi request gRPC (và các lệnh nặng khác).
+- Windows: đường dẫn workspace không còn dạng `\\?\C:\...` khi chuyển cho Git, server MCP chạy bằng lệnh, hay hiện trong thông báo lỗi; lỗi file `.proto` ghi đường dẫn dạng `protos/a.proto`.
+- Windows: server từ chối kết nối ngay sau bắt tay TLS (vd thiếu client certificate) giờ báo lỗi TLS, không còn báo lỗi mạng chung chung.
+- Windows: ghi `settings.json` khi một tiến trình `sendrook` khác (hoặc app) đang ghi cùng lúc không còn lỗi "Access is denied".
 - Windows: khi proxy theo hệ thống và Windows bật "Automatically detect settings" (mặc định), request không còn bị từ chối với `http.proxy`. Windows tự tìm proxy như Edge/Chrome: mạng không công bố proxy thì gửi thẳng, mạng công ty có proxy thì dùng proxy đó.
 - Mở file `secrets.age` bằng passphrase khi máy đang chạy nặng không còn từ chối file của chính bạn. Hệ số scrypt khi mở file giới hạn cố định ở 22, nên một file lạ không thể làm app cạn bộ nhớ.
 - Bản xem trước của trợ lý AI ở lại với workspace đã chuẩn bị nó: gửi từ cửa sổ của workspace khác thì báo bản xem trước hết hạn, và xem trước nhiều lần ở một workspace không còn đẩy bản xem trước của workspace khác ra khỏi hàng đợi.

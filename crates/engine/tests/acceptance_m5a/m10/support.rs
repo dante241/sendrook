@@ -147,7 +147,7 @@ pub fn set_line(text: &str, prefix: &str, line: &str) -> String {
 /// A repository on `main` whose first commit `init` holds `README`.
 pub fn lib_repo() -> (TempDir, PathBuf) {
     let tmp = tempfile::tempdir().unwrap();
-    let dir = tmp.path().canonicalize().unwrap().join("repo");
+    let dir = dunce::canonicalize(tmp.path()).unwrap().join("repo");
     std::fs::create_dir_all(&dir).unwrap();
     git(&dir, &["init", "-q"]);
     write(&dir, "README", "readme\n");
@@ -159,7 +159,7 @@ pub fn lib_repo() -> (TempDir, PathBuf) {
 /// A bare remote `origin` of `repo` that `main` was pushed to with `-u`.
 pub fn lib_remote(repo: &Path) -> (TempDir, PathBuf) {
     let tmp = tempfile::tempdir().unwrap();
-    let r = tmp.path().canonicalize().unwrap().join("r.git");
+    let r = dunce::canonicalize(tmp.path()).unwrap().join("r.git");
     git(tmp.path(), &["init", "-q", "--bare", &r.to_string_lossy()]);
     let url = format!("file://{}", r.to_string_lossy());
     git(repo, &["remote", "add", "origin", &url]);
@@ -170,7 +170,7 @@ pub fn lib_remote(repo: &Path) -> (TempDir, PathBuf) {
 /// A clone of bare remote `r` in a new temp folder.
 pub fn clone_of(r: &Path) -> (TempDir, PathBuf) {
     let tmp = tempfile::tempdir().unwrap();
-    let t = tmp.path().canonicalize().unwrap().join("t");
+    let t = dunce::canonicalize(tmp.path()).unwrap().join("t");
     let url = format!("file://{}", r.to_string_lossy());
     git(tmp.path(), &["clone", "-q", &url, &t.to_string_lossy()]);
     (tmp, t)
@@ -327,7 +327,7 @@ pub async fn scenario_g() -> G {
 /// (the fixture's own git commands keep [`git_env`]).
 pub async fn scenario_g_with(program: Option<PathBuf>, env: Vec<(String, String)>) -> G {
     let tmp = tempfile::tempdir().unwrap();
-    let base = tmp.path().canonicalize().unwrap();
+    let base = dunce::canonicalize(tmp.path()).unwrap();
     let (w, r, t) = (base.join("w"), base.join("remote.git"), base.join("t"));
     let engine = engine_with(program, env);
     let (shop, create_order, list_orders, admin, delete_order) = shop_workspace(&engine, &w).await;
@@ -364,7 +364,7 @@ pub struct Plain {
 
 pub async fn plain(program: Option<PathBuf>) -> Plain {
     let tmp = tempfile::tempdir().unwrap();
-    let w = tmp.path().canonicalize().unwrap().join("w");
+    let w = dunce::canonicalize(tmp.path()).unwrap().join("w");
     let engine = engine_with(program, git_env());
     shop_workspace(&engine, &w).await;
     assert!(

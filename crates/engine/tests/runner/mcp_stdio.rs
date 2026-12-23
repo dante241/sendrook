@@ -234,7 +234,7 @@ async fn ac12_g_cwd_outside_refused_missing_is_the_root_inside_is_used() {
     let mut live = fx.live("t", fx.ids.local_tools).await;
     live.ready().await;
     let cwd = PathBuf::from(probe.started().await["cwd"].as_str().unwrap());
-    assert_eq!(cwd.canonicalize().unwrap(), fx.root);
+    assert_eq!(dunce::canonicalize(cwd).unwrap(), fx.root);
     live.handle.close(None, None).await.unwrap();
     live.closed().await;
 
@@ -259,7 +259,7 @@ async fn ac12_g_cwd_outside_refused_missing_is_the_root_inside_is_used() {
     let mut live = fx.live("p", fx.ids.local_tools).await;
     live.ready().await;
     let cwd = PathBuf::from(probe.started().await["cwd"].as_str().unwrap());
-    assert_eq!(cwd.canonicalize().unwrap(), fx.root.join("protos"));
+    assert_eq!(dunce::canonicalize(cwd).unwrap(), fx.root.join("protos"));
 }
 
 #[tokio::test(flavor = "multi_thread")]

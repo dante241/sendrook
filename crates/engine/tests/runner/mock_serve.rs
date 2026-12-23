@@ -46,7 +46,7 @@ struct Fx {
 async fn fx(specs: &[(&str, &str)]) -> Fx {
     let tmp = tempfile::tempdir().unwrap();
     let data = tempfile::tempdir().unwrap();
-    let root = tmp.path().canonicalize().unwrap().join("mock-api");
+    let root = dunce::canonicalize(tmp.path()).unwrap().join("mock-api");
     let store = Arc::new(MemoryStore::default());
     let options = SharedOptions {
         secret_store: std::sync::Arc::new(sendrook_storage::OneStore(

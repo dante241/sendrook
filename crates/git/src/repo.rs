@@ -17,7 +17,7 @@ impl Repo {
     /// The work tree `root` (canonicalized first) is in, searching up from it;
     /// `None` when no repository with a work tree holds it.
     pub fn discover(root: &Path) -> Result<Option<Repo>, GitError> {
-        let root = root.canonicalize().map_err(GitError::read)?;
+        let root = dunce::canonicalize(root).map_err(GitError::read)?;
         let repo = match gix::discover(&root) {
             Ok(repo) => repo,
             Err(e) => {
@@ -35,7 +35,7 @@ impl Repo {
         let Some(workdir) = repo.workdir() else {
             return Ok(None);
         };
-        let workdir = workdir.canonicalize().map_err(GitError::read)?;
+        let workdir = dunce::canonicalize(workdir).map_err(GitError::read)?;
         let Ok(rel) = root.strip_prefix(&workdir) else {
             return Ok(None);
         };

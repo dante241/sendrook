@@ -90,7 +90,7 @@ async fn ac06_b_install_writes_store_and_settings() {
     assert_eq!(info.installed.grants, NONE);
     assert_eq!(
         info.installed.source,
-        path.canonicalize().unwrap().to_string_lossy()
+        dunce::canonicalize(&path).unwrap().to_string_lossy()
     );
     assert_eq!(info.installed.sha256, preview.sha256);
     let dir = m.store().join("auth-const");

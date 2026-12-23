@@ -46,7 +46,8 @@ use sendrook_test_support::ai::{Captured, EchoServer, FakeFormat, FakeProvider, 
 use tokio::sync::mpsc;
 
 use crate::ai_support::{
-    ANT_KEY, HEADER_KEY, Machine, PASSWORD, QUERY_KEY, S_JWT, Shop, TOKEN, ask, machine,
+    ANT_KEY, HEADER_KEY, Machine, PASSWORD, QUERY_KEY, REFUSAL_HEAD_MS, S_JWT, Shop, TOKEN, ask,
+    machine, machine_with_head,
 };
 
 #[path = "ai_send/rules.rs"]

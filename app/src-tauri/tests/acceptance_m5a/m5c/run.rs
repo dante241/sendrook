@@ -263,7 +263,10 @@ fn ac25_b_report_name_and_export_to_a_path_or_the_default_folder() {
         .join("sendrook-reports")
         .join(json_name.as_str().unwrap());
     let got = std::path::PathBuf::from(written.as_str().unwrap());
-    assert_eq!(got.canonicalize().unwrap(), want.canonicalize().unwrap());
+    assert_eq!(
+        dunce::canonicalize(&got).unwrap(),
+        dunce::canonicalize(want).unwrap()
+    );
     let doc: Value = serde_json::from_str(&fs::read_to_string(&got).unwrap()).unwrap();
     assert_eq!(doc, sendrook_report::run_json(&report));
 }

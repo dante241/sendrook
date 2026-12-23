@@ -228,7 +228,7 @@ fn a_confined_compile_refuses_an_import_linked_outside_the_root() {
     .unwrap();
     let root = outer.path().join("ws");
     fs::create_dir_all(root.join("protos")).unwrap();
-    let root = root.canonicalize().unwrap();
+    let root = dunce::canonicalize(root).unwrap();
     std::os::unix::fs::symlink(outer.path().join("x.proto"), root.join("protos/x.proto")).unwrap();
     let text = "syntax = \"proto3\";\npackage a;\nimport \"x.proto\";\n";
     fs::write(root.join("protos/a.proto"), text).unwrap();

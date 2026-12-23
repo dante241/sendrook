@@ -260,7 +260,7 @@ fn vi_without(dropped: &str, ids: &[&str]) -> String {
         .filter(|l| l.starts_with("fluent-bundle ") || l.starts_with("unic-langid "))
         .map(|l| format!("{l}\n"))
         .collect();
-    let model = repo.join("crates/model").canonicalize().unwrap();
+    let model = dunce::canonicalize(repo.join("crates/model")).unwrap();
     deps.push_str(&format!(
         "sendrook-model = {{ path = '{}' }}\n",
         model.display()

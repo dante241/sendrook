@@ -17,8 +17,8 @@ use sendrook_test_support::trace;
 use tokio::sync::mpsc;
 
 use super::{
-    ANT_KEY, GW_KEY, Sent, TOKEN, anthropic_on, args, ask, bare, drain, fail, header, limits,
-    machine, only, ready, ready_with, script, send, update,
+    ANT_KEY, GW_KEY, REFUSAL_HEAD_MS, Sent, TOKEN, anthropic_on, args, ask, bare, drain, fail,
+    header, limits, machine, machine_with_head, only, ready, ready_with, script, send, update,
 };
 
 // ---------------------------------------------------------------- AC-12
@@ -185,7 +185,7 @@ async fn ac13_c_an_error_mid_stream_fails_after_the_deltas_on_every_kind() {
 #[tokio::test(flavor = "multi_thread")]
 async fn ac13_d_a_closed_port_is_unreachable() {
     let s = EchoServer::start().await;
-    let m = machine().await;
+    let m = machine_with_head(REFUSAL_HEAD_MS).await;
     m.workspace(&s.url()).await;
     m.enable(
         AiProvider::Anthropic,

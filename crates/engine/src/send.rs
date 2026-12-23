@@ -2230,7 +2230,7 @@ pub(crate) fn check_cert(
 /// `path` with symlinks resolved, and its part below the canonical `root`
 /// (`None` = outside the root).
 fn under_root(root: &Path, path: &Path) -> io::Result<(PathBuf, Option<PathBuf>)> {
-    let real = path.canonicalize()?;
+    let real = dunce::canonicalize(path)?;
     let rel = real.strip_prefix(root).ok().map(Path::to_path_buf);
     Ok((real, rel))
 }

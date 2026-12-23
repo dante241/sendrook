@@ -118,7 +118,7 @@ fn monitor_json(me: Id, ws_id: Id, root: &str) -> Value {
 impl MonApi {
     /// `Health check` of this workspace as `settings.json` holds it.
     pub fn monitor(&self) -> Value {
-        let root = fs::canonicalize(&self.root).unwrap();
+        let root = dunce::canonicalize(&self.root).unwrap();
         monitor_json(self.me, self.ws_id, &root.to_string_lossy())
     }
 }

@@ -162,7 +162,9 @@ fn copy_dir(from: &Path, to: &Path) {
 /// `Translator::new("vi")`'s `EN_ONLY_ID` message.
 fn build_probe() -> String {
     let crate_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let repo = crate_dir.join("../..").canonicalize().unwrap();
+    // Two levels up, taken lexically: a canonical Windows path is verbatim (`\\?\C:\…`)
+    // and stops resolving once the manifest appends `/`-separated members to it.
+    let repo = crate_dir.ancestors().nth(2).unwrap().to_path_buf();
     let scratch = Path::new(env!("CARGO_TARGET_TMPDIR")).join("i18n-added-locale");
     let ws = scratch.join("ws");
     if ws.exists() {
@@ -198,7 +200,9 @@ fn build_probe() -> String {
     fs::write(en_errors, source).unwrap();
 
     // Root manifest: the repository's, with the copy as the only member and every
-    // path dependency pointing back into the repository.
+    // path dependency pointing back into the repository. The repository path is written
+    // with `/`: a `\` would start an escape inside a TOML basic string.
+    let repo_dir = repo.to_string_lossy().replace('\\', "/");
     let manifest: String = fs::read_to_string(repo.join("Cargo.toml"))
         .unwrap()
         .lines()
@@ -206,7 +210,7 @@ fn build_probe() -> String {
             if line.trim_start().starts_with("members") {
                 "members = [\"crates/i18n\"]\n".to_owned()
             } else {
-                let repo_path = format!("path = \"{}/", repo.display());
+                let repo_path = format!("path = \"{repo_dir}/");
                 format!("{}\n", line.replace("path = \"", &repo_path))
             }
         })

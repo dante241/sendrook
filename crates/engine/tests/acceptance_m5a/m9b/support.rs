@@ -88,7 +88,7 @@ pub async fn fx_on(
     specs: &[(&str, &str)],
 ) -> Fx {
     let tmp = tempfile::tempdir().unwrap();
-    let root = tmp.path().canonicalize().unwrap().join(name);
+    let root = dunce::canonicalize(tmp.path()).unwrap().join(name);
     let engine = Engine::with_shared(shared);
     engine
         .create_workspace(&root, name, WorkspaceTemplate::Empty)

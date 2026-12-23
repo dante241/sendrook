@@ -12,7 +12,7 @@ fn the_prefix_is_where_the_root_sits_in_the_work_tree() {
     let (_tmp, dir) = repo();
     let top = Repo::discover(&dir).unwrap().unwrap();
     assert_eq!(top.prefix(), "");
-    assert_eq!(top.workdir(), dir.canonicalize().unwrap());
+    assert_eq!(top.workdir(), dunce::canonicalize(&dir).unwrap());
     let sub = dir.join("sub/dir");
     std::fs::create_dir_all(&sub).unwrap();
     let nested = Repo::discover(&sub).unwrap().unwrap();

@@ -215,8 +215,8 @@ async fn ac_12_h_saved_path_is_absolute_written_file() {
             .unwrap();
     assert!(Path::new(&saved.path).is_absolute(), "{}", saved.path);
     assert_eq!(
-        fs::canonicalize(&saved.path).unwrap(),
-        fs::canonicalize(&path).unwrap()
+        dunce::canonicalize(&saved.path).unwrap(),
+        dunce::canonicalize(&path).unwrap()
     );
 }
 

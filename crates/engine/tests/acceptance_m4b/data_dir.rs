@@ -143,7 +143,7 @@ async fn cookie_value(engine: &Engine) -> Option<String> {
 }
 
 fn same_path(a: impl AsRef<Path>, b: impl AsRef<Path>) -> bool {
-    a.as_ref().canonicalize().unwrap() == b.as_ref().canonicalize().unwrap()
+    dunce::canonicalize(a.as_ref()).unwrap() == dunce::canonicalize(b.as_ref()).unwrap()
 }
 
 fn setting_path(home: &Path, key: &str) -> Option<PathBuf> {

@@ -610,12 +610,12 @@ async fn every_write_and_selection_publishes_active_env_and_vars_revision() {
 async fn each_write_publishes_an_event_with_the_workspace_root() {
     let w = world().await;
     let e = &w.fx.engine;
-    let root = fs::canonicalize(w.fx.root()).unwrap();
+    let root = dunce::canonicalize(w.fx.root()).unwrap();
     e.select_environment(Some(w.dev)).await.unwrap();
     let mut rx = e.subscribe();
 
     let check = |ev: WorkspaceEvent| {
-        assert_eq!(fs::canonicalize(&ev.tree.root).unwrap(), root);
+        assert_eq!(dunce::canonicalize(&ev.tree.root).unwrap(), root);
         assert_eq!(ev.active_env, Some(w.dev));
     };
     let snap = e.create_environment("Stage".into(), 0).await.unwrap();

@@ -281,7 +281,7 @@ fn read_candidate(path: &Path) -> Result<Candidate, EngineError> {
             });
         }
     }
-    let source = fs::canonicalize(path).map_err(|e| io_err(path, e))?;
+    let source = dunce::canonicalize(path).map_err(|e| io_err(path, e))?;
     Ok(Candidate {
         sha256: sha256(&json, &wasm),
         file: file_name(&source),

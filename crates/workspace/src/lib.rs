@@ -1513,8 +1513,33 @@ fn write_atomic_with(
             .map_err(|e| io_err(path, e))?;
     }
     tmp.as_file().sync_all().map_err(|e| io_err(path, e))?;
-    tmp.persist(path).map_err(|e| io_err(path, e.error))?;
-    Ok(())
+    persist(tmp, path).map_err(|e| io_err(path, e))
+}
+
+/// Moves `tmp` over `path`.
+#[cfg(not(windows))]
+fn persist(tmp: tempfile::NamedTempFile, path: &Path) -> io::Result<()> {
+    tmp.persist(path).map(drop).map_err(|e| e.error)
+}
+
+/// Moves `tmp` over `path`. Windows refuses to replace a file with "access denied" for
+/// a moment while another process (a second `sendrook`, the app, a virus scanner) is
+/// replacing or holding it, so the replace is retried for up to about a second.
+#[cfg(windows)]
+fn persist(mut tmp: tempfile::NamedTempFile, path: &Path) -> io::Result<()> {
+    let mut wait = std::time::Duration::from_millis(5);
+    for _ in 0..8 {
+        match tmp.persist(path) {
+            Ok(_) => return Ok(()),
+            Err(e) if e.error.kind() == io::ErrorKind::PermissionDenied => {
+                tmp = e.file;
+                std::thread::sleep(wait);
+                wait *= 2;
+            }
+            Err(e) => return Err(e.error),
+        }
+    }
+    tmp.persist(path).map(drop).map_err(|e| e.error)
 }
 
 /// Temp file created 0o666 so the process umask applies, like any new file.

@@ -333,18 +333,40 @@ fn recorded(req: &Request) -> RecordedHandshake {
 }
 
 /// A fresh CA and a server certificate for `localhost` / `127.0.0.1` signed by it.
+///
+/// The two subjects differ: rcgen names every certificate "rcgen self signed cert" and
+/// adds no authority key identifier, and Windows takes a certificate whose issuer equals
+/// its subject for a self-signed one, checks its signature with its own key and fails.
+/// Each CA also gets its own name and the server certificate names its key: Windows
+/// finds an issuer by name, so with many fixture CAs of one name in a process it can
+/// pick another fixture's CA and report a bad signature.
 fn tls_acceptor() -> (String, TlsAcceptor) {
+    let key = rcgen::KeyPair::generate().unwrap();
+    // The public key is unique to this CA, so a few of its bytes make a unique name.
+    let tag: String = key.public_key_raw()[1..9]
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
     let mut ca_params = rcgen::CertificateParams::new(Vec::<String>::new()).expect("CA params");
+    ca_params.distinguished_name = rcgen::DistinguishedName::new();
+    ca_params.distinguished_name.push(
+        rcgen::DnType::CommonName,
+        format!("Sendrook fixture CA {tag}"),
+    );
     ca_params.is_ca = rcgen::IsCa::Ca(rcgen::BasicConstraints::Unconstrained);
     ca_params.key_usages = vec![
         rcgen::KeyUsagePurpose::KeyCertSign,
         rcgen::KeyUsagePurpose::DigitalSignature,
     ];
-    let ca = rcgen::CertifiedIssuer::self_signed(ca_params, rcgen::KeyPair::generate().unwrap())
-        .expect("CA cert");
-    let params =
+    let ca = rcgen::CertifiedIssuer::self_signed(ca_params, key).expect("CA cert");
+    let mut params =
         rcgen::CertificateParams::new(vec!["localhost".to_owned(), "127.0.0.1".to_owned()])
             .expect("server params");
+    params.distinguished_name = rcgen::DistinguishedName::new();
+    params
+        .distinguished_name
+        .push(rcgen::DnType::CommonName, "localhost");
+    params.use_authority_key_identifier_extension = true;
     let key = rcgen::KeyPair::generate().unwrap();
     let cert = params.signed_by(&key, &ca).expect("server cert");
     let provider = Arc::new(rustls::crypto::ring::default_provider());

@@ -36,15 +36,25 @@ pub struct Shop {
     pub post_json: Id,
 }
 
+/// Head limit for a send to a closed port. Windows retries a refused connect for about
+/// 2 s before failing it, so a shorter limit reports a head timeout there instead of the
+/// unreachable endpoint (the default head limit is a minute, far above that).
+pub const REFUSAL_HEAD_MS: u64 = 10_000;
+
 /// Machine E with no workspace open.
 pub async fn machine() -> Machine {
+    machine_with_head(300).await
+}
+
+/// Machine E with no workspace open and head limit `head_ms`.
+pub async fn machine_with_head(head_ms: u64) -> Machine {
     let tmp = tempfile::tempdir().unwrap();
     let options = SharedOptions {
         settings_path: Some(tmp.path().join("cfg").join("settings.json")),
         ..SharedOptions::new(sendrook_test_support::memory_stores())
     };
     let ai = AiService::new(AiLimits {
-        head_ms: 300,
+        head_ms,
         total_ms: 3000,
         reply_bytes: 1024,
         preview_ttl_ms: 60_000,

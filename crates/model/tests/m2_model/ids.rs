@@ -76,7 +76,11 @@ fn ac04_d_id_monotonic_is_not_called_anywhere() {
             let compact: String = text.chars().filter(|c| !c.is_whitespace()).collect();
             compact.contains(needle)
         })
-        .map(|p| p.strip_prefix(&root).unwrap_or(p).display().to_string())
+        // `/`-separated on every platform, so the self-exclusion below matches.
+        .map(|p| {
+            let rel = p.strip_prefix(&root).unwrap_or(p);
+            rel.to_string_lossy().replace('\\', "/")
+        })
         .filter(|p| !p.ends_with("tests/m2_model/ids.rs"))
         .collect();
     assert!(hits.is_empty(), "`Id::monotonic` still called in: {hits:?}");

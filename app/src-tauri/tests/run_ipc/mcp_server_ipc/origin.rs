@@ -105,7 +105,7 @@ fn ac26_a_an_in_app_send_asks_its_window_not_the_one_the_rule_picks() {
 fn ac26_b_a_send_into_a_workspace_only_another_window_shows_asks_the_agents_window() {
     let f = fx(LONG);
     let v = shop(&f.srv);
-    let v_root = fs::canonicalize(v.root()).unwrap();
+    let v_root = dunce::canonicalize(v.root()).unwrap();
     let v_root = v_root.to_string_lossy().into_owned();
     let m1_label = workspace_label();
     let m1 = f.main_on(&m1_label, true);

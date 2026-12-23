@@ -394,7 +394,7 @@ impl WsDir {
 
 impl Ws {
     fn root(&self) -> PathBuf {
-        self.dir.path().canonicalize().unwrap()
+        dunce::canonicalize(self.dir.path()).unwrap()
     }
 
     fn local_yaml(&self) -> String {
@@ -469,9 +469,7 @@ fn text_page(w: &Window, tab: &str) -> Result<Value, Value> {
 
 fn tree_root(w: &Window) -> PathBuf {
     let tree = ok(w, "workspace_tree", json!({}));
-    PathBuf::from(tree["root"].as_str().unwrap())
-        .canonicalize()
-        .unwrap()
+    dunce::canonicalize(PathBuf::from(tree["root"].as_str().unwrap())).unwrap()
 }
 
 // ---------------------------------------------------------------- events
@@ -768,7 +766,7 @@ fn ac26_c_bootstrap_describes_the_calling_window() {
     assert_eq!(main["window_key"], "main");
     assert_eq!(main["settings"], h.ok("settings_get", json!({})));
     let main_root = PathBuf::from(main["workspace"].as_str().unwrap());
-    assert_eq!(main_root.canonicalize().unwrap(), ws.root());
+    assert_eq!(dunce::canonicalize(main_root).unwrap(), ws.root());
 
     let w2 = h.open_workspace_window(&h.main, ws.dir.path());
     let boot = ok(&w2, "window_bootstrap", json!({}));
@@ -776,7 +774,7 @@ fn ac26_c_bootstrap_describes_the_calling_window() {
     let key = boot["window_key"].as_str().unwrap();
     assert!(key.strip_prefix("w-").is_some_and(is_ulid), "{key}");
     let root = PathBuf::from(boot["workspace"].as_str().unwrap());
-    assert_eq!(root.canonicalize().unwrap(), ws.root());
+    assert_eq!(dunce::canonicalize(root).unwrap(), ws.root());
     for field in ["tabs", "active_tab", "secondary_tab", "settings"] {
         assert!(boot.get(field).is_some(), "{field} missing: {boot}");
     }

@@ -141,7 +141,7 @@ pub fn ws_id(dir: &Path) -> Id {
 }
 
 pub fn canonical(dir: &Path) -> String {
-    fs::canonicalize(dir)
+    dunce::canonicalize(dir)
         .unwrap()
         .to_string_lossy()
         .into_owned()

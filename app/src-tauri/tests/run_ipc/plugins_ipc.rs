@@ -130,7 +130,7 @@ struct Fx {
 
 fn fx() -> Fx {
     let dir = tempfile::tempdir().unwrap();
-    let base = dir.path().canonicalize().unwrap();
+    let base = dunce::canonicalize(dir.path()).unwrap();
     fs::create_dir_all(base.join("w")).unwrap();
     fs::create_dir_all(base.join("in")).unwrap();
     let h = harness();

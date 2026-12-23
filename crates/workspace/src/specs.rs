@@ -44,8 +44,8 @@ pub fn list_specs(root: &Path) -> Result<Vec<SpecFile>, WorkspaceError> {
     if !dir.is_dir() {
         return Ok(vec![]);
     }
-    let canon_root = root.canonicalize().map_err(|e| io_err(root, e))?;
-    if !dir.canonicalize().is_ok_and(|d| d.starts_with(&canon_root)) {
+    let canon_root = dunce::canonicalize(root).map_err(|e| io_err(root, e))?;
+    if !dunce::canonicalize(&dir).is_ok_and(|d| d.starts_with(&canon_root)) {
         return Ok(vec![]);
     }
     let mut out = vec![];
@@ -78,7 +78,7 @@ fn collect(
         if !is_spec_file(&rel) {
             continue;
         }
-        if kind.is_symlink() && !path.canonicalize().is_ok_and(|p| p.starts_with(root)) {
+        if kind.is_symlink() && !dunce::canonicalize(&path).is_ok_and(|p| p.starts_with(root)) {
             continue;
         }
         // Follows a symlink to its target; a dangling one is skipped.
@@ -106,8 +106,8 @@ fn resolve(root: &Path, path: &str) -> Result<PathBuf, WorkspaceError> {
         return Err(invalid());
     }
     let full = root.join(path);
-    let canon_root = root.canonicalize().map_err(|e| io_err(root, e))?;
-    match parent_of(&full).canonicalize() {
+    let canon_root = dunce::canonicalize(root).map_err(|e| io_err(root, e))?;
+    match dunce::canonicalize(parent_of(&full)) {
         Ok(dir) if dir.starts_with(&canon_root) => {}
         Ok(_) => return Err(invalid()),
         Err(e) if e.kind() == io::ErrorKind::NotFound => {
@@ -115,7 +115,7 @@ fn resolve(root: &Path, path: &str) -> Result<PathBuf, WorkspaceError> {
         }
         Err(e) => return Err(io_err(&full, e)),
     }
-    let real = match full.canonicalize() {
+    let real = match dunce::canonicalize(&full) {
         Ok(p) => p,
         Err(e) if e.kind() == io::ErrorKind::NotFound => {
             return Err(WorkspaceError::SpecNotFound { path: path.into() });
@@ -138,14 +138,14 @@ fn parent_of(path: &Path) -> &Path {
 /// The real path of folder `dir` (created when missing), refused when it or
 /// its nearest existing ancestor leaves the root; `shown` names it in errors.
 fn real_dir(root: &Path, dir: &Path, shown: &str) -> Result<PathBuf, WorkspaceError> {
-    let canon_root = root.canonicalize().map_err(|e| io_err(root, e))?;
-    let inside = |p: &Path| p.canonicalize().is_ok_and(|p| p.starts_with(&canon_root));
+    let canon_root = dunce::canonicalize(root).map_err(|e| io_err(root, e))?;
+    let inside = |p: &Path| dunce::canonicalize(p).is_ok_and(|p| p.starts_with(&canon_root));
     let existing = dir.ancestors().find(|a| a.symlink_metadata().is_ok());
     if !existing.is_some_and(inside) {
         return Err(WorkspaceError::SpecPathInvalid { path: shown.into() });
     }
     fs::create_dir_all(dir).map_err(|e| io_err(dir, e))?;
-    let real = dir.canonicalize().map_err(|e| io_err(dir, e))?;
+    let real = dunce::canonicalize(dir).map_err(|e| io_err(dir, e))?;
     if !real.starts_with(&canon_root) {
         return Err(WorkspaceError::SpecPathInvalid { path: shown.into() });
     }

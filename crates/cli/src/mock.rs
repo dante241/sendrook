@@ -170,9 +170,9 @@ fn prepare(args: &MockArgs) -> Result<(Engine, MockDef), Diagnostic> {
 /// `path` with symlinks and `..` resolved; a missing file through its folder, so that
 /// the engine reports it as `spec.not_found`.
 fn real_path(path: &Path) -> PathBuf {
-    path.canonicalize().unwrap_or_else(|_| {
+    dunce::canonicalize(path).unwrap_or_else(|_| {
         match (
-            path.parent().and_then(|p| p.canonicalize().ok()),
+            path.parent().and_then(|p| dunce::canonicalize(p).ok()),
             path.file_name(),
         ) {
             (Some(dir), Some(name)) => dir.join(name),

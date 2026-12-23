@@ -43,7 +43,9 @@ impl LoadFx {
     /// The workspace root as the engine reports it (temp dirs may sit behind a link,
     /// like `/var` → `/private/var` on macOS).
     pub fn root(&self) -> PathBuf {
-        fs::canonicalize(self.dir.path()).unwrap().join("load-api")
+        dunce::canonicalize(self.dir.path())
+            .unwrap()
+            .join("load-api")
     }
 }
 

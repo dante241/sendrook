@@ -73,7 +73,7 @@ fn engine(data: &Path, bin: &Arc<Bin>) -> Engine {
 /// A new trusted workspace with `specs/pets.yaml` = `text`.
 async fn fx(text: &str) -> Fx {
     let tmp = tempfile::tempdir().unwrap();
-    let root = tmp.path().canonicalize().unwrap().join("spec-api");
+    let root = dunce::canonicalize(tmp.path()).unwrap().join("spec-api");
     let data = tempfile::tempdir().unwrap();
     let bin = Arc::new(Bin {
         store: tempfile::tempdir().unwrap(),

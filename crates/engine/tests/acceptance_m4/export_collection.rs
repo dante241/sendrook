@@ -104,8 +104,8 @@ async fn ac12_h_atomic_write_and_stable_errors() {
         saved.path
     );
     assert_eq!(
-        fs::canonicalize(&saved.path).unwrap(),
-        fs::canonicalize(&path).unwrap()
+        dunce::canonicalize(&saved.path).unwrap(),
+        dunce::canonicalize(&path).unwrap()
     );
     assert_eq!(saved.bytes, fs::metadata(&path).unwrap().len());
     let exported = fx

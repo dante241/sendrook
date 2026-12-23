@@ -1330,7 +1330,7 @@ pub async fn proto_with(edit: impl FnOnce(&mut Workspace, &ProtoIds)) -> Proto {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path().join("proto-api");
     fs::create_dir_all(&root).unwrap();
-    let root = root.canonicalize().unwrap();
+    let root = dunce::canonicalize(root).unwrap();
     save_workspace(&root, &model);
     let data = tempfile::tempdir().unwrap();
     let store = Arc::new(MemoryStore::default());
@@ -1680,8 +1680,5 @@ pub fn binary_msg(base64: &str) -> sendrook_model::OutgoingMessage {
 
 /// The repository root.
 pub fn repo_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .canonicalize()
-        .unwrap()
+    dunce::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap()
 }

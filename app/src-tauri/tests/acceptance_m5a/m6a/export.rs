@@ -67,7 +67,10 @@ fn ac24_e_report_name_and_export_html() {
         .root()
         .join("sendrook-reports")
         .join(name.as_str().unwrap());
-    assert_eq!(got.canonicalize().unwrap(), want.canonicalize().unwrap());
+    assert_eq!(
+        dunce::canonicalize(&got).unwrap(),
+        dunce::canonicalize(want).unwrap()
+    );
     assert!(
         fs::read_to_string(&got)
             .unwrap()

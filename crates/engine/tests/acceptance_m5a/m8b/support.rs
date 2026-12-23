@@ -453,7 +453,7 @@ pub async fn fx_full(setup: Setup, edit: impl FnOnce(&mut Workspace, &Ids)) -> F
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path().join("mqtt-soap-api");
     fs::create_dir_all(&root).unwrap();
-    let root = root.canonicalize().unwrap();
+    let root = dunce::canonicalize(root).unwrap();
     save_workspace(&root, &model);
     write_wsdl(&root, &soap.base());
     let data = tempfile::tempdir().unwrap();

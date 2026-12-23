@@ -325,7 +325,7 @@ pub async fn dialects_full(
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path().join("dialects-api");
     fs::create_dir_all(&root).unwrap();
-    let root = root.canonicalize().unwrap();
+    let root = dunce::canonicalize(root).unwrap();
     save_workspace(&root, &model);
     let data = tempfile::tempdir().unwrap();
     let store = Arc::new(MemoryStore::default());

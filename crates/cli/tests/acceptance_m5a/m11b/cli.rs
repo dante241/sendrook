@@ -141,7 +141,7 @@ fn request(name: &str, url: &str, headers: Vec<KeyValue>, auth: Auth) -> Request
 /// Workspace W written as files on a new temp folder, with server S running.
 fn fx() -> Fx {
     let tmp = tempfile::tempdir().unwrap();
-    let base = tmp.path().canonicalize().unwrap();
+    let base = dunce::canonicalize(tmp.path()).unwrap();
     for dir in ["cfg", "home", "in"] {
         fs::create_dir_all(base.join(dir)).unwrap();
     }

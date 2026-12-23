@@ -10,6 +10,7 @@ homepage.workspace = true
 
 [dependencies]
 sendrook-model.workspace = true
+dunce.workspace = true
 gix.workspace = true
 similar.workspace = true
 thiserror.workspace = true

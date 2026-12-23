@@ -101,7 +101,7 @@ pub struct GitFx {
 
 pub fn fx() -> GitFx {
     let dir = tempfile::tempdir().unwrap();
-    let parent = dir.path().canonicalize().unwrap();
+    let parent = dunce::canonicalize(dir.path()).unwrap();
     let h = app();
     let root = create_workspace(&h.main, &parent, "Shop");
     commit_all(&root);

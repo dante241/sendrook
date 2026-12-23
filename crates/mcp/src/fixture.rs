@@ -16,7 +16,7 @@
 //! whose `tools/list` gives empty pages with a new `nextCursor` forever.
 
 use std::collections::HashSet;
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -181,9 +181,22 @@ fn serve(shared: &Shared, stream: TcpStream) {
             .push(request.clone());
         let response = route(shared, &request);
         if !write_response(shared, &mut writer, response) {
+            close(&writer, reader);
             return;
         }
     }
+}
+
+/// Ends a connection with a FIN rather than a reset: the write half is shut, then what
+/// the client still sends is read to its end. Windows resets a socket closed with bytes
+/// (or the client's FIN) unread, and a reset can drop the response the client has not
+/// read yet.
+fn close(writer: &TcpStream, mut reader: BufReader<TcpStream>) {
+    let _ = writer.shutdown(std::net::Shutdown::Write);
+    let _ = reader
+        .get_ref()
+        .set_read_timeout(Some(Duration::from_secs(1)));
+    let _ = io::copy(&mut reader, &mut io::sink());
 }
 
 fn read_request(reader: &mut BufReader<TcpStream>) -> Option<RecordedHttp> {

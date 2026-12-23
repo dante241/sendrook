@@ -7200,6 +7200,7 @@ dependencies = [
  "base64 0.22.1",
  "block2",
  "boon",
+ "dunce",
  "futures-util",
  "hyper",
  "hyper-util",
@@ -7261,6 +7262,7 @@ dependencies = [
  "assert_cmd",
  "clap",
  "ctrlc",
+ "dunce",
  "predicates",
  "rcgen",
  "rustls",
@@ -7290,6 +7292,7 @@ dependencies = [
  "chrono",
  "csv",
  "dotenvy",
+ "dunce",
  "fastrand",
  "flate2",
  "futures-util",
@@ -7351,6 +7354,7 @@ dependencies = [
 name = "sendrook-git"
 version = "0.1.0"
 dependencies = [
+ "dunce",
  "gix",
  "libc",
  "sendrook-model",
@@ -7365,6 +7369,7 @@ name = "sendrook-grpc"
 version = "0.1.0"
 dependencies = [
  "bytes",
+ "dunce",
  "http",
  "http-body-util",
  "hyper",
@@ -7510,6 +7515,7 @@ name = "sendrook-mock"
 version = "0.1.0"
 dependencies = [
  "bytes",
+ "dunce",
  "fastrand",
  "http-body-util",
  "hyper",
@@ -7645,6 +7651,7 @@ dependencies = [
 name = "sendrook-storage"
 version = "0.1.0"
 dependencies = [
+ "dunce",
  "rusqlite",
  "sendrook-model",
  "serde_json",
@@ -7692,6 +7699,7 @@ name = "sendrook-workspace"
 version = "0.1.0"
 dependencies = [
  "deunicode",
+ "dunce",
  "notify",
  "notify-debouncer-full",
  "proptest",

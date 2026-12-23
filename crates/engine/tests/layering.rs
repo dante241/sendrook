@@ -998,7 +998,14 @@ fn ac02_b_only_sendrook_git_depends_on_gix() {
 fn ac02_b_git_reaches_only_its_listed_deps_and_no_tokio() {
     let meta = cargo_metadata(false);
     let direct = normal_deps(&meta, "sendrook-git");
-    let listed = BTreeSet::from(["gix", "libc", "sendrook-model", "similar", "thiserror"]);
+    let listed = BTreeSet::from([
+        "dunce",
+        "gix",
+        "libc",
+        "sendrook-model",
+        "similar",
+        "thiserror",
+    ]);
     assert!(
         direct.is_subset(&listed),
         "sendrook-git depends on {direct:?}"

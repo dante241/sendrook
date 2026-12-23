@@ -47,7 +47,7 @@ pub struct M {
 impl M {
     pub fn new() -> M {
         let tmp = tempfile::tempdir().unwrap();
-        let base = tmp.path().canonicalize().unwrap();
+        let base = dunce::canonicalize(tmp.path()).unwrap();
         for dir in ["cfg", "in", "trash"] {
             fs::create_dir_all(base.join(dir)).unwrap();
         }

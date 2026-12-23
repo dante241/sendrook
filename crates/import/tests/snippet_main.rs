@@ -93,7 +93,7 @@ fn form_a1_a2() -> ResolvedRequest {
 }
 
 fn file_path() -> PathBuf {
-    Path::new(ROOT).join("files/r.png")
+    common::under(Path::new(ROOT), "files/r.png")
 }
 
 fn multipart_file() -> ResolvedRequest {

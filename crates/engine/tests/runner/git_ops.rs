@@ -293,7 +293,7 @@ async fn ac12_d_outside_or_absolute_path_is_path_outside() {
 #[tokio::test]
 async fn ac12_d_workspace_without_repository_is_not_a_repo() {
     let tmp = tempfile::tempdir().unwrap();
-    let w = tmp.path().canonicalize().unwrap().join("w");
+    let w = dunce::canonicalize(tmp.path()).unwrap().join("w");
     let engine = engine_with(git_env(), None);
     engine
         .create_workspace_with(

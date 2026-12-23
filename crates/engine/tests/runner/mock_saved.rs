@@ -87,7 +87,7 @@ async fn open(shared: &Arc<EngineShared>, parent: &Path, name: &str) -> Ws {
 
 async fn fx() -> Fx {
     let tmp = tempfile::tempdir().unwrap();
-    let base = tmp.path().canonicalize().unwrap();
+    let base = dunce::canonicalize(tmp.path()).unwrap();
     let file = base.join("settings.json");
     fs::write(&file, format!(r#"{{"{UNKNOWN_KEY}": {{"kept": true}}}}"#)).unwrap();
     let shared = EngineShared::new(SharedOptions {

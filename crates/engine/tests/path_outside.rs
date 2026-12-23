@@ -443,7 +443,9 @@ async fn checked_files_are_read_by_their_resolved_path() {
         std::os::unix::fs::symlink("missing.bin", l.root.join("data/later")).unwrap();
         let req = request(&format!("{scheme}://{host}/upload"), body);
         let engine = open_with(&l.root, ws_settings, &req).await;
-        let target = l.root.canonicalize().unwrap().join("data/missing.bin");
+        let target = dunce::canonicalize(l.root)
+            .unwrap()
+            .join("data/missing.bin");
         match send(&engine, req.id).await {
             Err(e) => {
                 assert_eq!(e.code(), "http.read_file", "{label}");
@@ -488,7 +490,7 @@ async fn ac07h_picked_file_outside_root_is_refused_unless_allowed() {
     let l = layout();
     let req = request("http://127.0.0.1:1/", Body::None);
     let engine = open_with(&l.root, RequestSettings::default(), &req).await;
-    let abs = l.outside.join("s.bin").canonicalize().unwrap();
+    let abs = dunce::canonicalize(l.outside.join("s.bin")).unwrap();
 
     match engine.workspace_relative_path(&abs).await {
         Err(e) => {

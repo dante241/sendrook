@@ -3,7 +3,7 @@
 #![allow(dead_code)]
 
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use sendrook_import::Imported;
 use sendrook_model::{
@@ -91,6 +91,12 @@ pub fn assert_golden(expected: &Path, actual: &Imported) {
     assert_eq!(yaml, want, "golden {} differs", expected.display());
 }
 
+/// `rel` under `root`, joined with `/` on every platform: the goldens hold POSIX paths,
+/// and `Path::join` would put the host separator between the two.
+pub fn under(root: &Path, rel: &str) -> PathBuf {
+    PathBuf::from(format!("{}/{rel}", root.display()))
+}
+
 /// Sample resolved requests for the snippet renderers; file paths are absolute under `root`.
 pub fn cases(root: &Path) -> Vec<(&'static str, ResolvedRequest)> {
     let base = "https://api.example.com";
@@ -147,7 +153,7 @@ pub fn cases(root: &Path) -> Vec<(&'static str, ResolvedRequest)> {
                     ResolvedPart {
                         name: "photo".into(),
                         value: ResolvedPartValue::File {
-                            path: root.join("files/r.png"),
+                            path: under(root, "files/r.png"),
                             file_name: "r.png".into(),
                             content_type: Some("image/png".into()),
                         },
@@ -162,7 +168,7 @@ pub fn cases(root: &Path) -> Vec<(&'static str, ResolvedRequest)> {
                 &format!("{base}/blobs/1"),
                 &[],
                 &[("Content-Type", "application/octet-stream")],
-                ResolvedBody::Binary(root.join("data.bin")),
+                ResolvedBody::Binary(under(root, "data.bin")),
             ),
         ),
         (

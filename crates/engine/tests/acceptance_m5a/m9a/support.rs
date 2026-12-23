@@ -83,7 +83,7 @@ fn engine(data: &Path, bin: &Arc<Bin>) -> Engine {
 /// A new workspace `spec-api` with `specs` (path under the root, text) written to disk.
 pub async fn fx(specs: &[(&str, &str)]) -> Fx {
     let tmp = tempfile::tempdir().unwrap();
-    let root = tmp.path().canonicalize().unwrap().join("spec-api");
+    let root = dunce::canonicalize(tmp.path()).unwrap().join("spec-api");
     let data = tempfile::tempdir().unwrap();
     let bin = Arc::new(Bin {
         got: Mutex::new(vec![]),

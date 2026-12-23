@@ -341,7 +341,7 @@ fn same_path(a: &Path, b: &Path) -> bool {
         let mut rest = vec![];
         let mut at = p;
         loop {
-            if let Ok(c) = fs::canonicalize(at) {
+            if let Ok(c) = dunce::canonicalize(at) {
                 return rest.iter().rev().fold(c, |acc: PathBuf, n| acc.join(n));
             }
             match (at.parent(), at.file_name()) {
@@ -819,7 +819,7 @@ async fn an_error_after_the_bin_writes_the_trashed_files_back_before_failing() {
     assert!(received.len() >= 2, "{received:?}");
     let first = received[0].strip_prefix(fx.root()).map_or_else(
         |_| {
-            let canon = fs::canonicalize(fx.root()).unwrap();
+            let canon = dunce::canonicalize(fx.root()).unwrap();
             received[0].strip_prefix(&canon).unwrap().to_path_buf()
         },
         Path::to_path_buf,

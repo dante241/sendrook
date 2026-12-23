@@ -390,7 +390,7 @@ async fn ac10_e_after_committing_everything_files_and_items_are_empty() {
 #[tokio::test]
 async fn ac10_f_workspace_without_repository_is_ok_with_no_repo() {
     let tmp = tempfile::tempdir().unwrap();
-    let w = tmp.path().canonicalize().unwrap().join("w");
+    let w = dunce::canonicalize(tmp.path()).unwrap().join("w");
     let shared = EngineShared::new(SharedOptions {
         git_env: git_env(),
         ..SharedOptions::new(sendrook_test_support::memory_stores())

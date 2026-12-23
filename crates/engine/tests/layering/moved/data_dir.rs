@@ -150,7 +150,7 @@ impl Saves {
 fn folder(tmp: &tempfile::TempDir, name: &str) -> PathBuf {
     let dir = tmp.path().join(name);
     std::fs::create_dir_all(&dir).expect("create folder");
-    dir.canonicalize().expect("canonicalize")
+    dunce::canonicalize(dir).expect("canonicalize")
 }
 
 fn path_of(s: &str) -> PathBuf {
@@ -214,9 +214,7 @@ fn moved_data_dir_start_falls_back_to_the_default_for_an_unusable_folder() {
 fn moved_data_dir_start_applies_a_pending_move() {
     let tmp = tempfile::tempdir().expect("tempdir");
     let default = folder(&tmp, "default");
-    let target = tmp
-        .path()
-        .canonicalize()
+    let target = dunce::canonicalize(tmp.path())
         .expect("canonicalize")
         .join("target");
     std::fs::create_dir_all(default.join("cookies")).expect("cookies");

@@ -129,8 +129,10 @@ pub(crate) fn rel_path(root: &Path, path: &str) -> Result<String, EngineError> {
         return Err(outside());
     }
     let rel = parts.join("/");
-    if let (Ok(target), Ok(root)) = (root.join(&rel).canonicalize(), root.canonicalize())
-        && !target.starts_with(&root)
+    if let (Ok(target), Ok(root)) = (
+        dunce::canonicalize(root.join(&rel)),
+        dunce::canonicalize(root),
+    ) && !target.starts_with(&root)
     {
         return Err(outside());
     }

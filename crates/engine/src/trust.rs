@@ -102,7 +102,7 @@ impl Engine {
         roots
             .iter()
             .map(|r| {
-                std::fs::canonicalize(r).is_ok_and(|c| {
+                dunce::canonicalize(r).is_ok_and(|c| {
                     let c = path_str(&c);
                     settings.trusted_workspaces.iter().any(|t| t.root == c)
                 })

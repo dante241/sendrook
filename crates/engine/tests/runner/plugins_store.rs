@@ -206,7 +206,7 @@ async fn ac06_b_install_copies_the_manifest_and_module_and_adds_a_new_row() {
     assert_eq!(row.id, "auth-const");
     assert_eq!(row.status, PluginStatus::New);
     assert_eq!(row.grants, PluginGrants::default());
-    let canonical = path.canonicalize().unwrap();
+    let canonical = dunce::canonicalize(path).unwrap();
     assert_eq!(row.source, canonical.to_string_lossy());
     assert_eq!(row.sha256, preview.sha256);
 

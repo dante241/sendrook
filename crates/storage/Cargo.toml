@@ -15,6 +15,7 @@ path = "tests/it/main.rs"
 
 [dependencies]
 sendrook-model.workspace = true
+dunce.workspace = true
 rusqlite.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

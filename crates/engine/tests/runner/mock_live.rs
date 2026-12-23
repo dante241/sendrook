@@ -49,7 +49,7 @@ struct Fx {
 async fn fx() -> Fx {
     let tmp = tempfile::tempdir().unwrap();
     let data = tempfile::tempdir().unwrap();
-    let root = tmp.path().canonicalize().unwrap().join("mock-api");
+    let root = dunce::canonicalize(tmp.path()).unwrap().join("mock-api");
     let options = SharedOptions {
         settings_path: Some(data.path().join("settings.json")),
         data_dir: Some(data.path().to_path_buf()),

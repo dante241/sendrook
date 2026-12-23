@@ -94,7 +94,7 @@ pub struct Machine {
 impl Machine {
     pub fn new() -> Machine {
         let tmp = tempfile::tempdir().unwrap();
-        let base = tmp.path().canonicalize().unwrap();
+        let base = dunce::canonicalize(tmp.path()).unwrap();
         for dir in ["cfg", "data"] {
             fs::create_dir_all(base.join(dir)).unwrap();
         }

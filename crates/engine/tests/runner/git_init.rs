@@ -22,7 +22,7 @@ async fn workspace_with(
     env: Vec<(String, String)>,
 ) -> (TempDir, Engine, PathBuf) {
     let tmp = tempfile::tempdir().unwrap();
-    let w = tmp.path().canonicalize().unwrap().join("w");
+    let w = dunce::canonicalize(tmp.path()).unwrap().join("w");
     let shared = EngineShared::new(SharedOptions {
         git_program: program,
         git_env: env,

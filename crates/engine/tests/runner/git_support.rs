@@ -98,7 +98,7 @@ async fn request(engine: &Engine, parent: ParentRef, name: &str, method: &str, u
 
 pub async fn scenario_g() -> G {
     let tmp = tempfile::tempdir().unwrap();
-    let base = tmp.path().canonicalize().unwrap();
+    let base = dunce::canonicalize(tmp.path()).unwrap();
     let (w, r, t) = (base.join("w"), base.join("remote.git"), base.join("t"));
     let shared = EngineShared::new(SharedOptions {
         git_env: git_env(),

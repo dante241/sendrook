@@ -16,6 +16,7 @@ path = "tests/it/main.rs"
 [dependencies]
 sendrook-model = { workspace = true, features = ["gen"] }
 deunicode.workspace = true
+dunce.workspace = true
 notify.workspace = true
 notify-debouncer-full.workspace = true
 serde.workspace = true

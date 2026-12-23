@@ -655,10 +655,9 @@ async fn ac_13_b_request_rename_and_move_carry_examples() {
     assert_ne!(moved_yaml.parent(), yaml.parent());
     assert!(moved_yaml.is_file() && moved_body.is_file());
     assert!(!yaml.exists() && !body.exists());
-    let rel_body = moved_body
-        .canonicalize()
+    let rel_body = dunce::canonicalize(moved_body)
         .unwrap()
-        .strip_prefix(ws.root().canonicalize().unwrap())
+        .strip_prefix(dunce::canonicalize(ws.root()).unwrap())
         .unwrap()
         .to_string_lossy()
         .replace('\\', "/");
@@ -1012,9 +1011,7 @@ async fn ac_13_g_existing_file_outside_root_is_not_read() {
     fs::write(outside.path().join("secret.txt"), b"top secret").unwrap();
     // Enough `../` to climb to the filesystem root from any workspace root, then down
     // into `outside` by its folder names (no drive prefix, no root).
-    let down: Vec<_> = outside
-        .path()
-        .canonicalize()
+    let down: Vec<_> = dunce::canonicalize(outside.path())
         .unwrap()
         .components()
         .filter_map(|c| match c {

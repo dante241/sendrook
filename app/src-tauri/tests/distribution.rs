@@ -28,7 +28,7 @@ fn crate_dir() -> PathBuf {
 }
 
 fn workspace_root() -> PathBuf {
-    crate_dir().join("../..").canonicalize().unwrap()
+    dunce::canonicalize(crate_dir().join("../..")).unwrap()
 }
 
 fn read_json(path: &Path) -> Value {

@@ -280,7 +280,7 @@ fn workspaces_window_cannot_trust_a_workspace_no_window_has_open() {
 fn settings_changed_after_trust_set_carries_the_trusted_roots() {
     let fx = fx();
     let root = ok(&fx.h.main, "workspace_tree", json!({}))["root"].clone();
-    let canonical = fs::canonicalize(root.as_str().unwrap()).unwrap();
+    let canonical = dunce::canonicalize(root.as_str().unwrap()).unwrap();
     let canonical = json!(canonical.to_str().unwrap());
     let events = record(&fx.h.main, "settings://changed");
     ok(

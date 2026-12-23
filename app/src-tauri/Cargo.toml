@@ -54,6 +54,7 @@ tauri-build.workspace = true
 
 [dev-dependencies]
 boon.workspace = true
+dunce.workspace = true
 futures-util.workspace = true
 hyper = { workspace = true, features = ["server", "http1"] }
 hyper-util = { workspace = true, features = ["server", "tokio"] }

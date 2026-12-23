@@ -262,7 +262,7 @@ pub struct E {
 impl E {
     pub async fn new() -> E {
         let tmp = tempfile::tempdir().unwrap();
-        let base = tmp.path().canonicalize().unwrap();
+        let base = dunce::canonicalize(tmp.path()).unwrap();
         for dir in ["cfg", "data"] {
             std::fs::create_dir_all(base.join(dir)).unwrap();
         }

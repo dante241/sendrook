@@ -939,7 +939,7 @@ impl WorkspaceRegistry {
 }
 
 pub(crate) fn root_of(dir: &Path) -> PathBuf {
-    dir.canonicalize().unwrap_or_else(|_| dir.to_path_buf())
+    dunce::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf())
 }
 
 pub(crate) fn path_str(p: &Path) -> String {

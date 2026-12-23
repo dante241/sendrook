@@ -269,7 +269,7 @@ impl Fx {
     /// Machine E with W and U; server A only when `with_server`.
     pub fn new(with_server: bool) -> Fx {
         let tmp = tempfile::tempdir().unwrap();
-        let base = tmp.path().canonicalize().unwrap();
+        let base = dunce::canonicalize(tmp.path()).unwrap();
         let (home, data) = (base.join("home"), base.join("data"));
         fs::create_dir_all(&home).unwrap();
         fs::create_dir_all(&data).unwrap();

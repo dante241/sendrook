@@ -279,7 +279,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread")]
     async fn a_failed_stop_still_sends_changed_false() {
         let (tmp, data) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
-        let root = tmp.path().canonicalize().unwrap().join("ws");
+        let root = dunce::canonicalize(tmp.path()).unwrap().join("ws");
         let options = SharedOptions {
             settings_path: Some(data.path().join("settings.json")),
             data_dir: Some(data.path().to_path_buf()),

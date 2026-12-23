@@ -335,9 +335,9 @@ impl World {
 /// Same location: canonical paths, or (gone from disk) canonical parent + name.
 fn same(a: &Path, b: &Path) -> bool {
     let canon = |p: &Path| {
-        p.canonicalize().unwrap_or_else(|_| {
+        dunce::canonicalize(p).unwrap_or_else(|_| {
             match (
-                p.parent().and_then(|d| d.canonicalize().ok()),
+                p.parent().and_then(|d| dunce::canonicalize(d).ok()),
                 p.file_name(),
             ) {
                 (Some(d), Some(n)) => d.join(n),

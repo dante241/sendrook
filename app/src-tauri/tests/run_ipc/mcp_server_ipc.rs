@@ -210,7 +210,7 @@ struct Fx {
 fn fx(wait: Duration) -> Fx {
     let srv = server();
     let ws = shop(&srv);
-    let root = fs::canonicalize(ws.root()).unwrap();
+    let root = dunce::canonicalize(ws.root()).unwrap();
     let root = root.to_string_lossy().into_owned();
     let a = build(Some(0), wait, None);
     Fx { a, srv, ws, root }
@@ -663,7 +663,7 @@ fn list_workspaces_is_the_recent_ones_that_are_trusted() {
         let ws = shop(&f.srv);
         let to = f.ws.dir.path().join(dir);
         fs::rename(ws.root(), &to).unwrap();
-        fs::canonicalize(to).unwrap()
+        dunce::canonicalize(to).unwrap()
     };
     let (u, x) = (other("u"), other("x"));
     let main = f.a.window("main");

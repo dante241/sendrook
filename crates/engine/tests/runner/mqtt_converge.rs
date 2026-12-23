@@ -121,6 +121,10 @@ async fn a_publish_whose_write_fails_returns_an_error() {
         qos: 0,
         retain: false,
     };
+    // Windows takes one send of any size whole while its send buffer has room, so there
+    // the first publish only fills the buffer and it is the next one that blocks.
+    #[cfg(windows)]
+    (live.handle.publish(big.clone()).await).expect("the publish that fills the send buffer");
     let reset = async move {
         tokio::time::sleep(Duration::from_millis(500)).await;
         // Closing with unread bytes resets the connection.

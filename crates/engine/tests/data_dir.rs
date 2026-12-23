@@ -173,7 +173,7 @@ fn revision(engine: &Engine) -> u64 {
 }
 
 fn same_path(a: &Path, b: &Path) -> bool {
-    a.canonicalize().unwrap() == b.canonicalize().unwrap()
+    dunce::canonicalize(a).unwrap() == dunce::canonicalize(b).unwrap()
 }
 
 fn effective(engine: &Engine) -> PathBuf {
@@ -292,7 +292,7 @@ fn resolved(path: &Path) -> PathBuf {
         rest.push(base.file_name().expect("an existing ancestor"));
         base = base.parent().expect("an existing ancestor");
     }
-    let mut out = base.canonicalize().unwrap();
+    let mut out = dunce::canonicalize(base).unwrap();
     out.extend(rest.iter().rev());
     out
 }

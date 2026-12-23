@@ -517,6 +517,10 @@ const M12B_RUST_DEPS: [&str; 1] = ["sendrook-mcp-server"];
 /// Added by app updates: the updater plugin and the minisign signing/verifying pair.
 const UPDATER_RUST_DEPS: [&str; 3] = ["minisign", "minisign-verify", "tauri-plugin-updater"];
 
+/// Added for Windows paths: `canonicalize` without the `\\?\` verbatim prefix that
+/// git, node and path comparisons do not take.
+const PATH_RUST_DEPS: [&str; 1] = ["dunce"];
+
 #[test]
 fn ac30_d_dep_parser_handles_toml_forms() {
     let text = r#"
@@ -626,6 +630,7 @@ fn ac30_d_new_rust_deps_are_exactly_the_m2_set_in_workspace_dependencies() {
         .chain(M12R_RUST_DEPS)
         .chain(M12B_RUST_DEPS)
         .chain(UPDATER_RUST_DEPS)
+        .chain(PATH_RUST_DEPS)
         .collect();
     assert_eq!(added, expected);
 }

@@ -454,7 +454,7 @@ pub fn same_path(a: &Path, b: &Path) -> bool {
         let mut tail = vec![];
         let mut cur = p;
         loop {
-            if let Ok(base) = fs::canonicalize(cur) {
+            if let Ok(base) = dunce::canonicalize(cur) {
                 return tail.iter().rev().fold(base, |acc, n| acc.join(n));
             }
             match (cur.parent(), cur.file_name()) {

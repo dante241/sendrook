@@ -33,7 +33,11 @@ fn ac20_a_window_open_git_opens_one_git_window_per_engine() {
 fn ac20_b_git_changed_reaches_the_engines_windows_only() {
     let fx = fx();
     // A second workspace, shown in a main window of its own.
-    let other = create_workspace(fx.main(), &fx.dir.path().canonicalize().unwrap(), "Other");
+    let other = create_workspace(
+        fx.main(),
+        &dunce::canonicalize(fx.dir.path()).unwrap(),
+        "Other",
+    );
     commit_all(&other);
     ok(fx.main(), "workspace_open", json!({ "path": fx.root }));
     let receipt = ok(

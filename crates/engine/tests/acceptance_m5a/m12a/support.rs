@@ -117,7 +117,7 @@ impl E {
 
     fn build(limits: AiLimits, store: Option<Arc<dyn SecretStore>>) -> E {
         let tmp = tempfile::tempdir().unwrap();
-        let base = tmp.path().canonicalize().unwrap();
+        let base = dunce::canonicalize(tmp.path()).unwrap();
         for dir in ["cfg", "data"] {
             fs::create_dir_all(base.join(dir)).unwrap();
         }

@@ -59,7 +59,7 @@ impl Engine {
             };
             sendrook_workspace::write_atomic(&path, exported.text.as_bytes())
                 .map_err(|_| write_err())?;
-            let path = path.canonicalize().map_err(|_| write_err())?;
+            let path = dunce::canonicalize(&path).map_err(|_| write_err())?;
             Ok(ExportSaved {
                 path: path.display().to_string(),
                 bytes: exported.text.len() as u64,
@@ -79,7 +79,7 @@ impl Engine {
         if path.is_file() && path.to_string_lossy().ends_with(".req.yaml") {
             return self.open_request_file(path);
         }
-        let dir = path.canonicalize().map_err(|_| not_an_item())?;
+        let dir = dunce::canonicalize(path).map_err(|_| not_an_item())?;
         let meta = ["_collection.yaml", "_folder.yaml"]
             .into_iter()
             .map(|m| dir.join(m))
@@ -95,15 +95,14 @@ impl Engine {
             ids.push(c.id);
             container_ids(&c.items, &mut ids);
         }
-        let id = ids
-            .into_iter()
-            .find(|&id| {
-                opened
-                    .file_index
-                    .path(id)
-                    .is_some_and(|rel| root.join(rel).canonicalize().is_ok_and(|p| p == meta))
-            })
-            .ok_or_else(not_an_item)?;
+        let id =
+            ids.into_iter()
+                .find(|&id| {
+                    opened.file_index.path(id).is_some_and(|rel| {
+                        dunce::canonicalize(root.join(rel)).is_ok_and(|p| p == meta)
+                    })
+                })
+                .ok_or_else(not_an_item)?;
         self.set_session(
             &mut *self.session_slot_sync()?,
             Session::new(root.to_path_buf(), opened, None),

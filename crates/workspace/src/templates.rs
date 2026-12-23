@@ -46,8 +46,8 @@ pub fn list_templates(root: &Path) -> Result<(TemplateFiles, Vec<Diagnostic>), W
     if !dir.is_dir() {
         return Ok((vec![], vec![]));
     }
-    let canon_root = root.canonicalize().map_err(|e| io_err(root, e))?;
-    if !dir.canonicalize().is_ok_and(|d| d.starts_with(&canon_root)) {
+    let canon_root = dunce::canonicalize(root).map_err(|e| io_err(root, e))?;
+    if !dunce::canonicalize(&dir).is_ok_and(|d| d.starts_with(&canon_root)) {
         return Ok((vec![], vec![]));
     }
     let mut items = vec![];
@@ -63,10 +63,7 @@ pub fn list_templates(root: &Path) -> Result<(TemplateFiles, Vec<Diagnostic>), W
         }
         let path = entry.path();
         // Follows a symlink to a file inside the root; anything else is skipped.
-        if !path
-            .canonicalize()
-            .is_ok_and(|p| p.starts_with(&canon_root) && p.is_file())
-        {
+        if !dunce::canonicalize(&path).is_ok_and(|p| p.starts_with(&canon_root) && p.is_file()) {
             continue;
         }
         match parse(&rel, &fs::read(&path).map_err(|e| io_err(&path, e))?) {
@@ -201,16 +198,16 @@ fn resolve(root: &Path, path: &str) -> Result<PathBuf, WorkspaceError> {
     if !is_template_file(path) || path.contains('\\') {
         return Err(invalid());
     }
-    let canon_root = root.canonicalize().map_err(|e| io_err(root, e))?;
+    let canon_root = dunce::canonicalize(root).map_err(|e| io_err(root, e))?;
     let dir = root.join(TEMPLATES_DIR);
-    match dir.canonicalize() {
+    match dunce::canonicalize(&dir) {
         Ok(d) if d.starts_with(&canon_root) => {}
         Ok(_) => return Err(invalid()),
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Err(missing()),
         Err(e) => return Err(io_err(&dir, e)),
     }
     let full = root.join(path);
-    let real = match full.canonicalize() {
+    let real = match dunce::canonicalize(&full) {
         Ok(p) => p,
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Err(missing()),
         Err(e) => return Err(io_err(&full, e)),
@@ -229,14 +226,14 @@ fn resolve(root: &Path, path: &str) -> Result<PathBuf, WorkspaceError> {
 fn real_dir(root: &Path, shown: &str) -> Result<PathBuf, WorkspaceError> {
     let invalid = || WorkspaceError::TemplatePathInvalid { path: shown.into() };
     let dir = root.join(TEMPLATES_DIR);
-    let canon_root = root.canonicalize().map_err(|e| io_err(root, e))?;
-    let inside = |p: &Path| p.canonicalize().is_ok_and(|p| p.starts_with(&canon_root));
+    let canon_root = dunce::canonicalize(root).map_err(|e| io_err(root, e))?;
+    let inside = |p: &Path| dunce::canonicalize(p).is_ok_and(|p| p.starts_with(&canon_root));
     let existing = dir.ancestors().find(|a| a.symlink_metadata().is_ok());
     if !existing.is_some_and(inside) {
         return Err(invalid());
     }
     fs::create_dir_all(&dir).map_err(|e| io_err(&dir, e))?;
-    let real = dir.canonicalize().map_err(|e| io_err(&dir, e))?;
+    let real = dunce::canonicalize(&dir).map_err(|e| io_err(&dir, e))?;
     if !real.starts_with(&canon_root) {
         return Err(invalid());
     }

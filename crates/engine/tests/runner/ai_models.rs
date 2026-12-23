@@ -35,7 +35,7 @@ use sendrook_test_support::ai::{
 use sendrook_test_support::trace;
 use serde_json::Value;
 
-use crate::ai_support::{ANT_KEY, Machine, TOKEN, machine};
+use crate::ai_support::{ANT_KEY, Machine, REFUSAL_HEAD_MS, TOKEN, machine, machine_with_head};
 
 /// The gateway key of AC-33.a / AC-05.c.
 const GW_KEY: &str = "sk-gw-1";
@@ -510,12 +510,16 @@ async fn ac34_d_status_401_closed_port_or_no_model_are_errors() {
             .await;
     assert_eq!(fail(r).0, "ai.key_invalid");
 
-    let fx = ready(AiProvider::Anthropic).await;
-    let closed = format!("http://127.0.0.1:{}", closed_port());
-    fx.m.enable(AiProvider::Anthropic, &closed);
+    let s = EchoServer::start().await;
+    let m = machine_with_head(REFUSAL_HEAD_MS).await;
+    m.workspace(&s.url()).await;
+    m.enable(
+        AiProvider::Anthropic,
+        &format!("http://127.0.0.1:{}", closed_port()),
+    );
+    m.set_key(AiProvider::Anthropic, ANT_KEY).await;
     let r =
-        fx.m.ai
-            .ai_test_connection(fx.engine(), AiProvider::Anthropic)
+        m.ai.ai_test_connection(&m.engine, AiProvider::Anthropic)
             .await;
     assert_eq!(fail(r).0, "ai.unreachable");
 

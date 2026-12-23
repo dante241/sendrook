@@ -7,9 +7,12 @@
 
 use std::collections::HashMap;
 use std::ffi::OsStr;
+use std::io;
 use std::net::IpAddr;
 use std::path::{Path, PathBuf};
+use std::pin::Pin;
 use std::sync::{Arc, Mutex, PoisonError};
+use std::task::{Context, Poll};
 use std::time::SystemTime;
 
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
@@ -21,6 +24,7 @@ use rustls_pki_types::pem::PemObject;
 use rustls_pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer, ServerName, UnixTime};
 use rustls_platform_verifier::Verifier;
 use sendrook_model::{CertInfo, ClientCert, TlsInfo};
+use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::net::TcpStream;
 use tokio_rustls::TlsConnector;
 use tokio_rustls::client::TlsStream;
@@ -41,7 +45,7 @@ pub(crate) async fn handshake(
     tree_cert: Option<&ClientCert>,
     opts: &SendOptions,
     alpn: Alpn,
-) -> Result<(TlsStream<TcpStream>, bool, TlsInfo), HttpError> {
+) -> Result<(FirstFlight<TlsStream<TcpStream>>, bool, TlsInfo), HttpError> {
     // IPv6 literals come bracketed; `ServerName` parses IP literals itself.
     let name = host.trim_start_matches('[').trim_end_matches(']');
     let server_name =
@@ -81,7 +85,103 @@ pub(crate) async fn handshake(
     let conn = stream.get_ref().1;
     let h2 = conn.alpn_protocol() == Some(b"h2");
     let info = info(conn);
-    Ok((stream, h2, info))
+    let unanswered = conn.protocol_version() == Some(ProtocolVersion::TLSv1_3);
+    Ok((
+        FirstFlight {
+            inner: stream,
+            unanswered,
+        },
+        h2,
+        info,
+    ))
+}
+
+/// A TLS stream that reports a connection reset before the server's first application
+/// byte as a TLS failure.
+///
+/// A TLS 1.3 client finishes the handshake before the server has judged the client's
+/// last flight (its certificate, or the lack of one), so that verdict arrives afterwards
+/// as an alert followed by a close. A reset discards received bytes that were not read
+/// yet on Windows, so the alert is lost and only the reset is seen. In TLS 1.2 the
+/// verdict is part of the handshake, so `unanswered` starts `false`.
+pub(crate) struct FirstFlight<S> {
+    inner: S,
+    /// TLS 1.3 and no application byte from the server yet.
+    unanswered: bool,
+}
+
+impl<S> FirstFlight<S> {
+    fn rejected<T>(&self, result: Poll<io::Result<T>>) -> Poll<io::Result<T>> {
+        match result {
+            Poll::Ready(Err(e))
+                if self.unanswered
+                    && matches!(
+                        e.kind(),
+                        io::ErrorKind::ConnectionReset
+                            | io::ErrorKind::ConnectionAborted
+                            | io::ErrorKind::BrokenPipe
+                    ) =>
+            {
+                Poll::Ready(Err(io::Error::new(
+                    e.kind(),
+                    rustls::Error::General(format!(
+                        "the server ended the connection right after the handshake, before \
+                         sending any data (it may require a client certificate): {e}"
+                    )),
+                )))
+            }
+            other => other,
+        }
+    }
+}
+
+impl<S: AsyncRead + Unpin> AsyncRead for FirstFlight<S> {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        let before = buf.filled().len();
+        let result = Pin::new(&mut self.inner).poll_read(cx, buf);
+        if buf.filled().len() > before {
+            self.unanswered = false;
+        }
+        self.rejected(result)
+    }
+}
+
+impl<S: AsyncWrite + Unpin> AsyncWrite for FirstFlight<S> {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &[u8],
+    ) -> Poll<io::Result<usize>> {
+        let result = Pin::new(&mut self.inner).poll_write(cx, buf);
+        self.rejected(result)
+    }
+
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        let result = Pin::new(&mut self.inner).poll_flush(cx);
+        self.rejected(result)
+    }
+
+    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        let result = Pin::new(&mut self.inner).poll_shutdown(cx);
+        self.rejected(result)
+    }
+
+    fn poll_write_vectored(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        bufs: &[io::IoSlice<'_>],
+    ) -> Poll<io::Result<usize>> {
+        let result = Pin::new(&mut self.inner).poll_write_vectored(cx, bufs);
+        self.rejected(result)
+    }
+
+    fn is_write_vectored(&self) -> bool {
+        self.inner.is_write_vectored()
+    }
 }
 
 /// The client certificate for one hop. `cert` ending in `.p12`/`.pfx` is a PKCS#12

@@ -179,7 +179,7 @@ fn wait_for<T>(mut f: impl FnMut() -> Option<T>) -> Option<T> {
 }
 
 fn canonical(path: &str) -> PathBuf {
-    Path::new(path).canonicalize().unwrap()
+    dunce::canonicalize(Path::new(path)).unwrap()
 }
 
 fn tree_root(w: &Window) -> PathBuf {
@@ -355,7 +355,7 @@ fn ac30_l_workspaces_move_moves_open_and_closed_workspaces_and_keeps_error_codes
     let parent = tempfile::tempdir().unwrap();
     let taken = parent.path().join("taken");
     std::fs::create_dir(&taken).unwrap();
-    let canonical = |p: &str| std::fs::canonicalize(p).unwrap();
+    let canonical = |p: &str| dunce::canonicalize(p).unwrap();
 
     // Open in this window: a refused move changes nothing, a move takes the window along.
     let (code, detail) = h.err("workspaces_move", json!({ "path": a.path, "to": taken }));
