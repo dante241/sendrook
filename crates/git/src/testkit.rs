@@ -34,13 +34,31 @@ fn spec(cmd: GitCommand<'_>) -> Spec {
     spec
 }
 
+/// Runs `start` again while the program is "text file busy". A test writes its fake
+/// `git` script and runs it at once; a process another test thread forks meanwhile
+/// holds the script's write handle until it execs, and Linux refuses to run a file
+/// open for writing.
+fn unbusy<T>(mut start: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
+    for _ in 0..50 {
+        match start() {
+            Err(e) if e.kind() == std::io::ErrorKind::ExecutableFileBusy => {
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            other => return other,
+        }
+    }
+    start()
+}
+
 impl GitSpawner for ProcessSpawner {
     fn spawn(&self, cmd: GitCommand<'_>) -> std::io::Result<Child> {
-        sendrook_process::spawn(&spec(cmd))
+        let spec = spec(cmd);
+        unbusy(|| sendrook_process::spawn(&spec))
     }
 
     fn status(&self, cmd: GitCommand<'_>) -> std::io::Result<ExitStatus> {
-        sendrook_process::status(&spec(cmd))
+        let spec = spec(cmd);
+        unbusy(|| sendrook_process::status(&spec))
     }
 
     fn kill_tree(&self, child: &mut Child) {

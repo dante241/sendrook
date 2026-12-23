@@ -740,6 +740,16 @@ fn serve_paths() -> (String, Arc<Mutex<Vec<String>>>) {
                 .unwrap_or("")
                 .to_owned();
             let path = line.split(' ').nth(1).unwrap_or("").to_owned();
+            // The body is read too: Windows resets a socket closed with bytes unread,
+            // and the reset can drop the answer before the client reads it.
+            let length = String::from_utf8_lossy(&head)
+                .lines()
+                .filter_map(|l| l.split_once(':'))
+                .find(|(name, _)| name.trim().eq_ignore_ascii_case("content-length"))
+                .and_then(|(_, value)| value.trim().parse().ok())
+                .unwrap_or(0);
+            let mut body = vec![0u8; length];
+            stream.read_exact(&mut body).unwrap();
             sink.lock().unwrap().push(path);
             stream
                 .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok")
