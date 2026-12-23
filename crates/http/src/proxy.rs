@@ -3,6 +3,8 @@
 //! Modes: Off (direct), Env (`HTTP(S)_PROXY`/`ALL_PROXY`/`NO_PROXY`), System (OS settings
 //! through `proxy-watch`), Manual (`proxy_url` + `no_proxy`) and Pac (script fetched
 //! DIRECT, evaluated in QuickJS). A PAC failure is `http.pac`, never a silent DIRECT.
+//! Windows "Automatically detect settings" (WPAD, on by default) is resolved by WinHTTP
+//! as browsers do: a network announcing no script goes direct.
 //! Debug output never shows proxy credentials.
 
 use std::collections::HashMap;
@@ -101,6 +103,8 @@ pub fn resolver(cfg: ProxyConfig) -> Arc<dyn ProxyResolver> {
             cfg,
             watcher: OnceCell::new(),
             pac: PacCache::default(),
+            #[cfg(windows)]
+            winhttp: OnceCell::new(),
         }),
         ProxyMode::Off | ProxyMode::Manual | ProxyMode::Pac => Arc::new(SettingsProxyResolver {
             cfg,
@@ -211,6 +215,9 @@ pub struct SystemProxyResolver {
     /// `Mutex`: the macOS watcher is `Send` but not `Sync`.
     watcher: OnceCell<Option<Mutex<ProxyWatcher>>>,
     pac: PacCache,
+    /// WinHTTP session doing WPAD discovery, opened on first auto-detect.
+    #[cfg(windows)]
+    winhttp: OnceCell<Option<Arc<proxy_watch::pac::WinHttpPacResolver>>>,
 }
 
 /// Off, Manual and Pac: everything comes from the user settings.
@@ -247,6 +254,10 @@ impl ProxyResolver for SystemProxyResolver {
             if let proxy_watch::ProxyMode::Pac { url: pac_url, .. } = &config.effective {
                 return pac_routes(&self.pac, pac_url, url).await;
             }
+            #[cfg(windows)]
+            if matches!(config.effective, proxy_watch::ProxyMode::WpadAutoDetect) {
+                return self.wpad_routes(config, url).await;
+            }
             let target = url.clone();
             let steps = tokio::task::spawn_blocking(move || {
                 proxy_watch::resolve_with_pac(&config, &target, None, &pac_policy())
@@ -258,6 +269,42 @@ impl ProxyResolver for SystemProxyResolver {
                 HttpError::Proxy("system proxy settings name no usable proxy".into())
             })
         })
+    }
+}
+
+#[cfg(windows)]
+impl SystemProxyResolver {
+    /// Routes of `url` under auto-detect: WinHTTP finds the script (DHCP, then
+    /// `wpad.<domain>`) and runs it; no script on the network is DIRECT.
+    async fn wpad_routes(
+        &self,
+        config: Arc<proxy_watch::ProxyConfig>,
+        url: &Url,
+    ) -> Result<Vec<ProxyRoute>, HttpError> {
+        let resolver = self
+            .winhttp
+            .get_or_init(|| async {
+                tokio::task::spawn_blocking(|| {
+                    proxy_watch::pac::WinHttpPacResolver::new()
+                        .ok()
+                        .map(|r| Arc::new(r.with_wpad(true)))
+                })
+                .await
+                .ok()
+                .flatten()
+            })
+            .await
+            .clone()
+            .ok_or_else(|| {
+                HttpError::Proxy("system proxy settings: WinHTTP is unavailable".into())
+            })?;
+        let target = url.clone();
+        let steps = tokio::task::spawn_blocking(move || resolver.resolve_config(&config, &target))
+            .await
+            .map_err(|e| HttpError::Proxy(e.to_string()))?
+            .map_err(|e| HttpError::Proxy(format!("system proxy settings: {e}")))?;
+        routes_from_steps(&steps)
+            .ok_or_else(|| HttpError::Proxy("system proxy settings name no usable proxy".into()))
     }
 }
 

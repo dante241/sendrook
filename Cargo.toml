@@ -90,7 +90,7 @@ prost = "0.14"
 prost-reflect = { version = "0.16", features = ["serde"] }
 prost-types = "0.14"
 protox = { version = "0.10", default-features = false }
-proxy-watch = { version = "0.3", default-features = false, features = ["resolve", "linux-gnome", "linux-kde", "pac-quickjs", "tokio"] }
+proxy-watch = { version = "0.3", default-features = false, features = ["resolve", "linux-gnome", "linux-kde", "pac-quickjs", "pac-windows-native", "tokio"] }
 quick-xml = { version = "0.42", default-features = false }
 rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring", "pem"] }
 regex = "1"

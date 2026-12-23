@@ -172,5 +172,6 @@ Mọi thay đổi đáng kể ghi vào đây — format [Keep a Changelog](https
 - Event `response://<tab>`, `workspace://changed`, `window://*` chỉ gửi tới cửa sổ liên quan; lệnh lấy engine theo cửa sổ gọi (Tauri inject), không theo nhãn webview gửi lên.
 
 ### Fixed
+- Windows: khi proxy theo hệ thống và Windows bật "Automatically detect settings" (mặc định), request không còn bị từ chối với `http.proxy`. Windows tự tìm proxy như Edge/Chrome: mạng không công bố proxy thì gửi thẳng, mạng công ty có proxy thì dùng proxy đó.
 - Mở file `secrets.age` bằng passphrase khi máy đang chạy nặng không còn từ chối file của chính bạn. Hệ số scrypt khi mở file giới hạn cố định ở 22, nên một file lạ không thể làm app cạn bộ nhớ.
 - Bản xem trước của trợ lý AI ở lại với workspace đã chuẩn bị nó: gửi từ cửa sổ của workspace khác thì báo bản xem trước hết hạn, và xem trước nhiều lần ở một workspace không còn đẩy bản xem trước của workspace khác ra khỏi hàng đợi.
