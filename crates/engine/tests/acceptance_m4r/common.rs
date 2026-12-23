@@ -259,7 +259,11 @@ impl FakeBin {
     }
 
     fn slot(&self, path: &Path) -> PathBuf {
-        let name = path.to_string_lossy().replace(['/', '\\', ':'], "_");
+        // No separator and no character Windows refuses in a file name (a canonical
+        // path there starts with `\\?\`).
+        let name = path
+            .to_string_lossy()
+            .replace(['/', '\\', ':', '?', '*', '"', '<', '>', '|'], "_");
         self.store.path().join(name)
     }
 }

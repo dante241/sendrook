@@ -267,8 +267,11 @@ async fn sources_list_the_workspace_dotenv_and_the_os_environment() {
     assert_eq!(sources.dotenv.len(), 2);
     assert_eq!(sources.dotenv["API_KEY"], "abc");
     assert_eq!(sources.dotenv["REGION"], "eu");
-    let path = std::env::var("PATH").unwrap();
-    assert_eq!(sources.os.get("PATH"), Some(&path));
+    // Listed under the name the OS spells it with (`Path` on Windows).
+    let (name, path) = std::env::vars()
+        .find(|(k, _)| k.eq_ignore_ascii_case("PATH"))
+        .unwrap();
+    assert_eq!(sources.os.get(&name), Some(&path));
 }
 
 // -------------------------------------------------------------------- yaml

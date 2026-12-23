@@ -443,7 +443,14 @@ impl Engine {
                 else {
                     unreachable!("the streams of a server are piped");
                 };
-                let (transport, incoming) = StdioTransport::new(stdin, stdout, stderr);
+                // The tasks reading the server's pipes belong to the engine's runtime,
+                // like the session they serve: on Windows a pipe read occupies a
+                // blocking thread until the server exits, and a caller's runtime that
+                // ends before the session would wait for that thread.
+                let (transport, incoming) = {
+                    let _engine_runtime = self.handle.enter();
+                    StdioTransport::new(stdin, stdout, stderr)
+                };
                 let connect = Client::connect(transport, incoming, info, log, timeout);
                 let sent = SentRequest {
                     method: p.request.method.clone(),

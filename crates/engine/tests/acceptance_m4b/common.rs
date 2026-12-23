@@ -858,7 +858,11 @@ impl TrashBin for FakeBin {
             return Err(io::Error::other("trash unavailable"));
         }
         for p in paths {
-            let name = p.to_string_lossy().replace(['/', '\\', ':'], "_");
+            // No separator and no character Windows refuses in a file name (a
+            // canonical path there starts with `\\?\`).
+            let name = p
+                .to_string_lossy()
+                .replace(['/', '\\', ':', '?', '*', '"', '<', '>', '|'], "_");
             fs::rename(p, self.store.path().join(name))?;
         }
         Ok(())

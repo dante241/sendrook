@@ -32,6 +32,8 @@ use tokio::sync::mpsc;
 
 /// Upper bound of every event wait.
 pub const WAIT: Duration = Duration::from_secs(5);
+/// Upper bound of opening a session: the wait fails the test instead of hanging it.
+pub const OPEN_MAX: Duration = Duration::from_secs(30);
 /// Upper bound of a cancel or a close.
 pub const CANCEL_MAX: Duration = Duration::from_secs(1);
 /// Value of the secret `apiKey` of `Local`.
@@ -419,6 +421,14 @@ pub async fn rpc_full(
     }
 }
 
+/// Ends the engine runtime with the fixture: the sessions a test leaves open are
+/// dropped, so their stdio servers are killed instead of outliving the test.
+impl Drop for Rpc {
+    fn drop(&mut self) {
+        self.shared.shut_down();
+    }
+}
+
 impl Rpc {
     /// Applies `edit` to the draft of request `id` (not saved).
     pub async fn edit(&self, id: Id, edit: RequestEdit) {
@@ -626,9 +636,10 @@ pub async fn open_live(
         }
     });
     let cancel = CancellationToken::new();
-    engine
-        .open_session(tab, id, ctx, tx, cancel.clone())
+    let opening = engine.open_session(tab, id, ctx, tx, cancel.clone());
+    tokio::time::timeout(OPEN_MAX, opening)
         .await
+        .expect("open_session hangs")
         .map(|handle| Live {
             tab: tab.to_string(),
             handle,

@@ -28,17 +28,23 @@ async fn ready(fx: &Rpc, tab: &str, id: Id) -> Live {
     live
 }
 
+/// Upper bound of one list or call: above the 60 s the client itself waits for an
+/// answer, so a wait that never ends fails the test.
+const CALL_MAX: Duration = Duration::from_secs(90);
+
 async fn list(fx: &Rpc, tab: &str, kind: McpCallKind) -> Vec<McpEntry> {
-    fx.engine
-        .mcp_list(tab, kind)
+    tokio::time::timeout(CALL_MAX, fx.engine.mcp_list(tab, kind))
         .await
+        .expect("mcp_list hangs")
         .unwrap_or_else(|e| panic!("mcp_list failed: {} {:?}", e.code(), e.args()))
 }
 
 async fn run(fx: &Rpc, tab: &str, c: McpCall) -> Result<McpCallResult, EngineError> {
-    fx.engine
-        .mcp_call(tab, c, &SendContext::default(), CancellationToken::new())
+    let ctx = SendContext::default();
+    let calling = fx.engine.mcp_call(tab, c, &ctx, CancellationToken::new());
+    tokio::time::timeout(CALL_MAX, calling)
         .await
+        .expect("mcp_call hangs")
 }
 
 fn named<'a>(entries: &'a [McpEntry], name: &str) -> &'a McpEntry {
@@ -141,9 +147,7 @@ async fn ac14_k_endless_pages_stop_at_the_list_cap_with_a_warning() {
     )
     .await;
     let mut live = ready(&fx, "t", fx.ids.local_tools).await;
-    let tools = tokio::time::timeout(Duration::from_secs(60), list(&fx, "t", McpCallKind::Tool))
-        .await
-        .expect("mcp_list hangs");
+    let tools = list(&fx, "t", McpCallKind::Tool).await;
     assert_eq!(tools.len(), sendrook_mcp::client::LIST_CAP);
     assert_eq!(tools.len(), 1000);
     live.drain(Duration::from_millis(300)).await;

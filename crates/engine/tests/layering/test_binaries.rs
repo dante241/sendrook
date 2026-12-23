@@ -182,11 +182,14 @@ fn bracket_balance(line: &str) -> i32 {
         .sum()
 }
 
+/// `path` under `root` with `/` separators on every OS.
 fn relative(root: &Path, path: &Path) -> String {
     path.strip_prefix(root)
         .unwrap_or(path)
-        .display()
-        .to_string()
+        .components()
+        .map(|c| c.as_os_str().to_string_lossy())
+        .collect::<Vec<_>>()
+        .join("/")
 }
 
 /// Test-binary layout violations of `packages` (name, package folder) inside

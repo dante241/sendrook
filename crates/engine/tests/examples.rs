@@ -1010,18 +1010,19 @@ async fn ac_13_g_existing_file_outside_root_is_not_read() {
     let id = ws.save("Success").await;
     let outside = tempfile::tempdir().unwrap();
     fs::write(outside.path().join("secret.txt"), b"top secret").unwrap();
-    // Enough `../` to climb to `/` from any root, then down into `outside`.
-    let rel = format!(
-        "{}{}/secret.txt",
-        "../".repeat(64),
-        outside
-            .path()
-            .canonicalize()
-            .unwrap()
-            .strip_prefix("/")
-            .unwrap()
-            .display()
-    );
+    // Enough `../` to climb to the filesystem root from any workspace root, then down
+    // into `outside` by its folder names (no drive prefix, no root).
+    let down: Vec<_> = outside
+        .path()
+        .canonicalize()
+        .unwrap()
+        .components()
+        .filter_map(|c| match c {
+            std::path::Component::Normal(name) => Some(name.to_str().unwrap().to_owned()),
+            _ => None,
+        })
+        .collect();
+    let rel = format!("{}{}/secret.txt", "../".repeat(64), down.join("/"));
     point_body_at(&ws, &rel).await;
     let e = err(ws.engine.example_open("view", id).await);
     assert_eq!(e.code(), "workspace.path_outside");

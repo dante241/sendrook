@@ -196,6 +196,8 @@ async fn ac05_e_outside_revert_to_the_own_saved_bytes_is_reported() {
     assert_eq!(next(&mut rx).await.revision, Some(own));
 }
 
+// Named pipes in a folder exist on Unix only.
+#[cfg(unix)]
 #[tokio::test(flavor = "multi_thread")]
 async fn ac05_f_fifo_under_specs_does_not_block_a_collection_reload() {
     let dir = tempfile::tempdir().unwrap();

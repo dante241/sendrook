@@ -138,7 +138,24 @@ const COLLECTION_FORMATS: [(&str, ExportFormat); 3] = [
     ("openapi3", ExportFormat::Openapi3),
 ];
 
+/// Stack of the thread the command runs on. The engine's blocking calls poll their
+/// whole future on the calling thread, and a debug build of the gRPC call alone needs
+/// more than the 1 MiB a Windows process gives its main thread.
+const COMMAND_STACK: usize = 8 * 1024 * 1024;
+
+/// Runs the command on a thread with the same stack on every OS.
 fn main() -> ExitCode {
+    let command = std::thread::Builder::new()
+        .name("main".to_owned())
+        .stack_size(COMMAND_STACK)
+        .spawn(run_command)
+        .expect("command thread not started");
+    command
+        .join()
+        .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+}
+
+fn run_command() -> ExitCode {
     let args: Vec<OsString> = env::args_os().collect();
     let t = Translator::new(&language(&args));
     let matches = command(&t).get_matches_from(args);

@@ -135,6 +135,17 @@ fn ac22_e_untrusted_workspace_and_unknown_flags_exit_2() {
     }
 }
 
+/// `path` as a process started in it reads its current folder. The fixture paths are
+/// canonical, which on Windows is the verbatim form `\\?\C:\…`; the OS hands a child
+/// the plain `C:\…`.
+fn as_cwd(path: &std::path::Path) -> String {
+    let text = path.display().to_string();
+    let plain = text
+        .strip_prefix(r"\\?\")
+        .filter(|rest| cfg!(windows) && rest.as_bytes().get(1) == Some(&b':'));
+    plain.unwrap_or(&text).to_owned()
+}
+
 #[test]
 fn ac22_f_root_found_from_a_subfolder() {
     let fx = Fx::new(false);
@@ -150,5 +161,5 @@ fn ac22_f_root_found_from_a_subfolder() {
         .iter())
     .map(|w| &w["workspace"])
     .collect();
-    assert_eq!(roots, [&json!(fx.w.display().to_string())]);
+    assert_eq!(roots, [&json!(as_cwd(&fx.w))]);
 }
