@@ -264,6 +264,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("cargo::warning=cannot create ../ui/dist: {err}");
     }
     let manifest = tauri_build::AppManifest::new().commands(COMMANDS);
-    tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest))?;
+    let mut attributes = tauri_build::Attributes::new().app_manifest(manifest);
+    // Tauri embeds its Windows manifest (Common Controls v6) into the app binary only;
+    // a test binary linking the app then fails to start (STATUS_ENTRYPOINT_NOT_FOUND).
+    // The same manifest is given to the MSVC linker for every target instead.
+    let target = |key: &str| std::env::var(key).unwrap_or_default();
+    if target("CARGO_CFG_TARGET_OS") == "windows" && target("CARGO_CFG_TARGET_ENV") == "msvc" {
+        attributes = attributes
+            .windows_attributes(tauri_build::WindowsAttributes::new_without_app_manifest());
+        let xml =
+            std::path::Path::new(&target("CARGO_MANIFEST_DIR")).join("windows-app-manifest.xml");
+        println!("cargo::rerun-if-changed={}", xml.display());
+        println!("cargo::rustc-link-arg=/MANIFEST:EMBED");
+        println!("cargo::rustc-link-arg=/MANIFESTINPUT:{}", xml.display());
+    }
+    tauri_build::try_build(attributes)?;
     Ok(())
 }
